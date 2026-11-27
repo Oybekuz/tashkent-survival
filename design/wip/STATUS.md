@@ -27,7 +27,7 @@ Everything needed to continue is in the repository. Worker plans that were not y
 | `src/kit/fam_public.js` | **grid version written** (10 generators, 37 pieces, 27 styles), not run or rendered | uses an empty filler on wide pieces — remove, `grid.js` now supports `meta.cells` |
 | `src/kit/fam_retail.js` | old parts; grid version planned (10 generators incl. bazaar, fuel) | `wip/retail/PLAN.md` |
 | `src/kit/fam_industrial.js` | grid pieces + 23 styles written, generators not yet | old version in `wip/industrial/`; drop filler workaround (`meta.cells` supported) |
-| `src/kit/fam_religious.js` | old prefab version; **grid version written but not merged** | `wip/religious/grid_part.js` (+ `keep.js` dome/minaret/portal code, old prefab copy) |
+| `src/kit/fam_religious.js` | grid version, merged 2026-11-25 | `wip/religious/NOTES.md` |
 | `src/kit/fam_house.js` | **done and merged** (worker "house"): `plot` generator, 19 archetypes, 65 styles; colour-graded to the concepts | `wip/mahalla/PLAN.md` |
 | `src/kit/fam_tvtower.js` | ~620 lines: dimensions, full climb route data, lower-half builders; not registered or rendered | `wip/tvtower/PLAN.md` |
 

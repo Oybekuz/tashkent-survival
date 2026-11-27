@@ -1,7 +1,7 @@
 # Retail (helper "retail", 2026-11-25): shops and places to eat on the construction grid
 
 Research: `design/research/retail/NOTES.md` (OSM counts, panoramas, 35 photographs in `web/`). Code: `src/kit/fam_retail.js`
-(rewritten; the old section version is kept in `design/wip/retail/fam_retail_sections_old.js`). Test: `node tools/tests/retail_test.mjs`
+(rewritten; the old section version is in git history). Test: `node tools/tests/retail_test.mjs`
 (1474 blueprints: 11 generators x sizes x rect/L/U/T/stepped x 1-3 storeys x 2 seeds). Renders: `design/progress/retail/r01..r16`.
 The bazaar, supermarket, mall and fuel parts of PLAN.md belong to the helper "market" and are not here.
 

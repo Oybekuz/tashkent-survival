@@ -8,7 +8,7 @@
 | `src/kit/metro_styles.js` | per-station looks (from the research, 31 underground + 18 elevated), defaults, `stationStyle(name, kind)` |
 | `tools/tests/metro_test.mjs` | the test (below) |
 | `metro.html` | look-dev viewer: world.html with the tile workers reading `world/build/metro_tiles/` (staging) — `metro.html?offline=1&x=&z=&y=&yaw=&pitch=` |
-| `design/wip/metro/INTERFACE.md`, `openings.json` | interface with metroentry (sent to `main`) |
+| `design/wip/metro/INTERFACE.md` | interface with metroentry (sent to `main`) |
 | `design/research/metro/` | research (NOTES.md, stations/, field/, points.json) |
 | `design/progress/metro/*.jpg` | renders |
 

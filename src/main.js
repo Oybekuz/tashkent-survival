@@ -6,7 +6,7 @@ import { GameWorld, EnvSky } from './gworld.js';
 import { Power } from './w/power.js';
 import { Chat } from './chat.js';
 import { startMulti } from './mp.js';
-// game.html (body data-world="2") plays in the new city (src/w, src/kit); index.html keeps the old flat map
+// index.html (body data-world="2") plays in the new city (src/w, src/kit); without it the old flat-map code path runs
 const V2 = document.body.dataset.world === '2';
 import { Sky } from './sky.js';
 import { AudioSys } from './audio.js';

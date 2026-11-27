@@ -2,7 +2,7 @@
 
 Target file: `src/kit/fam_aptpanel.js` (the only file to edit). This plan covers 4–5 storey walk-ups (brick and plaster looks
 from `fam_apt4.js` plus panel blocks, families A and B) and the 2–3 storey stalinka (family F). It replaces the old section
-parts (`def` / `defFamily`) with grid pieces, styles and generators. The old file is in `fam_aptpanel_sections_old.js`
+parts (`def` / `defFamily`) with grid pieces, styles and generators. The old file is in git history
 next to this plan.
 
 Status: nothing below is implemented yet. The live file still holds the old section parts and loads cleanly.

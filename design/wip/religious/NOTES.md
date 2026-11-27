@@ -1,8 +1,8 @@
 # Religious buildings on the construction grid: status (2026-11-25)
 
-`src/kit/fam_religious.js` is now the grid version. It merges `grid_part.js` and `keep.js`, so the old prefab families are gone
-(the copy is `fam_religious_prefab.js`). The madrasa content is removed. The palace of culture, sports hall and museum generators
-from `grid_part.js` were not merged, because they are CULTURE, not this task. They stay in `grid_part.js` if wanted.
+`src/kit/fam_religious.js` is now the grid version. It merged the grid draft and the kept prefab parts (drafts in git
+history), so the old prefab families are gone. The madrasa content is removed. The palace of culture, sports hall and museum generators
+from the grid draft were not merged, because they are CULTURE, not this task (the draft is in git history).
 Research: `design/research/religious/NOTES.md`. Test: `node tools/tests/religious_test.mjs`. Renders: `design/progress/religious/`.
 
 ## Generators and `use` rules (all: kinds RELIGIOUS, any struct, any levels)

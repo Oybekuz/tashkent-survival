@@ -66,7 +66,7 @@ node tools/kit_build.mjs       # regenerate kit/ (known errors from unfinished s
 Screenshots: `node tools/cshot.mjs out.jpg "world.html?x=..&z=..&h=1.7&yaw=..&pitch=..&rings=2&hud=0" 9000` (also works for
 `kit.html?...`). It launches Chrome from `/usr/bin/google-chrome` (`CHROME=/path` to override) with Vulkan; on a machine
 without a GPU set `SOFTGL=1` (SwiftShader, ~30 s per frame). At most `RENDER_SLOTS` (default 2) renders run at once; the
-rest wait for a slot. The older tools (`play.mjs`, `shot.mjs`, `lmsheet.mjs`) still hard-code Vulkan: swap in
+rest wait for a slot. The older tools (`play.mjs`, `shot.mjs`) still hard-code Vulkan: swap in
 `--enable-unsafe-swiftshader` there if needed. Screenshots from `play.mjs` go to `tools/shots/` (`SHOTS=dir`).
 
 ## 2. State of the project
@@ -92,7 +92,6 @@ Never checked by a human: audio (all synthesised), mouse feel, balance.
 
 ```
 index.html, style.css      HUD, windows and menus (DOM overlay)
-dev.html                   free-fly map viewer (no game), used for authoring landmarks
 server.js                  static server, gzip for .json/.js
 vendor/                    three.module.js (r170), earcut.js (copied from three/src/extras)
 data/tiles/{tx}_{tz}.json  one file per 256 m tile
@@ -118,15 +117,12 @@ src/
   lmbuild.js     BUILDERS: one hand-written model function per landmark
   audio.js       WebAudio synthesis for every sound
   main.js        Game: boot, loop, interaction, containers, events, save/load
-  devview.js     entry point for dev.html
 tools/
   extract.py       pbf -> tools/cache/features.pkl (nodes, lines, areas in a generous bbox)
   build_tiles.py   pickle -> data/ (boundary, classification, tiling, landmarks, spawns, overview)
-  test_worker.mjs  runs the tile worker under Node:  node tools/test_worker.mjs [all | tx tz]
   play.mjs         scripted playtest driver:         node tools/play.mjs tools/scn/<name>.mjs [query]
   scn/*.mjs        scenarios: basic, combat, world, siege, drive, perf, menu
-  shot.mjs         one screenshot of any URL:        node tools/shot.mjs out.png "dev.html?x=..&z=.."
-  lmsheet.mjs      contact sheet of landmark sites:  node tools/lmsheet.mjs out.png key:height[:pitch:yaw:dist] ...
+  shot.mjs         one screenshot of any URL:        node tools/shot.mjs out.png "world.html?x=..&z=.."
 ```
 
 About 7,900 lines of JS/Python. No build step, no bundler; ES modules with an import
@@ -235,8 +231,7 @@ Building generation:
   2 metal, 3 open frame), lock probability, floors, furniture lists.
 - `clear` zones suppress trees, shrubs, lamps and parked cars around set pieces.
 
-`node tools/test_worker.mjs all` runs every tile through both modes under Node and
-checks for exceptions and NaNs (2.5 minutes). Run it after any worker change.
+(The old flat map's Node worker test and its `data/tiles` were removed with the old map viewer.)
 
 ## 7. Rendering
 
@@ -358,9 +353,7 @@ Models are built when the player is within 2.7 km and dropped beyond 4.2 km.
 Authoring loop that worked well:
 
 ```
-node tools/lmsheet.mjs out.png amir_timur:330              # top-down at 330 m: see the footprint
-node tools/lmsheet.mjs out.png kukeldash:10:10:20:80       # height 10, pitch 10°, from bearing 20°, 80 m away
-node tools/shot.mjs out.png "dev.html?x=-900&z=5560&y=14&pitch=4&yaw=40&time=17&rb=4&lm=1" 1800
+node tools/shot.mjs out.png "world.html?x=-900&z=5560&h=14&pitch=4&yaw=40&time=17" 1800   # (the old dev.html / lmsheet.mjs were removed)
 ```
 
 Bespoke models exist for: amir_timur, hotel_uz, forums, chimes, timurid_museum, chorsu,
@@ -389,8 +382,6 @@ The tools start their own server on port 8123.
 URL parameters for `index.html`: `auto` (skip menu, no pointer lock needed), `spawn`,
 `occ`, `x`, `z`, `time`, `yaw`, `pitch`, `weather`, `rb`, `nz` (no zombies),
 `ghost` (zombies ignore you), `god` (no damage).
-For `dev.html`: `x z y yaw pitch time weather fov rb`, `fog=0`, `lm=1` (build landmarks).
-Controls there: WASD, Q/E down/up, Shift fast.
 
 ## 12. Known gaps and ideas
 
@@ -581,8 +572,8 @@ The Node `server.js` stays for development (single-player).
 
 ## 13g. The game in the new city (2026-11-20)
 
-`game.html` (`<body data-world="2">`) runs the full game (player, zombies, loot, inventory, crafting, cars, sleep, saving, UI) in
-the new city; `index.html` still runs it on the old flat map (same code, `V2` switch in `src/main.js`).
+`index.html` (`<body data-world="2">`) runs the full game (player, zombies, loot, inventory, crafting, cars, sleep, saving, UI) in
+the new city (`V2` switch in `src/main.js`; the old flat-map pages `classic.html` / `game.html` were removed).
 - **`src/gworld.js`** — `GameWorld` gives the game systems the old world interface on top of the new city (`src/w/world.js`):
   `col` (collision), `nearTiles` (`nd.doors`, `nd.wins`, `nd.buildings`, `nd.zout`, `nd.zin`, `nd.cars`, `nd.streets`,
   `nd.switches`, `furn`, `base.pop/water`), `pick`, `buildingAt`, `inWater`, `streetAt`, `insideBoundary`, door / window /
@@ -609,13 +600,11 @@ the new city; `index.html` still runs it on the old flat map (same code, `V2` sw
 - **Stairs are walkable by construction**: `fixStairs` (grid.js, run with `fixEntrances`) removes interior walls across a flight
   (own level and the level above), opens an interior wall closing the foot (unless a side is free) or the head.
   Test: `node tools/tests/stair_test.mjs`. Zombie test: `node tools/zstairs.mjs [query] [down]` (8 buildings, 25 s each).
-- **Not yet**: landmark models in the new city; light switches in multiplayer; the Go server shares the world viewer
-  (`world.html`), not yet `game.html`.
+- **Not yet**: landmark models in the new city; light switches in multiplayer; (since done: the game is multiplayer, 13h).
 
 ## 13h. Multiplayer game, server-authoritative (2026-11-20)
 
-The game is multiplayer only (owner's decision): `index.html` connects to the Go server, which owns the world. Old flat map:
-`classic.html` (unmaintained). `game.html` redirects to `index.html`.
+The game is multiplayer only (owner's decision): `index.html` connects to the Go server, which owns the world. The old flat-map pages were removed.
 - **Server simulation** (`server/game/`, Go): `tiledata.go` (tile files + terrain + generator pool), `collide.go` (port of
   src/collide.js), `mapdata.go` (tiles, buildings, doors, windows, containers, floorAt), `nav.go` (paths in buildings),
   `zombies.go` (port of the zombie AI; each zombie picks its target among all players), `sim.go` (tiles active within one tile
