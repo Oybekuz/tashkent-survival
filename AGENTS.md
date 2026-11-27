@@ -77,8 +77,8 @@ for screenshots (slow).
   clearly in the PR that it happens and where.
 - **Server authority.** A new player action is a message the server validates (type, range, reach, line of sight, rate) and
   answers; the client only shows the result. Do not add client-side state that the server does not know about.
-- **One code path.** No single-player branches. `classic.html`, `game.html`, `world.html` and the old `src/world.js` /
-  `src/tileworker.js` are legacy viewers: do not extend them.
+- **One code path.** No single-player branches. `world.html` (the world viewer) and the old `src/world.js` /
+  `src/tileworker.js` (the retired flat map) are legacy: do not extend them.
 - **Shared files.** `src/kit/grid.js`, `grid_base.js`, `geo.js`, `materials.js`, `furnish.js`, `furniture.js`, `src/w/*.js` are
   used by everything: keep edits small and additive; never reformat them.
 - **Budgets.** Triangle budgets per piece and building are in `src/kit/README.md`; check them in tests.
@@ -99,6 +99,7 @@ Run what covers your change and paste the summary lines into the PR.
 | tile building (`src/w/tilebuild.js`, `src/gamedata.js`) | `node tools/tests/gamedata_test.mjs` (browser and server agree), `node tools/tests/power_test.mjs` |
 | gameplay over the network | start a throwaway server: `tools/testserver.sh --build --fresh` (port 8090, its own data in `data/test/`), then e.g. `node tools/chartest.mjs http://localhost:8090`, `node tools/buildtest.mjs http://localhost:8090`, `node tools/supporttest.mjs`, `node tools/towertest.mjs` |
 | two players | `node tools/mptest.mjs <outdir> http://localhost:8090`, `node tools/synctest.mjs …`, `node tools/nettest.mjs …` |
+| map patches (`map/patches/`) | `tools/.venv/bin/python -I tools/world/patches.py --check` (after `node tools/setup.mjs --inputs`) |
 | map pipeline | rebuild ([docs/WORLD.md](docs/WORLD.md)), then `node tools/tests/metro_test.mjs`, `node tools/tests/roadtunnel_test.mjs`, `node tools/world_hash.mjs --check` (expected to differ only where you meant it) |
 
 Never point tests at a server other people play on; use `tools/testserver.sh`.

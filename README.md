@@ -64,6 +64,7 @@ No git? Download the ZIP from the green **Code** button on GitHub, unpack it, op
 |---|---|
 | `index.html`, `style.css`, `src/` | the browser client (three.js); `src/w/` world rendering, `src/kit/` the building kit |
 | `server/` | the Go game server: accounts, the shared simulation, persistence (SQLite) |
+| `map/patches/` | corrections on top of the frozen OpenStreetMap data ([how](map/README.md)) |
 | `tools/` | setup, the tile generator the server calls, tests, the map pipeline (`tools/world/`) |
 | `design/` | art direction (`design/concepts/c01`, `c02`), plans and status |
 | `docs/` | how to contribute: [design rules](docs/DESIGN.md), [rebuilding the world](docs/WORLD.md) |

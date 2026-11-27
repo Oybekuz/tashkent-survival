@@ -56,7 +56,7 @@ def paint_cover(cover, X0, Z0, xs, zs, n):
     idx = atree.query(shapely.box(X0, Z0, xs[-1], zs[-1]))
     if not len(idx): return cover
     img = Image.fromarray(cover)
-    for i in sorted(idx, key=lambda i: -areas[i][0].area):          # small areas on top of large ones
+    for i in sorted(idx, key=lambda i: (-areas[i][0].area, i)):     # small areas on top of large ones (ties: list order)
         g, c = areas[i]
         try: g = shapely.clip_by_rect(g, X0 - 4, Z0 - 4, xs[-1] + 4, zs[-1] + 4)
         except Exception: continue
@@ -84,7 +84,9 @@ def level_pads(H, cover, X0, Z0, xs, zs, n, pads=None, ptree=None, force=False):
     idx = ptree.query(shapely.box(X0, Z0, xs[-1], zs[-1]))
     if not len(idx): return H, cover
     img = Image.new('F', (n, n), -1e9); d = ImageDraw.Draw(img)
-    for i in idx:
+    # overlapping pads: the later one in the list wins. List order, not the spatial index's order (which depends on the
+    # whole set), so removing one building (a map patch) changes only the ground under it
+    for i in sorted(idx):
         poly, y = pads[i]
         g = poly.buffer(1.2, join_style='mitre')
         ext = [((x - X0) / FCELL, (z - Z0) / FCELL) for x, z in g.exterior.coords]
@@ -109,7 +111,7 @@ def grade_streets(H, cover, X0, Z0, xs, zs, n):
     if not len(idx): return H, cover
     yimg = Image.new('F', (n, n), -1e9); wimg = Image.new('F', (n, n), 0.0); bimg = Image.new('L', (n, n), 0)
     dy, dw, db = ImageDraw.Draw(yimg), ImageDraw.Draw(wimg), ImageDraw.Draw(bimg)
-    for i in sorted(idx, key=lambda i: PRI.get(roads[i]['cls'], 3)):
+    for i in sorted(idx, key=lambda i: (PRI.get(roads[i]['cls'], 3), i)):
         w = roads[i]; D = w['D']; y = w['y']; hw = street_half(w) + 1.0
         px = (D[:, 0] - X0) / FCELL; pz = (D[:, 1] - Z0) / FCELL
         ok = (px > -40) & (px < n + 40) & (pz > -40) & (pz < n + 40)
@@ -153,7 +155,7 @@ if os.path.exists(cp):
 
 def carve_cuts(H, cover, X0, Z0, xs, zs, n):
     if not cuts or ctree is None: return H, cover
-    for ci in ctree.query(shapely.box(X0, Z0, xs[-1], zs[-1])):
+    for ci in sorted(ctree.query(shapely.box(X0, Z0, xs[-1], zs[-1]))):
         r = cuts[ci]; D, Y, R = r['D'], r['y'], r['R']
         x0, z0 = D.min(axis=0) - R - 2; x1, z1 = D.max(axis=0) + R + 2
         i0, i1 = max(0, int((x0 - X0) // FCELL)), min(n - 1, int((x1 - X0) // FCELL) + 1)
@@ -228,7 +230,7 @@ def bake_chunk(cx, cz):
                     m = Image.new('L', img.size, 0); md = ImageDraw.Draw(m); md.polygon(ext, fill=255)
                     for h in p.interiors: md.polygon([((x - X0) / hs, (z - Z0) / hs) for x, z in h.coords], fill=0)
                     img.paste(val, mask=m)
-        for i in sorted(idx, key=lambda i: (water[i]['kind'] != 'flow', water[i].get('cls', 9))):
+        for i in sorted(idx, key=lambda i: (water[i]['kind'] != 'flow', water[i].get('cls', 9), i)):
             w = water[i]
             g = shapely.clip_by_rect(w['g'], X0 - 4, Z0 - 4, xs[-1] + 4, zs[-1] + 4)
             if g.is_empty: continue

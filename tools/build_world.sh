@@ -1,10 +1,11 @@
 #!/bin/bash
 # Rebuilds the city (world/tiles, world/meta.json, world/metro) from the frozen map inputs. See docs/WORLD.md.
 #   node tools/setup.mjs --inputs            once: map inputs + the pipeline snapshot (world/build as released)
-#   tools/build_world.sh                     re-run from the terrain bake down (bake, pack, metro): gives the released world
+#   tools/build_world.sh                     re-run from the terrain bake down (bake, pack, metro)
 #   tools/build_world.sh --from roads        re-run from a stage down: extract relief water roads plots green buildings pads bake pack metro
 #   tools/build_world.sh --all               everything from the OSM extract with today's code (a NEW world: ids change)
 #   add --verify to compare the result with tools/world.sha256 (the released world)
+# Map patches (map/patches/*.json, see map/README.md) apply from stage "water" on; the script refuses to skip them.
 # Needs Python 3.12 (tools/.venv is made on first run) and Node 20+.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -36,6 +37,17 @@ for f in "${need[@]}"; do
 done
 mkdir -p tools/cache world/build
 
+# map patches (map/patches/*.json) are read by every stage from "water" on: when they changed since the last build, those
+# stages must run again, or the world would silently ignore them
+PATCHES=$($PY -I tools/world/patches.py --digest) || { $PY -I tools/world/patches.py --check; exit 1; }
+APPLIED=$(cat world/build/patches.sha256 2>/dev/null || $PY -I -c "import hashlib; print(hashlib.sha256(b'[]').hexdigest())")
+idx() { local i=0; for s in "${STAGES[@]}"; do [ "$s" = "$1" ] && echo $i && return; i=$((i + 1)); done; }
+if [ "$PATCHES" != "$APPLIED" ] && [ "$(idx "$FROM")" -gt "$(idx water)" ]; then
+  echo "The map patches (map/patches/) changed since the world was last built with them."
+  echo "Rebuild from the first stage that reads the map:   tools/build_world.sh --from water"
+  exit 1
+fi
+
 run=0
 step() { # step <name> <command...>
   local name=$1; shift
@@ -60,7 +72,7 @@ if [ "$FROM" = extract ]; then
   echo; echo "== second pass for the metro exclusions"
   $PY -I tools/world/s8_buildings.py && $PY -I tools/world/bake_terrain.py && $PY -I tools/world/pack_tiles.py && $PY -I tools/world/s9_metro.py --install
 fi
+[ "$(idx "$FROM")" -le "$(idx water)" ] && echo "$PATCHES" > world/build/patches.sha256
 echo
 echo "World rebuilt. Delete data/gamedata/ (the server's tile cache) before starting the server on it."
-[ $VERIFY = 1 ] && node tools/world_hash.mjs --check
-exit 0
+if [ $VERIFY = 1 ]; then node tools/world_hash.mjs --check; fi

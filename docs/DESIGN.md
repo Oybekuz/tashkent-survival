@@ -29,8 +29,9 @@ open their `index.html` or the `shot_*.jpg` renders). c02's light and post-proce
 
 ## 3. The world
 
-- **1:1 with the map.** The city is generated from one frozen OpenStreetMap extract (2026-11-12). Do not hand-move map
-  buildings or roads; fix the pipeline instead (`tools/world/`, see [WORLD.md](WORLD.md)).
+- **1:1 with the map.** The city is generated from one frozen OpenStreetMap extract (2026-11-12). Wrong map data is fixed
+  with a map patch ([map/README.md](../map/README.md)), systematic problems in the pipeline (`tools/world/`,
+  [WORLD.md](WORLD.md)); never by hand-editing generated world files.
 - **Generated once, then persistent.** Generation only makes a building's first state. After that the world is objects with
   stable ids; a player's change (a broken wall, a hung door, taken loot) changes only that object. Furniture and loot never
   regenerate. Saves are differences against the seed, keyed by id, never by list position. Generators must be deterministic

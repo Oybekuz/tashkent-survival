@@ -22,7 +22,11 @@ import classify as C
 COVER = {'earth': 0, 'grass': 1, 'wood': 2, 'field': 3, 'pitch': 8, 'paved': 7, 'sand': 10}
 tileset = set(TILES)
 def h01(*a): return int(hashlib.md5('|'.join(str(x) for x in a).encode()).hexdigest()[:8], 16) / 0xffffffff
-rng = np.random.default_rng(20261117)
+def rng_for(*key):
+    """A random generator of its own for one map object (keyed by its id or place): a map patch or any local change then
+    only re-rolls the trees of what it touches, never a city-wide sequence."""
+    return np.random.default_rng(int(hashlib.md5('|'.join(str(x) for x in key).encode()).hexdigest()[:16], 16))
+def gkey(g): return (round(g.centroid.x), round(g.centroid.y), round(g.area))
 
 def area_kind(t):
     lu, le, na, am = t.get('landuse'), t.get('leisure'), t.get('natural'), t.get('amenity')
@@ -106,14 +110,15 @@ def add(xs, zs, cat, check=True):
     for x, z, c in zip(xs[m], zs[m], cats[m]): trees.append((x, z, int(c)))
 
 # mapped trees and tree rows
-xs, zs = [], []
+xs, zs, cs = [], [], []
+MAPPED = [1, 1, 2, 0]
 for nid, lon, lat, t in C.NODES:
-    if t.get('natural') == 'tree': x, z = proj(lon, lat); xs.append(x); zs.append(z)
+    if t.get('natural') == 'tree': x, z = proj(lon, lat); xs.append(x); zs.append(z); cs.append(MAPPED[int(h01('mt', nid) * 4) % 4])
 for oid, pts, t in C.LINES:
     if t.get('natural') == 'tree_row':
         ls = LineString(projs(pts))
-        for i in range(int(ls.length // 8) + 1): q = ls.interpolate(i * 8.0); xs.append(q.x); zs.append(q.y)
-add(xs, zs, rng.choice([1, 1, 2, 0], len(xs)))
+        for i in range(int(ls.length // 8) + 1): q = ls.interpolate(i * 8.0); xs.append(q.x); zs.append(q.y); cs.append(MAPPED[int(h01('mr', oid, i) * 4) % 4])
+add(xs, zs, np.array(cs, int))
 n_mapped = len(trees)
 
 # street trees in the verge between kerb and pavement
@@ -127,6 +132,7 @@ for w in veh:
         q, v, k = w[side]
         if v < 1.2: continue
         offd = w['w'] / 2 + 0.15 + q + v / 2
+        rng = rng_for('street', w['id'], side)
         ss = np.arange(9 + h01(w['id'], side) * step, L - 9, step)
         ss = ss[rng.random(len(ss)) > 0.14]
         if not len(ss): continue
@@ -137,7 +143,7 @@ for w in veh:
 n_street = len(trees) - n_mapped
 
 # parks, woods, cemeteries: jittered grids
-def scatter(g, step, keep):
+def scatter(g, step, keep, rng):
     x0, z0, x1, z1 = g.bounds
     gx, gz = np.meshgrid(np.arange(x0, x1, step), np.arange(z0, z1, step))
     xs = gx.ravel() + rng.uniform(0, step, gx.size); zs = gz.ravel() + rng.uniform(0, step, gx.size)
@@ -146,21 +152,21 @@ def scatter(g, step, keep):
     xs, zs = xs[m], zs[m]; inside = shapely.contains_xy(g, xs, zs)
     return xs[inside], zs[inside]
 for g in areas['wood']:
-    x, z = scatter(g, 6.5, 0.8); add(x, z, rng.choice([2, 2, 1, 3, 4, 7], len(x)))
+    rng = rng_for('wood', *gkey(g)); x, z = scatter(g, 6.5, 0.8, rng); add(x, z, rng.choice([2, 2, 1, 3, 4, 7], len(x)))
 for g in areas['grass']:
     if g.area < 120: continue
-    x, z = scatter(g, 10.5, 0.55); add(x, z, rng.choice([1, 2, 4, 4, 5, 0, 3], len(x)))
+    rng = rng_for('grass', *gkey(g)); x, z = scatter(g, 10.5, 0.55, rng); add(x, z, rng.choice([1, 2, 4, 4, 5, 0, 3], len(x)))
 n_park = len(trees) - n_mapped - n_street
 
 # courtyards of apartment blocks: near-continuous canopy
-blocks = [b['p'] for i, b in enumerate(C.B) if b['s'] == C.S_BLOCK]
-for g in blocks:
-    ring = g.buffer(24).difference(g.buffer(4.5))
-    x, z = scatter(ring, 8.5, 0.5); add(x, z, rng.choice([2, 2, 2, 1, 7, 3, 4], len(x)))
+blocks = [b for b in C.B if b['s'] == C.S_BLOCK]
+for b in blocks:
+    ring = b['p'].buffer(24).difference(b['p'].buffer(4.5))
+    rng = rng_for('court', b['id']); x, z = scatter(ring, 8.5, 0.5, rng); add(x, z, rng.choice([2, 2, 2, 1, 7, 3, 4], len(x)))
 n_court = len(trees) - n_mapped - n_street - n_park
 
 # mahalla lanes: fruit trees on the verge in front of plots that have one
-xs, zs = [], []
+xs, zs, cs = [], [], []
 for p in PL['plots']:
     if p['verge'] < 1.5: continue
     a = p['ang']; ux, uz = math.cos(a), math.sin(a); fx, fz = -math.sin(a), math.cos(a)      # along the frontage, toward the lane
@@ -169,22 +175,25 @@ for p in PL['plots']:
         if h01(p['seed'], 'vt', i) < 0.45: continue
         u = (i + 0.5) / n * p['W'] - p['W'] / 2 + (h01(p['seed'], 'vj', i) - 0.5) * 1.5
         d = p['D'] / 2 + p['verge'] * 0.55
-        xs.append(p['x'] + ux * u + fx * d); zs.append(p['z'] + uz * u + fz * d)
-add(xs, zs, rng.choice([7, 7, 7, 2, 6], len(xs)))
+        xs.append(p['x'] + ux * u + fx * d); zs.append(p['z'] + uz * u + fz * d); cs.append([7, 7, 7, 2, 6][int(h01(p['seed'], 'vc', i) * 5) % 5])
+add(xs, zs, np.array(cs, int))
 n_lane = len(trees) - n_mapped - n_street - n_park - n_court
 
 # canal banks: poplars and willows
-xs, zs = [], []
+xs, zs, cs = [], [], []
 for w in W['water']:
     if w['kind'] != 'flow' or w.get('cls', 0) < 2: continue
     line = w['g'].buffer(4.5).exterior
+    rng = rng_for('canal', *gkey(w['g']))
     for i in range(int(line.length // 13)):
-        if rng.random() < 0.5: q = line.interpolate(i * 13.0 + rng.uniform(0, 6)); xs.append(q.x); zs.append(q.y)
-add(xs, zs, rng.choice([3, 3, 2, 1], len(xs)))
+        if rng.random() < 0.5: q = line.interpolate(i * 13.0 + rng.uniform(0, 6)); xs.append(q.x); zs.append(q.y); cs.append(rng.choice([3, 3, 2, 1]))
+add(xs, zs, np.array(cs, int))
 n_canal = len(trees) - n_mapped - n_street - n_park - n_court - n_lane
 
 # thin out trees that ended up closer than 3.2 m to another
-T_ = np.array(trees); order = rng.permutation(len(T_)); cell = {}; keep = np.zeros(len(T_), bool)
+# (a fixed priority per tree from its own place, not a city-wide shuffle: removing one tree never changes the others)
+T_ = np.array(trees); cell = {}; keep = np.zeros(len(T_), bool)
+prio = np.array([h01('thin', round(x * 10), round(z * 10)) for x, z, c in trees]); order = np.argsort(prio, kind='stable')
 for i in order:
     x, z = T_[i, 0], T_[i, 1]; cx, cz = int(x // 3.2), int(z // 3.2); ok = True
     for dx in (-1, 0, 1):
@@ -194,7 +203,7 @@ for i in order:
     if ok: cell[(cx, cz)] = i; keep[i] = True
 for x, z, c in T_[keep]:
     k = tkey(x, z)
-    if k in tileset: out[k]['t'] += [int(c), int(round((x - k[0] * T) * 10)), int(round((z - k[1] * T) * 10)), int(rng.integers(0, 256))]
+    if k in tileset: out[k]['t'] += [int(c), int(round((x - k[0] * T) * 10)), int(round((z - k[1] * T) * 10)), int(h01('ts', round(x * 10), round(z * 10)) * 255.999)]
 log('trees', int(keep.sum()), {'mapped': n_mapped, 'street': n_street, 'park': n_park, 'courtyard': n_court, 'lane': n_lane, 'canal': n_canal})
 
 # ---------------------------------------------------------------- street furniture

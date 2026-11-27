@@ -43,8 +43,10 @@ def projs(pts):
     return [proj(a, b) for a, b in pts]
 
 def load_features():
+    """The frozen OSM features with the map patches applied (map/patches/*.json, tools/world/patches.py)."""
+    import patches
     d = pickle.load(open(os.path.join(CACHE, 'features.pkl'), 'rb'))
-    return d['areas'], d['lines'], d['nodes']
+    return patches.apply(d['areas'], d['lines'], d['nodes'], log=lambda m: print(m, flush=True))
 
 def bilinear(grid, x0, z0, cell, x, z):
     """Sample grid[zi, xi] (row = z) at world positions; x, z may be arrays."""

@@ -30,7 +30,8 @@ def log(*a):
     print('[%6.1fs]' % (time.time() - t0), *a, flush=True)
 
 d = pickle.load(open(SRC, 'rb'))
-AREAS, LINES, NODES = d['areas'], d['lines'], d['nodes']
+import patches   # map/patches/*.json: corrections on top of the frozen extract (same as common.load_features)
+AREAS, LINES, NODES = patches.apply(d['areas'], d['lines'], d['nodes'], log=log)
 log('loaded', len(AREAS), len(LINES), len(NODES))
 
 def nm(t):

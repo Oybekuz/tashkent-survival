@@ -189,7 +189,7 @@ for i in order:
     mrr = b['p'].minimum_rotated_rectangle; xs, ys = mrr.exterior.coords.xy
     e1, e2 = math.hypot(xs[1] - xs[0], ys[1] - ys[0]), math.hypot(xs[2] - xs[1], ys[2] - ys[1]); Rr = max(e1, e2) / max(0.1, min(e1, e2)); F = A / max(1.0, e1 * e2)
     d = float(d_edge[h]) - (c['off'] - c['verge'])       # footprint edge to the lane edge
-    ty = c['ty']; rnd = h01(H[h][0], 'arch'); pa = W * D
+    ty = c['ty']; rnd = h01(H[h][1]['id'], 'arch'); pa = W * D
     if ty == 'old':
         if pa < 130 or c['narrow'] and W < 9: arch = 'O5'
         elif A >= 200 and V == 4 and F > 0.9: arch = pick(rnd, [('O4', 60), ('O2', 40)])
@@ -217,7 +217,7 @@ for i in order:
     lx = math.cos(ang) * ux[i] + math.sin(ang) * uz[i]              # +1 if local +x runs with the lane direction
     nl, nr = (c['nl'], c['nr']) if lx > 0 else (c['nr'], c['nl'])
     flags = (1 if nl else 0) | (2 if nr else 0) | (4 if D >= depth[i] - 0.7 and depth[i] < MAXD[ty] - 1 else 0) | (8 if c['narrow'] else 0) | (gas << 4)
-    plots.append({'x': ccx, 'z': ccz, 'y': float(ground(ccx, ccz)), 'ang': ang, 'W': W, 'D': D, 'arch': ARCH.index(arch), 'seed': int(h01(H[h][0], 'seed') * 2e9),
+    plots.append({'x': ccx, 'z': ccz, 'y': float(ground(ccx, ccz)), 'ang': ang, 'W': W, 'D': D, 'arch': ARCH.index(arch), 'seed': int(h01(H[h][1]['id'], 'seed') * 2e9),
                   'flags': flags, 'verge': c['verge'], 'poly': p, 'bid': H[h][0], 'ty': ty})
     handled.add(H[h][0])
 # every house whose centre lies inside an accepted plot is part of that compound
@@ -300,7 +300,7 @@ for h in left:
     if p is None: n2drop += 1; continue
     key = ('p2', h); acc_poly[key] = p
     for cell in cells(p): grid[cell].append(key)
-    rnd = h01(H[h][0], 'arch')
+    rnd = h01(H[h][1]['id'], 'arch')
     if ty == 'old': arch = pick(rnd, [('O1', 30), ('O2', 38), ('O3', 14), ('O4', 12), ('O6', 6)]) if W * D >= 130 else 'O5'
     elif ty == 'rebuilt': arch = 'W4' if W < 11 else pick(rnd, [('W1', 40), ('W2', 25), ('W5', 10), ('G1', 15), ('G2', 10)])
     else:
@@ -308,9 +308,9 @@ for h in left:
         if arch == 'G6' and D < 30: arch = 'G1'
     ccx, ccz = ox + nxi * D / 2, oz + nzi * D / 2
     ang = math.atan2(nxi, -nzi)
-    gh = h01('gas2', H[h][0]); gas = 0 if ty == 'rebuilt' else (1 if gh < 0.58 else 2 if gh < 0.91 else 3)
+    gh = h01('gas2', H[h][1]['id']); gas = 0 if ty == 'rebuilt' else (1 if gh < 0.58 else 2 if gh < 0.91 else 3)
     plots.append({'x': ccx, 'z': ccz, 'y': float(ground(ccx, ccz)), 'ang': ang, 'W': W, 'D': D, 'arch': ARCH.index(arch),
-                  'seed': int(h01(H[h][0], 'seed') * 2e9), 'flags': gas << 4, 'verge': 0.25, 'poly': p, 'bid': H[h][0], 'ty': ty})
+                  'seed': int(h01(H[h][1]['id'], 'seed') * 2e9), 'flags': gas << 4, 'verge': 0.25, 'poly': p, 'bid': H[h][0], 'ty': ty})
     handled.add(H[h][0]); n2 += 1
 # neighbour flags for pass-2 plots: a side counts as shared when another plot touches it
 ptree2 = STRtree([p['poly'] for p in plots])

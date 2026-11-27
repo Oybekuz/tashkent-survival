@@ -20,6 +20,11 @@ node tools/setup.mjs --dev                # the npm packages for tests and tools
 For tests that need a throwaway world: `tools/testserver.sh --build --fresh` starts a second server on :8090 with its data
 in `data/test/`. Rebuilding the city from the map: [docs/WORLD.md](docs/WORLD.md).
 
+## Fixing the map
+
+A building that should not be there, or has the wrong type or height: add a map patch, see [map/README.md](map/README.md).
+You never publish world files or releases; the owner rebuilds and releases the world after merging.
+
 ## What a pull request must have
 
 1. **One topic.** One fix or one feature per PR. No drive-by reformatting, renames or moved files.
