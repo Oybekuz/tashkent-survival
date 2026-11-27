@@ -1,0 +1,76 @@
+{
+ "_": "Large files of the game, kept out of git. tools/setup.mjs downloads each one, checks its sha256 and unpacks it into the project. Add mirror URLs to 'urls' (tried in order); never change a file without changing its name and checksum. 'gives' are paths the archive must leave in place (checked after unpacking); 'clean' are removed before unpacking.",
+ "release": "data-2026-11-27",
+ "files": [
+  {
+   "file": "tashkent-assets-2026-11-27.tar.gz",
+   "what": "textures, sky maps and props (Poly Haven, CC0)",
+   "default": true,
+   "bytes": 117013287,
+   "sha256": "59f2f6ca747f2b414e817ccd7cecfe085fe9d2076c40e13d4a9bb33e5deec3cb",
+   "urls": [
+    "https://github.com/Oybekuz/tashkent-survival/releases/download/data-2026-11-27/tashkent-assets-2026-11-27.tar.gz"
+   ],
+   "gives": [
+    "assets/"
+   ],
+   "clean": [
+    "assets/"
+   ]
+  },
+  {
+   "file": "tashkent-world-2026-11-27.tar.gz",
+   "what": "the built city: terrain, streets, buildings, metro (derived from OpenStreetMap, ODbL)",
+   "default": true,
+   "bytes": 85457718,
+   "sha256": "d67d0e54271715fea89234caaab1b8acf1b814cee2fdce8bc172466f31f44911",
+   "urls": [
+    "https://github.com/Oybekuz/tashkent-survival/releases/download/data-2026-11-27/tashkent-world-2026-11-27.tar.gz"
+   ],
+   "gives": [
+    "world/tiles/",
+    "world/meta.json",
+    "world/metro/"
+   ],
+   "clean": [
+    "world/tiles/",
+    "world/meta.json",
+    "world/metro/"
+   ]
+  },
+  {
+   "file": "tashkent-map-inputs-2026-11-13.tar.gz",
+   "what": "map inputs for rebuilding the world: OSM extract of 2026-11-12, SRTM relief, power districts (ODbL / public domain)",
+   "default": false,
+   "bytes": 137189319,
+   "sha256": "5ce1ff884a162c642b3ed9e349ab64a1ab15a0f7306f558cee8e09b366f984f6",
+   "urls": [
+    "https://github.com/Oybekuz/tashkent-survival/releases/download/data-2026-11-27/tashkent-map-inputs-2026-11-13.tar.gz"
+   ],
+   "gives": [
+    "tools/osm_raw/uzbekistan.osm.pbf",
+    "tools/dem/N41E069.hgt",
+    "world/build/districts.pkl",
+    "world/build/districts_ll.pkl"
+   ],
+   "clean": []
+  },
+  {
+   "file": "tashkent-pipeline-2026-11-27.tar.gz",
+   "what": "frozen outputs of every map pipeline stage (world/build, the OSM feature cache): rebuilds start from these",
+   "default": false,
+   "bytes": 335834440,
+   "sha256": "5eed7bc0648f0bc69e638d6180ce098f30a09bd584d731703d439d2a0034335f",
+   "urls": [
+    "https://github.com/Oybekuz/tashkent-survival/releases/download/data-2026-11-27/tashkent-pipeline-2026-11-27.tar.gz"
+   ],
+   "gives": [
+    "world/build/roads.pkl",
+    "world/build/plots.pkl",
+    "world/build/metro.json",
+    "tools/cache/features.pkl"
+   ],
+   "clean": []
+  }
+ ]
+}

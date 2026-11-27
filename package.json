@@ -1,0 +1,15 @@
+{
+  "name": "tashkent-outbreak",
+  "version": "1.0.0",
+  "description": "First-person zombie survival in a 1:1 OpenStreetMap model of Tashkent",
+  "scripts": {
+    "start": "node server.js",
+    "build-map": "tools/.venv/bin/python -I tools/build_tiles.py tools/cache/features.pkl data"
+  },
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "puppeteer-core": "^25.17.0",
+    "three": "^0.170.0"
+  }
+}

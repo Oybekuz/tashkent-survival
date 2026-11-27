@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toshkent visual directions</title>
+<style>
+/* layout: a contact sheet of all thirteen looks, then one wide plate per concept with its notes beside it */
+:root {
+  --bg: #15130f; --panel: #1e1b16; --line: #3a342a; --text: #ebe2cf; --muted: #a39881;
+  --teal: #37b0bd; --gold: #cfa44c; --red: #d2533a;
+  --serif: Georgia, 'Times New Roman', serif; --sans: system-ui, 'Segoe UI', Roboto, Arial, sans-serif; --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 var(--sans); }
+.wrap { max-width: 1240px; margin: 0 auto; padding-block: 40px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+a { color: var(--teal); }
+header .eyebrow { font-size: 12px; letter-spacing: 3px; text-transform: uppercase; color: var(--gold); }
+h1 { font: 400 44px/1.1 var(--serif); letter-spacing: 1px; margin: 8px 0 14px; text-wrap: balance; }
+h2 { font: 400 28px/1.2 var(--serif); margin: 64px 0 6px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+h2 small { font: 13px var(--sans); color: var(--muted); margin-left: 12px; letter-spacing: 0.3px; }
+.lead { max-width: 68ch; color: #d6ccb8; font-size: 16px; margin: 0 0 10px; }
+.note { max-width: 68ch; color: var(--muted); font-size: 13.5px; margin: 0; }
+.sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; margin-top: 28px; }
+.sheet a { display: block; text-decoration: none; color: var(--text); background: var(--panel); border: 1px solid var(--line); }
+.sheet a:hover, .sheet a:focus-visible { border-color: var(--gold); outline: none; }
+.sheet canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+.sheet span { display: flex; justify-content: space-between; gap: 8px; padding: 6px 9px 7px; font-size: 13px; }
+.sheet i { font-style: normal; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+.concept { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px; padding: 34px 0; border-bottom: 1px solid var(--line); scroll-margin-top: 12px; }
+.concept canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border: 1px solid var(--line); background: #000; }
+.plate figcaption { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.plate { margin: 0; }
+.swatches { display: flex; margin-top: 12px; border: 1px solid var(--line); }
+.swatches div { flex: 1; height: 44px; position: relative; min-width: 0; }
+.swatches code { position: absolute; left: 0; right: 0; bottom: -20px; text-align: center; font: 10.5px var(--mono); color: var(--muted); overflow: hidden; }
+.body { min-width: 0; }
+.num { font: 12px var(--mono); color: var(--gold); letter-spacing: 1px; }
+h3 { font: 400 30px/1.15 var(--serif); margin: 2px 0 2px; }
+.gloss { color: var(--muted); font-size: 13.5px; margin-bottom: 10px; }
+.pitch { font: 400 18px/1.4 var(--serif); color: #f3ead6; margin: 0 0 14px; text-wrap: balance; }
+dl { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 7px 14px; margin: 0 0 14px; }
+dt { color: var(--gold); font-size: 11.5px; letter-spacing: 1.2px; text-transform: uppercase; padding-top: 3px; }
+dd { margin: 0; color: #ddd3bf; }
+.build { background: var(--panel); border-left: 2px solid var(--teal); padding: 10px 14px; margin-bottom: 10px; }
+.build b { font-weight: 600; }
+.build ul { margin: 4px 0 0; padding-left: 18px; color: #d3c9b5; }
+.risk { color: #e2a08f; font-size: 14px; margin: 0; }
+.risk b { color: var(--red); font-weight: 600; }
+.tablewrap { overflow-x: auto; margin-top: 16px; }
+table { border-collapse: collapse; width: 100%; min-width: 620px; font-size: 14px; }
+th, td { text-align: left; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--gold); font-size: 11.5px; letter-spacing: 1.2px; text-transform: uppercase; font-weight: 400; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px 40px; margin-top: 14px; }
+.cols ul { margin: 0; padding-left: 18px; color: #ddd3bf; }
+.cols li { margin-bottom: 7px; }
+.cols p { margin: 0 0 8px; color: #ddd3bf; }
+@media (max-width: 860px) { .concept { grid-template-columns: 1fr; gap: 30px; } h1 { font-size: 32px; } dl { grid-template-columns: 1fr; gap: 2px; } dd { margin-bottom: 8px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Toshkent: So'nggi Kunlar</div>
+  <h1>Thirteen ways the city could look</h1>
+  <p class="lead">Visual direction options for the game. Each one is a complete answer to the same question: what should a sealed, emptied Tashkent look like through the player's eyes? Eight stay close to realism; five commit to a style.</p>
+  <p class="note">The plates are mock-ups drawn by this page, not screenshots from the game. Every plate uses the same street (a panel block with glazed loggias, a yellow-brick block, a mahalla house, a turquoise dome, the TV Tower on the skyline) so the only thing that changes is the treatment. Everything shown can be built with generated textures and shaders; none of it needs art files.</p>
+  <nav class="sheet" id="sheet" aria-label="All concepts"></nav>
+</header>
+
+<h2>Grounded <small>the city as it is, with a point of view</small></h2>
+<div id="grounded"></div>
+
+<h2>Stylised <small>the city as a picture</small></h2>
+<div id="stylised"></div>
+
+<h2>Choosing between them</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>Concept</th><th>Effort</th><th>Keeps today's facades</th><th>Works with</th><th>Frame cost</th></tr></thead>
+  <tbody id="compare"></tbody>
+</table>
+</div>
+<div class="cols">
+  <div>
+    <p><b>Three of these are layers, not alternatives.</b> Garmsil is a base daytime look, Chiroq o'chdi is what night does, and Kuz is what time does. They can be built one after another and all be on at once.</p>
+    <p><b>The stylised five are exclusive.</b> Each replaces how every surface is shaded, so pick at most one, and only if you want the game recognised from a single screenshot.</p>
+  </div>
+  <div>
+    <p><b>If one had to be picked today:</b> Garmsil first, because it fixes the flat light, the toy greens and the white fog band in the current build and adds the screen pass the others need. Then Chiroq o'chdi, because night with a torch is already the game's best-looking moment.</p>
+    <p><b>The bold bet</b> is Kobalt Miniatyura: no other game looks like it, and it is drawn from the region's own painting.</p>
+  </div>
+</div>
+
+<h2>Needed under any of them</h2>
+<div class="cols">
+  <ul>
+    <li><b>No pure-black surfaces.</b> Portal arches, stove tops and car glass currently read as holes.</li>
+    <li><b>Fog must not be brighter than the sky.</b> Overcast and fog weather produce a white band at the horizon.</li>
+    <li><b>Interiors need variety.</b> Every house has the same wall tone and the same oversized carpet medallions.</li>
+    <li><b>Trees must not pass through buildings.</b> Placement ignores the canopy radius.</li>
+  </ul>
+  <ul>
+    <li><b>Fill the bare ground.</b> Courtyards between blocks and lanes in the Old City are open dirt; the map data already holds walls and fences that are not drawn.</li>
+    <li><b>Hands should take the world's light.</b> At night the fist and weapon are lit warmer and brighter than the street.</li>
+    <li><b>Replace emoji icons.</b> They clash with the serif-and-gold interface and differ on every system.</li>
+    <li><b>Rain should wet things.</b> Streaks fall but nothing darkens or shines.</li>
+  </ul>
+</div>
+</div>
+
+<script>
+'use strict';
+// ---------------------------------------------------------------------------------- tiny helpers
+const rng = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const CW = 960, CH = 540;
+
+// ---------------------------------------------------------------------------------- the shared street
+const BASE = {
+  sky: [[0, '#6f9fd0'], [1, '#c9d8e4']], sun: { x: 470, y: 58, r: 13, col: '#fff6d8', glow: 0.5 }, clouds: 0.5, cloudCol: '#ffffff',
+  far: '#9fb0bd', haze: '#d6dde2', hazeA: 0.5, ground: '#b9a784', grass: '#7f9a55', road: '#5f6064', dash: '#e6e2d6', shadow: 'rgba(30,40,60,0.35)',
+  brick: '#c9a86a', panel: '#cfc8b6', seam: '#8d8778', win: '#26323c', loggia: ['#7fa7b8', '#c9b98a'], roofFlat: '#5a5a5c', door: '#6a4a34',
+  clay: '#c4a57c', roof: '#8a4a3a', dome: '#2fa7b5', minaret: '#d9c08a', poplar: '#4c7a44', leaf: '#5f8f48', leaf2: '#7fae5a', trunk: '#7a6a58',
+  pole: '#4a4d52', car: '#e4e4de', zskin: '#9aa08a', zshirt: '#7a2f2a', zpants: '#2e3440', litBrick: 0, litPanel: 0, post: [],
+};
+
+function scene(cv, k) {
+  const ctx = cv.getContext('2d', { willReadFrequently: true }), W = 640, S = cv.width / W, rnd = rng(11);
+  ctx.setTransform(S, 0, 0, S, 0, 0);
+  ctx.lineJoin = 'round';
+  const paint = (c, plain) => { ctx.fillStyle = c; ctx.fill(); if (k.ink && !plain) { ctx.strokeStyle = k.ink; ctx.lineWidth = k.inkW || 1.3; ctx.stroke(); } };
+  const rect = (x, y, w, h, c, plain) => { ctx.beginPath(); ctx.rect(x, y, w, h); paint(c, plain); };
+  const poly = (p, c, plain) => { ctx.beginPath(); ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); ctx.closePath(); paint(c, plain); };
+  const ell = (x, y, rx, ry, c, plain) => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 6.2832); paint(c, plain); };
+  const glow = (x, y, r, col, a) => { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.save(); ctx.globalAlpha = a; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.restore(); };
+  const lit = (p) => (k.litCol && rnd() < p ? k.litCol[Math.floor(rnd() * k.litCol.length)] : k.win);
+
+  // sky
+  let g = ctx.createLinearGradient(0, 0, 0, 214);
+  for (const [t, c] of k.sky) g.addColorStop(t, c);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, 216);
+  if (k.stars) for (let i = 0; i < 90; i++) { ctx.fillStyle = k.stars; ctx.globalAlpha = 0.4 + rnd() * 0.6; ctx.fillRect(rnd() * W, rnd() * 190, rnd() < 0.15 ? 1.6 : 0.9, rnd() < 0.15 ? 1.6 : 0.9); ctx.globalAlpha = 1; }
+  if (k.sun) { if (k.sun.glow) { glow(k.sun.x, k.sun.y, k.sun.r * 9, k.sun.col, k.sun.glow); glow(k.sun.x, k.sun.y, k.sun.r * 3, k.sun.col, k.sun.glow); } ell(k.sun.x, k.sun.y, k.sun.r, k.sun.r, k.sun.col, !k.sunInk); }
+  if (k.clouds) { ctx.globalAlpha = k.clouds; for (const [x, y, rx, ry] of [[120, 50, 70, 10], [190, 62, 50, 8], [360, 38, 90, 11], [560, 96, 80, 9], [40, 110, 60, 7]]) ell(x, y, rx, ry, k.cloudCol, true); ctx.globalAlpha = 1; }
+  if (k.smoke) for (const [x, w] of [[150, 46], [330, 34], [540, 60]]) { g = ctx.createLinearGradient(0, 40, 0, 210); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, k.smoke); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - w * 0.3, 210); ctx.quadraticCurveTo(x - w, 110, x + w * 1.6, 30); ctx.lineTo(x + w * 2.6, 30); ctx.quadraticCurveTo(x + w * 0.6, 120, x + w * 0.5, 210); ctx.fill(); }
+  // far skyline and the TV Tower
+  ctx.fillStyle = k.far; ctx.beginPath();
+  for (let x = 0; x < W; x += 16 + rnd() * 20) ctx.rect(x, 208 - 8 - rnd() * 30, 14 + rnd() * 18, 44);
+  ctx.moveTo(86, 210); ctx.lineTo(95, 122); ctx.lineTo(97, 122); ctx.lineTo(106, 210); ctx.rect(91, 150, 10, 9); ctx.rect(95.3, 78, 1.4, 46);
+  ctx.fill();
+  if (k.towerLight) { glow(96, 78, 12, k.towerLight, 0.9); rect(95, 77, 2, 2, k.towerLight, true); }
+  if (k.hazeA) { g = ctx.createLinearGradient(0, 110, 0, 214); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, k.haze); ctx.globalAlpha = k.hazeA; ctx.fillStyle = g; ctx.fillRect(0, 110, W, 106); ctx.globalAlpha = 1; }
+  // ground, grass, road
+  rect(0, 210, W, 150, k.ground, true);
+  poly([0, 236, 150, 214, 262, 212, 60, 360, 0, 360], k.grass, true);
+  const ROAD = [264, 210, 316, 210, 566, 360, 40, 360];
+  poly(ROAD, k.road, !k.ink);
+  if (k.wet) { ctx.save(); ctx.beginPath(); ctx.moveTo(ROAD[0], ROAD[1]); for (let i = 2; i < 8; i += 2) ctx.lineTo(ROAD[i], ROAD[i + 1]); ctx.clip(); g = ctx.createLinearGradient(0, 210, 0, 360); g.addColorStop(0, k.wet); g.addColorStop(0.5, 'rgba(0,0,0,0)'); g.addColorStop(1, k.wet); ctx.globalAlpha = 0.55; ctx.fillStyle = g; ctx.fillRect(0, 210, W, 150); ctx.restore(); }
+  for (let i = 0; i < 6; i++) { const t0 = 0.05 + i * 0.165, t1 = t0 + 0.085, y0 = 210 + 150 * t0 * t0, y1 = 210 + 150 * t1 * t1, x0 = 290 + 13 * t0 * t0, x1 = 290 + 13 * t1 * t1, w0 = 1 + 5 * t0, w1 = 1 + 5 * t1; poly([x0 - w0 / 2, y0, x0 + w0 / 2, y0, x1 + w1 / 2, y1, x1 - w1 / 2, y1], k.dash, true); }
+  if (k.vines) for (let i = 0; i < 60; i++) { const t = rnd(), y = 214 + 146 * t, half = 26 + 237 * t, x = 290 + 13 * t + (rnd() * 2 - 1) * half; ell(x, y, 2 + 7 * t * rnd(), 1 + 3 * t * rnd(), rnd() < 0.5 ? k.leaf : k.leaf2, true); }
+  if (k.litter) for (let i = 0; i < 260; i++) { const y = 214 + rnd() * 146, s = 0.5 + (y - 214) / 70; ctx.fillStyle = rnd() < 0.7 ? k.litter : k.roof; ctx.fillRect(rnd() * W, y, s * 1.8, s); }
+  if (k.shadow) { poly([384, 214, 628, 214, 566, 262, 300, 262], k.shadow, true); poly([14, 212, 164, 212, 120, 236, 0, 236], k.shadow, true); poly([168, 214, 254, 214, 232, 228, 150, 228], k.shadow, true); ell(520, 334, 70, 12, k.shadow, true); }
+  if (k.pool) { ctx.save(); ctx.transform(1, 0, 0, 0.32, 0, 190); glow(246, 300, 150, k.pool, 0.85); glow(246, 300, 80, k.pool, 0.6); ctx.restore(); }
+
+  // yellow-brick block
+  rect(14, 120, 150, 92, k.brick);
+  rect(11, 115, 156, 6, k.roofFlat);
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 9; c++) { const x = 21 + c * 16, y = 128 + r * 17; if (k.grime) rect(x, y + 10, 8, 6, k.grime, true); rect(x, y, 8, 10, lit(k.litBrick), true); }
+  // dome and minaret behind the house
+  rect(226, 98, 9, 116, k.minaret); ell(230.5, 97, 6.5, 8, k.dome); rect(223, 126, 15, 4, k.dome, true); rect(223, 160, 15, 4, k.dome, true);
+  rect(181, 166, 40, 20, k.minaret);
+  ctx.beginPath(); ctx.moveTo(179, 168); ctx.bezierCurveTo(172, 138, 190, 128, 201, 122); ctx.bezierCurveTo(212, 128, 230, 138, 223, 168); ctx.closePath(); paint(k.dome);
+  // mahalla house and wall
+  if (k.wall) rect(100, 198, 72, 16, k.clay);
+  rect(168, 184, 86, 30, k.clay); poly([161, 185, 261, 185, 242, 167, 180, 167], k.roof);
+  rect(205, 194, 10, 20, k.door, true); rect(178, 192, 12, 10, lit(0.5), true); rect(230, 192, 12, 10, k.win, true);
+  // panel block with glazed loggias
+  rect(384, 60, 244, 154, k.panel); rect(381, 55, 250, 6, k.roofFlat);
+  ctx.strokeStyle = k.seam; ctx.lineWidth = 0.7; ctx.beginPath();
+  for (let r = 1; r < 6; r++) { ctx.moveTo(384, 60 + r * 25.6); ctx.lineTo(628, 60 + r * 25.6); }
+  for (let c = 0; c < 7; c++) { ctx.moveTo(426 + c * 33.6, 60); ctx.lineTo(426 + c * 33.6, 214); }
+  ctx.stroke();
+  if (k.mosaic) {
+    rect(386, 62, 38, 150, '#ebe3d2', true);
+    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; ctx.strokeStyle = '#e2b341'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(405 + Math.cos(a) * 11, 92 + Math.sin(a) * 11); ctx.lineTo(405 + Math.cos(a) * 18, 92 + Math.sin(a) * 18); ctx.stroke(); }
+    ell(405, 92, 10, 10, '#d04a2f', true);
+    for (let b = 0; b < 4; b++) { ctx.strokeStyle = b % 2 ? '#2f6db5' : '#3f9aa8'; ctx.lineWidth = 4; ctx.beginPath(); for (let x = 386; x <= 424; x += 2) { const y = 176 + b * 9 + Math.sin((x + b * 5) / 4.5) * 3; if (x === 386) ctx.moveTo(x, y); else ctx.lineTo(x, y); } ctx.stroke(); }
+    for (const [x, y] of [[396, 134], [410, 128], [404, 146], [416, 144]]) { ell(x, y, 4.2, 4.2, '#f6f1e4', true); rect(x - 0.6, y + 4, 1.2, 12, '#7fa37a', true); }
+    for (let y = 62; y < 212; y += 6) for (let x = 386; x < 424; x += 6) { ctx.strokeStyle = 'rgba(60,50,40,0.18)'; ctx.lineWidth = 0.4; ctx.strokeRect(x, y, 6, 6); }
+  }
+  for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) {
+    const x = 430 + c * 33.6, y = 64 + r * 25.6;
+    if (r === 5 && c === 3) { rect(x + 6, y - 1, 13, 23, k.door, true); continue; }
+    if ((c + r) % 3 === 0) { rect(x, y, 26, 9, lit(k.litPanel), true); rect(x, y + 9, 26, 9, k.loggia[(c + r) % 2], true); ctx.fillStyle = 'rgba(0,0,0,0.14)'; for (let s = 0; s < 6; s++) ctx.fillRect(x + s * 4.4, y + 9, 0.8, 9); }
+    else { if (k.grime) rect(x + 5, y + 15, 16, 8, k.grime, true); rect(x + 5, y + 2, 16, 13, lit(k.litPanel), true); }
+  }
+  if (k.ao) for (const [x, y, w] of [[14, 212, 150], [168, 214, 86], [384, 214, 244]]) { g = ctx.createLinearGradient(0, y - 18, 0, y + 8); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.7, 'rgba(0,0,0,0.3)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(x - 3, y - 18, w + 6, 26); }
+  if (k.dust) for (const [x, y, w] of [[14, 212, 150], [168, 214, 86], [384, 214, 244]]) { g = ctx.createLinearGradient(0, y - 16, 0, y); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, k.dust); ctx.fillStyle = g; ctx.fillRect(x, y - 16, w, 16); }
+  if (k.vines) { for (let i = 0; i < 46; i++) { const x = 384 + rnd() * 90, y = 214 - rnd() * rnd() * 130; ell(x, y, 3 + rnd() * 6, 3 + rnd() * 5, rnd() < 0.5 ? k.leaf : k.leaf2, true); } for (let i = 0; i < 22; i++) ell(14 + rnd() * 150, 212 - rnd() * rnd() * 60, 3 + rnd() * 5, 3 + rnd() * 4, rnd() < 0.5 ? k.leaf : k.leaf2, true); }
+  // poplars, lamp post
+  for (const [x, h] of [[338, 78], [353, 66], [367, 56]]) { rect(x - 1, 196, 2, 18, k.trunk, true); if (k.bare) { ctx.strokeStyle = k.trunk; ctx.lineWidth = 0.8; ctx.beginPath(); for (let i = 0; i < 9; i++) { ctx.moveTo(x, 206 - i * h / 11); ctx.lineTo(x + (i % 2 ? 5 : -5), 198 - i * h / 11 - 6); } ctx.moveTo(x, 214); ctx.lineTo(x, 214 - h); ctx.stroke(); } else ell(x, 206 - h / 2, 6.5, h / 2, k.poplar); }
+  ctx.strokeStyle = k.pole; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(246, 216); ctx.lineTo(246, 142); ctx.lineTo(258, 140); ctx.stroke(); rect(256, 139, 8, 3, k.lampOn || k.pole, true);
+  if (k.lampOn) { glow(260, 141, 46, k.lampOn, 0.8); glow(260, 141, 14, '#ffffff', 0.7); }
+  // depth haze over the middle ground
+  if (k.fog) { g = ctx.createLinearGradient(0, 0, 0, 300); g.addColorStop(0, k.fog.col); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.globalAlpha = k.fog.a; ctx.fillStyle = k.fog.col; ctx.fillRect(0, 0, W, 232); ctx.fillStyle = g; ctx.fillRect(0, 232, W, 128); ctx.globalAlpha = 1; }
+
+  // foreground: abandoned car, the infected, trees
+  ell(452, 312, 44, 6, k.shadow || 'rgba(0,0,0,0.3)', true);
+  rect(416, 290, 76, 16, k.car); poly([430, 290, 440, 276, 474, 276, 484, 290], k.car); poly([434, 289, 442, 279, 456, 279, 456, 289], k.win, true); poly([459, 289, 459, 279, 472, 279, 480, 289], k.win, true);
+  ell(432, 307, 6.5, 6.5, '#17171a', true); ell(476, 307, 6.5, 6.5, '#17171a', true);
+  const zed = (x, y, s, sh) => {
+    ell(x, y, 9 * s, 2.4 * s, k.shadow || 'rgba(0,0,0,0.25)', true);
+    rect(x - 5 * s, y - 20 * s, 4 * s, 20 * s, k.zpants); rect(x + 1 * s, y - 20 * s, 4 * s, 20 * s, k.zpants);
+    rect(x - 6 * s, y - 37 * s, 12 * s, 18 * s, sh); rect(x - 11 * s, y - 36 * s, 5 * s, 4 * s, sh); rect(x + 6 * s, y - 36 * s, 5 * s, 4 * s, sh);
+    rect(x - 12 * s, y - 36 * s, 3 * s, 12 * s, k.zskin); rect(x + 9 * s, y - 36 * s, 3 * s, 10 * s, k.zskin);
+    rect(x - 3.4 * s, y - 45 * s, 7 * s, 8 * s, k.zskin); rect(x - 3.6 * s, y - 46.5 * s, 7.4 * s, 2.6 * s, '#1c1814', true);
+    if (k.zEyes) { rect(x - 2.2 * s, y - 42.5 * s, 1.5 * s, 1.5 * s, k.zEyes, true); rect(x + 0.8 * s, y - 42.5 * s, 1.5 * s, 1.5 * s, k.zEyes, true); }
+  };
+  zed(292, 232, 0.5, k.zshirt2 || '#4f5a66'); zed(338, 262, 0.95, k.zshirt2 || '#b0a78f'); zed(286, 322, 1.7, k.zshirt);
+  // near trees
+  const tree = (x, y, sc, blobs) => {
+    poly([x - 6 * sc, y, x + 6 * sc, y, x + 4 * sc, y - 96 * sc, x - 4 * sc, y - 96 * sc], k.trunk);
+    if (k.whitewash) rect(x - 5.6 * sc, y - 34 * sc, 11.2 * sc, 34 * sc, '#ece6d6', true);
+    if (k.bare) { ctx.strokeStyle = k.trunk; ctx.lineWidth = 2.2 * sc; ctx.beginPath(); for (const [bx, by] of blobs) { ctx.moveTo(x, y - 92 * sc); ctx.quadraticCurveTo(x + bx * 0.5 * sc, y + (by + 20) * sc, x + bx * sc, y + by * sc); for (let i = 0; i < 3; i++) { ctx.moveTo(x + bx * (0.6 + i * 0.12) * sc, y + by * sc + 14 * sc); ctx.lineTo(x + (bx + (i - 1) * 16) * sc, y + (by - 14) * sc); } } ctx.stroke(); return; }
+    for (const [bx, by, r] of blobs) ell(x + bx * sc, y + by * sc, r * sc, r * 0.86 * sc, k.leaf);
+    for (const [bx, by, r] of blobs) ell(x + (bx - r * 0.22) * sc, y + (by - r * 0.26) * sc, r * 0.56 * sc, r * 0.46 * sc, k.leaf2, true);
+  };
+  tree(578, 360, 1.25, [[-34, -128, 34], [10, -150, 40], [40, -116, 32], [-8, -108, 30], [22, -176, 28]]);
+  tree(48, 340, 0.9, [[-6, -112, 34], [28, -98, 26], [-28, -92, 24]]);
+  if (k.embers) for (let i = 0; i < 70; i++) { ctx.fillStyle = k.embers; ctx.globalAlpha = 0.3 + rnd() * 0.7; ctx.fillRect(rnd() * W, rnd() * 300, 1 + rnd() * 1.4, 1 + rnd() * 1.4); ctx.globalAlpha = 1; }
+  if (k.rain) { ctx.strokeStyle = k.rain; ctx.lineWidth = 0.7; ctx.beginPath(); for (let i = 0; i < 230; i++) { const x = rnd() * W, y = rnd() * 360, l = 8 + rnd() * 10; ctx.moveTo(x, y); ctx.lineTo(x - l * 0.22, y + l); } ctx.stroke(); }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (const [op, a] of k.post) POST[op](cv, ctx, a || {});
+  if (k.hud) HUD[k.hud](ctx);
+}
+
+// ---------------------------------------------------------------------------------- screen treatments
+function px(cv, ctx, fn) { const im = ctx.getImageData(0, 0, cv.width, cv.height); fn(im.data, cv.width, cv.height); ctx.putImageData(im, 0, 0); }
+function copyOf(cv) { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0); return c; }
+const POST = {
+  grade(cv, ctx, { sat = 1, con = 1, bri = 0, mul = [1, 1, 1], tint, amt = 0 }) {
+    px(cv, ctx, (d) => { for (let i = 0; i < d.length; i += 4) { const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; const w = tint ? Math.pow(1 - l / 255, 2) * amt : 0; for (let c = 0; c < 3; c++) { let v = l + (d[i + c] - l) * sat; v = (v - 128) * con + 128 + bri; v *= mul[c]; if (tint) v += (tint[c] - 128) * w; d[i + c] = v; } } });
+  },
+  poster(cv, ctx, { n = 5 }) { px(cv, ctx, (d) => { const s = 255 / (n - 1); for (let i = 0; i < d.length; i += 4) for (let c = 0; c < 3; c++) d[i + c] = Math.round(d[i + c] / s) * s; }); },
+  inks(cv, ctx, { cols, dots = 0.2 }) {
+    const P = cols.map(hex), n = P.length;
+    px(cv, ctx, (d, W) => { for (let i = 0, p = 0; i < d.length; i += 4, p++) { const x = p % W, y = (p / W) | 0; const l = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255 + (BAYER[((y >> 1) & 3) * 4 + ((x >> 1) & 3)] / 16 - 0.47) * dots; const c = P[Math.max(0, Math.min(n - 1, Math.floor(l * n)))]; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; } });
+  },
+  mono(cv, ctx, { tint = [1, 1, 1], keep = [] }) {
+    px(cv, ctx, (d) => { for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = 0.299 * r + 0.587 * g + 0.114 * b; let h = 0; const dl = mx - mn; if (dl > 0) { h = mx === r ? ((g - b) / dl) % 6 : mx === g ? (b - r) / dl + 2 : (r - g) / dl + 4; h = (h * 60 + 360) % 360; } const s = mx ? dl / mx : 0; let kp = 0; for (const [hc, hw] of keep) { const dd = Math.abs(((h - hc + 540) % 360) - 180); if (dd < hw && s > 0.34) kp = Math.max(kp, Math.min(1, (hw - dd) / 8)); } d[i] = l * tint[0] * (1 - kp) + r * kp; d[i + 1] = l * tint[1] * (1 - kp) + g * kp; d[i + 2] = l * tint[2] * (1 - kp) + b * kp; } });
+  },
+  pixel(cv, ctx, { f = 3, levels = 6 }) {
+    const w = Math.round(cv.width / f), h = Math.round(cv.height / f), s = document.createElement('canvas'); s.width = w; s.height = h;
+    const sc = s.getContext('2d'); sc.drawImage(cv, 0, 0, w, h);
+    const im = sc.getImageData(0, 0, w, h), d = im.data, q = 255 / (levels - 1);
+    for (let i = 0, p = 0; i < d.length; i += 4, p++) { const t = (BAYER[(((p / w) | 0) & 3) * 4 + ((p % w) & 3)] / 16 - 0.5) * q; for (let c = 0; c < 3; c++) d[i + c] = Math.round((d[i + c] + t) / q) * q; }
+    sc.putImageData(im, 0, 0);
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(s, 0, 0, cv.width, cv.height); ctx.imageSmoothingEnabled = true;
+  },
+  scan(cv, ctx, { a = 0.18 }) { ctx.fillStyle = `rgba(0,0,0,${a})`; for (let y = 0; y < cv.height; y += 3) ctx.fillRect(0, y, cv.width, 1); },
+  chroma(cv, ctx, { n = 2 }) { px(cv, ctx, (d, W, H) => { const s = d.slice(); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, e = (x - W / 2) / (W / 2), o = Math.round(n * (0.5 + Math.abs(e) * 1.5)); d[i] = s[(y * W + Math.min(W - 1, x + o)) * 4]; d[i + 2] = s[(y * W + Math.max(0, x - o)) * 4 + 2]; } }); },
+  grain(cv, ctx, { a = 0.05 }) { const r = rng(3); px(cv, ctx, (d) => { for (let i = 0; i < d.length; i += 4) { const n = (r() - 0.5) * 255 * a * 2; d[i] += n; d[i + 1] += n; d[i + 2] += n; } }); },
+  vignette(cv, ctx, { a = 0.3, col = '0,0,0' }) { const g = ctx.createRadialGradient(cv.width / 2, cv.height / 2, cv.height * 0.35, cv.width / 2, cv.height / 2, cv.width * 0.72); g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(1, `rgba(${col},${a})`); ctx.fillStyle = g; ctx.fillRect(0, 0, cv.width, cv.height); },
+  bloom(cv, ctx, { a = 0.6, thr = 160, blur = 7 }) {
+    const c = copyOf(cv), cc = c.getContext('2d'), im = cc.getImageData(0, 0, c.width, c.height), d = im.data;
+    for (let i = 0; i < d.length; i += 4) { const l = Math.max(d[i], d[i + 1], d[i + 2]); if (l < thr) { d[i] = d[i + 1] = d[i + 2] = 0; } }
+    cc.putImageData(im, 0, 0);
+    ctx.save(); ctx.filter = `blur(${blur}px)`; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a; ctx.drawImage(c, 0, 0); ctx.drawImage(c, 0, 0); ctx.restore();
+  },
+  ikat(cv, ctx, { amp = 6 }) {
+    const r = rng(5);
+    px(cv, ctx, (d, W, H) => { const s = d.slice(); let band = 0; for (let x = 0; x < W; x++) { if (x % 7 === 0) band = (r() - 0.5) * 2; const o = Math.round((band + (r() - 0.5) * 0.9) * amp); for (let y = 0; y < H; y++) { const sy = Math.max(0, Math.min(H - 1, y + o)), i = (y * W + x) * 4, j = (sy * W + x) * 4; d[i] = s[j]; d[i + 1] = s[j + 1]; d[i + 2] = s[j + 2]; } } });
+    ctx.fillStyle = 'rgba(255,255,255,0.05)'; for (let x = 0; x < cv.width; x += 3) ctx.fillRect(x, 0, 1, cv.height);
+    ctx.fillStyle = 'rgba(0,0,0,0.06)'; for (let y = 0; y < cv.height; y += 4) ctx.fillRect(0, y, cv.width, 1);
+  },
+  tilt(cv, ctx, { blur = 5 }) {
+    const b = document.createElement('canvas'); b.width = cv.width; b.height = cv.height; const bc = b.getContext('2d');
+    bc.filter = `blur(${blur}px)`; bc.drawImage(cv, 0, 0); bc.filter = 'none';
+    const g = bc.createLinearGradient(0, 0, 0, cv.height); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.36, 'rgba(0,0,0,0)'); g.addColorStop(0.68, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)');
+    bc.globalCompositeOperation = 'destination-in'; bc.fillStyle = g; bc.fillRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(b, 0, 0);
+  },
+  paper(cv, ctx, { col = '#f1e4c3', a = 0.16 }) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = a * 4; ctx.fillStyle = col; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore(); POST.grain(cv, ctx, { a: 0.035 }); },
+};
+const HUD = {
+  cam(ctx) { ctx.font = '600 26px ui-monospace, Menlo, Consolas, monospace'; ctx.textBaseline = 'top'; const t = (s, x, y, c = '#f0f0e6') => { ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillText(s, x + 2, y + 2); ctx.fillStyle = c; ctx.fillText(s, x, y); }; t('SEN 01.09', 36, 30); t('14:02', 36, 62); t('REC', 852, 30); ctx.fillStyle = '#e0402a'; ctx.beginPath(); ctx.arc(834, 43, 9, 0, 6.3); ctx.fill(); t('SP', 36, 478); t('0:07:41', 800, 478); },
+  body(ctx) { ctx.font = '500 17px ui-monospace, Menlo, Consolas, monospace'; ctx.textBaseline = 'top'; ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText('2026-09-01 14:02:11 +05', 695, 23); ctx.fillStyle = '#e9e9e2'; ctx.fillText('2026-09-01 14:02:11 +05', 694, 22); },
+};
+
+// ---------------------------------------------------------------------------------- the thirteen
+const C = [
+  { id: 'garmsil', uz: 'Garmsil', en: 'the hot dry wind', group: 'g', size: 'M', keep: 'Yes', mix: 'Chiroq o\'chdi, Kuz', cost: 'under 0.5 ms',
+    pitch: 'Late-summer Tashkent as it really feels: a bleached sky, loess dust hanging in the air and a sun that flattens every colour except tile.',
+    pal: ['#7fa2c4', '#e6dcc6', '#c9a66b', '#6f7a45', '#3e8a94', '#2b2621'],
+    light: 'Hard, slightly warm sun. Shadows are tinted cool teal, never grey. A dust haze sits low over the ground and brightens toward the sun.',
+    city: 'Facades stay as they are. Every wall gets a darker dust band at its foot, and distant blocks sink into the haze.',
+    green: 'Grass is scorched by September; canopies lose a third of their saturation. Street-tree trunks are whitewashed to chest height, as the city does every spring.',
+    life: 'The infected and the hands are unchanged in shape but pass through the same colour grade, so they stop looking pasted on.',
+    ui: 'Unchanged.',
+    build: ['One screen pass: tone curve, split tone, green desaturation, vignette, height-aware dust haze', 'Retune sky and sun; give dusk a glow on the sun side', 'Two-colour trunks and a vertex-darkened wall base'],
+    risk: 'It can turn into a beige filter. Turquoise, majolica and blood must be exempt from the desaturation.',
+    k: { sky: [[0, '#7fa2c4'], [0.7, '#cfd3c8'], [1, '#e6dcc6']], sun: { x: 470, y: 58, r: 14, col: '#fff4d0', glow: 0.8 }, clouds: 0.18, far: '#c9c0a8', haze: '#e6dcc6', hazeA: 0.85, ground: '#c9a66b', grass: '#93905a', road: '#77726a', shadow: 'rgba(24,74,84,0.4)', leaf: '#6f7a45', leaf2: '#8e9658', poplar: '#5f6f44', whitewash: 1, brick: '#c8a76a', panel: '#d4ccb6', dome: '#3e8a94', dust: 'rgba(120,92,50,0.35)', fog: { col: '#e6dcc6', a: 0.26 },
+      post: [['grade', { sat: 0.86, con: 1.06, mul: [1.04, 1.0, 0.94] }], ['vignette', { a: 0.22 }], ['grain', { a: 0.025 }]] } },
+  { id: 'kuz', uz: 'Kuz', en: 'autumn', group: 'g', size: 'L', keep: 'Yes', mix: 'Garmsil, Chiroq o\'chdi', cost: '1–2 ms in parks',
+    pitch: 'The look is a calendar. Thirty days carry the city from dust to gold to bare branches, and from lived-in to left behind.',
+    pal: ['#d9a441', '#a4562b', '#8c2f2a', '#6e7b3e', '#556270', '#c9bda2'],
+    light: 'The sun sits a little lower and cooler each day. October brings rain and wet reflections; November mornings open in fog.',
+    city: 'Grime streaks grow under window sills, soot blooms over broken panes, shop signs fade.',
+    green: 'Plane trees turn gold, then drop. Leaves gather along kerbs and in the roadside ditches. Weeds push through road cracks.',
+    life: 'The infected get dirtier by the week: darker cloth, more stains. Your sleeves change with what you wear.',
+    ui: 'Unchanged, but the clock shows the date as prominently as the hour.',
+    build: ['Clustered plane-tree canopies with a cut-out leaf texture and a season value', 'A decay value in the world material: grime, weeds, leaf litter', 'Day-indexed sun and sky; wet ground that darkens and shines in rain'],
+    risk: 'Cut-out leaves shimmer at a distance. A run must be long enough, or the calendar fast enough, for the change to be seen at all.',
+    k: { sky: [[0, '#69798a'], [0.6, '#b3ae9f'], [1, '#d8c9a8']], sun: { x: 420, y: 118, r: 12, col: '#fff0c8', glow: 0.35 }, clouds: 0.5, cloudCol: '#d9d6cc', far: '#8f9396', haze: '#cfc6b0', hazeA: 0.7, ground: '#9a8a6a', grass: '#8a7c46', road: '#4c5056', wet: 'rgba(210,205,190,0.5)', leaf: '#d9a441', leaf2: '#edc660', poplar: '#b98b30', litter: '#d9a441', roof: '#8c2f2a', shadow: 'rgba(40,40,52,0.26)', grime: 'rgba(60,46,30,0.3)', brick: '#bf9c62', panel: '#c4bca8', fog: { col: '#c9c2b0', a: 0.16 }, rain: 'rgba(214,220,226,0.25)',
+      post: [['grade', { sat: 0.98, con: 1.04, mul: [1.03, 0.99, 0.93] }], ['vignette', { a: 0.3 }], ['grain', { a: 0.025 }]] } },
+  { id: 'tuman', uz: 'Tuman', en: 'fog', group: 'g', size: 'S–M', keep: 'Yes', mix: 'Chiroq o\'chdi', cost: 'none',
+    pitch: 'A winter-smog city drained to grey, where only three things keep their colour: tile, fire and blood.',
+    pal: ['#b4b9bc', '#7d8489', '#3d4246', '#2fa7b5', '#ff9a3c', '#a8231c'],
+    light: 'No sun disc, no hard shadows. Everything beyond forty metres is a silhouette. Lamps and fires carry halos.',
+    city: 'Buildings become tone, not colour. The turquoise of a dome is visible from streets away because nothing else competes.',
+    green: 'Bare branches, drawn as line. Ground is one damp grey-brown.',
+    life: 'The infected are shapes first; the red on them is the only warm thing in view. Your hands are grey wool and pale skin.',
+    ui: 'Interface loses its gold; turquoise and one red remain.',
+    build: ['Selective-colour screen pass: keep three hue bands, grey the rest', 'Thick layered fog with halos on light sources', 'Bare-branch tree variant'],
+    risk: 'Monotony over long sessions, and it throws away the yellow brick and painted loggias that make Tashkent blocks recognisable.',
+    k: { sky: [[0, '#8d949b'], [1, '#b9bdbf']], sun: null, clouds: 0, far: '#a2a8ad', haze: '#b4b9bc', hazeA: 1, ground: '#8f8a7e', grass: '#7f8272', road: '#585b5e', shadow: null, bare: 1, trunk: '#3d3a36', lampOn: '#ff9a3c', pool: '#ff9a3c', dome: '#10b4c8', fog: { col: '#b4b9bc', a: 0.52 }, zshirt: '#a8231c', litCol: ['#ff9a3c'], litPanel: 0.04,
+      post: [['mono', { tint: [0.98, 1.0, 1.02], keep: [[186, 26], [4, 16], [26, 12]] }], ['grade', { con: 1.05 }], ['vignette', { a: 0.34 }], ['grain', { a: 0.045 }]] } },
+  { id: 'yashil', uz: 'Yashil shahar', en: 'the green city', group: 'g', size: 'M–L', keep: 'Yes', mix: 'Garmsil', cost: '1–2 ms',
+    pitch: 'The quiet apocalypse: a city famous for its trees, with nobody left to trim them. Bright, lush and wrong.',
+    pal: ['#5e9ad0', '#3f8f3e', '#77c05a', '#cfcab8', '#6a6f66', '#e4efe0'],
+    light: 'Clean air now the traffic has stopped: deep blue sky, crisp light, green bounce in every shadow.',
+    city: 'Vines climb the lower three floors of panel blocks. Moss darkens north walls. Canals run clear and bright.',
+    green: 'Grass replaces bare dirt everywhere. Weeds line every road crack. Trees are fuller and more varied than today.',
+    life: 'The infected stand out sharply against the green, which helps play. Blood reads very red.',
+    ui: 'Unchanged; turquoise leans a touch greener.',
+    build: ['Ground cover: replace the tan base with layered grass and weeds', 'Vine and moss overlay driven by height and facing', 'Richer tree kit; clear, reflective water'],
+    risk: 'Pretty can undercut dread, and it is closest to looks other games already own. It needs the dust and tile to stay Tashkent.',
+    k: { sky: [[0, '#4f8fd0'], [0.75, '#bfe0e8'], [1, '#e4efe0']], sun: { x: 470, y: 58, r: 13, col: '#ffffff', glow: 0.5 }, clouds: 0.75, far: '#8fb0a8', haze: '#d8ead8', hazeA: 0.45, ground: '#7f9a55', grass: '#5f9a48', road: '#6a6f66', vines: 1, leaf: '#3f8f3e', leaf2: '#77c05a', poplar: '#3f7f3c', panel: '#cfcab8', shadow: 'rgba(16,58,48,0.38)', grime: 'rgba(60,90,50,0.3)', car: '#c9cdbf',
+      post: [['grade', { sat: 1.12, con: 1.04 }], ['vignette', { a: 0.2 }]] } },
+  { id: 'modernizm', uz: 'Toshkent modernizmi', en: 'Tashkent modernism', group: 'g', size: 'M–L', keep: 'Extends them', mix: 'Garmsil, Chiroq o\'chdi', cost: 'none',
+    pitch: 'The city as the showcase it became after 1966: pale concrete, sun-screens, and huge mosaics on blank end walls, under hard noon light.',
+    pal: ['#e9e4d8', '#b9b2a3', '#d04a2f', '#2f6db5', '#e2b341', '#3a3f44'],
+    light: 'High sun, strong contrast, dark contact shadows where walls meet ground.',
+    city: 'Windowless end walls of tall blocks carry one of half a dozen generated mosaics (sun, cotton, waves, star patterns). Public buildings get patterned concrete grilles.',
+    green: 'Courtyards between blocks are furnished: slab paths, garages, laundry poles, playground frames, rows of poplars.',
+    life: 'Clothing in a 1990s palette. Hands unchanged.',
+    ui: 'Condensed capitals in red and cream, keeping the turquoise.',
+    build: ['Mosaic and grille texture layers; place them on blank block ends', 'A courtyard furniture kit, which also fixes the bare ground', 'Light ratio and wall-base darkening'],
+    risk: 'The same six mosaics across thousands of blocks, and a museum tidiness unless they are cracked and weathered.',
+    k: { sky: [[0, '#3f79c4'], [1, '#cfe0ec']], sun: { x: 500, y: 34, r: 12, col: '#ffffff', glow: 0.55 }, clouds: 0.3, ground: '#cfc3a6', grass: '#8aa070', panel: '#e9e4d8', seam: '#b9b2a3', mosaic: 1, loggia: ['#d04a2f', '#2f6db5'], brick: '#d6b672', shadow: 'rgba(16,20,32,0.56)', leaf: '#6f9a6a', leaf2: '#8fb886', road: '#4a4e54', ao: 1, roofFlat: '#3a3f44',
+      post: [['grade', { sat: 1.06, con: 1.18 }], ['vignette', { a: 0.14 }]] } },
+  { id: 'hujjatli', uz: 'Hujjatli', en: 'documentary', group: 'g', size: 'L', keep: 'Reworks them', mix: 'Chiroq o\'chdi, Kuz', cost: '3–5 ms',
+    pitch: 'Found footage from a camera clipped to your chest: soft real light, worn materials, a wide lens and a timestamp.',
+    pal: ['#8fa6b8', '#c3ccd2', '#8c8370', '#5d6a4c', '#3a3d40', '#e9e9e2'],
+    light: 'Overcast-soft with ambient occlusion in corners and under eaves. Exposure adapts slowly when you step indoors.',
+    city: 'Materials gain roughness and wetness instead of flat colour. Windows reflect the sky.',
+    green: 'Trees need real leaf structure; this is the expensive part.',
+    life: 'Bodies need rounder, less boxy forms to survive the realism. Hands rise into frame with slight lens distortion.',
+    ui: 'Almost none: a timestamp, and status shown through breath, blur and sound.',
+    build: ['Ambient occlusion and a physically based material path', 'Lens pass: barrel distortion, colour fringing, auto-exposure', 'New character and tree models built from curved parts'],
+    risk: 'Realism exposes every box. This asks the most of the generated models and gives the least distinct result.',
+    k: { sky: [[0, '#8fa6b8'], [1, '#d9dcdc']], sun: null, clouds: 0.6, cloudCol: '#e6e9ea', far: '#9aa3a8', hazeA: 0.6, haze: '#cfd4d6', ground: '#a39a84', grass: '#6f7f58', leaf: '#5d6a4c', leaf2: '#74845e', shadow: 'rgba(18,22,28,0.3)', ao: 1, grime: 'rgba(40,36,30,0.28)', fog: { col: '#cfd4d6', a: 0.12 }, hud: 'body',
+      post: [['grade', { sat: 0.9, con: 1.1 }], ['chroma', { n: 2 }], ['vignette', { a: 0.52 }], ['grain', { a: 0.05 }]] } },
+  { id: 'chiroq', uz: 'Chiroq o\'chdi', en: 'the lights went out', group: 'g', size: 'M', keep: 'Yes', mix: 'Garmsil, Kuz', cost: '1–1.5 ms',
+    pitch: 'The power grid decides how the night looks. First a lit, humming city; then, district by district, the dark.',
+    pal: ['#0a0d14', '#1b2436', '#ff9a3c', '#ffe3a8', '#8fb4ff', '#c8102e'],
+    light: 'Before the cut: sodium pools on the avenues, a third of windows glowing warm or television-blue. After: moonlight, your torch, courtyard fires, and the TV Tower\'s red lamp blinking over everything.',
+    city: 'Windows light individually. The outage rolls across the map as a wave you can watch from a rooftop-height view.',
+    green: 'Trees are silhouettes with lit undersides near lamps.',
+    life: 'The infected show as shapes crossing lit windows and lamp pools. Hands are lit by whatever you carry.',
+    ui: 'Dims with the world; the map marks which districts still have power.',
+    build: ['Window mask in the facade textures, lit per window and switched by the power event', 'Draw the street lamps the map already generates, with fake light pools', 'Bloom on light sources only, plus night grain'],
+    risk: 'Bloom spilling onto hands and interface. Day needs its own answer; this only covers night.',
+    k: { sky: [[0, '#05070d'], [1, '#141c30']], sun: { x: 520, y: 52, r: 9, col: '#dfe6f2', glow: 0.22 }, stars: '#dfe6ff', clouds: 0, far: '#0b101a', towerLight: '#ff2a2a', hazeA: 0.5, haze: '#1b2436', ground: '#10131a', grass: '#0e1612', road: '#161920', dash: '#4a4a48', shadow: null, brick: '#1a1816', panel: '#1f2127', seam: '#14151a', win: '#07090c', loggia: ['#18262c', '#2a2518'], roofFlat: '#0c0d10', clay: '#1d1914', roof: '#1a1012', dome: '#12343a', minaret: '#26221a', poplar: '#0b1410', leaf: '#0c1510', leaf2: '#122018', trunk: '#14110e', pole: '#22242a', car: '#2a2c30', zskin: '#4a5046', zshirt: '#3a1614', zshirt2: '#22262c', zpants: '#0c0e12', door: '#14100c', litCol: ['#ffe3a8', '#ffd088', '#ffcf7a', '#8fb4ff'], litBrick: 0, litPanel: 0.34, lampOn: '#ff9a3c', pool: '#ff9a3c',
+      post: [['bloom', { a: 0.75, thr: 150, blur: 8 }], ['grain', { a: 0.045 }], ['vignette', { a: 0.5 }]] } },
+  { id: 'oqshom', uz: 'Qizil oqshom', en: 'red evening', group: 'g', size: 'S–M', keep: 'Yes', mix: 'Chiroq o\'chdi', cost: 'under 1 ms',
+    pitch: 'Something is always burning on the horizon. Smoke turns every afternoon into a long copper dusk.',
+    pal: ['#2b2233', '#a8442a', '#f09a3c', '#ffd07a', '#5a3a2c', '#1a1014'],
+    light: 'Low orange sun through smoke, long violet shadows, embers on the wind. Midday is a brown haze; true blue sky is rare.',
+    city: 'Buildings read as warm-lit faces and dark sides. Smoke columns mark places worth approaching or avoiding.',
+    green: 'Trees are near-black cut-outs against the glow.',
+    life: 'Silhouettes with a rim of orange light. Easy to read at range.',
+    ui: 'Gold and red lead; turquoise becomes the rare cool accent.',
+    build: ['Sky rework: smoke layer, large soft sun, coloured horizon', 'Rim lighting from the sun side; ember particles', 'Distant smoke columns as map markers'],
+    risk: 'The orange-and-teal disaster look is well worn, and it hides the facade colours for much of the day.',
+    k: { sky: [[0, '#2b2233'], [0.55, '#a8442a'], [1, '#f09a3c']], sun: { x: 250, y: 190, r: 24, col: '#ffd07a', glow: 0.9 }, clouds: 0.35, cloudCol: '#3a2630', smoke: 'rgba(30,20,26,0.75)', far: '#3a2630', haze: '#e07a3a', hazeA: 0.8, ground: '#5a3a2c', grass: '#3c3424', road: '#33292c', dash: '#a8866a', shadow: 'rgba(20,10,30,0.5)', brick: '#8a5230', panel: '#7a5444', seam: '#4a3430', win: '#1a1014', loggia: ['#5a4a50', '#8a5a34'], roofFlat: '#231a1e', clay: '#8a5a3a', roof: '#4a2420', dome: '#2a6a70', minaret: '#a8744a', poplar: '#1f1c18', leaf: '#241f1a', leaf2: '#4a3020', trunk: '#1a1412', pole: '#1a1416', car: '#6a4a40', zskin: '#5a4a40', zshirt: '#3a1614', zshirt2: '#2a2026', zpants: '#140e12', litCol: ['#ffb050'], litPanel: 0.05, embers: '#ffb050', fog: { col: '#c8643a', a: 0.14 },
+      post: [['grade', { sat: 1.1, con: 1.12 }], ['bloom', { a: 0.45, thr: 190, blur: 9 }], ['vignette', { a: 0.4 }]] } },
+  { id: 'miniatyura', uz: 'Kobalt miniatyura', en: 'cobalt miniature', group: 's', size: 'M–L', keep: 'Redraws them flat', mix: 'stands alone', cost: 'about 1 ms',
+    pitch: 'The city painted as a Timurid miniature: flat fields of colour, fine ink line, lapis shadows and a band of gold for a sky.',
+    pal: ['#1f3c88', '#2fb5b0', '#f1e4c3', '#c9962f', '#b2392a', '#1b1530'],
+    light: 'Three flat steps of light. Shadows are lapis blue, never black. Dusk is a gold band; night is lapis with gold stars.',
+    city: 'Noise is stripped from every texture. Tile and lattice patterns stay; brick becomes a drawn pattern. Everything has an ink outline that thins with distance.',
+    green: 'Trees are rounded scalloped shapes in two greens, as in the manuscripts.',
+    life: 'The infected are outlined figures in striped silk robes and flat faces. Blood is a single pomegranate red. Hands are outlined, sleeves flat.',
+    ui: 'Parchment panels with drawn star-pattern borders.',
+    build: ['Stepped lighting and coloured shadows in the world material', 'Ink edges from depth and surface direction, fading with distance', 'Flattened texture set; outlined characters and hands'],
+    risk: 'Dense mahalla roofs can become a mess of lines, and horror is harder in a beautiful picture. That tension could also be the point.',
+    k: { sky: [[0, '#1f3c88'], [0.62, '#24449a'], [0.64, '#c9962f'], [1, '#e2bd62']], sun: { x: 470, y: 62, r: 15, col: '#e6bd50', glow: 0 }, sunInk: 1, clouds: 0, ink: '#1b1530', inkW: 1.3, far: '#35509a', hazeA: 0, ground: '#ead9b0', grass: '#8fa94a', road: '#d2bb88', dash: '#b2392a', shadow: 'rgba(31,60,136,0.42)', brick: '#e6c98a', panel: '#f4ead0', seam: '#c9b78e', win: '#1f3c88', loggia: ['#2fb5b0', '#b2392a'], roofFlat: '#1f3c88', clay: '#e8d2a0', roof: '#b2392a', dome: '#2fb5b0', minaret: '#f1e4c3', poplar: '#3f7a4a', leaf: '#6f9638', leaf2: '#9dbb52', trunk: '#7a5a3c', pole: '#1b1530', car: '#f1e4c3', zskin: '#cfd8c0', zshirt: '#b2392a', zshirt2: '#2fb5b0', zpants: '#1f3c88', door: '#7a5a3c', stars: '#e6bd50',
+      post: [['paper', { col: '#f1e4c3', a: 0.05 }]] } },
+  { id: 'plakat', uz: 'Plakat', en: 'the poster', group: 's', size: 'M', keep: 'As shapes only', mix: 'stands alone', cost: 'under 0.5 ms',
+    pitch: 'A linocut print in five inks. Hard black shadow, halftone greys, one red and one teal. Civil-defence leaflets brought to life.',
+    pal: ['#17130f', '#1f5d63', '#c8452f', '#e9d9b0', '#f6efdc'],
+    light: 'Light is binary: lit or not. Halftone dots carry what gradient there is. Night inverts the sheet to cream on black.',
+    city: 'Buildings are blocks of ink with window grids knocked out. Slight misregistration between colours, like a cheap press.',
+    green: 'Trees are solid cut shapes; texture comes from the dot screen.',
+    life: 'The infected are black figures with red hands and mouths. Extremely readable in a crowd.',
+    ui: 'Stencil capitals and leaflet layouts. The quarantine notices in the game are already written in this voice.',
+    build: ['Screen pass: map brightness to five inks through a dot screen', 'Bold outline and misregistration offset', 'Poster-style interface and map'],
+    risk: 'Colour no longer tells surfaces apart, so loot and doors need shape cues. Tiring at length without a softer indoor variant.',
+    k: { ink: '#17130f', inkW: 1.6, sky: [[0, '#b9c6cf'], [1, '#f2ecdc']], sun: { x: 470, y: 58, r: 16, col: '#ffffff', glow: 0 }, clouds: 0, far: '#8f8a80', hazeA: 0, ground: '#d8cba8', grass: '#8a8a70', road: '#5a5650', shadow: 'rgba(0,0,0,0.75)', panel: '#e9e0c8', brick: '#b89a6a', leaf: '#3a4a3a', leaf2: '#6a7a60', poplar: '#2a3a2e', zshirt: '#8a2a20', zskin: '#c8c8b8', dome: '#3f8a8a',
+      post: [['grade', { con: 1.25 }], ['inks', { cols: ['#17130f', '#1f5d63', '#c8452f', '#e9d9b0', '#f6efdc'], dots: 0.24 }], ['paper', { col: '#f6efdc', a: 0.04 }]] } },
+  { id: 'atlas', uz: 'Atlas', en: 'ikat silk', group: 's', size: 'M', keep: 'Recolours them', mix: 'stands alone', cost: 'under 1 ms',
+    pitch: 'The world woven as Margilan silk: saturated dyes, and edges that feather where one colour bleeds into the next.',
+    pal: ['#2a1a5e', '#b0306a', '#f0a83c', '#1f8a8a', '#d0304a', '#f4ecd8'],
+    light: 'Colour does the work of light. Shadows are deep indigo; dusk runs magenta to saffron.',
+    city: 'Vertical edges stay crisp while horizontal ones feather, the signature of resist-dyed thread. A fine weave sits over the whole frame.',
+    green: 'Trees in two dyed greens with feathered tops.',
+    life: 'The infected wear the same dyes, so a crowd reads as a moving textile. Panic makes the bleed stronger and the weave coarser.',
+    ui: 'Panels edged with woven bands; status shown as thread colours.',
+    build: ['Screen pass: per-column vertical bleed plus weave overlay', 'A dye palette applied through the world material', 'Tie bleed strength to panic and injury'],
+    risk: 'The smear can read as a rendering fault to someone who does not know ikat, and it softens the detail players aim at.',
+    k: { sky: [[0, '#2a1a5e'], [0.55, '#b0306a'], [1, '#f0a83c']], sun: { x: 300, y: 176, r: 20, col: '#ffe08a', glow: 0.4 }, clouds: 0, far: '#4a2a6e', haze: '#f0a83c', hazeA: 0.35, ground: '#e8d2a0', grass: '#2f9a6a', road: '#3a2a4a', dash: '#f0a83c', shadow: 'rgba(42,26,94,0.5)', brick: '#e0a030', panel: '#f4ecd8', seam: '#c8b890', win: '#2a1a5e', loggia: ['#1f8a8a', '#d0304a'], roofFlat: '#2a1a5e', clay: '#e8c890', roof: '#7a1f5a', dome: '#1f8a8a', minaret: '#f4ecd8', poplar: '#1f6a4a', leaf: '#1f6a4a', leaf2: '#2f9a6a', trunk: '#4a2a3a', car: '#f4ecd8', zskin: '#d8d0b8', zshirt: '#d0304a', zshirt2: '#1f8a8a', zpants: '#2a1a5e', door: '#7a1f5a',
+      post: [['ikat', { amp: 3.5 }], ['vignette', { a: 0.18, col: '42,26,94' }]] } },
+  { id: 'efir', uz: 'Efir', en: 'on air', group: 's', size: 'S', keep: 'At low resolution', mix: 'stands alone', cost: 'saves time',
+    pitch: 'The last tape from a 1990s television camcorder: low resolution, dithered colour, scan lines, and proud of its polygons.',
+    pal: ['#101010', '#e8e8e0', '#3fd0c9', '#e0402a', '#c8b27a', '#5a6b3a'],
+    light: 'Blown highlights and crushed shadows, as tape does. Colours bleed sideways.',
+    city: 'Rendered at about 480 lines and scaled up without smoothing. The boxy cars and figures become the intended style.',
+    green: 'Trees dither into speckled masses.',
+    life: 'Tracking glitches and tape noise rise as the infected close in, so the picture itself warns you.',
+    ui: 'Camcorder text: date, clock, a red REC dot. Icons as 16-pixel drawings.',
+    build: ['Low-resolution target with ordered dithering and scan lines', 'Tape distortion driven by how many infected are aware of you', 'On-screen-display restyle and pixel icons'],
+    risk: 'It hides the facade detail that is the build\'s best asset, tires the eyes over long sessions and needs an off switch.',
+    k: { sky: [[0, '#5f9ad8'], [1, '#d4e0e6']], ground: '#b8a480', grass: '#6f9a4a', leaf: '#4f8a3e', leaf2: '#78b058', zshirt: '#a8322a', dome: '#3fd0c9', loggia: ['#6fb0c8', '#d0b878'], hud: 'cam',
+      post: [['grade', { sat: 1.2, con: 1.12 }], ['pixel', { f: 3, levels: 7 }], ['chroma', { n: 2 }], ['scan', { a: 0.16 }], ['grain', { a: 0.04 }], ['vignette', { a: 0.3 }]] } },
+  { id: 'loy', uz: 'Loy', en: 'clay', group: 's', size: 'M', keep: 'Softens them', mix: 'stands alone', cost: '2–3 ms',
+    pitch: 'A hand-made model of the city on a table: matte clay, soft shadows in every corner and a shallow band of focus.',
+    pal: ['#9cc4e4', '#e0d6c0', '#c8553a', '#5fae4a', '#3aa6b0', '#6a4a3a'],
+    light: 'Soft studio light, heavy ambient shadow where things touch, blur above and below the centre of view.',
+    city: 'Edges are slightly rounded, colours matte and a little toy-bright. Small irregularities, as if pressed by thumb.',
+    green: 'Trees are rolled balls and cones on sticks, which is roughly what they are now, made deliberate.',
+    life: 'The infected are chunky clay figures, moving at a slightly stepped frame rate like stop-motion.',
+    ui: 'Rounded card labels, like tags on a museum model.',
+    build: ['Ambient shadow and focus-band screen pass', 'Matte material with rounded normals and thumbprint noise', 'Stepped animation for characters'],
+    risk: 'Charm fights fear, and focus blur in first person can cause discomfort; it would need to be subtle or optional.',
+    k: { sky: [[0, '#9cc4e4'], [1, '#f0ead8']], sun: { x: 470, y: 58, r: 13, col: '#ffffff', glow: 0.35 }, clouds: 0.8, far: '#b8c8d0', haze: '#eee8d8', hazeA: 0.5, ground: '#d8c49a', grass: '#7fbe5a', road: '#77787c', shadow: 'rgba(70,46,30,0.3)', ao: 1, brick: '#e0b060', panel: '#e0d6c0', seam: '#b8ac94', loggia: ['#6ac0d0', '#f0c860'], clay: '#e0b888', roof: '#c8553a', dome: '#3aa6b0', minaret: '#f0dca8', poplar: '#4f9a48', leaf: '#5fae4a', leaf2: '#8fd070', trunk: '#8a6a4a', car: '#f0f0e8', zskin: '#a8b898', zshirt: '#c8553a', zshirt2: '#6ac0d0', zpants: '#4a5a7a',
+      post: [['grade', { sat: 1.18, con: 1.04 }], ['tilt', { blur: 5 }], ['vignette', { a: 0.2 }]] } },
+];
+
+// ---------------------------------------------------------------------------------- page assembly
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
+const sheet = document.getElementById('sheet'), cmp = document.getElementById('compare');
+C.forEach((c, i) => {
+  const art = el('article', 'concept'); art.id = c.id;
+  const fig = el('figure', 'plate'), cv = el('canvas'); cv.width = CW; cv.height = CH; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', `Mock-up of the ${c.uz} look`);
+  fig.appendChild(cv);
+  const sw = el('div', 'swatches'); for (const p of c.pal) { const d = el('div', '', `<code>${p}</code>`); d.style.background = p; sw.appendChild(d); }
+  fig.appendChild(sw);
+  const body = el('div', 'body');
+  body.appendChild(el('div', 'num', `${String(i + 1).padStart(2, '0')} · ${c.group === 'g' ? 'GROUNDED' : 'STYLISED'} · EFFORT ${c.size}`));
+  body.appendChild(el('h3', '', c.uz)); body.appendChild(el('div', 'gloss', c.en));
+  body.appendChild(el('p', 'pitch', c.pitch));
+  body.appendChild(el('dl', '', `<dt>Light</dt><dd>${c.light}</dd><dt>City</dt><dd>${c.city}</dd><dt>Green</dt><dd>${c.green}</dd><dt>Figures</dt><dd>${c.life}</dd><dt>Interface</dt><dd>${c.ui}</dd>`));
+  body.appendChild(el('div', 'build', `<b>What gets built</b><ul>${c.build.map((b) => `<li>${b}</li>`).join('')}</ul>`));
+  body.appendChild(el('p', 'risk', `<b>Risk.</b> ${c.risk}`));
+  art.appendChild(fig); art.appendChild(body);
+  document.getElementById(c.group === 'g' ? 'grounded' : 'stylised').appendChild(art);
+  try { scene(cv, Object.assign({}, BASE, c.k)); } catch (e) { console.error(c.id, e); }
+  const a = el('a'); a.href = '#' + c.id;
+  const th = el('canvas'); th.width = 320; th.height = 180; th.getContext('2d').drawImage(cv, 0, 0, 320, 180); a.appendChild(th);
+  a.appendChild(el('span', '', `${c.uz}<i>${c.size}</i>`));
+  sheet.appendChild(a);
+  cmp.appendChild(el('tr', '', `<td><a href="#${c.id}">${c.uz}</a></td><td>${c.size}</td><td>${c.keep}</td><td>${c.mix}</td><td>${c.cost}</td>`));
+});
+</script>
+</body>
+</html>

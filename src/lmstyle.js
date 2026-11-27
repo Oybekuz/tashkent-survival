@@ -1,0 +1,35 @@
+// Facade overrides for hand-polished landmark buildings (shared by the tile worker and the main thread).
+import { L, K } from './util.js';
+
+// win/plain: texture layers, tint: rgb, levels: floor override, h0: ground-floor height,
+// roof: 'none' when the landmark builder supplies its own, kind: loot / interior profile.
+export const LM_STYLE = {
+  hotel_uz: { win: L.LATTICE, plain: L.CONCRETE, tint: [226, 220, 204], levels: 22, kind: K.HOTEL },
+  forums: { win: L.MARBLE, plain: L.MARBLE, tint: [250, 248, 244], levels: 5, kind: K.CULTURE, h0: 5 },
+  chimes: { win: L.BRICK, plain: L.BRICK, tint: [236, 226, 200], levels: 2, roof: 'none', kind: K.OFFICE },
+  timurid_museum: { win: L.MARBLE, plain: L.MARBLE, tint: [248, 246, 240], levels: 3, roof: 'none', kind: K.CULTURE, h0: 4 },
+  chorsu_dome: { win: L.MAJOLICA, plain: L.CONCRETE, tint: [220, 226, 226], levels: 2, roof: 'none', kind: K.GROCERY, h0: 5, open: true },
+  kukeldash: { win: L.BRICK, plain: L.BRICK, tint: [232, 208, 160], levels: 2, kind: K.RELIGIOUS, h0: 4.5 },
+  hazrati_imam: { win: L.BRICK, plain: L.BRICK, tint: [236, 214, 170], levels: 2, kind: K.RELIGIOUS, h0: 5 },
+  minor: { win: L.MARBLE, plain: L.MARBLE, tint: [252, 252, 250], levels: 3, kind: K.RELIGIOUS, h0: 5 },
+  tv_tower: { win: L.OFFICE_WIN, plain: L.CONCRETE, tint: [214, 214, 218], levels: 2, kind: K.OFFICE },
+  independence: { win: L.MARBLE, plain: L.MARBLE, tint: [246, 244, 238], levels: 1, hidden: true },
+  navoi: { win: L.BRICK_WIN, plain: L.BRICK, tint: [240, 226, 190], levels: 5, kind: K.CULTURE, h0: 5 },
+  nest_one: { win: L.GLASS, plain: L.GLASS, tint: [200, 226, 240], levels: 6, kind: K.MALL },
+  hilton: { win: L.GLASS, plain: L.GLASS, tint: [214, 226, 232], levels: 22, kind: K.HOTEL },
+  city_mall: { win: L.GLASS, plain: L.MARBLE, tint: [236, 236, 236], levels: 3, kind: K.MALL, h0: 5 },
+  station: { win: L.OFFICE_WIN, plain: L.MARBLE, tint: [240, 236, 226], levels: 4, kind: K.TRANSPORT, h0: 5 },
+  airport: { win: L.GLASS, plain: L.CONCRETE, tint: [226, 232, 236], levels: 1, kind: K.CANOPY },
+  bunyodkor: { win: L.CONCRETE, plain: L.CONCRETE, tint: [226, 226, 230], levels: 3, roof: 'none', kind: K.CULTURE, hidden: true },
+  pakhtakor: { win: L.CONCRETE, plain: L.CONCRETE, tint: [226, 226, 230], levels: 3, roof: 'none', kind: K.CULTURE, hidden: true },
+  humo: { win: L.GLASS, plain: L.CONCRETE, tint: [236, 236, 240], levels: 5, roof: 'none', kind: K.CULTURE, h0: 5 },
+  circus: { win: L.CONCRETE, plain: L.CONCRETE, tint: [228, 226, 216], levels: 3, roof: 'none', kind: K.CULTURE, h0: 5 },
+  tsum: { win: L.OFFICE_WIN, plain: L.CONCRETE, tint: [232, 226, 210], levels: 4, kind: K.MALL, h0: 4.5 },
+  romanov: { win: L.BRICK_WIN, plain: L.BRICK, tint: [226, 196, 150], levels: 2, kind: K.CULTURE },
+  senate: { win: L.MARBLE, plain: L.MARBLE, tint: [250, 250, 248], levels: 4, kind: K.OFFICE, h0: 5 },
+  dustlik: { win: L.MARBLE, plain: L.MARBLE, tint: [244, 240, 232], levels: 4, kind: K.CULTURE, h0: 5 },
+  mega_planet: { win: L.GLASS, plain: L.CONCRETE, tint: [236, 228, 214], levels: 6, kind: K.MALL, h0: 4.5 },
+  next_mall: { win: L.GLASS, plain: L.CONCRETE, tint: [230, 232, 238], levels: 6, kind: K.MALL, h0: 4.5 },
+  compass: { win: L.GLASS, plain: L.CONCRETE, tint: [238, 232, 226], levels: 5, kind: K.MALL, h0: 4.5 },
+  south_station: { win: L.OFFICE_WIN, plain: L.MARBLE, tint: [236, 232, 224], levels: 4, kind: K.TRANSPORT, h0: 5 },
+};

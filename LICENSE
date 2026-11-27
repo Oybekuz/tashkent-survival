@@ -1,0 +1,24 @@
+Copyright (c) 2026 Oybekuz. All rights reserved.
+
+This repository is published so that people can read it, play it and contribute to it. It is not open source.
+
+You may:
+  - read and study the source code and content;
+  - download and run the game on your own computer or private server, for playing, testing and preparing contributions;
+  - fork this repository on GitHub for the sole purpose of sending pull requests back to it.
+
+You may not, without written permission from the copyright holder:
+  - copy, modify or distribute the code or content (in source or compiled form) outside such forks and pull requests;
+  - run a public or commercial server of the game, or use any part of it in another product;
+  - remove or change this notice.
+
+Contributions: by sending a pull request you confirm that the work is your own (or that you have the right to submit it)
+and you grant the copyright holder a perpetual, worldwide, irrevocable, royalty-free licence to use, modify, distribute,
+sublicense and relicense it as part of this project or otherwise. See CONTRIBUTING.md.
+
+Third-party parts are not covered by this notice and keep their own licences; see NOTICE.md. In particular, the map data
+and every file derived from it (the built world in the releases, data/meta.json, data/overview.json) are licensed under the
+Open Database License (ODbL) 1.0, © OpenStreetMap contributors.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER
+BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.

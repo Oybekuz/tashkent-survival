@@ -1,0 +1,45 @@
+// Everything that changes between conditions lives here. Radiometric convention: sun ~6, clear sky ~0.4 average radiance.
+export const CONDITIONS = {
+  day: {
+    lightDir: [0.33, 0.90, 0.28], lightCol: [1.0, 0.955, 0.87], lightI: 6.2, skySun: [1.0, 0.95, 0.85], glow: 1.0, disc: 1,
+    zen: [0.040, 0.135, 0.50], hor: [0.50, 0.60, 0.70], gnd: [0.34, 0.29, 0.22], hazeExp: 0.42, cloud: 0.42, cloudCol: [1.25, 1.22, 1.15], cloudDark: [0.62, 0.66, 0.74],
+    hemiSky: [0.55, 0.70, 1.0], hemiGnd: [1.0, 0.82, 0.58], hemiI: 1.5, envI: 1.45, leafTint: [1.0, 1.0, 1.0], trans: 1.0,
+    fogCol: [0.68, 0.65, 0.57], fogSun: [1.0, 0.88, 0.66], fogD: 0.0030, fogK: 0.02, fogMax: 0.82, fogSunPow: 5,
+    exposure: 0.95, bloom: [0.3, 0.65, 0.95], contrast: 1.05, sat: 0.98, vig: 0.26, grain: 0.02, shadowTint: [0.40, 0.50, 0.57], highTint: [1.06, 1.0, 0.90], toe: 0.0,
+    wet: 0, lamps: 0, lampCol: [1.0, 0.6, 0.22], lampI: 0, windows: 0, eyes: 0, flash: 0, ao: 1.0,
+  },
+  night: {
+    lightDir: [0.0246, 0.342, -0.9394], lightCol: [0.55, 0.72, 1.0], lightI: 0.21, shadowRes: 2048, vsm: 9, skySun: [0, 0, 0], glow: 0, disc: 0,
+    moon: [0.62, 0.68, 0.74], moonSize: 0.024, stars: 1.3,
+    zen: [0.0035, 0.007, 0.018], hor: [0.019, 0.034, 0.058], gnd: [0.004, 0.006, 0.009], hazeExp: 0.5, cloud: 0.36, cloudCol: [0.05, 0.07, 0.10], cloudDark: [0.008, 0.012, 0.02],
+    hemiSky: [0.4, 0.6, 1.0], hemiGnd: [0.35, 0.4, 0.5], hemiI: 0.115, envI: 1.0, leafTint: [0.9, 1.0, 1.0], trans: 0.5,
+    fogCol: [0.011, 0.019, 0.032], fogSun: [0.06, 0.09, 0.13], fogD: 0.0034, fogK: 0.02, fogMax: 0.8, fogSunPow: 5,
+    exposure: 3.3, bloom: [0.5, 0.7, 0.9], contrast: 1.04, sat: 1.0, vig: 0.42, grain: 0.035, shadowTint: [0.40, 0.50, 0.60], highTint: [1.04, 1.0, 0.94], toe: 0.012,
+    wet: 0, lamps: 1, lampCol: [1.0, 0.56, 0.20], lampI: 120, glowI: 1.4, glowSize: 2.4, coneI: 0.02, windows: 1.6, eyes: 5.0,
+    flash: 70, flashCol: [0.92, 0.96, 1.0], domeGlow: 0.014, ao: 1.0, shaft: 0.02, shaftCol: [0.5, 0.65, 0.9],
+  },
+  dusk: {
+    lightDir: [-0.069, 0.148, -0.987], lightCol: [1.0, 0.52, 0.22], lightI: 3.6, skySun: [1.0, 0.55, 0.22], glow: 3.5, disc: 1,
+    zen: [0.045, 0.085, 0.27], hor: [0.80, 0.42, 0.20], gnd: [0.10, 0.07, 0.05], hazeExp: 0.55, cloud: 0.5, cloudCol: [1.5, 0.75, 0.38], cloudDark: [0.16, 0.13, 0.20],
+    hemiSky: [0.62, 0.62, 0.8], hemiGnd: [0.9, 0.6, 0.4], hemiI: 0.3, envI: 1.0, leafTint: [1.0, 1.0, 1.0], trans: 1.6,
+    fogCol: [0.30, 0.24, 0.24], fogSun: [1.3, 0.62, 0.24], fogD: 0.0030, fogK: 0.03, fogMax: 0.86, fogSunPow: 4,
+    exposure: 1.25, bloom: [0.4, 0.75, 1.0], contrast: 1.05, sat: 1.08, vig: 0.3, grain: 0.024, shadowTint: [0.44, 0.47, 0.60], highTint: [1.05, 0.99, 0.92], toe: 0.004,
+    wet: 0, lamps: 0.6, lampCol: [1.0, 0.6, 0.24], lampI: 150, glowI: 1.0, glowSize: 2.4, coneI: 0.004, windows: 1.6, eyes: 0.6, flash: 0, ao: 1.0, shaft: 0.55, shaftCol: [1.0, 0.55, 0.22],
+  },
+  rain: {
+    lightDir: [-0.25, 0.94, 0.22], lightCol: [0.85, 0.9, 1.0], lightI: 0.55, skySun: [0, 0, 0], glow: 0, disc: 0,
+    zen: [0.27, 0.30, 0.34], hor: [0.44, 0.47, 0.50], gnd: [0.07, 0.07, 0.07], hazeExp: 0.7, cloud: 1.0, overcast: 1, cloudCol: [0.62, 0.65, 0.68], cloudDark: [0.26, 0.28, 0.31],
+    hemiSky: [0.8, 0.88, 1.0], hemiGnd: [0.5, 0.48, 0.44], hemiI: 0.25, envI: 1.0, leafTint: [0.82, 0.95, 0.9], trans: 0.4,
+    fogCol: [0.36, 0.39, 0.43], fogSun: [0.40, 0.43, 0.46], fogD: 0.0048, fogK: 0.012, fogMax: 0.93, fogSunPow: 2,
+    exposure: 1.4, bloom: [0.3, 0.7, 0.85], contrast: 1.1, sat: 0.92, vig: 0.3, grain: 0.028, shadowTint: [0.44, 0.50, 0.56], highTint: [0.98, 1.0, 1.02], toe: 0.0,
+    wet: 1, lamps: 0, lampCol: [1.0, 0.6, 0.22], lampI: 0, windows: 1.1, eyes: 0.2, flash: 0, ao: 1.0, rain: true,
+  },
+  fog: {
+    lightDir: [-0.50, 0.24, 0.83], lightCol: [1.0, 0.78, 0.55], lightI: 1.3, skySun: [1.0, 0.8, 0.6], glow: 0.6, disc: 0,
+    zen: [0.30, 0.40, 0.56], hor: [0.60, 0.57, 0.53], gnd: [0.12, 0.11, 0.10], hazeExp: 0.8, cloud: 0.0, cloudCol: [1, 1, 1], cloudDark: [0.5, 0.5, 0.5],
+    hemiSky: [0.85, 0.9, 1.0], hemiGnd: [0.7, 0.62, 0.5], hemiI: 0.3, envI: 1.0, leafTint: [0.9, 0.98, 0.95], trans: 0.5,
+    fogCol: [0.56, 0.55, 0.54], fogSun: [0.95, 0.80, 0.60], fogD: 0.015, fogK: 0.075, fogMax: 0.975, fogSunPow: 2.0,
+    exposure: 1.0, bloom: [0.3, 0.8, 0.9], contrast: 1.03, sat: 0.92, vig: 0.26, grain: 0.026, shadowTint: [0.48, 0.50, 0.54], highTint: [1.03, 1.0, 0.96], toe: 0.01,
+    wet: 0.25, lamps: 0.8, lampCol: [1.0, 0.62, 0.26], lampI: 110, glowI: 2.2, glowSize: 5.5, coneI: 0.03, windows: 1.3, eyes: 0.3, flash: 0, ao: 0.9,
+  },
+};

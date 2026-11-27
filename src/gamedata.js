@@ -1,0 +1,125 @@
+// Gameplay data of one tile, derived from what the tile builder produces (tilebuild.js: game + parts). Pure: no three.js, no
+// game state. The browser (gworld.js) and the server's tile generator (tools/gamegen.mjs -> Go) both call deriveGame, so every
+// id, wall, floor, door and container is the same on both sides (tools/tests/gamedata_test.mjs checks it).
+//
+// deriveGame(G, parts, tx, tz, heights, seed) -> {
+//   buildings: [{ id, cx, cz, ux, uz, nx, nz, mask, y0, base, top, levels, k, kindName, minx, maxx, minz, maxz, pts, doors, wins, stairs }],
+//   segs:  [{ x0, z0, x1, z1, y0, y1, type, ref, block, r, pid }]  walls (pid: piece id 'bid:wLevel:i:j:axis'), furniture, trunks, bins
+//   surfs: [{ cx, cz, ux, uz, hx, hz, y, gx, gz }]                  floors, stair flights, entrance steps
+//   doors: [{ id, x, z, ex, ez, cx, cz, w, h, y, kind, nx, nz, outside, locked, hp, leaf }]
+//   wins:  [{ id, x, z, y0, y1, w, nx, nz, broken }]
+//   furn:  [{ id, t, x, z, y, a, b, n }]                            containers (t = loot table type)
+//   zout, zin, cars, water, streets, pop, switches }
+// All positions are world metres. Door / window collision segments are made by the caller from these records.
+import { TILE, hash2 } from './util.js';
+import { SEG } from './collide.js';
+import { heightAt } from './w/tilebuild.js';
+import { FURN, FURN_LOOT } from './kit/furniture.js';
+
+export const K_INDEX = ['HOUSE', 'APT', 'GROCERY', 'FOOD', 'MED', 'POLICE', 'HARDWARE', 'INDUSTRIAL', 'SCHOOL', 'OFFICE', 'RETAIL', 'FUEL', 'RELIGIOUS', 'HOTEL', 'FIRE', 'CULTURE', 'SHED', 'TRANSPORT', 'CANOPY', 'CONSTRUCTION', 'MALL', 'GUNSHOP'];
+export const DOOR_KIND = { wood: 0, house: 0, glass: 1, pvc: 1, metal: 2 };
+export const DOOR_HP = [90, 45, 240, 0];
+const SHOP_SHELF = { GROCERY: 'shelf_food', FOOD: 'shelf_food', MALL: 'shelf_food', MED: 'shelf_med', HARDWARE: 'shelf_tools', RETAIL: 'shelf_clothes', GUNSHOP: 'shelf_tools', FUEL: 'shelf_drink' };
+// new furniture -> loot table type (items.js); null = not a container
+export function containerType(n, kind) {
+  switch (n) {
+    case 'wardrobe': return 'wardrobe'; case 'chest': case 'tv_stand': case 'vitrine': return 'dresser'; case 'fridge': return 'fridge';
+    case 'kitchen': return 'counter'; case 'bookshelf': return 'bookshelf'; case 'cabinet': return kind === 'MED' ? 'medcab' : kind === 'POLICE' ? 'locker' : 'filing';
+    case 'shelf': case 'gondola': return SHOP_SHELF[kind] || 'shelf_misc'; case 'counter': return 'register'; case 'bed_double': case 'bed_single': return 'bed';
+    case 'hospital_bed': return 'hbed'; case 'desk': case 'school_desk': return 'desk'; case 'rack': return 'metalshelf'; case 'pallet': return 'crate';
+    case 'workbench': case 'lathe': return 'toolcab'; case 'locker': return 'locker'; case 'sofa': case 'armchair': return 'sofa'; case 'basin': return 'medcab'; case 'sufa': return 'chest';
+    default: { const L = FURN_LOOT[n]; return L ? (typeof L === 'function' ? L(kind) : L) : null; }
+  }
+}
+const seg = (x0, z0, x1, z1, y0, y1, type, ref, block, r) => ({ x0, z0, x1, z1, y0, y1, type, ref, block, r });
+
+export function deriveGame(G, parts, tx, tz, heights, seed) {
+  const ox = tx * TILE, oz = tz * TILE;
+  const ground = (x, z) => heightAt(heights, Math.min(TILE, Math.max(0, x - ox)), Math.min(TILE, Math.max(0, z - oz)));   // this tile's terrain only (same on both sides)
+  // buildings
+  const B = G.buildings.map((b) => {
+    const cx = b.c[0] + ox, cz = b.c[1] + oz, ux = b.u[0], uz = b.u[1], hx = b.nx * 0.75, hz = b.nz * 0.75;
+    const pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => [cx + ux * sx * hx - uz * sz * hz, cz + uz * sx * hx + ux * sz * hz]);
+    const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
+    return { id: b.id, cx, cz, ux, uz, nx: b.nx, nz: b.nz, mask: b.mask, y0: b.y0, base: b.base, top: b.top, levels: b.levels, k: Math.max(0, K_INDEX.indexOf(b.kind)), kindName: b.kind,
+      minx: Math.min(...xs), maxx: Math.max(...xs), minz: Math.min(...zs), maxz: Math.max(...zs), pts: pts.flat(), doors: [], wins: [], stairs: [] };
+  });
+  const inB = (b, x, z) => { const dx = x - b.cx, dz = z - b.cz, lx = dx * b.ux + dz * b.uz + b.nx * 0.75, lz = -dx * b.uz + dz * b.ux + b.nz * 0.75; const i = Math.floor(lx / 1.5), j = Math.floor(lz / 1.5); return i >= 0 && j >= 0 && i < b.nx && j < b.nz && b.mask[i + j * b.nx]; };
+  const bAt = (x, z) => { for (let i = 0; i < B.length; i++) if (inB(B[i], x, z)) return i; return -1; };
+  const segs = [], surfs = [];
+  // walls: kind 0 solid; others (window edges, low walls) block walking only (the window has its own segment)
+  const S = G.segs;
+  for (let i = 0; i < S.length; i += 7) { const o = seg(S[i] + ox, S[i + 1] + oz, S[i + 2] + ox, S[i + 3] + oz, S[i + 4], S[i + 5], SEG.WALL, 0, S[i + 6] !== 0 ? 1 : 7, 0.13); o.pid = G.segIds ? G.segIds[i / 7] : null; segs.push(o); }   // pid: the wall piece (edits remove it)
+  // walkable surfaces: floors, then stair flights (their foot and head go to the building, for zombie routes)
+  const F = G.floors; for (let i = 0; i < F.length; i += 7) surfs.push({ cx: F[i] + ox, cz: F[i + 1] + oz, ux: F[i + 2], uz: F[i + 3], hx: F[i + 4] + 0.13, hz: F[i + 5] + 0.13, y: F[i + 6], gx: 0, gz: 0 });
+  const R = G.ramps; for (let i = 0; i < R.length; i += 9) {
+    const s = { cx: R[i] + ox, cz: R[i + 1] + oz, ux: R[i + 2], uz: R[i + 3], hx: R[i + 4], hz: R[i + 5], y: R[i + 6], gx: R[i + 7], gz: R[i + 8] }; surfs.push(s);
+    const gl = Math.hypot(s.gx, s.gz); if (gl < 0.3) continue; const dx = s.gx / gl, dz = s.gz / gl, run = Math.abs(dx * s.ux + dz * s.uz) > 0.5 ? s.hx : s.hz, bi = bAt(s.cx, s.cz);
+    if (bi >= 0) B[bi].stairs.push({ bx: s.cx - dx * run, bz: s.cz - dz * run, by: s.y - gl * run, tx: s.cx + dx * run, tz: s.cz + dz * run, ty: s.y + gl * run, dx, dz });
+  }
+  // doors: the kit's swinging leaves
+  const doors = [];
+  for (const l of parts.leaves) {
+    const look = l.name.split('_')[1], kind = DOOR_KIND[look] ?? 0, x = l.p[0] + ox, z = l.p[2] + oz, c = Math.cos(l.yaw), s = Math.sin(l.yaw);
+    const d = { id: l.id, x, z, ex: x + c * l.w, ez: z - s * l.w, w: l.w, h: 2.1, y: l.p[1], kind, nx: s, nz: c, leaf: l, hp: DOOR_HP[kind] };
+    d.cx = (d.x + d.ex) / 2; d.cz = (d.z + d.ez) / 2;
+    const fwd = bAt(d.cx + s * 0.9, d.cz + c * 0.9), back = bAt(d.cx - s * 0.9, d.cz - c * 0.9);
+    d.outside = fwd < 0 || back < 0;
+    d.locked = d.outside && kind !== 1 && (hash2(Math.round(x * 10), Math.round(z * 10), seed || 1) % 100) < 30 ? 1 : 0;
+    if (d.outside) {                                                   // steps outside a raised ground floor: a ramp from the threshold to the terrain
+      const sgn = fwd < 0 ? 1 : -1, gy = ground(d.cx + s * sgn * 1.8, d.cz + c * sgn * 1.8);
+      if (d.y - gy > 0.15 && d.y - gy < 2.5) { const L = 1.7, k = (d.y - gy) / L; surfs.push({ cx: d.cx + s * sgn * (L / 2 + 0.12), cz: d.cz + c * sgn * (L / 2 + 0.12), ux: c, uz: -s, hx: d.w / 2 + 0.35, hz: L / 2, y: (d.y + gy) / 2, gx: -s * sgn * k, gz: -c * sgn * k }); }
+    }
+    let bi = bAt(d.cx - s * 0.5, d.cz - c * 0.5); if (bi < 0) bi = bAt(d.cx + s * 0.5, d.cz + c * 0.5); if (bi >= 0) B[bi].doors.push(doors.length);
+    doors.push(d);
+  }
+  // windows
+  const wins = [];
+  for (const r of parts.windows) {
+    const c = Math.cos(r.yaw), s = Math.sin(r.yaw), x = r.p[0] + ox, z = r.p[2] + oz;
+    let bi = bAt(x - s * 0.5, z - c * 0.5); if (bi < 0) bi = bAt(x + s * 0.5, z + c * 0.5); if (bi >= 0) B[bi].wins.push(wins.length);
+    wins.push({ id: r.id, x, z, y0: r.p[1] - r.h / 2, y1: r.p[1] + r.h / 2, w: r.w, nx: s, nz: c, broken: !!r.broken, rec: r });
+  }
+  // containers + furniture collision
+  const furn = [];
+  for (const f of G.furniture) {
+    const fp = FURN[f.n]; if (!fp) continue; const x = f.p[0] + ox, z = f.p[2] + oz, y = f.p[1], b = bAt(x, z);
+    const ty = containerType(f.n, b >= 0 ? B[b].kindName : null);
+    if (ty) furn.push({ id: f.id, t: ty, x, z, y, a: f.yaw, b, n: f.n });
+    if (/carpet/.test(f.n)) continue;
+    const [w, dd, h] = fp, r = Math.min(w, dd) / 2, half = Math.max(0, Math.max(w, dd) / 2 - r), c = Math.cos(f.yaw), s = Math.sin(f.yaw);
+    const along = w >= dd ? [c, -s] : [s, c];
+    const fs = seg(x - along[0] * half, z - along[1] * half, x + along[0] * half, z + along[1] * half, y, y + Math.max(0.4, h), SEG.FURN, Math.max(0.12, r - 0.02), h > 1.2 ? 3 : 1, Math.max(0.12, r - 0.02)); fs.pid = f.id; segs.push(fs);   // pid: players can dismantle it (src/build.js)
+  }
+  const BI = G.bins || []; for (let i = 0; i < BI.length; i += 3) {
+    const x = BI[i] + ox, z = BI[i + 1] + oz, y = ground(x, z); furn.push({ id: 'bin' + Math.round(x) + '_' + Math.round(z), t: 'dumpster', x, z, y, a: BI[i + 2], b: -1 });
+    segs.push(seg(x - 0.35, z, x + 0.35, z, y, y + 1.3, SEG.FURN, 0.5, 1, 0.5));
+  }
+  // trunks and posts stand on the ground: they do not reach down into basements, tunnels and stations under them
+  const CO = G.cols || []; for (let i = 0; i < CO.length; i += 3) { const r = CO[i + 2], x = CO[i] + ox, z = CO[i + 1] + oz, gy = ground(x, z); segs.push(seg(x, z, x, z, gy - 1.5, gy + 8, SEG.ROUND, r, r > 0.22 ? 5 : 1, r)); }
+  // spawn points, cars, water, streets
+  const zout = []; for (let i = 0; i < (G.zout || []).length; i += 2) zout.push(G.zout[i] + ox, G.zout[i + 1] + oz);
+  const zin = []; for (let i = 0; i < (G.zin || []).length; i += 3) zin.push(G.zin[i] + ox, G.zin[i + 1] + oz, G.zin[i + 2]);
+  const cars = []; for (let i = 0; i < (G.cars || []).length; i += 4) cars.push(G.cars[i] + ox, G.cars[i + 1] + oz, G.cars[i + 2], G.cars[i + 3]);
+  const water = (G.water || []).map((p) => p.map((v, i) => v + (i % 2 ? oz : ox)));
+  const streets = (G.streets || []).map((st) => ({ n: st.n, pts: st.pts.map((v, i) => v + (i % 2 ? oz : ox)) }));
+  const switches = (parts.switches || []).map((w) => ({ ...w, x: w.p[0] + ox, y: w.p[1], z: w.p[2] + oz }));
+  // ladders and lifts of set pieces (the TV tower): world metres, y absolute
+  const links = (G.links || []).map((l) => ({ id: l.id, type: l.type, a: [l.a[0] + ox, l.a[1], l.a[2] + oz], b: [l.b[0] + ox, l.b[1], l.b[2] + oz], stops: l.stops, power: l.power }));
+  const zmet = []; for (let i = 0; i < (G.zmet || []).length; i += 4) zmet.push(G.zmet[i] + ox, G.zmet[i + 1], G.zmet[i + 2] + oz, G.zmet[i + 3]);   // metro spawn points (first population only)
+  return { buildings: B, segs, surfs, doors, wins, furn, zout, zin, cars, water, streets, pop: G.pop || 0, switches, links, zmet };
+}
+
+// A compact, order-independent fingerprint of derived data (ids and rounded geometry), for the determinism test.
+export function fingerprint(D) {
+  const r = (v) => Math.round(v * 100);
+  return {
+    buildings: D.buildings.map((b) => `${b.id}:${r(b.cx)},${r(b.cz)}:${b.doors.length}/${b.wins.length}/${b.stairs.length}`).sort(),
+    doors: D.doors.map((d) => `${d.id}:${r(d.x)},${r(d.z)},${r(d.y)}:${d.kind}${d.locked}${d.outside ? 'o' : ''}`).sort(),
+    wins: D.wins.map((w) => `${w.id}:${r(w.x)},${r(w.z)},${r(w.y0)}`).sort(),
+    furn: D.furn.map((f) => `${f.id}:${f.t}`).sort(),
+    segs: D.segs.length, surfs: D.surfs.length,
+    segSum: D.segs.reduce((a, s) => a + r(s.x0) + r(s.z1) * 3 + r(s.y0 > -1e8 ? s.y0 : 0) * 7, 0) % 1e9,
+    zin: D.zin.length, zout: D.zout.length, cars: D.cars.length,
+  };
+}

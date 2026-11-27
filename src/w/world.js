@@ -1,0 +1,225 @@
+// Tile streaming: asks workers for tiles around the viewer, owns their meshes, answers ground-height queries.
+import * as THREE from 'three';
+import { TILE, BLOCK, terrainIndex, heightAt, kitReady } from './tilebuild.js';
+import { districtAt } from './power.js';
+import { Instances } from './inst.js';
+const FAR_MARKS = [{ part: 'tvtower_complete', tile: '1_-15', x: 420.6, y: 16.95, z: -3812.1 }];   // world position of the part's origin (src/kit/fam_tvtower.js)
+
+const LOD_STRIDE = [1, 2, 4, 8, 16];
+const LOD_DIST = [330, 700, 1400, 2600];          // tile-centre distance at which the next coarser terrain index takes over
+const NEAR_IN = 130, NEAR_OUT = 190;              // kit detail 0 (full) within NEAR_IN of the tile's edge, back to 1 beyond NEAR_OUT
+const FAR_IN = 560, FAR_OUT = 680;                // kit detail 2 (silhouette) beyond FAR_OUT, back to 1 within FAR_IN
+// inside detail-0 tiles, per 128 m block (distance from the camera to the block's edge, with hysteresis):
+const EXT_IN = 110, EXT_OUT = 135;                // full-detail exteriors within EXT_IN, middle-distance version beyond EXT_OUT
+const INT_IN = 45, INT_OUT = 60;                  // interiors (upper floors, partitions, stairs) within INT_IN
+
+export class World {
+  constructor(scene, mats, { base = '/', rings = 5, workers = Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) - 2)) } = {}) {
+    this.scene = scene; this.mats = mats; this.base = base; this.rings = rings;
+    this.tiles = new Map(); this.state = new Map(); this.pending = 0;   // state: tile key -> { rooms, windows, doors } changed by the player
+    this.queue = []; this.meta = null; this.have = new Set();
+    this.group = new THREE.Group(); scene.add(this.group); this.inst = new Instances(scene, mats);
+    this.indices = LOD_STRIDE.map((s) => new THREE.BufferAttribute(terrainIndex(s), 1));
+    this.workers = []; this.jobId = 0;
+    for (let i = 0; i < workers; i++) {
+      const w = new Worker(new URL('./tilework.js', import.meta.url), { type: 'module' });
+      w.busy = false; w.onmessage = (e) => { w.busy = false; this.onTile(e.data); this.pump(); };
+      w.onerror = (e) => console.error('tile worker failed: ' + (e.message || e.type) + ' ' + (e.filename || '') + ':' + (e.lineno || ''));
+      this.workers.push(w);
+    }
+  }
+  async init() {
+    await kitReady;
+    this.meta = await (await fetch(this.base + 'world/meta.json')).json();
+    for (const [tx, tz] of this.meta.tiles) this.have.add(tx + '_' + tz);
+    return this.meta;
+  }
+  key(tx, tz) { return tx + '_' + tz; }
+  // landmarks seen from across the city: their far mesh stands in while their own tile is not drawn (the TV tower, 375 m)
+  farMarks() {
+    if (!this.far) {
+      this.far = [];
+      kitReady.then(async () => {
+        const { getPart } = await import('../kit/load.js');
+        for (const L of FAR_MARKS) {
+          try {
+            const part = getPart(L.part, 2), grp = new THREE.Group();
+            for (const name in part.meshes) {
+              const s = part.meshes[name], g = new THREE.BufferGeometry();
+              g.setAttribute('position', new THREE.BufferAttribute(s.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(s.nor, 3));
+              g.setAttribute('uv', new THREE.BufferAttribute(s.uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(s.col, 3, true)); g.setIndex(new THREE.BufferAttribute(s.idx, 1)); g.computeBoundingSphere();
+              const m = new THREE.Mesh(g, this.mats.get('k:' + name)); m.castShadow = false; m.receiveShadow = false; grp.add(m);
+            }
+            grp.position.set(L.x, L.y, L.z); grp.visible = false; this.group.add(grp); this.far.push({ ...L, grp });
+          } catch (e) { console.warn('far landmark ' + L.part + ': ' + e); }
+        }
+      });
+      return;
+    }
+    for (const f of this.far) { const t = this.tiles.get(f.tile); f.grp.visible = !(t && t.kitObjects.length); }
+  }
+  edgeDist(t, pos) { const dx = Math.max(t.tx * TILE - pos.x, 0, pos.x - (t.tx + 1) * TILE), dz = Math.max(t.tz * TILE - pos.z, 0, pos.z - (t.tz + 1) * TILE); return Math.hypot(dx, dz); }
+  update(pos) {
+    this.lastPos = pos;
+    const ctx = Math.floor(pos.x / TILE), ctz = Math.floor(pos.z / TILE), R = this.rings;
+    for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
+      const k = this.key(ctx + dx, ctz + dz); if (!this.have.has(k) || this.tiles.has(k)) continue;
+      const t = { tx: ctx + dx, tz: ctz + dz, state: 'queued', objects: [], kitObjects: [], detail: -1, kitJob: false };
+      this.tiles.set(k, t); this.queue.push({ k }); this.pending++;
+    }
+    for (const [k, t] of this.tiles) {
+      if (Math.abs(t.tx - ctx) > R + 1 || Math.abs(t.tz - ctz) > R + 1) { this.drop(k); continue; }
+      const e = this.edgeDist(t, pos); const w0 = t.want ?? (e < NEAR_IN ? 0 : e > FAR_OUT ? 2 : 1); t.dist = e;
+      t.want = e < NEAR_IN ? 0 : e > FAR_OUT ? 2 : w0 === 0 ? (e > NEAR_OUT ? 1 : 0) : w0 === 2 ? (e < FAR_IN ? 1 : 2) : 1;
+      if (t.terrain) {
+        const d = Math.hypot((t.tx + 0.5) * TILE - pos.x, (t.tz + 0.5) * TILE - pos.z);
+        let l = 0; while (l < LOD_DIST.length && d > LOD_DIST[l]) l++;
+        if (t.lod !== l) { t.lod = l; t.terrain.geometry.setIndex(this.indices[l]); }
+        if (t.detail !== t.want && !t.kitJob) { t.kitJob = true; this.queue.push({ k, kitOnly: true, detail: t.want }); this.pending++; }
+      }
+    }
+    this.blockLod(pos);
+    this.farMarks();
+    this.inst.update(pos);
+    this.queue.sort((a, b) => (this.tiles.get(a.k)?.dist ?? 1e9) - (this.tiles.get(b.k)?.dist ?? 1e9));
+    this.pump();
+  }
+  pump() {
+    for (const w of this.workers) {
+      if (w.busy) continue;
+      let j; for (;;) { j = this.queue.shift(); if (!j) return; if (this.tiles.has(j.k)) break; this.pending--; }
+      const t = this.tiles.get(j.k); if (!j.kitOnly) t.state = 'building'; w.busy = true;
+      w.postMessage({ id: ++this.jobId, tx: t.tx, tz: t.tz, base: new URL(this.base, location.href).href, meta: { kinds: this.meta.kinds, structs: this.meta.structs, archetypes: this.meta.archetypes, stairStyle: this.stairStyle, physics: !!this.physics, state: this.state.get(j.k), gens: this.power ? this.power.gens.filter((g) => g.on && g.fuel > 0).map(({ x, z, r }) => ({ x, z, r })) : [] }, detail: j.kitOnly ? j.detail : (t.want ?? 1), kitOnly: !!j.kitOnly });
+    }
+  }
+  // per-block switching inside detail-0 tiles: '0' exterior, 'i' interior, '1' middle-distance version
+  blockLod(pos) {
+    for (const t of this.tiles.values()) {
+      if (!t.blocks) continue;
+      for (const b of t.blocks) {
+        if (!b) continue;
+        const x0 = t.tx * TILE + b.bx * BLOCK, z0 = t.tz * TILE + b.bz * BLOCK;
+        const d = Math.hypot(Math.max(x0 - pos.x, 0, pos.x - x0 - BLOCK), Math.max(z0 - pos.z, 0, pos.z - z0 - BLOCK));
+        const ext = b.ext ? d < EXT_OUT : d < EXT_IN, int = b.int ? d < INT_OUT : d < INT_IN;
+        if (ext !== b.ext || b.ext === undefined) { b.ext = ext; for (const m of b.sets['0']) m.visible = ext; for (const m of b.sets['1']) m.visible = !ext; }
+        if (int !== b.int || b.int === undefined) { b.int = int; for (const m of b.sets.i) m.visible = int; }
+      }
+    }
+  }
+  meshes(dict, t, list) {
+    for (const name in dict) {
+      const s = dict[name]; const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(s.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(s.nor, 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(s.uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(s.col, 3, true)); g.setIndex(new THREE.BufferAttribute(s.idx, 1));
+      g.computeBoundingSphere(); if (s.runs) g.userData.runs = s.runs;       // piece tags (hidePieces)
+      const bar = name.indexOf('|'); const blk = bar > 0 ? name.slice(bar + 1) : null;
+      const mat = this.mats.get(bar > 0 ? name.slice(0, bar) : name); const m = new THREE.Mesh(g, mat); m.position.set(t.tx * TILE, 0, t.tz * TILE); m.matrixAutoUpdate = false; m.updateMatrix();
+      m.castShadow = !mat.userData.noCast; m.receiveShadow = true; if (mat.transparent) m.renderOrder = 5; if (mat.userData.depth) m.customDepthMaterial = mat.userData.depth;
+      if (blk) {
+        const bi = +blk[0], set = blk.slice(1);          // hidden sets are skipped by the shadow pass too, so interiors only cost shadows near the camera
+        const blocks = t.blocks || (t.blocks = []); const b = blocks[bi] || (blocks[bi] = { bx: bi % 2, bz: bi >> 1, sets: { '0': [], i: [], '1': [] } });
+        b.sets[set].push(m); m.visible = false;
+      }
+      this.group.add(m); list.push(m);
+    }
+  }
+  onTile(d) {
+    this.pending--;
+    const k = this.key(d.tx, d.tz); const t = this.tiles.get(k);
+    if (d.error) { console.error('tile', k, d.error); if (t) { t.state = 'failed'; t.kitJob = false; t.detail = t.want; } return; }
+    if (!t) return;
+    if (d.missing) { t.state = 'missing'; return; }
+    if (!d.kitOnly) {
+      t.state = 'ready'; t.heights = d.heights;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(d.terrain.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(d.terrain.nor, 4, true)); g.setAttribute('wgt', new THREE.BufferAttribute(d.terrain.wgt, 4, true));
+      g.setIndex(this.indices[0]);
+      g.boundingBox = new THREE.Box3(new THREE.Vector3(0, d.terrain.minY, 0), new THREE.Vector3(TILE, d.terrain.maxY, TILE)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
+      const m = new THREE.Mesh(g, d.holes && d.holes.length ? this.mats.terrainHoles(d.holes) : this.mats.get('terrain')); m.position.set(d.tx * TILE, 0, d.tz * TILE); m.receiveShadow = true; m.castShadow = true; m.matrixAutoUpdate = false; m.updateMatrix();
+      t.terrain = m; t.lod = 0; this.group.add(m); t.objects.push(m);
+      this.meshes(d.meshes, t, t.objects);
+    } else t.kitJob = false;
+    for (const o of t.kitObjects) { this.group.remove(o); o.geometry.dispose(); }
+    t.kitObjects = []; t.blocks = null; t.tags = d.tags || []; this.meshes(d.kit, t, t.kitObjects); if (t.hidden && t.hidden.size) this.applyHidden(t);
+    if (this.lastPos) this.blockLod(this.lastPos);
+    if (t.again && !t.kitJob && t.state === 'ready') { t.again = false; this.rebuildTile(k); }   // a change arrived while this tile was being built
+    if (d.inst) t.inst = d.inst;
+    if (d.lights) t.lights = d.lights; if (d.dz !== undefined) t.dz = d.dz; if (d.parts) t.parts = d.parts;
+    if (d.kitOnly && d.holes && t.terrain) { const old = t.terrain.material; t.terrain.material = d.holes.length ? this.mats.terrainHoles(d.holes) : this.mats.get('terrain'); if (old !== this.mats.get('terrain') && old !== t.terrain.material) old.dispose(); }
+    // far tiles carry their trees inside the static mesh; nearer ones draw them instanced
+    if (d.detail >= 2) this.inst.removeTile(k); else if (t.inst && (d.inst || t.detail < 0 || t.detail >= 2)) this.inst.setTile(k, t.tx, t.tz, t.inst);
+    t.detail = d.detail;
+    if (this.onGameTile && d.game !== undefined) this.onGameTile(t, d.detail >= 2 ? null : d.game);   // gameplay data (game only), after doors and instances are in place
+  }
+  drop(k) {
+    const t = this.tiles.get(k); if (!t) return; if (this.onDropTile) this.onDropTile(t);
+    for (const o of [...t.objects, ...t.kitObjects]) { this.group.remove(o); o.geometry.dispose(); }
+    this.inst.removeTile(k); this.tiles.delete(k);
+  }
+  // powered lights within r of a point (for the game: light draws the infected, like in Project Zomboid).
+  // supply(di, x, z) -> 0..1; returns [{ x, y, z, kind, d }] (kind 0 room lamp, 1 street lamp)
+  lightsNear(x, z, r, supply) {
+    const out = [];
+    for (const t of this.tiles.values()) {
+      if (!t.lights) continue; const ox = t.tx * TILE, oz = t.tz * TILE;
+      if (Math.max(ox - x, 0, x - ox - TILE) > r || Math.max(oz - z, 0, z - oz - TILE) > r) continue;
+      for (let i = 0; i < t.lights.length; i += 5) { const lx = t.lights[i] + ox, lz = t.lights[i + 2] + oz, d = Math.hypot(lx - x, lz - z); if (d <= r && supply(t.lights[i + 3], lx, lz) > 0) out.push({ x: lx, y: t.lights[i + 1], z: lz, kind: t.lights[i + 4], d }); }
+    }
+    return out;
+  }
+  tileState(k) { let s = this.state.get(k); if (!s) { s = { rooms: {}, windows: {}, doors: {} }; this.state.set(k, s); } return s; }
+  // rebuild one tile's kit (its buildings re-read the tile state: switched rooms, smashed or boarded windows)
+  rebuildTile(k) { const t = this.tiles.get(k); if (!t) return false; if (t.kitJob || t.state !== 'ready') { t.again = true; return false; } t.kitJob = true; this.queue.unshift({ k, kitOnly: true, detail: t.want ?? t.detail }); this.pending++; this.pump(); return true; }
+  // Hide pieces (walls a player knocked down, replaced by something else) in place: their vertices collapse to one point, so the
+  // triangles vanish without rebuilding the tile. The set lives on the tile and is applied again to every later rebuild.
+  hidePieces(k, names) {
+    const t = this.tiles.get(k); if (!t) return 0; const H = t.hidden || (t.hidden = new Set()); for (const n of names) H.add(n);
+    return this.applyHidden(t);
+  }
+  applyHidden(t) {
+    const idx = new Set(); (t.tags || []).forEach((n, i) => { if (t.hidden.has(n)) idx.add(i); }); if (!idx.size) return 0; let n = 0;
+    for (const m of t.kitObjects || []) {
+      const R = m.geometry.userData.runs; if (!R) continue; const pa = m.geometry.attributes.position, P = pa.array, nv = pa.count; let hit = false;
+      for (let r = 0; r < R.length; r += 2) {
+        if (!idx.has(R[r + 1])) continue; const v0 = R[r], v1 = r + 2 < R.length ? R[r + 2] : nv;
+        for (let v = v0 + 1; v < v1; v++) { P[v * 3] = P[v0 * 3]; P[v * 3 + 1] = P[v0 * 3 + 1]; P[v * 3 + 2] = P[v0 * 3 + 2]; } hit = true; n += v1 - v0;
+      }
+      if (hit) pa.needsUpdate = true;
+    }
+    return n;
+  }
+  // set a door leaf's open angle (radians) in place: no rebuild, the instance just turns
+  swingLeaf(t, leaf, angle) {
+    const k = this.key(t.tx, t.tz); const a = t.inst && t.inst[leaf.name]; if (!a) return;
+    a[leaf.idx * 8 + 3] = leaf.yaw + leaf.sign * angle; leaf.open = angle; this.tileState(k).doors[leaf.id] = angle; this.inst.refresh(k);
+  }
+  // interactive parts near a point, world coordinates: [{ kind: 'door' | 'switch' | 'window', t, rec, x, y, z }]
+  partsNear(x, z, r) {
+    const out = [];
+    for (const t of this.tiles.values()) {
+      if (!t.parts) continue; const ox = t.tx * TILE, oz = t.tz * TILE;
+      if (Math.max(ox - x, 0, x - ox - TILE) > r || Math.max(oz - z, 0, z - oz - TILE) > r) continue;
+      for (const l of t.parts.leaves) { const ya = l.yaw + l.sign * (l.open || 0); const px = l.p[0] + ox + Math.cos(ya) * l.w / 2, pz = l.p[2] + oz - Math.sin(ya) * l.w / 2; if (Math.hypot(px - x, pz - z) < r) out.push({ kind: 'door', t, rec: l, x: px, y: l.p[1] + 1.0, z: pz }); }
+      for (const w of t.parts.switches) { const px = w.p[0] + ox, pz = w.p[2] + oz; if (Math.hypot(px - x, pz - z) < r) out.push({ kind: 'switch', t, rec: w, x: px, y: w.p[1], z: pz }); }
+      for (const w of t.parts.windows) { const px = w.p[0] + ox, pz = w.p[2] + oz; if (Math.hypot(px - x, pz - z) < r) out.push({ kind: 'window', t, rec: w, x: px, y: w.p[1], z: pz }); }
+    }
+    return out;
+  }
+  // power district index at a world position (0 = outskirts or not loaded)
+  districtAt(x, z) { const tx = Math.floor(x / TILE), tz = Math.floor(z / TILE); const t = this.tiles.get(this.key(tx, tz)); return t && t.dz ? districtAt(t.dz, x - tx * TILE, z - tz * TILE) : 0; }
+  // rebuild every loaded tile within r of a point (after a generator is placed or runs dry: its lights change material)
+  rebuildNear(x, z, r) {
+    for (const [k, t] of this.tiles) {
+      const dx = Math.max(t.tx * TILE - x, 0, x - (t.tx + 1) * TILE), dz = Math.max(t.tz * TILE - z, 0, z - (t.tz + 1) * TILE);
+      if (Math.hypot(dx, dz) <= r && t.state === 'ready' && !t.kitJob) { t.kitJob = true; this.queue.unshift({ k, kitOnly: true, detail: t.want ?? t.detail }); this.pending++; }
+    }
+    this.pump();
+  }
+  // ground height at a world position (null where the tile is not loaded yet)
+  ground(x, z) {
+    const tx = Math.floor(x / TILE), tz = Math.floor(z / TILE); const t = this.tiles.get(this.key(tx, tz));
+    if (!t || !t.heights) return null;
+    return heightAt(t.heights, x - tx * TILE, z - tz * TILE);
+  }
+  get ready() { return this.pending === 0 && this.mats.pending === 0; }
+}

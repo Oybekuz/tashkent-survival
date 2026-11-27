@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chinor soyasi — look-dev</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "/vendor/three.module.js", "three/addons/": "/vendor/addons/" } }</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import { setAniso, G } from './util.js';
+import { createSky } from './sky.js';
+import { createPost } from './post.js';
+import { buildWorld, CAM } from './world.js';
+import { CONDITIONS, dirAzEl } from './conditions.js';
+
+const q = new URLSearchParams(location.search);
+const name = CONDITIONS[q.get('t')] ? q.get('t') : 'day';
+const C = CONDITIONS[name];
+// look-dev only: ?set=path:json;path:json overrides a value of the condition, e.g. set=post.exposure:0.8;flash:0
+for (const kv of (q.get('set') || '').split(';').filter(Boolean)) { const i = kv.indexOf(':'), path = kv.slice(0, i).split('.'); let o = C; while (path.length > 1) o = o[path.shift()]; o[path[0]] = JSON.parse(kv.slice(i + 1)); }
+const W = innerWidth, H = innerHeight;
+
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(W, H);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;      // replaced by our own disc filter, see util.js
+renderer.toneMapping = THREE.NoToneMapping;               // tone mapping happens in the grade pass
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;   // the pipeline stays scene-linear until the grade pass encodes it
+renderer.autoClear = false;
+document.body.appendChild(renderer.domElement);
+// a busy GPU can drop and restore the context while loading: baked targets (IBL, cached lamp shadow) must then be rebuilt
+let ctxLost = false, rebake = 0;
+renderer.domElement.addEventListener('webglcontextlost', () => { ctxLost = true; });
+renderer.domElement.addEventListener('webglcontextrestored', () => { ctxLost = false; rebake = 3; });
+setAniso(renderer.capabilities.getMaxAnisotropy());
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(2 * Math.atan(Math.tan((CAM.fovH * Math.PI) / 360) / (W / H)) * 180 / Math.PI, W / H, 0.12, 1500);
+camera.position.copy(CAM.pos); camera.lookAt(CAM.look);
+if (q.get('cam')) { const c = q.get('cam').split(',').map(Number); camera.position.set(c[0], c[1], c[2]); camera.lookAt(c[3], c[4], c[5]); }   // look-dev only: inspect assets from other angles
+camera.updateMatrixWorld();
+
+// ---- sky + image-based light
+const sky = createSky(renderer);
+const lightDir = dirAzEl(C.light.az, C.light.el);
+sky.apply({ ...C.sky, uSunDir: C.sunDir ? dirAzEl(C.sunDir[0], C.sunDir[1]) : lightDir, uMoonDir: C.moonDir ? dirAzEl(C.moonDir[0], C.moonDir[1]) : new THREE.Vector3(0, -1, 0) });
+scene.add(sky.mesh); sky.mesh.scale.setScalar(1000);
+scene.environment = sky.bakeEnv(); scene.environmentIntensity = C.env;
+
+// ---- key light (sun by day, moon by night) with one fitted shadow map
+const key = new THREE.DirectionalLight(new THREE.Color(...C.light.color), C.light.intensity);
+key.castShadow = C.light.shadow !== false;
+key.shadow.mapSize.set(C.light.map || 4096, C.light.map || 4096);
+key.shadow.bias = -0.00025; key.shadow.normalBias = 0.045; key.shadow.radius = C.light.radius ?? 2.2;
+{ // fit the orthographic shadow frustum to the playable volume
+  const b = new THREE.Box3(new THREE.Vector3(-30, -1, -112), new THREE.Vector3(62, 31, 22)), c = b.getCenter(new THREE.Vector3());
+  key.position.copy(c).addScaledVector(lightDir, 260); key.target.position.copy(c); key.updateMatrixWorld(); key.target.updateMatrixWorld();
+  const cam = key.shadow.camera; cam.position.copy(key.position); cam.lookAt(c); cam.updateMatrixWorld();
+  const inv = cam.matrixWorld.clone().invert(), mn = new THREE.Vector3(1e9, 1e9, 1e9), mx = new THREE.Vector3(-1e9, -1e9, -1e9), v = new THREE.Vector3();
+  for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(inv); mn.min(v); mx.max(v); }
+  Object.assign(cam, { left: mn.x, right: mx.x, bottom: mn.y, top: mx.y, near: Math.max(1, -mx.z - 5), far: -mn.z + 5 }); cam.updateProjectionMatrix();
+}
+scene.add(key, key.target);
+if (C.fill) { const f = new THREE.DirectionalLight(new THREE.Color(...C.fill.color), C.fill.intensity); f.position.copy(dirAzEl(C.fill.az, C.fill.el)); scene.add(f); }
+
+G.uWet.value = C.wet || 0; G.uSkyAmb.value = 1; G.uBounce.value.setRGB(...C.bounce); G.uLeafAmb.value.setRGB(...C.leafAmb);
+
+const world = await buildWorld(scene, C);
+world.leafMat.userData.u.uTrans.value.setRGB(...(C.leafTrans || [0.62, 0.72, 0.16]));
+if (world.lights.flash) {
+  const f = world.lights.flash;
+  f.position.copy(camera.localToWorld(new THREE.Vector3(0.22, -0.3, -0.1)));
+  f.target.position.set(...C.flashAim); f.target.updateMatrixWorld();
+}
+if (C.eyes) world.figs.eyeMat.opacity = C.eyes;
+
+// ---- rain streaks
+let rain = null;
+if (C.rain) {
+  const N = 9000, g = new THREE.BufferGeometry(), p = new Float32Array(N * 6), r = (a, b) => a + Math.random() * (b - a);
+  for (let i = 0; i < N; i++) { const x = r(-22, 30), y = r(0, 16), z = r(-70, 1), l = r(0.5, 1.1); p.set([x, y, z, x + 0.05 * l, y - l, z + 0.02 * l], i * 6); }
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  rain = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xaab4bc, transparent: true, opacity: 0.2, depthWrite: false }));
+  rain.frustumCulled = false; scene.add(rain);
+}
+
+// ---- planar reflection for wet ground: the street mirrored about the road plane, half resolution, used one frame late
+let refl = null;
+if (C.wet) {
+  const rt = new THREE.WebGLRenderTarget(W >> 1, H >> 1, { type: THREE.HalfFloatType });
+  const dummy = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); dummy.needsUpdate = true;
+  const vc = camera.clone(), n = new THREE.Vector3(0, 1, 0), h = 0.04;
+  const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), tgt = camera.position.clone().add(fwd);
+  vc.position.set(camera.position.x, 2 * h - camera.position.y, camera.position.z); vc.up.set(0, 1, 0).applyQuaternion(camera.quaternion).reflect(n);
+  vc.lookAt(tgt.x, 2 * h - tgt.y, tgt.z); vc.updateMatrixWorld(); vc.projectionMatrix.copy(camera.projectionMatrix);
+  G.uReflMat.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(vc.projectionMatrix).multiply(vc.matrixWorldInverse);
+  { // oblique near plane so nothing below the road leaks into the mirror image
+    const pl = new THREE.Plane().setFromNormalAndCoplanarPoint(n, new THREE.Vector3(0, h, 0)).applyMatrix4(vc.matrixWorldInverse);
+    const cp = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), pm = vc.projectionMatrix, qv = new THREE.Vector4();
+    qv.x = (Math.sign(cp.x) + pm.elements[8]) / pm.elements[0]; qv.y = (Math.sign(cp.y) + pm.elements[9]) / pm.elements[5]; qv.z = -1; qv.w = (1 + pm.elements[10]) / pm.elements[14];
+    cp.multiplyScalar(2 / cp.dot(qv)); pm.elements[2] = cp.x; pm.elements[6] = cp.y; pm.elements[10] = cp.z + 1 - 0.003; pm.elements[14] = cp.w; }
+  G.uRefl.value = dummy;
+  refl = () => {
+    G.uRefl.value = dummy; G.uReflOn.value = 0;                 // never sample the target we are drawing into
+    renderer.shadowMap.autoUpdate = false; if (rain) rain.visible = false;
+    renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, vc);
+    renderer.shadowMap.autoUpdate = true; if (rain) rain.visible = true;
+    G.uRefl.value = rt.texture; G.uReflOn.value = 1;
+  };
+}
+
+// ---- post
+const post = createPost(renderer, scene, camera, W, H);
+{ const a = post.U.atmo, g = post.U.grade, cam = post.U.cam, P = C.post;
+  cam.uFogD.value = C.fog.d; cam.uFogK.value = C.fog.k; cam.uFogY0.value = 0; cam.uSkyDist.value = C.fog.skyDist ?? 900;
+  a.uFogAmb.value.setRGB(...C.fog.amb); a.uFogSun.value.setRGB(...C.fog.sun); a.uLightDir.value.copy(lightDir);
+  a.uPhaseBase.value = C.fog.phase[0]; a.uPhaseFwd.value = C.fog.phase[1]; a.uPhasePow.value = C.fog.phase[2]; a.uSkyFog.value = C.fog.sky ?? 0.3; a.uShaft.value = C.fog.shaft ?? 1;
+  a.uAO.value = P.ao; a.uExposure.value = P.exposure;
+  post.U.bloom.strength = P.bloom[0]; post.U.bloom.radius = P.bloom[1]; post.U.bloom.threshold = P.bloom[2];
+  g.uWB.value.setRGB(...P.wb); g.uShadowTint.value.setRGB(...P.shadowTint); g.uHighTint.value.setRGB(...P.highTint); g.uLift.value.setRGB(...P.lift);
+  g.uGamma.value = P.gamma ?? 1; g.uContrast.value = P.contrast; g.uSat.value = P.sat; g.uVignette.value = P.vignette; g.uGrain.value = P.grain; g.uCA.value = P.ca; g.uToe.value = P.toe ?? 0;
+  if (C.light.shadow === false) a.uShaft.value = 0;
+  if (world.lights.flash) { const f = world.lights.flash; a.uFlashPos.value.copy(f.position); a.uFlashDir.value.copy(f.target.position).sub(f.position).normalize(); a.uFlashCol.value.setRGB(1.0, 0.93, 0.8).multiplyScalar(C.flashBeam ?? 0.02); a.uFlashCos.value.set(Math.cos(f.angle), Math.cos(f.angle * 0.35)); }
+}
+
+window.__dbg = { scene, world, renderer, camera, post, key, THREE };
+let frames = 0, total = 0, t0 = performance.now(), fps = 0;
+renderer.info.autoReset = false;
+renderer.setAnimationLoop((t) => {
+  if (ctxLost) return;
+  if (rebake && --rebake === 0) { scene.environment = sky.bakeEnv(true); if (world.lights.lampShadow) world.lights.lampShadow.needsUpdate = true; total = 0; }
+  renderer.info.reset();
+  // the key-light shadow map is refreshed every other frame: sun and moon crawl, so in the game the static cascade is cached
+  // like this and only moving casters are re-drawn
+  key.shadow.autoUpdate = false; key.shadow.needsUpdate = (total % 2) === 0 || total < 6;
+  post.render(key, t * 0.001);
+  if (refl) refl();
+  frames++; total++;
+  const now = performance.now();
+  if (now - t0 > 500) { fps = Math.round(frames * 1000 / (now - t0)); frames = 0; t0 = now; }
+  window.__stats = { fps, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, leaves: world.leafCount };
+  if (!window.__ready && total > 14 && !rebake) window.__ready = true;
+});
+</script>
+</body>
+</html>

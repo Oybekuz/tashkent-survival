@@ -1,0 +1,81 @@
+# Toshkent: So'nggi Kunlar (The Last Days)
+
+A multiplayer, first-person zombie survival game set in a 1:1 model of modern Tashkent. Everything inside the big ring road
+(about 390 km²) is playable: every mapped building can be entered, the metro runs under the city, and you can build, barricade
+and clear places to live in. One authoritative Go server runs the shared, persistent world; the browser draws it.
+
+> Work in progress. There is no public server yet: run your own (below).
+
+## Quick start
+
+You need two free programs: **Node.js 20+** and **Go 1.22+**, plus Chrome or Edge to play. About 2 GB of disk space and an
+internet connection for the first start (it downloads ~200 MB of textures and the city once).
+
+| | Install Node.js | Install Go |
+|---|---|---|
+| Windows | `winget install --id OpenJS.NodeJS.LTS -e` or [nodejs.org](https://nodejs.org) | `winget install --id GoLang.Go -e` or [go.dev/dl](https://go.dev/dl/) |
+| macOS | `brew install node` or [nodejs.org](https://nodejs.org) | `brew install go` or [go.dev/dl](https://go.dev/dl/) |
+| Ubuntu / Debian | [nodejs.org](https://nodejs.org) (the apt version is often too old) | `sudo snap install go --classic` |
+
+After installing, open a **new** terminal window. Then:
+
+```
+git clone https://github.com/Oybekuz/tashkent-survival.git
+cd tashkent-survival
+./start.sh          # Windows: start.cmd (or double-click it)
+```
+
+The start script checks everything, explains anything that is missing, downloads the game files on the first run, builds
+and starts the server. When it says **"The game is running"**, open <http://localhost:8080/>, create an account and play.
+Keep the window open while playing; `Ctrl+C` stops the server. Friends on the same network can join with your computer's
+address instead of `localhost`.
+
+No git? Download the ZIP from the green **Code** button on GitHub, unpack it, open a terminal in the folder and run
+`sh start.sh` (Windows: double-click `start.cmd`).
+
+## Controls
+
+| | |
+|---|---|
+| Move / sprint / sneak | `W A S D` / `Shift` / `C` or `Ctrl` |
+| Attack / aim / reload | left mouse / right mouse / `R` |
+| Shove, or stomp when looking down | `Space` |
+| Interact / more actions | `E` / `G` |
+| Switch weapon / light | mouse wheel / `F` |
+| Inventory, health, crafting, map | `Tab`, `H`, `B`, `M` |
+| Build menu | `N` |
+| Chat / log out | `Enter` / `Shift+L` |
+| Car | `W S A D`, `Space` brake, `F` headlights, `E` get out |
+
+## What is in it
+
+- **The city** from OpenStreetMap: terrain, canals, streets and bridges, 240,000 buildings assembled from construction-grid
+  pieces with rooms, stairs, furniture and loot that fits the place; walled mahalla houses; the metro with its stations,
+  tunnels and elevated sections; the TV tower with working lifts and ladders.
+- **Survival**: hunger, thirst, fatigue, wounds, infection; power and water that fail by district; weather and day/night.
+- **The infected** see, hear and remember, batter doors, climb through windows and follow noise through buildings.
+- **Building**: walls, floors, roofs of 1, 4 and 9 cells, stairs, doors and barricades on a 1.5 m grid; everything needs
+  support, and unsupported pieces collapse. City doors can be taken off their hinges and hung elsewhere.
+- **Cars**, campfires and cooking, crafting, skills that grow with use.
+
+## Repository layout
+
+| Path | What |
+|---|---|
+| `index.html`, `style.css`, `src/` | the browser client (three.js); `src/w/` world rendering, `src/kit/` the building kit |
+| `server/` | the Go game server: accounts, the shared simulation, persistence (SQLite) |
+| `tools/` | setup, the tile generator the server calls, tests, the map pipeline (`tools/world/`) |
+| `design/` | art direction (`design/concepts/c01`, `c02`), plans and status |
+| `docs/` | how to contribute: [design rules](docs/DESIGN.md), [rebuilding the world](docs/WORLD.md) |
+| `HANDOFF.md` | the full technical reference (architecture, conventions, every system) |
+
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) first, and [AGENTS.md](AGENTS.md) if a coding agent is doing the work. The design
+rules are in [docs/DESIGN.md](docs/DESIGN.md).
+
+## Licence
+
+The game's code and original content: **all rights reserved** (see [LICENSE](LICENSE)). You may read the code, run it
+locally to play or test, and send pull requests. Third-party parts keep their own licences: map data © OpenStreetMap
+contributors (ODbL), textures from Poly Haven (CC0), three.js (MIT). Details: [NOTICE.md](NOTICE.md).

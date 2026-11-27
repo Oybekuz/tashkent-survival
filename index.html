@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toshkent: So'nggi Kunlar</title>
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
+</head>
+<body data-world="2">
+<canvas id="c"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="vignette"></div>
+  <div id="dmg"></div>
+  <div id="topleft">
+    <div id="clock"><span id="ctime">09:00</span><span id="cday">Day 1</span></div>
+    <div id="place"></div>
+    <div id="street"></div>
+  </div>
+  <div id="compass"><div id="ctrack"></div><div id="cneedle"></div></div>
+  <div id="moodles"></div>
+  <div id="cross"></div>
+  <div id="prompt"></div>
+  <div id="buildhint"></div>
+  <div id="action"><div id="aname"></div><div id="abar"><i></i></div></div>
+  <div id="log"></div>
+  <div id="vitals">
+    <div class="bar" id="bhp" title="Health"><i></i><span>♥</span></div>
+    <div class="bar" id="bend" title="Endurance"><i></i><span>⚡</span></div>
+  </div>
+  <div id="weapon"><div id="wname"></div><div id="wammo"></div><div id="wcond"><i></i></div></div>
+  <div id="car" class="hidden"><div id="cspeed">0</div><div class="cl">km/h</div><div id="cfuel"><i></i></div><div class="cl" id="cinfo"></div></div>
+  <div id="banner"><div id="btitle"></div><div id="bsub"></div></div>
+  <div id="keys">Tab inventory · H health · B craft · N build · M map · G actions</div>
+</div>
+
+<div id="win-inv" class="win hidden">
+  <div class="pane" id="pane-inv">
+    <div class="ph"><b>Inventory</b><span id="invw"></span></div>
+    <div class="wbar"><i id="invbar"></i></div>
+    <div class="list" id="list-inv"></div>
+  </div>
+  <div class="pane" id="pane-loot">
+    <div class="ph"><b id="lootname">Ground</b><button id="takeall">Take all</button></div>
+    <div class="wbar ghost"></div>
+    <div class="list" id="list-loot"></div>
+  </div>
+  <div class="hint">Click: move · Shift-click: move one · Right-click: actions · Tab / Esc: close</div>
+</div>
+
+<div id="win-char" class="win hidden">
+  <div class="tabs"><button data-tab="health" class="on">Health</button><button data-tab="skills">Skills</button><button data-tab="info">Survivor</button></div>
+  <div id="char-body"></div>
+</div>
+
+<div id="win-craft" class="win hidden">
+  <div class="ph"><b>Crafting</b><span id="heatnote"></span></div>
+  <div class="list" id="list-craft"></div>
+</div>
+
+<div id="win-build" class="win hidden">
+  <div class="ph"><b>Build</b><span id="buildnote"></span></div>
+  <div class="list" id="list-build"></div>
+  <div class="hint">Click a piece, then aim at the grid · Click: build · R: rotate · Esc: cancel · G on a built piece: dismantle</div>
+</div>
+
+<div id="win-map" class="win hidden">
+  <canvas id="mapc"></canvas>
+  <div id="maphint">Drag to pan · Wheel to zoom · M / Esc: close</div>
+</div>
+
+<div id="note" class="hidden"><div id="note-in"><h3 id="note-t"></h3><p id="note-x"></p><small>click to put it away</small></div></div>
+<div id="ctx" class="hidden"></div>
+<div id="tip" class="hidden"></div>
+<div id="fade"></div>
+<div id="sleepui" class="hidden"><div id="sleept"></div><small>press any key to wake</small></div>
+
+<div id="menu">
+  <div id="menu-bg"></div>
+  <div id="menu-main" class="mpanel hidden">
+    <div class="orn"></div>
+    <h1>TOSHKENT</h1>
+    <h2>So'nggi kunlar · The Last Days</h2>
+    <p class="lead">The city is sealed at the ring road. Nobody is coming.<br>Survive as long as you can.</p>
+    <div class="mbtns">
+      <button id="m-continue" class="hidden">Continue</button>
+      <button id="m-new">New survivor</button>
+      <button id="m-settings">Settings</button>
+      <button id="m-help">How to survive</button>
+    </div>
+    <div class="foot">Map data © OpenStreetMap contributors</div>
+  </div>
+  <div id="menu-new" class="mpanel wide hidden">
+    <h3>Where were you when it started?</h3>
+    <div id="spawns" class="cards"></div>
+    <h3>Who were you?</h3>
+    <div id="occs" class="cards small"></div>
+    <div class="mrow"><button id="m-back1">Back</button><button id="m-start" class="primary">Begin</button></div>
+  </div>
+  <div id="menu-settings" class="mpanel hidden">
+    <h3>Settings</h3>
+    <label>Mouse sensitivity <input type="range" id="s-sens" min="0.5" max="3" step="0.1"></label>
+    <label>Field of view <input type="range" id="s-fov" min="60" max="100" step="1"></label>
+    <label>View distance <input type="range" id="s-view" min="3" max="7" step="1"></label>
+    <label>Volume <input type="range" id="s-vol" min="0" max="1" step="0.05"></label>
+    <label>Infected population <select id="s-dens"><option value="0.5">Sparse</option><option value="1">Normal</option><option value="1.6">Crowded</option><option value="2.4">Insane</option></select></label>
+    <label>Day length <select id="s-day"><option value="1800">30 minutes</option><option value="3600">1 hour</option><option value="7200">2 hours</option></select></label>
+    <label>Graphics <select id="s-gfx"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select> <small>(after a reload)</small></label>
+    <label>Shadows <select id="s-shadow"><option value="1024">Low</option><option value="2048">Medium</option><option value="4096">High</option></select></label>
+    <div class="mrow"><button id="m-back2">Back</button></div>
+  </div>
+  <div id="menu-help" class="mpanel wide hidden">
+    <h3>How to survive</h3>
+    <div class="help">
+      <div><b>Move</b> W A S D · <b>Sprint</b> Shift · <b>Sneak</b> C / Ctrl<br><b>Attack</b> Left mouse · <b>Aim</b> Right mouse · <b>Reload</b> R<br><b>Shove / stomp</b> Space (look down to stomp)<br><b>Interact</b> E · <b>More actions</b> G<br><b>Weapons</b> Mouse wheel · <b>Light</b> F</div>
+      <div><b>Inventory</b> Tab / I · <b>Health</b> H · <b>Crafting</b> B · <b>Build</b> N<br><b>Map</b> M · <b>Shout</b> Q · <b>Pause</b> Esc<br><b>In a car</b> W S A D, Space brake, F lights, E exit</div>
+    </div>
+    <ul class="tips">
+      <li>They hunt by <b>sound and sight</b>. Sneak, close doors, and never fire a gun unless you can outrun what comes.</li>
+      <li>Locked door? Smash a window, pry it with a <b>crowbar</b>, or chop it down. All but the crowbar are loud.</li>
+      <li>A <b>bite</b> is always fatal. Scratches rarely are. Thick clothes — a puffer or a leather jacket — turn teeth away.</li>
+      <li>Bandage bleeding at once (<b>H</b>). Dirty bandages infect wounds; disinfect and change them.</li>
+      <li>Power and water will fail within days. Fill bottles. Canal water must be <b>boiled</b>.</li>
+      <li>Barricade windows with planks, hammer and nails (<b>G</b> on a window) before you sleep.</li>
+      <li>The city is 20 km across. Find a car with a key, fuel it, and it becomes your lifeline — and your dinner bell.</li>
+    </ul>
+    <div class="mrow"><button id="m-back3">Back</button></div>
+  </div>
+  <div id="menu-pause" class="mpanel hidden">
+    <h3>Paused</h3>
+    <div class="mbtns"><button id="p-resume">Resume</button><button id="p-help">How to survive</button><button id="p-settings">Settings</button><button id="p-quit">Save and quit to menu</button></div>
+  </div>
+  <div id="menu-dead" class="mpanel hidden">
+    <h1 class="dead">O'LDINGIZ</h1>
+    <h2>You did not make it</h2>
+    <p id="dead-text" class="lead"></p>
+    <div class="mbtns"><button id="d-menu">Back to menu</button></div>
+  </div>
+  <div id="menu-load" class="mpanel"><h3 id="load-t">Loading Tashkent…</h3><div class="lbar"><i id="load-bar"></i></div><p class="lead" id="load-tip"></p></div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+# --- downloaded by tools/setup.mjs (GitHub release, checked by sha256) ---
+/assets/
+/world/
+tools/osm_raw/
+tools/dem/
+
+# --- generated ---
+node_modules/
+tools/.venv/
+tools/cache/
+tools/shots/
+/kit/
+/export/
+server/tashkent-server
+server/game/testdata/
+__pycache__/
+*.pyc
+/dist/
+
+# --- server data: accounts, sessions, world state, logs, caches (never publish) ---
+/data/*
+!/data/meta.json
+!/data/overview.json
+
+# --- research material (photos, panoramas, survey notes used while building places) and screenshots: never published ---
+/design/research/
+/design/ref/
+/design/progress/
+/design/kitshots/
+design/wip/**/*.jpg
+design/wip/**/*.png
+
+# --- editors / OS ---
+.DS_Store
+*.swp
+.vscode/
+.idea/
+design/concepts/c0[3-9]/
+design/concepts/c10/
+design/compare.html
+server/tashkent-server.exe
+design/wip/mahalla/observation_log.md

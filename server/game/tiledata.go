@@ -1,0 +1,236 @@
+package game
+
+import (
+	"bufio"
+	"compress/gzip"
+	"encoding/binary"
+	"encoding/json"
+	"fmt"
+	"io"
+	"math"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sync"
+)
+
+const TileSize = 256.0
+
+// TileFile is the gameplay data of one tile as written by tools/gamegen.mjs (format version 1, see that file).
+type TileFile struct {
+	V         int                 `json:"v"`
+	Tx        int                 `json:"tx"`
+	Tz        int                 `json:"tz"`
+	Seed      int64               `json:"seed"`
+	Buildings []FileBuilding      `json:"buildings"`
+	Segs      []float64           `json:"segs"`    // 10 per segment: x0 z0 x1 z1 y0 y1 type ref block r
+	SegPids   []string            `json:"segPids"` // wall piece of each segment ('' = none)
+	Surfs     []float64           `json:"surfs"`   // 9 per surface: cx cz ux uz hx hz y gx gz
+	Doors     [][]json.RawMessage `json:"doors"`   // id x z ex ez y w kind nx nz outside locked hp
+	Wins      [][]json.RawMessage `json:"wins"`    // id x z y0 y1 w nx nz broken
+	Furn      [][]json.RawMessage `json:"furn"`    // id type x z y yaw building piece
+	Switches  [][]json.RawMessage `json:"switches"`
+	Zout      []float64           `json:"zout"`
+	Links     []*Link             `json:"links"`   // ladders and lifts of set pieces (the TV tower)
+	Zmet      []float64           `json:"zmet"`    // metro spawn points x y z kind (1 station, 2 tunnel): first population only
+	Zin       []float64           `json:"zin"`
+	Cars      []float64           `json:"cars"`
+	Pop       float64             `json:"pop"`
+}
+
+type FileBuilding struct {
+	ID     string       `json:"id"`
+	Cx     float64      `json:"cx"`
+	Cz     float64      `json:"cz"`
+	Ux     float64      `json:"ux"`
+	Uz     float64      `json:"uz"`
+	Nx     int          `json:"nx"`
+	Nz     int          `json:"nz"`
+	Mask   string       `json:"mask"`
+	Y0     float64      `json:"y0"`
+	Base   float64      `json:"base"`
+	Top    float64      `json:"top"`
+	Levels [][2]float64 `json:"levels"`
+	K      int          `json:"k"`
+	Kind   string       `json:"kind"`
+	Doors  []int        `json:"doors"`
+	Wins   []int        `json:"wins"`
+	Stairs [][8]float64 `json:"stairs"` // bx bz by tx tz ty dx dz
+}
+
+func readGz(path string) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	z, err := gzip.NewReader(f)
+	if err != nil {
+		return nil, err
+	}
+	defer z.Close()
+	return io.ReadAll(z)
+}
+
+// ---------------------------------------------------------------------------------------------------- terrain
+const (
+	terrCell = 2.0
+	terrNS   = 129
+	terrNA   = 131
+)
+
+// Terrain heights of one tile (world/tiles/<tx>_<tz>.bin.gz: int16 centimetre deltas with an apron), as decodeBin in tilebuild.js.
+type Terrain struct{ H []float32 }
+
+func LoadTerrain(root string, tx, tz int) (*Terrain, error) {
+	b, err := readGz(filepath.Join(root, "world", "tiles", fmt.Sprintf("%d_%d.bin.gz", tx, tz)))
+	if err != nil {
+		return nil, err
+	}
+	if len(b) < terrNA*terrNA*2 {
+		return nil, fmt.Errorf("terrain %d_%d: short file", tx, tz)
+	}
+	d := func(i int) int { return int(int16(binary.LittleEndian.Uint16(b[i*2:]))) }
+	h := make([]float32, terrNA*terrNA)
+	for j := 0; j < terrNA; j++ {
+		var q int
+		if j == 0 {
+			q = d(0)
+		} else {
+			q = int(math.Round(float64(h[(j-1)*terrNA])*100)) + d(j*terrNA)
+		}
+		h[j*terrNA] = float32(q) / 100
+		for i := 1; i < terrNA; i++ {
+			q += d(j*terrNA + i)
+			h[j*terrNA+i] = float32(q) / 100
+		}
+	}
+	return &Terrain{H: h}, nil
+}
+
+// At returns the height at tile-local metres (bilinear), as heightAt in tilebuild.js.
+func (t *Terrain) At(x, z float64) float64 {
+	fx := math.Min(math.Max(x/terrCell, 0), terrNS-1.0001) + 1
+	fz := math.Min(math.Max(z/terrCell, 0), terrNS-1.0001) + 1
+	i, j := math.Floor(fx), math.Floor(fz)
+	a, b := fx-i, fz-j
+	o := int(j)*terrNA + int(i)
+	h := t.H
+	return (float64(h[o])*(1-a)+float64(h[o+1])*a)*(1-b) + (float64(h[o+terrNA])*(1-a)+float64(h[o+terrNA+1])*a)*b
+}
+
+// ---------------------------------------------------------------------------------------------------- generator pool
+// Gen keeps N `node tools/gamegen.mjs` processes and a disk cache (<cache>/<tx>_<tz>.json.gz per world seed).
+type Gen struct {
+	root, cache string
+	seed        int64
+	jobs        chan genJob
+	mu          sync.Mutex
+	busy        map[string][]chan error
+}
+type genJob struct{ tx, tz int }
+
+func NewGen(root, cacheDir string, seed int64, procs int) *Gen {
+	g := &Gen{root: root, cache: filepath.Join(cacheDir, fmt.Sprintf("s%d", seed)), seed: seed, jobs: make(chan genJob, 4096), busy: map[string][]chan error{}}
+	for i := 0; i < procs; i++ {
+		go g.worker()
+	}
+	return g
+}
+
+func (g *Gen) Path(tx, tz int) string {
+	return filepath.Join(g.cache, fmt.Sprintf("%d_%d.json.gz", tx, tz))
+}
+
+// Exists: is the tile in the map at all?
+func (g *Gen) Exists(tx, tz int) bool {
+	_, err := os.Stat(filepath.Join(g.root, "world", "tiles", fmt.Sprintf("%d_%d.bin.gz", tx, tz)))
+	return err == nil
+}
+
+// Load returns the tile's data, generating it first if it is not cached (blocks until done).
+func (g *Gen) Load(tx, tz int) (*TileFile, error) {
+	p := g.Path(tx, tz)
+	if _, err := os.Stat(p); err != nil {
+		if err := g.make(tx, tz); err != nil {
+			return nil, err
+		}
+	}
+	b, err := readGz(p)
+	if err != nil {
+		return nil, err
+	}
+	var t TileFile
+	if err := json.Unmarshal(b, &t); err != nil {
+		return nil, err
+	}
+	return &t, nil
+}
+
+func (g *Gen) make(tx, tz int) error {
+	k := fmt.Sprintf("%d_%d", tx, tz)
+	done := make(chan error, 1)
+	g.mu.Lock()
+	first := len(g.busy[k]) == 0
+	g.busy[k] = append(g.busy[k], done)
+	g.mu.Unlock()
+	if first {
+		g.jobs <- genJob{tx, tz}
+	}
+	return <-done
+}
+
+func (g *Gen) worker() {
+	for {
+		err := g.runProc()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "gamegen:", err)
+		}
+	}
+}
+
+// runProc starts one node process and feeds it jobs until it dies.
+func (g *Gen) runProc() error {
+	cmd := exec.Command("node", filepath.Join(g.root, "tools", "gamegen.mjs"))
+	cmd.Dir = g.root
+	cmd.Stderr = os.Stderr
+	in, _ := cmd.StdinPipe()
+	outp, _ := cmd.StdoutPipe()
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	defer cmd.Process.Kill()
+	rd := bufio.NewReader(outp)
+	if _, err := rd.ReadBytes('\n'); err != nil { // {"ready":true}
+		return err
+	}
+	for j := range g.jobs {
+		k := fmt.Sprintf("%d_%d", j.tx, j.tz)
+		req, _ := json.Marshal(map[string]any{"tx": j.tx, "tz": j.tz, "seed": g.seed, "out": g.Path(j.tx, j.tz)})
+		var res struct {
+			Ok    bool   `json:"ok"`
+			Error string `json:"error"`
+		}
+		_, err := in.Write(append(req, '\n'))
+		var line []byte
+		if err == nil {
+			line, err = rd.ReadBytes('\n')
+		}
+		if err == nil {
+			err = json.Unmarshal(line, &res)
+		}
+		if err == nil && !res.Ok {
+			err = fmt.Errorf("tile %s: %s", k, res.Error)
+		}
+		g.mu.Lock()
+		for _, c := range g.busy[k] {
+			c <- err
+		}
+		delete(g.busy, k)
+		g.mu.Unlock()
+		if err != nil && res.Error == "" {
+			return err // the process broke: restart it
+		}
+	}
+	return nil
+}

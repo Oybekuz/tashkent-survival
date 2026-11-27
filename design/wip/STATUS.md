@@ -1,0 +1,187 @@
+# Work in progress — status of the modular world (updated 2026-11-20)
+
+Everything needed to continue is in the repository. Worker plans that were not yet code are in `design/wip/<name>/PLAN.md`
+(written on pause); unmerged code and old versions are kept beside them.
+
+## Decisions (from the user)
+- Every building, in the city and built by the player, is made of construction-grid pieces like Project Zomboid: 1.5 m cells,
+  3.0 m storeys (4.5 m shop / hall floors), walls on edges, floors on cells, stairs, roofs, attachments, in styles (`src/kit/grid.js`).
+- The player can build with every ordinary piece. Landmarks (TV tower, domes, minarets, stadiums ...) may use custom elements marked
+  `player: false`.
+- Assets must stay exportable (glTF) for a possible move to Unity or Unreal.
+- Delegated work: lighter model for easy tasks, stronger for complex ones, effort medium (high only when too hard). At most two renders
+  at a time (the screenshot tool queues the rest). Kit families go to helpers working in parallel (rules in `AGENTS.md`).
+- Colours must match concepts c01/c02 (HANDOFF §14).
+- All local workers from the earlier session are **paused**; resume only when the owner says so.
+
+## Kit families: state when paused
+| File | State | Plan / extra files |
+|---|---|---|
+| `src/kit/fam_street.js` | **done** — 62 street objects, exported | — |
+| `src/kit/fam_tree.js` | nearly done — 40 trees/shrubs; left: lod brightness check per species, night check, trim pine lod 1 and rose_a, kit_build | wants needle/scale, grass-blade and small-leaf cells in the leaf atlas; transparent texels show black |
+| `src/kit/fam_apt4.js` | old section version (reference look); being re-done on the grid by the aptpanel work | — |
+| `src/kit/fam_aptpanel.js` | old section parts; **worker "aptpanel" started 2026-11-17** (walk-ups incl. apt4 looks + stalinka) | `wip/aptpanel/PLAN.md`, old copy, helper draft |
+| `src/kit/fam_apt9.js` | **done and merged** (worker "apt9", 96 min): 4 generators (band, lattice, orn, white) for 6–10 storeys, 19 pieces, 8 attachments, 15 styles; graded with `src/kit/palette.js`. Test `node tools/tests/apt9_test.mjs`. 12/16-storey towers not covered (newbuild) | old version `wip/apt9/fam_apt9_sections_old.js` |
+| `src/kit/fam_newbuild.js` | old section parts, never rendered; grid version planned (towers 11–18, new-builds 6–40) | `wip/newbuild/PLAN.md` |
+| `src/kit/fam_school.js` | **grid version written** (4 generators), not rendered; over budget on large plans (H 64.6k, institute O 125k) | — |
+| `src/kit/fam_public.js` | **grid version written** (10 generators, 37 pieces, 27 styles), not run or rendered | uses an empty filler on wide pieces — remove, `grid.js` now supports `meta.cells` |
+| `src/kit/fam_retail.js` | old parts; grid version planned (10 generators incl. bazaar, fuel) | `wip/retail/PLAN.md` |
+| `src/kit/fam_industrial.js` | grid pieces + 23 styles written, generators not yet | old version in `wip/industrial/`; drop filler workaround (`meta.cells` supported) |
+| `src/kit/fam_religious.js` | old prefab version; **grid version written but not merged** | `wip/religious/grid_part.js` (+ `keep.js` dome/minaret/portal code, old prefab copy) |
+| `src/kit/fam_house.js` | **done and merged** (worker "house"): `plot` generator, 19 archetypes, 65 styles; colour-graded to the concepts | `wip/mahalla/PLAN.md` |
+| `src/kit/fam_tvtower.js` | ~620 lines: dimensions, full climb route data, lower-half builders; not registered or rendered | `wip/tvtower/PLAN.md` |
+
+To resume a family, give a worker: `src/kit/README.md` (section "Construction grid"), its PLAN.md, its research notes
+(`design/research/typologies|mahalla|tv_tower/NOTES.md`) and the rules above.
+
+## Shared code (mine): known to-dos
+- Stairs: flight length now follows the storey height (`stairCells(h)` in grid.js: 3 cells for 3.0 m, 5 for 4.5 m; records may carry
+  a 4th value = cells). Every family that places its own stairs must use it — 3-cell flights on 4.5 m floors were 45° 'ladders'.
+- Stair cores are switchbacks (`addStairs` in grid_base.js): flights alternate between two neighbouring columns with landings at both
+  ends. Stacking every flight in one column made each flight end against the next one — use `addStairs` or copy its rule.
+- Kit viewer: explicit camera position / look-at for eye-level shots inside big parts (TV tower asked for it).
+- Lamp glow at night: confirmed with a night render (2026-11-17, design/progress/25_night.jpg).
+- Terrain cut for metro / underpass stairs (`meta.pit` of street parts); see-through glass for shelters and kiosks.
+- Placement of street furniture uses name patterns in `src/w/instmap.js`; fences, gas pipes and courtyard kit are not placed yet.
+- Landmarks are not yet placed in the new world (the TV tower family will place its own site).
+- Player build mode (placing pieces in the game) is not started.
+- Triangle load near apartment districts is high (5 M at street level); needs per-piece budgets enforced and merging of interiors.
+
+## 2026-11-17: house plots merged (worker "house", 81 min)
+- `src/kit/fam_house.js` from the worker: generator `plot`, 19 archetypes, 65 styles, 27 pieces. Test: `node tools/tests/house_test.mjs`
+  (190 plots pass; lod0 avg 4.1 k tris, lod1 714, lod2 70). Review fix: `house_block` texture tile 3.6 → 1.6 (blocks were 2× life size).
+- Pipeline bug fixed: stage 7 plots were never written to tiles. `s8_buildings.py` now emits `hp` records and plot level pads;
+  re-baked terrain and repacked tiles (167,077 plots in the world).
+- Worker's requested shared-file changes (not done yet): per-wing LOD 2 roofs in `shell()` (`bp.roofs`), skip posts at lod ≥ 1,
+  digit atlas for house numbers in kitcanvas.js.
+- Known: ~5 % of plots are shallower than the generator minimum (nz ≥ 7 → 10.5 m) and overhang at the back.
+
+## 2026-11-17: mahalla colour pass (user: "Their colors are not compatible with initial concepts")
+- fam_house.js: tints pass through `grade()` (pull toward warm loess, less saturation, -6 %), material calibration K 0.78 → 0.62,
+  lilac/blue walls and blue/teal roofs muted, gas pipe kept bright yellow. Extra 1–3 fruit trees per yard (own RNG).
+- Bug fixed in `src/w/instmap.js`: tree categories 2 (courtyard) and 7 (fruit) matched no part names (`tree_yard_*`), so about
+  450 k trees city-wide were never drawn. Category 9 = grape trellis (`tree_vine_top`). Plot yard trees come from `plotTreeSpots`.
+- `buildKit` now centres plots with the blueprint's own nx/nz (clamped plots were shifted).
+- Colour rule for all workers added to the worker rules (now `docs/DESIGN.md` §2).
+- Still open: pale ground between plots, standalone OSM houses without yard walls, heavy peeling-plaster decal, black W1 fence base.
+
+## Next steps (in order)
+1. ~~Mahalla walls from OSM~~ **done 2026-11-17:** `s7_plots.py` pass 2 detects mahalla areas from the map (16 m grid; small
+   low-rise houses ≥ 70 % of building footprint within 60 m and ≥ 6 houses; closed) = 128.5 km², and gives every remaining
+   house inside them a walled plot facing its nearest lane (+10,116 plots; 177,193 total; 184,646 of 200,546 houses now in
+   compounds). Still open: ~10 k very tightly packed houses where no yard fits (mostly old city) stay unwalled — could be
+   absorbed into the neighbouring plot instead; `landuse=residential` (828 areas) is not used yet.
+2. ~~Ground cover~~ **done 2026-11-20:** earth layers in the terrain shader are warm loess (less desaturated, darker), bare earth and pads
+   mix in dry grass, leaf litter and cracked ground (`SPLAT` in tilebuild.js). Variation is subtle from the air; fine at street level.
+3. apt9 merged. Next workers in order: aptpanel (running), newbuild, retail, public/school/industrial fixes,
+   religious merge, TV tower.
+4. House worker's requested shared changes: per-wing LOD 2 roofs (`bp.roofs` in `shell()`), skip posts at lod ≥ 1, digit atlas.
+5. Smaller look fixes: peeling-plaster decal too heavy (house_lime), black base on W1 fences.
+6. Build-mode / resources plan (Project Zomboid style with Tashkent materials) — proposed, waiting for the owner's go-ahead.
+7. ~~Triangle budget~~ **mostly done 2026-11-20:** detail-0 tiles are split into 2 x 2 blocks of 128 m, each with three sets built by the
+   worker: full-detail exterior (`assemble(..., 0, 'ext')`, shown within 110 m of the block), interiors (`'int'`: upper floors,
+   partitions, stairs; within 45 m) and the middle-distance version (lod 1, otherwise). Street level in apartment districts dropped
+   from ~10 M to ~5.5 M triangles (district aerial 10.4 M -> 2.7 M), no visible change. Draw calls rose ~1.6k -> ~2.6k; next step if
+   needed: merge materials per block, or impostor facades. Export tools pass `meta.split = false`.
+8. apt9 worker's shared-file requests: `wallSlab` skip reveals at lod ≥ 1, foundation block pushed out by WT/2, pass `ytop` to
+   `bp.draw`, open loggias walkable (collision), wing-depth limit for L/U masks.
+- All families: use `src/kit/palette.js` (`grade`, `gradeRGB`) for tints so colours stay with the concepts.
+
+## 2026-11-20: electricity like Project Zomboid, failing district by district (owner: "districts failing one by one ... other ideas too")
+- Done: districts from OSM (+ Yandex check), schedule with rolling outages / brownout / blackout, rooms + ceiling lamps in every
+  building, windows lit only where the room's light is on, per-district materials, real-light pool, generators (fuel, radius),
+  notices, HUD, `lightsNear()` hook, test `tools/tests/power_test.mjs`. Details: HANDOFF section 13b.
+- Next ideas: light switches the player can use (needs the game merge: toggling a room re-tags one building and rebuilds its
+  tile); zombies drawn to lit windows; substations from OSM as repairable / defendable objectives; shop and public buildings
+  keeping emergency lights a little longer; candle / lantern / torch items for the player.
+- Worker copies must be synced after aptpanel finishes: grid.js, bld.js, geo.js, materials.js changed (compatible).
+
+## 2026-11-20: doors, switches, windows, stairs (owner: "polish light switches, windows, doors ... satisfying and aligned")
+- Done (HANDOFF 13c): swinging door leaves in 5 shared looks with matching frames; a light switch per room; windows can be smashed and
+  boarded; clear glass is see-through; stairs rebuilt with three looks per building. Owner's bug reports fixed: gap at shop doors
+  (glass and frames sat 30 cm inside the room, now inside the wall), "weird" floating stair treads.
+- To do: leaves for school / public / industrial doors and mahalla gates (still baked); collision for doors and windows (needs the
+  game merge); locked doors; opening windows (sash), not only smashing; sounds.
+
+## 2026-11-20: interiors (owner: "add something inside buildings ... random ... playable, no places where player stucks, realistic")
+- Done (HANDOFF 13d): furniture parts, room typing, placer with walk tests, independent interior test; owner's bug reports fixed
+  (floating washing line, stair openings without slab edge / guard rail, plinth ledge across a door).
+- Next: containers / loot slots on furniture (wardrobe, fridge, shelves); collision from furniture boxes (`st.furniture`, needs the
+  game merge); kitchen run often fails in rooms without a 2.5 m blank wall (fridge + table only); bigger rooms could use 2 groups.
+- Construction grid vs world grid (owner's question): each building has its own 1.5 m grid rotated to its street. Player building
+  snaps to the grid of the building it touches; in the open a world grid aligned to the nearest street. See the answer in chat log.
+
+## 2026-11-20 (later): aptpanel merged; basements; guest rooms; yard slivers
+- aptpanel (worker, 86 min): merged, test `tools/tests/aptpanel_test.mjs` (27 pass; exterior / interior budgets split).
+- Basements, modern mehmonxona, 14 k yard slivers closed (HANDOFF 13e).
+- Go multiplayer server: done (HANDOFF 13f, server/README.md). Next for multiplayer: zombies and loot on the server once the new
+  world becomes the game.
+
+## 2026-11-20 (evening): the game runs in the new city (game.html) — HANDOFF 13g
+- Done: zombies follow across floors (stairs, basements), path inside buildings, stairs fixed by construction (stair_test).
+- Next: landmarks in the new city, multiplayer for game.html (zombies + loot on the
+  Go server), draw-call reduction (material merge per block), loot balance for the new furniture, house-vs-block overlaps in the map.
+
+## 2026-11-20 (late): multiplayer game, server-authoritative — HANDOFF 13h
+- Done: stable ids, change-list state, Node tile generator for the server, Go simulation (collision, floors, paths, zombies,
+  doors, windows, barricades, containers + loot), protocol + client puppets, piece hiding (wall knock-down), data/ not served.
+- Owner: multiplayer only, no single-player work.
+- Next: server-side inventories / health / vitals / crafting; cars, fires, ground piles on the server; wall edits (build mode)
+  over the network; corpse loot; load test for player count.
+
+## 2026-11-25: modern Tashkent pass (owner: "Tashkent is modern city ... don't add too much ancient and Uzbek stereotypes")
+- Items: Bread (was Non), Smoked sausage / Salted crackers / Candy bar / Puffer jacket replace kazy / qurt / navvot / chopon;
+  Uzbek words dropped from names (hunting knife, heavy hoe, rolling pin, checkered bag); skullcaps and galoshes rare; start
+  clothes T-shirt, jeans, trainers. Occupations: Police officer, Cook, Groundskeeper, Wrestler (ids unchanged).
+- Zombies: skullcap 3 %, headscarf 9 %, dresses on some women only, the silk pattern on a quarter of dresses. Menu music in
+  a plain minor scale. Sedans (the Cobalt-like one) ~42 % of parked cars. Plov stays.
+- Not changed: the baked world (yard platforms and clay ovens in private-house courtyards, real landmarks).
+- Fixtures: `node tools/export_fixtures.mjs` after changing src/items.js or src/cartypes.js.
+
+## NEXT STEPS, in order (2026-11-20, agreed with the owner: everything server side, multiplayer only)
+1. ~~**Character on the server**~~ **done 2026-11-24** (HANDOFF 13h, "The character is the server's"): inventory, clothing,
+   weapon, health, wounds, infection, needs, skills, kills in `game_players`; every item action server-checked; zombie hits
+   resolved on the server; weapon-based damage caps; ground piles and corpse / car-boot loot on the server too. The old
+   database and the browser-saved characters were dropped (owner: nobody played yet).
+2. ~~**Shared objects**~~ **done 2026-11-25** (HANDOFF 13h): cars on the server (driver-simulated, server-checked, relayed
+   to passengers and players near, smooth playback; fuel, engine, crashes, alarms, seats), campfires and cooking heat, power /
+   water / weather decided by the server from a config file. Bodies, other players' lights, other cars' headlights and
+   zombies bumping into cars done the same day.
+3. ~~**Build mode** over the network~~ **done 2026-11-25** (HANDOFF 13i): wall frames, wooden walls, windows, doorways with
+   doors, plank barricades, floors, stairs on the building / world grid with planks, nails, hammer, saw and carpentry levels;
+   snap preview, build menu (N); dismantle; zombies batter built pieces; city walls knocked down with a sledgehammer (bricks).
+   Later the same day: city floors, ceilings, stairs, roofs and furniture can be taken down (clearing whole buildings), a
+   craftable plank roof (counts as cover), repairs, prying planks off barricades. Test `tools/buildtest.mjs`.
+   Still open: barricading built windows / doors, per-cell pitched roofs, collapse of unsupported pieces.
+4. ~~Zombie respawn / migration over days~~ **done 2026-11-25** (outskirts respawn, drift and background migration toward the
+   centre, all in the server config; PvP as a config switch). Chat box and smooth reconnecting done the same day. Left: hordes drawn
+   by noise (the owner: later).
+5. Load test with simulated players (real player count). Then performance: ~3,000 draw calls (merge materials per block),
+   settings menu (view distance, quality).
+6. Content alongside: ~~missing building families~~ done 2026-11-25 (see below; no madrasas, owner), and
+   landmark models in the new city, house-vs-block overlaps in the map, loot balance for the new furniture.
+7. Clean-up: delete the dead single-player code (browser zombie AI, local world saves) and `classic.html`.
+8. Release: one download (server + game) runnable locally or hosted; HTTPS, database backups, admin tools.
+
+## 2026-11-25 (evening): roofs in three sizes, support and collapse, doors moved between doorways; eight building helpers
+- Build mode (HANDOFF 13i): `roof` / `roof2` / `roof3` decks that are also the floor of the next level; structural support for city
+  and built pieces with collapses spreading wave by wave (`server/game/support.go`); salvaged doors hung in broken doorways.
+  Tests: `go test ./game -run Support`, `node tools/supporttest.mjs http://localhost:8090`.
+- Helpers (rules: `AGENTS.md`; GPU / panorama slots: `tools/slot.sh`), each with NOTES.md in
+  `design/wip/<name>/`, research in `design/research/<name>/`, renders in `design/progress/<name>/`, a test in `tools/tests/`:
+  retail (`fam_retail.js`: fast food, lavash, pizza, bakery-café, café / restaurant, wedding hall, grocery, kiosk, pharmacy, phone
+  shop, bank; invented names), market (`fam_market.js`: supermarkets, hypermarkets, malls with atriums and escalators, bazaars,
+  material / car-part rows, petrol and methane stations), industrial (`fam_industrial.js`, 14 generators), religious
+  (`fam_religious.js`: mahalla and Friday mosques, churches, synagogue; no madrasas), newbuild (`fam_newbuild.js`: Soviet towers,
+  modern blocks, high-rises to 60 storeys), tvtower (`fam_tvtower.js`, its own site), metro (`fam_metro.js`, `metro_styles.js`,
+  `tools/world/s9_metro.py`: 4 lines, 50 stations, tunnels, portals, viaducts, parked trains), metroentry (`fam_metroentry.js`:
+  135 street entrances of 31 stations with underpasses to the vestibules).
+- Shared fixes by the coordinator: `pickGenerator` sends special kinds (RELIGIOUS, MED, POLICE, FIRE, SCHOOL, FUEL, MALL) to the
+  generators made for them first; furnish.js puts no rows of free items in strip rooms; `pub_clinic` crash; tree / post colliders
+  limited to ground −1.5 .. +8 m (no invisible pillars in tunnels and basements) and dropped with the trees inside footprints;
+  metro-entrance placement and pits through pavements (tilebuild.js); TV tower walkable decks and a far mesh (world.js).
+- TV tower in the game (2026-11-26): ladders and lifts, lootable furniture, red lamps, site pads, stair-well openings
+  (`design/wip/tvtower/NOTES.md` "In the game"; `tools/towertest.mjs`).
+- Open (from the helpers' notes): metro: interchange passages, zombies underground, fog underground; aptpanel shop units unfurnished;
+  industrial yards and fences need plot data; fast-food terraces and drive-throughs; a few metro openings face away from their
+  stairs (12 entrances).
