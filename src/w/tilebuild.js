@@ -14,7 +14,7 @@ import { treePart, furnPart } from './instmap.js';
 import { plotTreeSpots } from '../kit/fam_house.js';
 import { G, M, RNG, hex } from '../kit/geo.js';
 import { mentryTile } from '../kit/fam_metroentry.js';
-import { buildRoadTunnels } from '../kit/fam_roadtunnel.js';
+import { buildRoadTunnels, roadTunnelBelow } from '../kit/fam_roadtunnel.js';
 
 export const SINK = 0.7;
 export const TILE = 256, CELL = 2, NS = 129, NA = 131;          // metres, metres per sample, samples across a tile, samples incl. apron
@@ -280,6 +280,28 @@ function buildBridges(json, out, ox, oz) {
   }
 }
 
+// Walkable bridge decks for the game (client and server alike): one sloped surface per deck segment (carriageway and
+// walkways; the walkways' 0.2 m kerb is taken as a step) and the parapets as low walls (they stop walking, not shots).
+// Without them a body on a bridge stands on the terrain below it: the canal bed, or the road under an overpass.
+function bridgePhys(json, phys) {
+  for (const b of json.br || []) {
+    const [cls, wdm, , walkdm, , , , pts] = b; const n = pts.length / 4; if (n < 2) continue;
+    const foot = cls === 6 || cls === 7 || cls === 12, w = wdm / 10, sw = walkdm / 10, par = foot ? 0.12 : 0.3, parH = foot ? 1.1 : 0.9, W2 = w / 2 + sw + par;
+    const hz = W2 - par, wallU = W2 - par / 2;
+    for (let i = 0; i < n - 1; i++) {
+      const x0 = pts[i * 4] / 10, z0 = pts[i * 4 + 1] / 10, y0 = pts[i * 4 + 2] / 100, x1 = pts[i * 4 + 4] / 10, z1 = pts[i * 4 + 5] / 10, y1 = pts[i * 4 + 6] / 100;
+      const L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.05) continue;
+      const ux = (x1 - x0) / L, uz = (z1 - z0) / L, k = (y1 - y0) / L;
+      // half length +0.25 m: neighbouring segments overlap at bends, so there is no gap to drop through
+      phys.ramps.push((x0 + x1) / 2, (z0 + z1) / 2, ux, uz, L / 2 + 0.25, hz, (y0 + y1) / 2, ux * k, uz * k);
+      for (const sg of [1, -1]) {
+        const px = -uz * sg * wallU, pz = ux * sg * wallU;
+        phys.segs.push(x0 + px, z0 + pz, x1 + px, z1 + pz, Math.min(y0, y1) - 0.2, Math.max(y0, y1) + parH, 1); phys.segIds.push('');
+      }
+    }
+  }
+}
+
 // ---------------------------------------------------------------------------------------------------------- buildings
 const WALL_TINTS = [0xdbc7a6, 0xe6dcc6, 0xcfc9b8, 0xd6c3a0, 0xe9e2d2, 0xc9b78f].map(hex).map((c) => c.map((v) => v * 1.5));
 const ROOF_TINTS = [0x8c4a44, 0x3f8a5a, 0x8b9096, 0x6b6f74, 0x7a5a48, 0x9a9da0].map(hex).map((c) => c.map((v) => v * 1.6));
@@ -344,6 +366,10 @@ export function buildKit(json, meta, detail, inst = null, out = null) {
   const place = (mat, bp, x, z, bid, use, mask, mnx, mnz) => {
     bp.use = use;
     { const L0 = bp.levels[0]; if (L0 && L0.floor) foot.push({ m: mat.slice(), nx: bp.nx, nz: bp.nz, f: L0.floor }); }
+    // no basement over a covered road tunnel (it would stand in the tunnel)
+    if (json.rt && !bp.basement && !bp.basementTried && bp.levels[0] && bp.levels[0].floor) { const fl = bp.levels[0].floor, cp = [];
+      for (let j = 0; j < bp.nz; j++) for (let i = 0; i < bp.nx; i++) if (fl[i + j * bp.nx]) { const p = apply(mat, (i + 0.5) * GC, 0, (j + 0.5) * GC); cp.push(p[0], p[2]); }
+      if (roadTunnelBelow(json, cp, mat[7] - 3.3)) bp.basementTried = true; }
     // basement: its stair opening in the ground floor needs a hole in the terrain (world coordinates, as a rotated rectangle)
     if (maybeBasement(bp, use) && bp.basementHole && detail < 2) {
       const xs = bp.basementHole.map((c) => c[0]), zs = bp.basementHole.map((c) => c[1]);
@@ -434,8 +460,9 @@ export function buildKit(json, meta, detail, inst = null, out = null) {
   if (json.mt && buildMetro) { try { buildMetro(json.mt, { g, detail, ox: (meta.tx || 0) * TILE, oz: (meta.tz || 0) * TILE, phys: detail < 2 && meta.physics !== false ? phys : null, holes, lights, furniture, foot, gone: S.gone, warn: (m) => console.warn(m),
     tagAt: (x, z) => { const t = powerTag(json, meta, x, z); return { remap: remapFor(t), di: t === 'g' ? -1 : +t }; } }); } catch (e) { console.warn('metro: ' + (e && e.stack || e)); } }
   // road tunnels and open-cut ramps (json.rt / rh / rs / rf from tools/world/s3b_streets.py); their portal holes go first (16 per tile at most)
-  if (json.rt || json.rh || json.rs) { const rth = []; try { buildRoadTunnels(json, { g, detail, ox: (meta.tx || 0) * TILE, oz: (meta.tz || 0) * TILE, phys: detail < 2 && meta.physics !== false ? phys : null, holes: rth, lights, earcut,
+  if (json.rt || json.rh || json.rs) { const rth = []; try { buildRoadTunnels(json, { g, detail, ox: (meta.tx || 0) * TILE, oz: (meta.tz || 0) * TILE, phys: detail < 2 && meta.physics !== false ? phys : null, holes: rth, lights, earcut, groundAt: meta.h ? (x, z) => heightAt(meta.h, x, z) : null,
     tagAt: (x, z) => { const t = powerTag(json, meta, x, z); return { remap: remapFor(t), di: t === 'g' ? -1 : +t }; } }); } catch (e) { console.warn('road tunnels: ' + (e && e.stack || e)); } holes.unshift(...rth); }
+  if (detail < 2 && meta.physics !== false) bridgePhys(json, phys);
   // metro entrances (src/kit/fam_metroentry.js): canopies, stairs, underpasses to the vestibule openings; pits in the terrain
   if (meta.h) {
     try {
@@ -589,7 +616,7 @@ export function buildTile(bin, json, tx = 0, tz = 0, meta0 = {}, detail = 1) {
   const terrain = buildTerrain(bin);
   if (json.mt && json.mt.a) { const P = terrain.pos, sk = NS * NS;
     for (let v = sk; v < sk + 4 * NS; v++) { const wx = P[v * 3] + ox, wz = P[v * 3 + 2] + oz; let top = -1e9;
-      for (const w of json.mt.a) for (let j = 0; j < w.x.length; j++) { const dx = wx - w.x[j], dz = wz - w.z[j]; if (dx * dx + dz * dz > 30) continue;
+      for (const w of json.mt.a) for (let j = 0; j < w.x.length; j++) { const dx = wx - w.x[j], dz = wz - w.z[j]; if (Math.abs(dx * w.tx[j] + dz * w.tz[j]) > 2.0) continue;   // along the tunnel: this sample's slice (twin bores sit far apart across it)
         if (Math.abs(-dx * w.tz[j] + dz * w.tx[j]) < (w.sep[j] || 0) / 2 + 3.2) top = Math.max(top, w.y[j] + (w.typ[j] === 1 ? 7.6 : 5.6)); }
       const edge = P[v * 3 + 1] + 4; if (top + 0.2 > P[v * 3 + 1] && top + 0.2 < edge) P[v * 3 + 1] = top + 0.2; } }
   return { terrain, meshes, kit, inst, lights: new Float32Array([...kout.lights, ...lamps]), holes: kout.holes, game, tags: kout.tags, parts: { leaves: kout.leaves, switches: kout.switches, windows: kout.windows } };

@@ -747,7 +747,7 @@ The game is multiplayer only (owner's decision): `index.html` connects to the Go
   needs a generator version in the cache path and a migration rule for live worlds.
 - **Bodies (zombies and other players)**: `src/bodies.js`. Every body is a chain of shaped segments (pelvis, torso with neck
   and collar, head with nose/ears/eyes/teeth, upper arm, forearm, hand with fingers, thigh, shin, shoe; hats: doppi, headscarf,
-  cap, police cap; dress skirt; backpack) bent at waist, neck, shoulders, elbows, wrists, hips, knees and ankles. One instanced
+  cap, police cap; long clothing; backpack) bent at waist, neck, shoulders, elbows, wrists, hips, knees and ankles. One instanced
   mesh per segment type, two detail levels (about 8.6k triangles within 30 m, at most 32 bodies; about 1.9k beyond). Colours
   are per body; blood, grime, bruises, doppi embroidery and atlas silk are drawn in the shader, no textures.
   Zombie poses: `Zombies.posture()` (shamble with limps and a dangling arm per zombie, reaching when aware, attack, thump,
@@ -861,7 +861,7 @@ checks), `server/gamebuild.go` (protocol), `src/build.js` (drawing, collision mi
 These were given during development; keep following them.
 
 - **Modern city (2026-11-25):** Tashkent is a modern city, not an ancient one. Cars, furniture, food and clothes are much like
-  anywhere else; Uzbek specifics only where they reflect everyday life today (plov, the very common Cobalt-like white sedan,
+  anywhere else; Uzbek specifics only where they reflect everyday life today (plov, the very common white mid-size sedan,
   marshrutka minibuses). No ancient or stereotype-heavy content.
 - **Art direction:** the chosen looks are **c01 "Chinor soyasi"** and **c02 "Saraton"** (`design/concepts/c01`, `c02`; c02's
   lighting/post stack is the base of `src/w/env.js` and `post.js`). New content must match their colours: warmth from textures

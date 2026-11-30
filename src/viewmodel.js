@@ -117,16 +117,23 @@ export class ViewModel {
     if (!hasW) { px = 0.3; py = -0.42; pz = -0.52; rx = 0.5; }
     if (hasW && !gun) { rx = -0.35; rz = 0.22; ry = 0.15; }
     // melee swing
+    this.effort = null;
     if (this.swingT < 1 && hasW && !gun) {
       const k = this.swingT, stab = this.vm === 'knife' || (P.weapon && ITEMS[P.weapon.id].stab);
       if (stab) {
         const a = k < 0.3 ? k / 0.3 : 1 - (k - 0.3) / 0.7, e = a * a * (3 - 2 * a), back = k < 0.15 ? k / 0.15 : 0;
         pz += -0.36 * e + 0.07 * back; px -= 0.1 * e; py += 0.05 * e; rx += -1.2 * e; rz += 0.3 * e;
       } else {
-        const wind = clamp(k / 0.28, 0, 1), strike = clamp((k - 0.28) / 0.22, 0, 1), rec = clamp((k - 0.5) / 0.5, 0, 1);
-        const w = Math.sin(wind * Math.PI / 2), s = strike * strike * (3 - 2 * strike), r = rec * rec * (3 - 2 * rec);
-        rx += (0.85 * w - 2.25 * s) * (1 - r); rz += (-0.55 * w + 1.25 * s) * (1 - r); ry += (-0.35 * w + 0.9 * s) * (1 - r);
-        px += (0.06 * w - 0.34 * s) * (1 - r); py += (0.12 * w - 0.16 * s) * (1 - r); pz += (0.05 * w - 0.2 * s) * (1 - r);
+        // a swing with effort: wind up over the shoulder (further for heavier tools), a beat at the top, a fast strike that
+        // lands at 0.42 of the swing (the hit), a follow-through past the target, then the recovery
+        const hv = clamp(((P.weapon && ITEMS[P.weapon.id].w) || 1) / 1.3, 0.7, 1.7);
+        const wind = clamp(k / 0.26, 0, 1), strike = clamp((k - 0.3) / 0.13, 0, 1), fol = clamp((k - 0.43) / 0.2, 0, 1), rec = clamp((k - 0.63) / 0.37, 0, 1);
+        const w = Math.sin(wind * Math.PI / 2) * (1 - strike), s = strike * strike * (3 - 2 * strike), f = Math.sin(fol * Math.PI) * 0.5, r = rec * rec * (3 - 2 * rec);
+        const shake = this.jolt * 0.035;
+        // wind-up: raised and cocked back over the right shoulder but still in view (head tilted in toward the centre)
+        rx += (0.55 * hv * w - 2.55 * s - 0.4 * f) * (1 - r) + shake; rz += (-1.0 * w + 1.35 * s + 0.15 * f) * (1 - r); ry += (-0.55 * w + 1.0 * s + 0.2 * f) * (1 - r);
+        px += (-0.03 * w - 0.38 * s - 0.04 * f) * (1 - r); py += (0.15 * hv * w - 0.22 * s - 0.07 * f) * (1 - r) - shake * 0.5; pz += (0.07 * w - 0.25 * s - 0.05 * f) * (1 - r);
+        this.effort = { w: w * hv, s: s * (1 - r), f: f * (1 - r), hv };
       }
     }
     if (gun) {
@@ -142,9 +149,10 @@ export class ViewModel {
     if (this.model) { this.model.rotation.set(gun ? 0 : -0.2, 0, 0); this.model.position.set(0, gun ? 0.02 : 0.03, gun ? -0.03 : -0.02); }
     this.rArm.rotation.set(gun ? 0.1 : 0.4, 0, 0); this.rArm.position.set(0, gun ? -0.05 : 0, gun ? 0.03 : 0.02);
     // left arm: only for shoves and two-handed long guns
-    const L = this.left, two = this.vm === 'shotgun' || this.vm === 'rifle';
+    const L = this.left, two = this.vm === 'shotgun' || this.vm === 'rifle', heavyTwo = hasW && !gun && P.weapon && (ITEMS[P.weapon.id].w || 0) >= 1.9;
     if (sh > 0 || !hasW) { L.visible = true; L.position.set(-0.3 + 0.08 * sh, -0.42 + 0.14 * sh - this.low * 0.26, -0.52 - 0.26 * sh); L.rotation.set(0.5 - 0.5 * sh, 0, 0); }
     else if (two) { L.visible = true; L.position.set(px - 0.06, py - 0.02, pz - 0.26); L.rotation.set(rx + 0.3, 0.5, 0.4); }
+    else if (heavyTwo) { L.visible = true; L.position.set(px - 0.07, py - 0.09, pz + 0.05); L.rotation.set(rx + 0.2, ry + 0.3, rz + 0.25); }      // axe, sledgehammer, ketmon, shovel, crowbar: both hands
     else L.visible = false;
     if (!hasW && sh <= 0 && this.low < 0.05 && (P.speed || 0) < 0.3) { R.position.y -= 0.12; L.position.y -= 0.12; }
   }

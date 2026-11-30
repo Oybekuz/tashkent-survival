@@ -1,10 +1,13 @@
 // Road tunnels and their open-cut ramps (tools/world/s3_roads.py, s3b_streets.py, bake_terrain.py; src/kit/fam_roadtunnel.js).
 //   node tools/tests/roadtunnel_test.mjs [--all]
-// 1. Data, every tile: covered parts lie under the terrain (roof top below the ground), open cuts are carved under the deck,
-//    no street polygon is drawn over a depressed sample, no NaN.
+// 1. Data, every tile: covered parts lie under the terrain (roof top below the ground), open cuts are carved under the deck
+//    (both not inside a portal's terrain hole: the ground is carved up to the portal line, the 2 m raster blends the two),
+//    no street polygon is drawn over an open cut (over a covered tunnel the streets that cross it at grade are drawn as
+//    usual), no NaN.
 // 2. Tiles with a portal (all tiles with tunnel records with --all): built with the browser's tile builder + deriveGame, then a
 //    body walks every depressed piece with the server's floorAt rule (src/gworld.js, server/game/mapdata.go): it stays on the
-//    deck, no wall crosses the way, a body standing on the ground over a covered tunnel stays on the ground, and the portal's
+//    deck, no wall crosses the way, a body standing on the ground over a covered tunnel does not drop into it (it may stand on a
+//    building floor or a pavement slab up to a step above the terrain), and the portal's
 //    terrain hole is among the 16 the terrain draws.
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -33,9 +36,10 @@ for (const f of fs.readdirSync(path.join(ROOT, 'world/tiles'))) {
       ok(pts.slice(i, i + 8).every(Number.isFinite), 'no NaN', k);
       if (x < 0.5 || z < 0.5 || x > 255.5 || z > 255.5) continue;
       const g = TB.heightAt(b.h, x, z);
-      if (st === 2) ok(y + clear / 100 + roof / 100 <= g + 0.05, 'covered: roof under the ground', `${k} ${x},${z} road ${y} ground ${g.toFixed(2)}`);
-      if (st === 1) ok(g <= y + 0.02, 'open cut: ground carved under the deck', `${k} ${x},${z} road ${y} ground ${g.toFixed(2)}`);
-      if (st >= 1) for (const key of ['sa', 'sb', 'sd']) ok(!(j[key] || []).some((p) => inPoly(p, x, z)), 'no street surface over a depressed road', `${k} ${key} ${x},${z}`);
+      const atPortal = (j.rh || []).some((h) => { const l = Math.hypot(h[4], h[5]) || 1, dx = x - h[0] / 10, dz = z - h[1] / 10, al = (dx * h[4] + dz * h[5]) / l, ac = (-dx * h[5] + dz * h[4]) / l; return Math.abs(al) < 3.1 && Math.abs(ac) < h[6] / 10 + 0.45; });
+      if (st === 2 && !atPortal) ok(y + clear / 100 + roof / 100 <= g + 0.05, 'covered: roof under the ground', `${k} ${x},${z} road ${y} ground ${g.toFixed(2)}`);
+      if (st === 1 && !atPortal) ok(g <= y + 0.02, 'open cut: ground carved under the deck', `${k} ${x},${z} road ${y} ground ${g.toFixed(2)}`);
+      if (st === 1) for (const key of ['sa', 'sb', 'sd']) ok(!(j[key] || []).some((p) => inPoly(p, x, z)), 'no street surface over a depressed road', `${k} ${key} ${x},${z}`);
     }
   }
 }
@@ -52,7 +56,11 @@ function world(k, j) {
 }
 const cache = new Map();
 const W = (k) => { if (!cache.has(k)) { const e = tiles.find((q) => q[0] === k); const p = path.join(ROOT, `world/tiles/${k}.json`); if (!fs.existsSync(p)) return null; cache.set(k, world(k, e ? e[1] : JSON.parse(fs.readFileSync(p)))); if (cache.size > 12) cache.delete(cache.keys().next().value); } return cache.get(k); };
-function near(x, z) { const tx = Math.floor(x / 256), tz = Math.floor(z / 256), out = []; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const w = W(`${tx + dx}_${tz + dz}`); if (w) out.push(w); } return out; }
+function near(x, z) {      // own tile, plus a neighbour only within 12 m of its edge (nothing of a tile reaches further over)
+  const tx = Math.floor(x / 256), tz = Math.floor(z / 256), fx = x - tx * 256, fz = z - tz * 256, M = 12, out = [];
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { if ((dx < 0 && fx > M) || (dx > 0 && fx < 256 - M) || (dz < 0 && fz > M) || (dz > 0 && fz < 256 - M)) continue; const w = W(`${tx + dx}_${tz + dz}`); if (w) out.push(w); }
+  return out;
+}
 function ground(x, z) { const w = W(`${Math.floor(x / 256)}_${Math.floor(z / 256)}`); return w ? TB.heightAt(w.b.h, x - w.tx * 256, z - w.tz * 256) : null; }
 function top(ws, x, z, y) { let best = -1e9; for (const w of ws) for (const s of w.D.surfs) { const dx = x - s.cx, dz = z - s.cz, lx = dx * s.ux + dz * s.uz, lz = -dx * s.uz + dz * s.ux; if (Math.abs(lx) > s.hx || Math.abs(lz) > s.hz) continue; const h = s.y + dx * s.gx + dz * s.gz; if (h <= y + STEP_UP && h > best) best = h; } return best; }
 function inB(b, x, z) { const dx = x - b.cx, dz = z - b.cz, lx = dx * b.ux + dz * b.uz + b.nx * 0.75, lz = -dx * b.uz + dz * b.ux + b.nz * 0.75; const i = Math.floor(lx / 1.5), j = Math.floor(lz / 1.5); return i >= 0 && j >= 0 && i < b.nx && j < b.nz && !!b.mask[i + j * b.nx]; }
@@ -89,8 +97,9 @@ for (const [k, j] of pickT) {
             ok(!hit, 'walk: no wall across the way', `${label} at ${x.toFixed(1)},${z.toFixed(1)}`);
           }
           y = Math.abs(yn - (yr + 0.02)) < 0.25 ? yn : yr + 0.02;
-          if (s === m >> 1 && a.st === 2 && b.st === 2) {                 // on the ground over the tunnel
-            const g = ground(x, z); if (g !== null) ok(Math.abs(floorAt(ws, x, z, g + 0.05) - g) < 0.3, 'ground over a covered tunnel holds', `${label} at ${x.toFixed(1)},${z.toFixed(1)} ground ${g.toFixed(2)}`);
+          const inHole = (j.rh || []).some((h) => { const l = Math.hypot(h[4], h[5]) || 1, dx = x - ox - h[0] / 10, dz = z - oz - h[1] / 10; return Math.abs((dx * h[4] + dz * h[5]) / l) < 3.1 && Math.abs((-dx * h[5] + dz * h[4]) / l) < h[6] / 10 + 0.45; });
+          if (s === m >> 1 && a.st === 2 && b.st === 2 && !inHole) {     // on the ground over the tunnel (not in a portal's terrain hole: the slab is the ground there)
+            const g = ground(x, z); if (g !== null) { const f = floorAt(ws, x, z, g + 0.05); ok(f > g - 0.3, 'ground over a covered tunnel holds', `${label} at ${x.toFixed(1)},${z.toFixed(1)} ground ${g.toFixed(2)} floor ${f.toFixed(2)}`); }
           }
         }
       }

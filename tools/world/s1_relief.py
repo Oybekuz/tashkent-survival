@@ -32,6 +32,9 @@ cc = (lon - 69) * 3600 - c0
 rr = (42 - lat) * 3600 - r0
 R, C = np.meshgrid(rr, cc, indexing='ij')
 base = ndi.map_coordinates(smooth, [R, C], order=3, mode='nearest').astype(np.float32)
+# a second, wider smoothing on the 8 m grid (~100 m): the radar surface model still leaves block-sized bumps after the
+# opening; real Tashkent ground is gentle (terraces excepted), and bridges / ramps / pads read badly on a bumpy base
+base = ndi.gaussian_filter(base, sigma=12, mode='nearest').astype(np.float32)
 y0 = float(bilinear(base, BX0, BZ0, BCELL, 0.0, 0.0))
 base -= y0
 np.save(os.path.join(BUILD, 'relief8.npy'), base)

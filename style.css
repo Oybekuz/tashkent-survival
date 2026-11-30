@@ -31,6 +31,8 @@ button:disabled { opacity: 0.4; cursor: default; }
 #moodles { position: absolute; right: 16px; top: 16px; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
 .moodle { display: flex; align-items: center; gap: 8px; }
 .moodle b { font: 600 12px var(--sans); text-shadow: 0 1px 2px #000; }
+.mhint { font: 600 12px var(--sans); color: #f3e7d3; background: rgba(20,17,14,0.92); border: 1px solid var(--warn); border-radius: 5px; padding: 5px 8px; max-width: 320px; text-shadow: 0 1px 2px #000; }   /* no entry animation: the list is redrawn every 0.6 s */
+.mhint kbd { display: inline-block; min-width: 16px; padding: 0 4px; margin-right: 4px; border-radius: 3px; background: #f3e7d3; color: #14110e; font: 700 11px var(--sans); text-align: center; }
 .moodle i { width: 36px; height: 36px; display: grid; place-items: center; font-style: normal; font-size: 19px; border-radius: 5px; background: rgba(20,17,14,0.82); border: 2px solid var(--warn); }
 .moodle.l2 i { border-color: #e08a2c; } .moodle.l3 i { border-color: var(--bad); } .moodle.l4 i { border-color: #ff3b1f; background: rgba(90,10,0,0.85); animation: pulse 0.9s infinite; }
 .moodle.good i { border-color: var(--good); }

@@ -474,6 +474,15 @@ def solve(p, stations, under=()):
     viol = float(np.maximum(0, np.maximum(lo - y, y - hi)).max())
     return y, viol
 
+# road tunnels and their ramps (stage 3, roads.pkl): a line crossing one passes under its deck (road slab 0.6 m, the line's box,
+# 0.3 m between); a station hall near the crossing goes under it as a whole (its box is 2 m taller)
+import pickle
+ROADS_UNDER = []
+_rp = os.path.join(BUILD, 'roads.pkl')
+if os.path.exists(_rp):
+    for _w in pickle.load(open(_rp, 'rb'))['ways']:
+        if _w.get('dr') is not None and _w['dr'].max() > 0.5: ROADS_UNDER.append((LineString(_w['D']), _w['D'], _w['y'], _w['dr'], _w['w']))
+
 for pi, p in enumerate(pieces):
     sts = [s for s in STN if s['piece'] == pi]
     for st in sts:
@@ -490,6 +499,18 @@ for pi, p in enumerate(pieces):
             hl = (q['sep'][ib] / 2 + 6.0) / sn + 15.0                       # the other structure's footprint along this line, plus margin
             under.append((ia, float(q['y'][ib]) - CROSS_GAP, hl))
             log('  piece', pi, 'passes under piece', qi, 'at', [round(v) for v in pt.coords[0]], 'rail <= %.1f over +-%.0f m' % (q['y'][ib] - CROSS_GAP, hl))
+    for RL, RD, RY, RDR, RW in ROADS_UNDER:
+        X = LA.intersection(RL)
+        for pt in ([X] if X.geom_type == 'Point' else list(getattr(X, 'geoms', []))):
+            ia = int(round(LA.project(pt) / D)); ib = int(np.argmin(np.hypot(RD[:, 0] - pt.x, RD[:, 1] - pt.y)))
+            if p['K'][min(ia, len(p['K']) - 1)] != 0 or RDR[ib] <= 0.5: continue
+            ta = p['t'][min(ia, len(p['t']) - 1)]; e = RD[min(ib + 1, len(RD) - 1)] - RD[max(ib - 1, 0)]; e = e / max(np.hypot(*e), 1e-6)
+            sn = abs(ta[0] * e[1] - ta[1] * e[0]) or 0.2
+            hl = (RW / 2 + 1.0) / sn + 15.0
+            hall = any(abs(st['s'] - ia * D) <= st['Lp'] / 2 + 8 + hl + 70 for st in sts if st['kind'] == 'u')
+            ymax = float(RY[ib]) - 0.6 - (7.6 if hall else 5.6) - 0.3
+            under.append((ia, ymax, hl))
+            log('  piece', pi, 'passes under a road tunnel at', [round(v) for v in pt.coords[0]], 'rail <= %.1f over +-%.0f m' % (ymax, hl))
     p['y'], viol = solve(p, sts, under)
     grad = np.abs(np.diff(p['y'])) / D
     log('piece', pi, 'length', round(p['s'][-1]), 'max bound violation %.2f m' % viol, 'max grade %.1f per mille' % (grad.max() * 1000))

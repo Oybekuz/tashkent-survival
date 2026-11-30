@@ -6,9 +6,12 @@ rule seems wrong for your change, open an issue and ask first.
 ## 1. Setting: modern Tashkent
 
 - Tashkent today, a few weeks into an outbreak. A modern city: cars, furniture, food, clothes and shops are much like
-  anywhere else. Uzbek specifics only where they are everyday life today: plov, the very common white Cobalt-like sedan,
+  anywhere else. Uzbek specifics only where they are everyday life today: plov, the very common white mid-size sedan,
   marshrutka minibuses, tea houses, mahalla gates, gas pipes along the walls.
 - **No** ancient or "oriental" look, no stereotypes, **no madrasas**, no costumes or folklore props.
+- **Modest everyday clothing** for every person in the game, infected or not: no revealing clothes, no mini skirts (skirts
+  and dresses at knee length or longer), no swimwear or beachwear; women also wear no shorts, sleeveless or crop tops, low
+  necklines or very tight outfits. Men wear shorts only with a sports kit.
 - **No real brand names, logos or mascots.** Real chains may be researched for the kind of place they are (layout, materials,
   colour scheme, sign shape); in the game they appear under invented names. Signs use the generic words in `SIGNS`
   (`src/kit/`).

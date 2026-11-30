@@ -183,8 +183,8 @@ export const T = {          // loot tables (also exported for the server: tools/
   toolcab: { rolls: [2, 4], it: [['hammer', 5], ['wrench', 5], ['screwdriver', 5], ['saw', 3], ['nails', 6, 8, 24], ['crowbar', 2], ['ducttape', 4], ['flashlight', 2], ['spareparts', 2], ['workgloves', 3], ['axe', 1], ['sledgehammer', 1]] },
   locker: { rolls: [0, 3], it: [['schoolbag', 3], ['sneakers', 3], ['tshirt', 3], ['water', 4], ['cookies', 3], ['chocolate', 2], ['cap', 2], ['newspaper', 2], ['bandage', 2], ['flashlight', 1], ['hoodie', 2], ['bat', 1]] },
   gunlocker: { rolls: [1, 3], it: [['pm', 4], ['a9', 8, 6, 20], ['shotgun', 2], ['a12', 5, 4, 12], ['vest', 2], ['rifle', 1], ['a762', 4, 5, 20], ['ak', 0.6], ['boots', 2], ['flashlight', 2]] },
-  desk: { rolls: [0, 3], it: [['newspaper', 4], ['letter', 3], ['money', 3], ['battery', 3], ['lighter', 2], ['painkillers', 2], ['chocolate', 2], ['screwdriver', 1], ['radio', 1], ['ducttape', 1], ['cookies', 2]] },
-  filing: { rolls: [0, 2], it: [['newspaper', 5], ['letter', 4], ['money', 2], ['book_aid', 1], ['book_mech', 1]] },
+  desk: { rolls: [0, 3], it: [['newspaper', 4], ['letter', 3], ['water', 3], ['candybar', 3], ['cookies', 2], ['bandage', 1], ['flashlight', 1], ['money', 3], ['battery', 3], ['lighter', 2], ['painkillers', 2], ['chocolate', 2], ['screwdriver', 1], ['radio', 1], ['ducttape', 1], ['cookies', 2]] },
+  filing: { rolls: [0, 2], it: [['newspaper', 5], ['letter', 4], ['battery', 2], ['candle', 2], ['painkillers', 1], ['money', 2], ['book_aid', 1], ['book_mech', 1]] },
   vending: { rolls: [2, 6], it: [['cola', 6], ['water', 5], ['juice', 4], ['chips', 5], ['chocolate', 5], ['cookies', 4], ['energy', 2], ['coldtea', 3]] },
   tandoor: { rolls: [1, 4], it: [['non', 8], ['somsa', 5]] },
   kazan: { rolls: [1, 3], it: [['plov', 8], ['boiledrice', 2]] },
@@ -203,6 +203,17 @@ export const T = {          // loot tables (also exported for the server: tools/
   'chest@12': { rolls: [1, 3], it: [['doppi', 1.5], ['book_aid', 1], ['candle', 5, 1, 3], ['matches', 3], ['tealeaves', 3], ['candybar', 3], ['sheet', 3]] },
   'register@21': { rolls: [1, 3], it: [['a9', 5, 4, 12], ['a12', 5, 4, 10], ['a762', 3, 5, 12], ['money', 3]] },
 };
+
+// Furniture that had no table of its own fell back to the warehouse crate (planks and nails in a bedroom).
+T.bed = { rolls: [1, 2], it: [['money', 5, 1, 3], ['sheet', 4], ['letter', 2], ['flashlight', 2], ['pichoq', 1], ['book_aid', 1], ['candle', 2], ['battery', 2], ['tshirt', 2], ['painkillers', 1]] };
+T.sofa = { rolls: [1, 2], it: [['money', 6, 1, 2], ['lighter', 4], ['candybar', 3], ['battery', 3], ['cookies', 2], ['matches', 2], ['newspaper', 2]] };
+T.hbed = { rolls: [1, 3], it: [['bandage', 6], ['painkillers', 5], ['disinfectant', 3], ['water', 4], ['antibiotics', 1], ['calmers', 2], ['crackers', 2]] };
+// More loot (2026-11-30, owner: "there was almost no loot"): every container rolls more, and furniture in homes, shops and
+// offices is never empty. Bins, bodies, car boots and gloveboxes may still be.
+for (const [k, t] of Object.entries(T)) {
+  const mayBeEmpty = /^(dumpster|corpse|glovebox|trunk)/.test(k);
+  t.rolls = [mayBeEmpty ? t.rolls[0] : Math.max(1, t.rolls[0]) + (t.rolls[0] >= 1 ? 1 : 0), Math.ceil(t.rolls[1] * 1.6)];
+}
 
 export function lootTable(type, kind) { return T[type + '@' + kind] || T[type] || T.crate; }
 

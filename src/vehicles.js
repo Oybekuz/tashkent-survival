@@ -1,156 +1,59 @@
 // Cars: parked across the city, lootable (boot or load bed, glovebox, seats), lockable, drivable.
-// Model: an extruded body with wheel arches, a glass cabin and a simple interior (seats, dashboard, steering wheel); the wheels
-// are shared instanced meshes that turn and steer. Driving: a light grip model (the car can slide; the handbrake lets the
+// Model (src/carmodels.js): a lofted body with wheel arches, glass in frames, lamps, a simple interior (seats, dashboard,
+// steering wheel), and a cheap far version beyond NEAR_D metres; the wheels are shared instanced meshes that turn and steer. Driving: a light grip model (the car can slide; the handbrake lets the
 // rear go), gears for the engine sound, suspension that leans the body, and two views (driver's seat, chase camera: V).
 // Multiplayer (server/gamecar.go): locks, the key, fuel, engine, glass and seats are the server's; boot, glovebox and seats are
 // server containers. The driver's browser drives the car (no waiting for the network) and sends it 20 times a second; the
 // server checks each move and passes it on. Everyone else, passengers included, plays that stream back about 110 ms late,
 // timed by the driver's own clock, so a car glides even when packets arrive bunched up.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TILE, clamp, lerp, rand } from './util.js';
 import { SEG } from './collide.js';
 import { rollLoot, makeItem } from './items.js';
 import { CAR_TYPES, rollCar } from './cartypes.js';
+import { buildCar, carMaterial, tyreGeometry, rimGeometry, wheelSpots, steeringWheelGeometry } from './carmodels.js';
 export { CAR_TYPES };
 
-// body shapes per type, lengths as fractions of L along +z (forward), heights in metres:
-//   ws windshield base, rf roof front, rb roof back, rw rear window base; belt window line, nose / tail heights,
-//   wr wheel radius, ax axle position, clear ground clearance; bed: open load bed from z = bed[0] to bed[1] (fractions)
-const SHAPE = {
-  hatch: { ws: 0.2, rf: -0.03, rb: -0.37, rw: -0.47, belt: 0.88, nose: 0.74, tail: 0.95, wr: 0.3, ax: 0.31, clear: 0.2 },
-  sedan: { ws: 0.15, rf: -0.06, rb: -0.27, rw: -0.36, belt: 0.88, nose: 0.73, tail: 0.86, wr: 0.31, ax: 0.32, clear: 0.2 },
-  suv: { ws: 0.24, rf: 0.11, rb: -0.43, rw: -0.48, belt: 1.08, nose: 0.97, tail: 1.12, wr: 0.38, ax: 0.32, clear: 0.3 },
-  microvan: { ws: 0.43, rf: 0.29, rb: -0.47, rw: -0.49, belt: 1.0, nose: 0.86, tail: 1.0, wr: 0.29, ax: 0.33, clear: 0.2 },
-  minibus: { ws: 0.47, rf: 0.39, rb: -0.48, rw: -0.49, belt: 1.15, nose: 1.0, tail: 1.1, wr: 0.36, ax: 0.34, clear: 0.26 },
-  pickup: { ws: 0.17, rf: 0.05, rb: -0.13, rw: -0.15, belt: 1.02, nose: 0.95, tail: 0.98, wr: 0.38, ax: 0.32, clear: 0.3, bed: [-0.17, -0.5], bedY: 0.72 },
-  minitruck: { ws: 0.47, rf: 0.43, rb: 0.06, rw: 0.05, belt: 1.0, nose: 1.0, tail: 0.95, wr: 0.27, ax: 0.31, clear: 0.24, bed: [0.03, -0.5], bedY: 0.74, flat: 1 },
-  lorry: { ws: 0.47, rf: 0.43, rb: 0.22, rw: 0.21, belt: 1.3, nose: 1.3, tail: 1.2, wr: 0.46, ax: 0.33, clear: 0.34, box: [-0.5, 0.18] },
-};
-
-const tmpC = new THREE.Color();
-function colorize(g, hex) {
-  g = g.index ? g.toNonIndexed() : g;
-  g.deleteAttribute('uv'); if (g.attributes.uv2) g.deleteAttribute('uv2');
-  tmpC.setHex(hex); const n = g.attributes.position.count, c = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { c[i * 3] = tmpC.r; c[i * 3 + 1] = tmpC.g; c[i * 3 + 2] = tmpC.b; }
-  g.setAttribute('color', new THREE.BufferAttribute(c, 3));
-  return g;
-}
-// a side profile (points in z, y) pushed across the car to width w, centred at x, with rounded edges
-function extrude(pts, w, x, hex, bevel = 0.035) {
-  const s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) s.lineTo(pts[i][0], pts[i][1]);
-  return shapeGeo(s, w, x, hex, bevel);
-}
-function shapeGeo(s, w, x, hex, bevel) {
-  const b = Math.min(bevel, w / 4);
-  const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.005, w - 2 * b), bevelEnabled: b > 0, bevelThickness: b, bevelSize: b, bevelSegments: 2, curveSegments: 10 });
-  g.rotateY(-Math.PI / 2); g.translate(x + w - b, 0, 0);   // across the car: x .. x + w
-  return colorize(g, hex);
-}
-function box(cx, cy, cz, sx, sy, sz, hex) { const g = new THREE.BoxGeometry(sx, sy, sz); g.translate(cx, cy, cz); return colorize(g, hex); }
-
 const modelCache = new Map();
-// model: { body, glass } geometries in car space (+z forward, +x the driver's side) and where things are
+// model: { body, glass, lamps, far } geometries in car space (+z forward, +x the driver's side) and where things are.
+//   body ends with the steering wheel (nBody vertices before it): the car the player drives draws its own, turning one.
 function carModel(type, color, wreck) {
   const key = type.id + ':' + color + (wreck ? ':w' : '');
   if (modelCache.has(key)) return modelCache.get(key);
-  const S = SHAPE[type.id] || SHAPE.sedan, { L, W, H } = type;
-  const paint = wreck ? 0x3e3029 : color, trim = wreck ? 0x241c18 : 0x26282c, inner = wreck ? 0x1c1714 : 0x1d1c1b, seatC = wreck ? 0x221a16 : 0x2f2924;
-  const Z = (f) => f * L, body = [], glass = [];
-  const ar = S.wr + 0.07, zr = -S.ax * L, zf = S.ax * L, top = S.flat ? S.belt : S.belt;
-  // lower body with wheel arches (a closed outline around the side)
-  const lower = new THREE.Shape();
-  const z0 = -L / 2, z1 = L / 2, yb = S.clear;
-  lower.moveTo(z0 + 0.1, yb);
-  lower.lineTo(zr - ar, yb); lower.lineTo(zr - ar, S.wr); lower.absarc(zr, S.wr, ar, Math.PI, 0, true); lower.lineTo(zr + ar, yb);
-  lower.lineTo(zf - ar, yb); lower.lineTo(zf - ar, S.wr); lower.absarc(zf, S.wr, ar, Math.PI, 0, true); lower.lineTo(zf + ar, yb);
-  lower.lineTo(z1 - 0.1, yb); lower.quadraticCurveTo(z1, yb, z1, yb + 0.14);
-  if (S.flat) lower.lineTo(z1, top);                                           // cab-over: a flat front
-  else { lower.lineTo(z1, S.nose - 0.08); lower.quadraticCurveTo(z1 - 0.02, S.nose, z1 - 0.18, S.nose); lower.lineTo(Z(S.ws), top); }
-  if (S.bed) { lower.lineTo(Z(S.rw), top); lower.lineTo(Z(S.bed[0]), top); lower.lineTo(Z(S.bed[0]), S.bedY); lower.lineTo(z0 + 0.02, S.bedY); }
-  else if (S.box) { lower.lineTo(Z(S.box[1]), top); lower.lineTo(Z(S.box[1]), S.belt * 0.75); lower.lineTo(z0 + 0.02, S.belt * 0.75); }
-  else { lower.lineTo(Z(S.rw), top); lower.lineTo(z0 + 0.16, S.tail); lower.quadraticCurveTo(z0, S.tail, z0, S.tail - 0.1); }
-  lower.lineTo(z0, yb + 0.14); lower.quadraticCurveTo(z0, yb, z0 + 0.1, yb);
-  body.push(shapeGeo(lower, W, -W / 2, paint, 0.05));
-  // cabin: glass between pillars, the roof on top
-  const gw = W * 0.86, roofY = S.box ? Math.min(H, S.belt + 1.0) : H - 0.06;
-  const cab = [[Z(S.ws), S.belt], [Z(S.rf), roofY], [Z(S.rb), roofY], [Z(S.rw), S.belt]];
-  if (!wreck) glass.push(extrude(cab, gw, -gw / 2, 0x2a3640, 0.02));
-  body.push(extrude([[Z(S.rf) + 0.04, roofY - 0.02], [Z(S.rf) + 0.04, roofY + 0.055], [Z(S.rb) - 0.04, roofY + 0.055], [Z(S.rb) - 0.04, roofY - 0.02]], gw + 0.05, -(gw + 0.05) / 2, paint, 0.025));
-  const strut = (za, ya, zb, yb2, t) => { const dz = zb - za, dy = yb2 - ya, l = Math.hypot(dz, dy) || 1, nz = -dy / l * t / 2, ny = dz / l * t / 2; return [[za - nz, ya - ny], [zb - nz, yb2 - ny], [zb + nz, yb2 + ny], [za + nz, ya + ny]]; };
-  for (const sx of [-1, 1]) {
-    const x = sx * (gw / 2 + 0.005) - 0.035;
-    body.push(extrude(strut(Z(S.ws), S.belt, Z(S.rf), roofY, 0.09), 0.07, x, paint, 0.012));                   // A pillar
-    body.push(extrude(strut(Z(S.rw), S.belt, Z(S.rb), roofY, 0.11), 0.07, x, paint, 0.012));                   // C pillar
-    const zb = (Z(S.ws) * 0.45 + Z(S.rw) * 0.55); if (Z(S.rf) - Z(S.rb) > 1.4) body.push(box(sx * (gw / 2 + 0.005), (S.belt + roofY) / 2, zb, 0.07, roofY - S.belt, 0.09, paint));   // B pillar
-    body.push(box(sx * (W / 2 + 0.02), S.belt - 0.12, Z(S.ws) - 0.25, 0.05, 0.08, 0.15, trim));               // mirror
-  }
-  // load bed / box
-  if (S.bed) {
-    const bz0 = Z(S.bed[0]), bz1 = z0, bl = bz0 - bz1, wall = 0.05, hgt = S.flat ? 0.38 : top - S.bedY;
-    for (const sx of [-1, 1]) body.push(box(sx * (W / 2 - wall / 2), S.bedY + hgt / 2, bz1 + bl / 2, wall, hgt, bl, paint));
-    body.push(box(0, S.bedY + hgt / 2, bz1 + wall / 2, W, hgt, wall, paint));                                     // tailgate
-    if (S.flat) body.push(box(0, S.bedY + hgt / 2, bz0 - wall / 2, W, hgt, wall, paint));
-    body.push(box(0, S.bedY + 0.01, bz1 + bl / 2, W - 2 * wall, 0.02, bl - 2 * wall, wreck ? 0x1c1612 : 0x3a3a3c));   // bed floor
-  }
-  if (S.box) body.push(box(0, (S.belt * 0.75 + H) / 2, Z((S.box[0] + S.box[1]) / 2), W, H - S.belt * 0.75, Z(S.box[1] - S.box[0]) - 0.04, wreck ? 0x4a3c32 : 0xd8d6cc));
-  // bumpers, lights, plates
-  body.push(box(0, yb + 0.13, z1 + 0.03, W * 0.98, 0.17, 0.09, trim), box(0, yb + 0.13, z0 - 0.03, W * 0.98, 0.17, 0.09, trim));
-  if (!wreck) {
-    const ly = S.flat ? S.belt * 0.55 : (S.nose - 0.12), ty = S.bed || S.box ? S.belt * 0.6 : S.tail - 0.14;
-    for (const sx of [-1, 1]) { body.push(box(sx * W * 0.35, ly, z1 + 0.005, W * 0.2, 0.11, 0.04, 0xf4ecd0), box(sx * W * 0.38, ty, z0 - 0.005, W * 0.15, 0.1, 0.04, 0xa01810)); }
-    body.push(box(0, yb + 0.3, z0 - 0.015, 0.4, 0.11, 0.02, 0xe8e8e0), box(0, yb + 0.3, z1 + 0.015, 0.4, 0.11, 0.02, 0xe8e8e0));
-    body.push(box(0, ly - 0.05, z1 + 0.01, W * 0.4, 0.1, 0.03, trim));                                            // grille
-    if (color === 0xd8b020) body.push(box(0, roofY + 0.13, Z((S.rf + S.rb) / 2), 0.5, 0.14, 0.2, 0xf8f0d0));    // taxi sign
-  }
-  // interior: the cabin floor at the window line, dashboard, seats
-  const cabZ0 = Z(S.rw) + 0.05, cabZ1 = Z(S.ws) - 0.05, iw = gw - 0.06;
-  body.push(box(0, S.belt + 0.006, (cabZ0 + cabZ1) / 2, iw, 0.012, cabZ1 - cabZ0, inner));
-  body.push(box(0, S.belt + 0.08, cabZ1 - 0.2, iw, 0.16, 0.42, wreck ? 0x16120f : 0x222326));                   // dashboard
-  // seat backs lean back a little and rise above the window line; headrests on the front ones
-  const seatZ = cabZ1 - 0.95, y0 = S.belt - 0.12, yb1 = Math.min(S.belt + 0.42, roofY - 0.22), yh0 = yb1 + 0.04, yh1 = Math.min(yb1 + 0.2, roofY - 0.07);
-  const seat = (x, z, w2, head) => {
-    body.push(extrude([[z - 0.06, y0], [z + 0.08, y0], [z - 0.02, yb1], [z - 0.16, yb1]], w2, x - w2 / 2, seatC, 0.04));
-    if (head && yh1 > yh0 + 0.08) body.push(extrude([[z - 0.13, yh0], [z - 0.03, yh0], [z - 0.05, yh1], [z - 0.15, yh1]], w2 * 0.55, x - w2 * 0.275, seatC, 0.03));
-  };
-  seat(W * 0.22, seatZ, 0.46, 1); seat(-W * 0.22, seatZ, 0.46, 1);
-  if (cabZ0 < seatZ - 0.75) seat(0, seatZ - 0.85, iw * 0.92, 0);
-  if (type.id === 'minibus') for (let z = seatZ - 1.7; z > cabZ0 + 0.3; z -= 0.85) seat(0, z, iw * 0.92, 0);
-  const m = { body: mergeGeometries(body), glass: glass.length ? mergeGeometries(glass) : null, S,
-    seat: { x: W * 0.22, y: S.belt + 0.36, z: seatZ + 0.02 }, wheelAt: { x: W * 0.22, y: S.belt + 0.03, z: seatZ + 0.47 } };
-  for (const g of body) g.dispose(); for (const g of glass) g.dispose();
+  const m = buildCar(type, color, wreck, 0), f = buildCar(type, color, wreck, 1);
+  m.far = f.body;
+  if (wreck) m.S.sink = m.S.wr * (1 - m.S.rimR);        // burnt tyres: the wreck sits on its rims
+  if (wreck) for (const g of [m.body, m.far]) g.translate(0, -m.S.sink, 0);
   modelCache.set(key, m);
   return m;
 }
 
 export { carModel };
 const VIEW_KEY = 'tashkent.carView';
+const NEAR_D = 45;           // metres: closer cars are drawn with glass, interior and the detailed wheels
 
 export class Vehicles {
   constructor(game) {
     this.game = game;
     this.list = [];
-    this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.12 });
-    this.glassMat = new THREE.MeshStandardMaterial({ color: 0x33434e, roughness: 0.1, metalness: 0.25, transparent: true, opacity: 0.58, depthWrite: false, side: THREE.DoubleSide });
+    this.mat = carMaterial();
+    this.glassMat = new THREE.MeshStandardMaterial({ color: 0x2c3a44, roughness: 0.05, metalness: 0.4, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
+    this.glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });   // lamps of cars with their lights on
     this.head = new THREE.SpotLight(0xfff2d8, 0, 70, 0.62, 0.5, 1.1);
     this.head.castShadow = false;
     game.scene.add(this.head); game.scene.add(this.head.target);
     this.noiseT = 0; this.lights = false;
     try { this.view = localStorage.getItem(VIEW_KEY) || 'seat'; } catch (e) { this.view = 'seat'; }
-    // wheels: one instanced mesh for the tyres, one for the rims (all cars)
+    // wheels: instanced tyres and rims, a detailed pair near the player and a cheap pair further away (all cars)
     const MAXW = 480;
-    const tyre = new THREE.CylinderGeometry(1, 1, 1, 18, 1); tyre.rotateZ(Math.PI / 2);
-    const rim = new THREE.CylinderGeometry(0.62, 0.62, 1.04, 10, 1); rim.rotateZ(Math.PI / 2);
-    this.tyres = new THREE.InstancedMesh(tyre, new THREE.MeshStandardMaterial({ color: 0x161618, roughness: 0.92 }), MAXW);
-    this.rims = new THREE.InstancedMesh(rim, new THREE.MeshStandardMaterial({ color: 0x8c9096, roughness: 0.35, metalness: 0.6 }), MAXW);
-    for (const m of [this.tyres, this.rims]) { m.count = 0; m.castShadow = true; m.frustumCulled = false; game.scene.add(m); }
+    this.wheelMat = carMaterial();
+    this.tyres = new THREE.InstancedMesh(tyreGeometry(false), this.wheelMat, MAXW);
+    this.rims = new THREE.InstancedMesh(rimGeometry(false), this.wheelMat, MAXW);
+    this.tyresFar = new THREE.InstancedMesh(tyreGeometry(true), this.wheelMat, MAXW);
+    this.rimsFar = new THREE.InstancedMesh(rimGeometry(true), this.wheelMat, MAXW);
+    for (const m of [this.tyres, this.rims, this.tyresFar, this.rimsFar]) { m.count = 0; m.castShadow = true; m.frustumCulled = false; game.scene.add(m); }
     // the steering wheel of the car I drive
-    const sw = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: 0x1c1c1e, roughness: 0.6 });
-    sw.add(new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.02, 8, 26), dark));
-    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 0.02), dark); sw.add(spoke);
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.05, 12), dark); hub.rotation.x = Math.PI / 2; sw.add(hub);
-    this.steerWheel = sw;
+    this.steerWheel = new THREE.Mesh(steeringWheelGeometry().build(), this.mat);
     this.m4 = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.v3 = new THREE.Vector3(); this.e = new THREE.Euler(); this.s3 = new THREE.Vector3();
     this.chase = new THREE.Vector3(); this.idleLook = 0;
     this.hud = null;
@@ -170,8 +73,9 @@ export class Vehicles {
     const M = carModel(car.type, car.color, car.wreck);
     car.model = M;
     car.root = new THREE.Group(); car.bodyG = new THREE.Group(); car.root.add(car.bodyG);
-    car.mesh = new THREE.Mesh(M.body, this.mat); car.mesh.castShadow = true; car.mesh.receiveShadow = true; car.bodyG.add(car.mesh);
+    car.mesh = new THREE.Mesh(M.body, this.mat); car.mesh.castShadow = true; car.mesh.receiveShadow = true; car.bodyG.add(car.mesh); car.lod = 0;
     if (M.glass) { car.glassMesh = new THREE.Mesh(M.glass, this.glassMat); car.glassMesh.renderOrder = 2; car.bodyG.add(car.glassMesh); }
+    if (M.lamps) { car.glowMesh = new THREE.Mesh(M.lamps, this.glowMat); car.glowMesh.visible = false; car.bodyG.add(car.glowMesh); }
     car.seg = this.game.world.col.make(0, 0, 0, 0, SEG.CAR, car.type.W / 2);
     car.seg.owner = car;
     this.place(car);
@@ -336,6 +240,7 @@ export class Vehicles {
     if (!pass) {
       car.vx = car.vz = 0; car.speed = 0; car.yawRate = 0; car.net = null;
       car.mesh.add(this.steerWheel); const w = car.model.wheelAt; this.steerWheel.position.set(w.x, w.y, w.z); this.steerWheel.rotation.set(0.5, 0, 0);
+      this.setLod(car, 0); car.mesh.geometry = this.driveGeo(car.model);
     }
     P.yaw = car.yaw + Math.PI; P.pitch = -0.08;
     this.chase.set(car.x - Math.sin(car.yaw) * 7, (car.y || 0) + 3, car.z - Math.cos(car.yaw) * 7);
@@ -351,7 +256,7 @@ export class Vehicles {
     if (!car || car.id !== id) return;
     if (seat < 0) { this.exit(true, true); g.msg('You cannot get in.', 'warn'); return; }
     if (seat === P.seat) return;
-    if (P.seat === 0 && seat > 0) { car.mesh.remove(this.steerWheel); g.msg('Someone is at the wheel: you sit beside them.', ''); }
+    if (P.seat === 0 && seat > 0) { car.mesh.remove(this.steerWheel); car.mesh.geometry = car.model.body; g.msg('Someone is at the wheel: you sit beside them.', ''); }
     P.seat = seat;
   }
 
@@ -369,7 +274,7 @@ export class Vehicles {
     if (!done) { P.pos.x = car.x - Math.sin(car.yaw) * (car.type.L / 2 + 0.6); P.pos.z = car.z - Math.cos(car.yaw) * (car.type.L / 2 + 0.6); }
     if (driver) { car.on = false; car.speed = 0; car.vx = car.vz = 0; car.yawRate = 0; car.skid = 0; car.vf = 0; car.driver = 0; }
     P.vehicle = null; P.seat = -1;
-    car.mesh.remove(this.steerWheel);
+    car.mesh.remove(this.steerWheel); car.mesh.geometry = car.model.body; car.lod = 0;
     if (!quiet) this.op(car, 'exit');
     this.head.intensity = 0;
     g.audio.play('carDoor', car.x, car.z);
@@ -428,10 +333,15 @@ export class Vehicles {
     const g = this.game, P = g.player, car = P.vehicle;
     if (!this.occ && g.world.mats && g.world.mats.occ) {     // once: cars, wheels, bodies and planks get darker under roofs like the world
       const M = g.world.mats, B = g.zombies && g.zombies.bodies;
-      for (const m of [this.mat, this.tyres.material, this.rims.material, ...(B && B.materials ? B.materials : []), g.world.planks && g.world.planks.material].filter(Boolean)) { M.occ(m); m.needsUpdate = true; }
+      for (const m of [this.mat, this.wheelMat, ...(B && B.materials ? B.materials : []), g.world.planks && g.world.planks.material].filter(Boolean)) { M.occ(m); m.needsUpdate = true; }
       this.occ = true;
     }
-    for (const c of this.list) c.root.visible = Math.abs(c.x - P.pos.x) + Math.abs(c.z - P.pos.z) < 260;     // parked cars far away are not drawn
+    for (const c of this.list) {
+      const d = Math.abs(c.x - P.pos.x) + Math.abs(c.z - P.pos.z);
+      c.root.visible = d < 260;                                                       // parked cars far away are not drawn
+      if (c !== car) this.setLod(c, d > NEAR_D * 1.3 ? 1 : 0);                         // (Manhattan distance: 1.3 ~ NEAR_D in a straight line)
+      if (c.glowMesh) c.glowMesh.visible = !c.lod && (c === car ? this.lights && P.seat === 0 && (c.on || c.hp > 0) : !!c.lit);
+    }
     for (const c of this.list) if (c.alarmT > 0) { c.alarmT -= dt; c.alarmB = (c.alarmB || 0) - dt; if (c.alarmB <= 0) { c.alarmB = 0.5; g.audio.play('locked', c.x, c.z, 3); g.noise(c.x, c.z, 130, 'alarm'); } }
     const driving = car && (!g.mp || P.seat === 0);
     // cars others drive (and the one I ride in): played back from the driver's stream
@@ -524,13 +434,13 @@ export class Vehicles {
     const x = c.x + E.x, z = c.z + E.z, yaw = c.yaw + E.yaw, vf = c.vf;
     const ox = car.x, oz = car.z, ovf = car.vf || 0, oyaw = car.yaw;
     const last = b[b.length - 1];
-    car.x = x; car.z = z; car.yaw = yaw; car.vf = vf; car.speed = vf; car.steer = c.st; car.rpm = last.rpm; car.on = last.on;
+    car.x = x; car.z = z; car.yaw = yaw; car.vf = vf; car.speed = vf; car.steer = c.st; car.rpm = last.rpm; car.on = last.on; car.lit = last.lt;
     car.accel = (vf - ovf) / Math.max(dt, 1e-3); let dyaw = yaw - oyaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw)); car.yawRate = -dyaw / Math.max(dt, 1e-3); car.lat = vf * car.yawRate;
     car.wroll += vf * dt / (car.model.S.wr || 0.3);
     car.y = c.y; this.place(car); this.suspension(car, dt);
     if (Math.hypot(x - ox, z - oz) > 0.01) car.root.visible = true;
     // the driver parked or left: drop the stream once it has played out
-    if (!car.driver && rt > last.t + 300) car.net = null;
+    if (!car.driver && rt > last.t + 300) { car.net = null; car.lit = false; }
   }
   // the server would not take my move: back to where it has the car
   onFix(m) {
@@ -678,7 +588,7 @@ export class Vehicles {
     if (v > 3 && Math.random() < dt * v * 0.12) car.susp.hv += (Math.random() - 0.5) * 0.06 * Math.min(1, v / 15);     // road surface
     // headlights
     this.head.intensity = this.lights && (car.on || car.hp > 0) ? 260 : 0;
-    if (this.head.intensity) { this.head.position.set(car.x + fx * T.L * 0.5, (car.y || 0) + 0.8, car.z + fz * T.L * 0.5); this.head.target.position.set(car.x + fx * 30, car.y || 0, car.z + fz * 30); this.head.target.updateMatrixWorld(); }
+    if (this.head.intensity) { this.head.position.set(car.x + fx * T.L * 0.5, (car.y || 0) + (car.model.lampY || 0.8), car.z + fz * T.L * 0.5); this.head.target.position.set(car.x + fx * 30, car.y || 0, car.z + fz * 30); this.head.target.updateMatrixWorld(); }
     this.steerWheel.rotation.set(0.5, 0, car.steer * 2.2, 'XYZ');
   }
 
@@ -694,25 +604,40 @@ export class Vehicles {
     car.bodyG.rotation.set(s.px, 0, s.rx); car.bodyG.position.y = s.hy;
   }
 
+  // the car's body: near (glass, interior) or far (one opaque mesh)
+  setLod(c, lod) {
+    if (c.lod === lod) return;
+    c.lod = lod; c.mesh.geometry = lod ? c.model.far : c.model.body;
+    if (c.glassMesh) c.glassMesh.visible = !lod;
+  }
+  // the body without its steering wheel (shares the buffers)
+  driveGeo(M) {
+    if (!M.drive) { const g = new THREE.BufferGeometry(); for (const k in M.body.attributes) g.setAttribute(k, M.body.attributes[k]); g.setDrawRange(0, M.nBody); g.boundingSphere = M.body.boundingSphere; M.drive = g; }
+    return M.drive;
+  }
+
   wheels() {
-    const P = this.game.player, T = this.tyres, Rm = this.rims;
-    let n = 0;
+    const P = this.game.player, T = this.tyres, Rm = this.rims, TF = this.tyresFar, RF = this.rimsFar;
+    let n = 0, nf = 0;
     const max = T.instanceMatrix.count;
     for (const c of this.list) {
-      if (!c.root.visible || n + 4 > max) continue;
-      if (Math.abs(c.x - P.pos.x) + Math.abs(c.z - P.pos.z) > 140) continue;
-      const S = c.model.S, ty = c.type, wr = S.wr, tw = ty.id === 'lorry' ? 0.3 : 0.21;
-      const cy = Math.cos(c.yaw), sy = Math.sin(c.yaw);
-      for (const [lx, lz, front] of [[ty.W / 2 - tw / 2 - 0.03, S.ax * ty.L, 1], [-(ty.W / 2 - tw / 2 - 0.03), S.ax * ty.L, 1], [ty.W / 2 - tw / 2 - 0.03, -S.ax * ty.L, 0], [-(ty.W / 2 - tw / 2 - 0.03), -S.ax * ty.L, 0]]) {
-        const steer = front ? (c.steer || 0) * -0.5 : 0;
-        this.e.set(c.wroll || 0, c.yaw + steer, 0, 'YXZ'); this.q.setFromEuler(this.e);
-        this.v3.set(c.x + lx * cy + lz * sy, (c.y || 0) + wr, c.z - lx * sy + lz * cy);
-        this.s3.set(tw, wr, wr); this.m4.compose(this.v3, this.q, this.s3); T.setMatrixAt(n, this.m4);
-        this.s3.set(tw, wr, wr); Rm.setMatrixAt(n, this.m4);
-        n++;
+      if (!c.root.visible) continue;
+      const d = Math.abs(c.x - P.pos.x) + Math.abs(c.z - P.pos.z); if (d > 140) continue;
+      const S = c.model.S, ty = c.type, far = c.lod === 1, spots = wheelSpots(ty, S);
+      if ((far ? nf : n) + spots.length > max) continue;
+      const wr = S.wr, cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), sink = S.sink || 0;
+      for (const [lx, lz, front] of spots) {
+        const steer = front ? (c.steer || 0) * -0.5 : 0, right = lx < 0;
+        // the rim faces out on both sides: wheels on the right are turned round (and roll the other way)
+        this.e.set(right ? -(c.wroll || 0) : (c.wroll || 0), c.yaw + steer + (right ? Math.PI : 0), 0, 'YXZ'); this.q.setFromEuler(this.e);
+        this.v3.set(c.x + lx * cy + lz * sy, (c.y || 0) + wr - sink, c.z - lx * sy + lz * cy);
+        this.s3.set(S.tw, wr, wr); this.m4.compose(this.v3, this.q, this.s3);
+        if (far) { if (!c.wreck) TF.setMatrixAt(nf, this.m4); else { this.s3.set(0, 0, 0); this.m4.compose(this.v3, this.q, this.s3); TF.setMatrixAt(nf, this.m4); this.s3.set(S.tw, wr, wr); this.m4.compose(this.v3, this.q, this.s3); } RF.setMatrixAt(nf, this.m4); nf++; }
+        else { if (!c.wreck) T.setMatrixAt(n, this.m4); else { this.s3.set(0, 0, 0); this.m4.compose(this.v3, this.q, this.s3); T.setMatrixAt(n, this.m4); this.s3.set(S.tw, wr, wr); this.m4.compose(this.v3, this.q, this.s3); } Rm.setMatrixAt(n, this.m4); n++; }
       }
     }
-    T.count = Rm.count = n; T.instanceMatrix.needsUpdate = Rm.instanceMatrix.needsUpdate = true;
+    T.count = Rm.count = n; TF.count = RF.count = nf;
+    for (const m of [T, Rm, TF, RF]) m.instanceMatrix.needsUpdate = true;
   }
 
   // the driver's eye: the seat, with the head pushed by the car's motion; or the chase camera behind

@@ -7,9 +7,12 @@
 // Horizontal positions are tile-local decimetres, heights centimetres. The terrain over an open cut is carved by the bake
 // (tools/world/bake_terrain.py); the slope it leaves at the edges is hidden under the slabs and, at a portal, by a terrain hole.
 //
-// buildRoadTunnels(json, ctx): ctx = { g, detail, ox, oz, phys (tilebuild phys or null), holes (world rectangles), lights, tagAt }
-// Geometry goes into ctx.g in tile-local metres. Gameplay: the deck as sloped surfaces, the walls and parapets as wall segments,
-// the slabs as surfaces, and over each portal a 'TRANSPORT' building record so floorAt prefers the deck to the carved terrain.
+// buildRoadTunnels(json, ctx): ctx = { g, detail, ox, oz, phys (tilebuild phys or null), holes (world rectangles), lights, tagAt,
+//   groundAt (tile-local terrain height, optional) }
+// Geometry goes into ctx.g in tile-local metres. Gameplay: the deck as sloped surfaces, the walls and parapets as wall segments
+// (left out where they would cross another piece's corridor: forks, junctions), the slabs as surfaces, a surface on the ground
+// over covered pieces, and at each portal a 'TRANSPORT' building record (4.5 m over the cut, 3 m into the tunnel) so floorAt
+// prefers the deck to the carved terrain there.
 // Everything here is a one-off civil structure (player: false); nothing is a grid piece.
 import { M } from './geo.js';
 
@@ -24,13 +27,56 @@ function face(g, mat, a, b, c, d, want, uv, col) {
   else g.quad(mat, d, c, b, a, { uv: [uv[3], uv[2], uv[1], uv[0]], color: col });
 }
 
+// roadTunnelBelow(json, pts, y): true when one of the tile-local points [x, z, ...] lies over a covered piece (walls included)
+// whose roof top is above y. The tile builder gives no basement to a building standing over a road tunnel.
+export function roadTunnelBelow(json, pts, y) {
+  for (const r of json.rt || []) {
+    const p = r[6], R = r[2] / 10 + WALL + 0.8, top = (r[3] + r[4]) / 100;
+    for (let k = 0; k + 1 < p.length / 8; k++) {
+      if (p[k * 8 + 5] !== 2 || p[k * 8 + 13] !== 2 || Math.max(p[k * 8 + 2], p[k * 8 + 10]) / 100 + top <= y) continue;
+      const x0 = p[k * 8] / 10, z0 = p[k * 8 + 1] / 10, dx = p[k * 8 + 8] / 10 - x0, dz = p[k * 8 + 9] / 10 - z0, L2 = dx * dx + dz * dz; if (L2 < 1e-4) continue;
+      for (let i = 0; i < pts.length; i += 2) {
+        const t = ((pts[i] - x0) * dx + (pts[i + 1] - z0) * dz) / L2; if (t < 0 || t > 1) continue;
+        if (Math.abs((pts[i] - x0) * dz - (pts[i + 1] - z0) * dx) / Math.sqrt(L2) < R) return true;
+      }
+    }
+  }
+  return false;
+}
+
 export function buildRoadTunnels(json, ctx) {
   const { g, detail, ox = 0, oz = 0 } = ctx, P = ctx.phys;
   const wall = (x0, z0, x1, z1, y0, y1) => { if (P) { P.segs.push(x0, z0, x1, z1, y0, y1, 0); P.segIds.push(''); } };
+  // corridors (deck between the wall faces) of every depressed piece in the tile. Where a wall or ledge of one piece runs
+  // inside another piece's corridor at about the same level (a fork, a junction, the inside of a sharp bend), that part is
+  // left out: it would stand across the other way's lanes.
+  const COR = [];
+  (json.rt || []).forEach((r, ri) => {
+    const p = r[6], wfc = r[2] / 10;
+    for (let k = 0; k + 1 < p.length / 8; k++) {
+      const x0 = p[k * 8] / 10, z0 = p[k * 8 + 1] / 10, dx = p[k * 8 + 8] / 10 - x0, dz = p[k * 8 + 9] / 10 - z0, L = Math.hypot(dx, dz);
+      if (L > 0.05) COR.push({ ri, k, x0, z0, ux: dx / L, uz: dz / L, L, wf: wfc, y0: p[k * 8 + 2] / 100, sl: (p[k * 8 + 10] - p[k * 8 + 2]) / 100 / L });
+    }
+  });
+  const inOther = (ri, k, x, z, y) => COR.some((c) => {
+    if (c.ri === ri && c.k === k) return false;
+    const dx = x - c.x0, dz = z - c.z0, al = dx * c.ux + dz * c.uz;
+    return al > 0 && al < c.L && Math.abs(-dx * c.uz + dz * c.ux) < c.wf - 0.1 && Math.abs(c.y0 + c.sl * al - y) < 1.5;
+  });
+  // kept parts [f0, f1] of the line p0 -> p1 (deck heights y0 -> y1), tested in pieces of about 1 m
+  const keep = (ri, k, p0, p1, y0, y1) => {
+    const m = Math.max(1, Math.round(Math.hypot(p1[0] - p0[0], p1[2] - p0[2]))), out = [];
+    for (let i = 0; i < m; i++) {
+      const f = (i + 0.5) / m; if (inOther(ri, k, p0[0] + (p1[0] - p0[0]) * f, p0[2] + (p1[2] - p0[2]) * f, y0 + (y1 - y0) * f)) continue;
+      if (out.length && out[out.length - 1][1] === i / m) out[out.length - 1][1] = (i + 1) / m; else out.push([i / m, (i + 1) / m]);
+    }
+    return out;
+  };
+  const lerp = (A, B, f) => [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f, A[2] + (B[2] - A[2]) * f];
   // ------------------------------------------------------------------ cuts and tunnels
-  for (const r of json.rt || []) {
-    const [, hwdm, wfdm, clcm, , gi0, pts, nway] = r, hw = hwdm / 10, wf = wfdm / 10, clear = clcm / 100, n = pts.length / 8;
-    if (n < 2) continue;
+  (json.rt || []).forEach((r, ri) => {
+    const [, hwdm, wfdm, clcm, rfcm, gi0, pts, nway] = r, hw = hwdm / 10, wf = wfdm / 10, clear = clcm / 100, roof = rfcm / 100, n = pts.length / 8;
+    if (n < 2) return;
     const X = [], Z = [], Y = [], YL = [], YR = [], ST = [], TX = [], TZ = [], SL = [0];
     for (let i = 0; i < n; i++) {
       const o = i * 8; X.push(pts[o] / 10); Z.push(pts[o + 1] / 10); Y.push(pts[o + 2] / 100); YL.push(pts[o + 3] / 100); YR.push(pts[o + 4] / 100); ST.push(pts[o + 5]);
@@ -49,6 +95,7 @@ export function buildRoadTunnels(json, ctx) {
     for (const [i, dir] of [[0, -1], [n - 1, 1]]) {
       const gi = gi0 + i; if (!(gi === 0 || (nway && gi === nway - 1)) || ST[i] === 0) continue;
       for (const sd of [-1, 1]) {
+        const mc = Pt(i, sd * (wf + WALL / 2), 0); if (inOther(ri, Math.min(i, n - 2), mc[0], mc[2], Y[i])) continue;   // the way goes on in another piece's corridor
         const t = top(i, sd), A = Pt(i, sd * wf, Y[i] + LEDGE), B = Pt(i, sd * (wf + WALL), Y[i] + LEDGE), C = Pt(i, sd * (wf + WALL), t), D = Pt(i, sd * wf, t);
         g.quad('concrete', A, B, C, D, { double: true, color: CONC, uv: [[0, A[1]], [WALL, A[1]], [WALL, t], [0, t]] });
       }
@@ -60,27 +107,36 @@ export function buildRoadTunnels(json, ctx) {
       // deck (asphalt) and the service ledges at its sides
       { const A = Pt(a, -hw, Y[a] + DECK), B = Pt(b, -hw, Y[b] + DECK), C = Pt(b, hw, Y[b] + DECK), D = Pt(a, hw, Y[a] + DECK);
         face(g, 'asphalt', A, B, C, D, [0, 1, 0], [UVh(A), UVh(B), UVh(C), UVh(D)]); }
+      const yA = Y[a], yB = Y[b], SA = SL[a] + s0, SB = SL[b] + s0;
       for (const sd of [-1, 1]) {
-        const u0 = sd * hw, u1 = sd * wf, yt = (i) => Y[i] + LEDGE;
-        const A = Pt(a, u0, yt(a)), B = Pt(b, u0, yt(b)), C = Pt(b, u1, yt(b)), D = Pt(a, u1, yt(a));
-        face(g, 'concrete', A, B, C, D, [0, 1, 0], [UVh(A), UVh(B), UVh(C), UVh(D)], CONC);
-        const E = Pt(a, u0, Y[a] + DECK), F = Pt(b, u0, Y[b] + DECK), nrm = [TZ[a] * sd, 0, -TX[a] * sd];
-        face(g, 'concrete', E, F, B, A, nrm, [[SL[a] + s0, 0], [SL[b] + s0, 0], [SL[b] + s0, LEDGE], [SL[a] + s0, LEDGE]], CONC);
+        const u0 = sd * hw, u1 = sd * wf, nrm = [TZ[a] * sd, 0, -TX[a] * sd];
+        const A0 = Pt(a, u0, yA + LEDGE), B0 = Pt(b, u0, yB + LEDGE), C0 = Pt(b, u1, yB + LEDGE), D0 = Pt(a, u1, yA + LEDGE);
+        for (const [f0, f1] of keep(ri, k, Pt(a, (u0 + u1) / 2, 0), Pt(b, (u0 + u1) / 2, 0), yA, yB)) {
+          const A = lerp(A0, B0, f0), B = lerp(A0, B0, f1), C = lerp(D0, C0, f1), D = lerp(D0, C0, f0), sa = SA + (SB - SA) * f0, sb = SA + (SB - SA) * f1;
+          face(g, 'concrete', A, B, C, D, [0, 1, 0], [UVh(A), UVh(B), UVh(C), UVh(D)], CONC);
+          const E = [A[0], A[1] - LEDGE + DECK, A[2]], F = [B[0], B[1] - LEDGE + DECK, B[2]];
+          face(g, 'concrete', E, F, B, A, nrm, [[sa, 0], [sb, 0], [sb, LEDGE], [sa, LEDGE]], CONC);
+        }
       }
       // walls: inner face (tiled in the tunnel, bare concrete in the cut); in the cut also the coping and the face above the slab
       for (const sd of [-1, 1]) {
-        const u = sd * wf, ta = covered ? Y[a] + clear : top(a, sd), tb = covered ? Y[b] + clear : top(b, sd), yb = (i) => Y[i] + LEDGE;
-        const A = Pt(a, u, yb(a)), B = Pt(b, u, yb(b)), C = Pt(b, u, tb), D = Pt(a, u, ta), inward = [TZ[a] * sd, 0, -TX[a] * sd];
-        const uv = [[SL[a] + s0, yb(a)], [SL[b] + s0, yb(b)], [SL[b] + s0, tb], [SL[a] + s0, ta]];
-        face(g, 'concrete', A, B, C, D, inward, uv, covered ? TILE_W : CONC);
-        if (!covered) {
-          const uo = sd * (wf + WALL), E = Pt(a, uo, ta), F = Pt(b, uo, tb);
-          face(g, 'concrete', D, C, F, E, [0, 1, 0], [UVh(D), UVh(C), UVh(F), UVh(E)], CONC);
-          const ysa = (sd < 0 ? YL[a] : YR[a]) - 0.2, ysb = (sd < 0 ? YL[b] : YR[b]) - 0.2;
-          if (ta > ysa + 0.25 || tb > ysb + 0.25) { const G2 = Pt(a, uo, Math.min(ta, ysa)), H2 = Pt(b, uo, Math.min(tb, ysb));
-            face(g, 'concrete', G2, H2, F, E, [-inward[0], 0, -inward[2]], [[SL[a] + s0, G2[1]], [SL[b] + s0, H2[1]], [SL[b] + s0, tb], [SL[a] + s0, ta]], CONC); }
+        const u = sd * wf, ta0 = covered ? Y[a] + clear : top(a, sd), tb0 = covered ? Y[b] + clear : top(b, sd), inward = [TZ[a] * sd, 0, -TX[a] * sd];
+        const W0 = Pt(a, u, 0), W1 = Pt(b, u, 0), O0 = Pt(a, sd * (wf + WALL), 0), O1 = Pt(b, sd * (wf + WALL), 0);
+        const ysA = (sd < 0 ? YL[a] : YR[a]) - 0.2, ysB = (sd < 0 ? YL[b] : YR[b]) - 0.2;
+        for (const [f0, f1] of keep(ri, k, W0, W1, yA, yB)) {
+          const at = (P0, P1, f, y) => { const q = lerp(P0, P1, f); q[1] = y; return q; }, Yf = (f) => yA + (yB - yA) * f;
+          const ta = ta0 + (tb0 - ta0) * f0, tb = ta0 + (tb0 - ta0) * f1, sa = SA + (SB - SA) * f0, sb = SA + (SB - SA) * f1;
+          const A = at(W0, W1, f0, Yf(f0) + LEDGE), B = at(W0, W1, f1, Yf(f1) + LEDGE), C = at(W0, W1, f1, tb), D = at(W0, W1, f0, ta);
+          face(g, 'concrete', A, B, C, D, inward, [[sa, A[1]], [sb, B[1]], [sb, tb], [sa, ta]], covered ? TILE_W : CONC);
+          if (!covered) {
+            const E = at(O0, O1, f0, ta), F = at(O0, O1, f1, tb);
+            face(g, 'concrete', D, C, F, E, [0, 1, 0], [UVh(D), UVh(C), UVh(F), UVh(E)], CONC);
+            const ysa = ysA + (ysB - ysA) * f0, ysb = ysA + (ysB - ysA) * f1;
+            if (ta > ysa + 0.25 || tb > ysb + 0.25) { const G2 = at(O0, O1, f0, Math.min(ta, ysa)), H2 = at(O0, O1, f1, Math.min(tb, ysb));
+              face(g, 'concrete', G2, H2, F, E, [-inward[0], 0, -inward[2]], [[sa, G2[1]], [sb, H2[1]], [sb, tb], [sa, ta]], CONC); }
+          }
+          wall(A[0], A[2], B[0], B[2], Math.min(Yf(f0), Yf(f1)) - 0.3, Math.max(ta, tb));
         }
-        wall(A[0], A[2], B[0], B[2], Math.min(Y[a], Y[b]) - 0.3, Math.max(ta, tb));
       }
       if (covered) {
         const A = Pt(a, -wf, Y[a] + clear), B = Pt(b, -wf, Y[b] + clear), C = Pt(b, wf, Y[b] + clear), D = Pt(a, wf, Y[a] + clear);
@@ -97,15 +153,44 @@ export function buildRoadTunnels(json, ctx) {
           }
         }
       }
+      // gameplay: the ground over a covered piece is solid. A sloped surface just under the terrain over the corridor: a body
+      // standing on the ground there stays on it even inside a building record above (a portal record, a building over the
+      // tunnel, an underpass), which would otherwise hand it the deck below. It lies 0.08 m under every terrain sample (1 m
+      // apart), so in the open floorAt keeps the terrain itself.
+      if (P && covered && ctx.groundAt) {
+        const R = wf + WALL, ux = (X[b] - X[a]) / L, uz = (Z[b] - Z[a]) / L, m = Math.max(2, Math.ceil(L));
+        const A0 = Pt(a, 0, 0), B0 = Pt(b, 0, 0); let ga = 1e9, gb = 1e9;
+        for (const u of [-R, -R / 2, 0, R / 2, R]) { const p = Pt(a, u, 0), q = Pt(b, u, 0); ga = Math.min(ga, ctx.groundAt(p[0], p[2])); gb = Math.min(gb, ctx.groundAt(q[0], q[2])); }
+        let drop = 0;
+        for (let i = 0; i <= m; i++) for (const u of [-R, -R / 2, 0, R / 2, R]) {
+          const f = i / m, x = A0[0] + (B0[0] - A0[0]) * f - TZ[a] * u, z = A0[2] + (B0[2] - A0[2]) * f + TX[a] * u;
+          drop = Math.max(drop, ga + (gb - ga) * f - ctx.groundAt(x, z));
+        }
+        ga -= drop + 0.08; gb -= drop + 0.08; let hz = R;
+        // where the terrain dips under that (a building pad lower than the street) the roof top itself: the bake keeps the
+        // ground over the corridor at least 0.05 m above it
+        if (Math.min(ga - Y[a], gb - Y[b]) < clear + roof + 0.03) { ga = Y[a] + clear + roof + 0.03; gb = Y[b] + clear + roof + 0.03; hz = wf; }
+        const k3 = (gb - ga) / L; P.ramps.push((X[a] + X[b]) / 2, (Z[a] + Z[b]) / 2, ux, uz, L / 2 + 0.3, hz, (ga + gb) / 2, ux * k3, uz * k3);
+      }
       // gameplay: the deck as a sloped surface between the wall faces
       if (P) {
-        // rectangles overlap at bends (a gap under a covered tunnel would hand the body back to the terrain above)
-        const ux = (X[b] - X[a]) / L, uz = (Z[b] - Z[a]) / L, k2 = (Y[b] - Y[a]) / L;
-        const bend = Math.max(Math.abs(ux * TZ[a] - uz * TX[a]), Math.abs(ux * TZ[b] - uz * TX[b]));      // sine of the turn at either end
-        P.ramps.push((X[a] + X[b]) / 2, (Z[a] + Z[b]) / 2, ux, uz, L / 2 + 0.3 + wf * Math.min(1, bend * 1.2), wf, (Y[a] + Y[b]) / 2 + DECK, ux * k2, uz * k2);
+        // The drawn deck quads meet on the lines through each sample square to its direction (T). The surfaces follow them:
+        // strips across the way, each from the cut line at a to the one at b plus 0.1 m, so a bend leaves no gap on its outer
+        // side (a gap under a covered tunnel would hand the body back to the terrain above) and on its inner side the strips
+        // overlap little (one rectangle per piece reached up to a step above the deck there on steep, sharp bends).
+        const ux = (X[b] - X[a]) / L, uz = (Z[b] - Z[a]) / L, nx = -uz, nz = ux;
+        const cut = (i, u) => -u * (nx * TX[i] + nz * TZ[i]) / Math.max(0.2, ux * TX[i] + uz * TZ[i]);
+        const ta = (u) => cut(a, u), tb = (u) => L + cut(b, u);
+        const spread = Math.abs(ta(wf) - ta(-wf)) + Math.abs(tb(wf) - tb(-wf));
+        const ns = Math.min(12, Math.max(1, Math.ceil(Math.abs(Y[b] - Y[a]) / L * spread / 0.08)));
+        for (let si = 0; si < ns; si++) {
+          const u0 = -wf + 2 * wf * si / ns, u1 = u0 + 2 * wf / ns, um = (u0 + u1) / 2;
+          const t0 = Math.min(ta(u0), ta(u1)) - 0.1, t1 = Math.max(tb(u0), tb(u1)) + 0.1, k2 = (Y[b] - Y[a]) / Math.max(0.05, tb(um) - ta(um)), tm = (t0 + t1) / 2;
+          P.ramps.push(X[a] + ux * tm + nx * um, Z[a] + uz * tm + nz * um, ux, uz, (t1 - t0) / 2, (u1 - u0) / 2 + (ns > 1 ? 0.05 : 0), Y[a] + k2 * (tm - ta(um)) + DECK, ux * k2, uz * k2);
+        }
       }
     }
-  }
+  });
   // ------------------------------------------------------------------ portals: headwall, terrain hole, building record
   for (const r of json.rh || []) {
     const [xd, zd, yc, ysc, uxm, uzm, wfdm, clcm, , own] = r, x = xd / 10, z = zd / 10, y = yc / 100, ys = ysc / 100, wf = wfdm / 10, clear = clcm / 100;
@@ -120,8 +205,11 @@ export function buildRoadTunnels(json, ctx) {
     if (P) {
       const nx = -uz, nz = ux, cx = x - ux * HEAD / 2, cz = z - uz * HEAD / 2;
       wall(cx - nx * wf, cz - nz * wf, cx + nx * wf, cz + nz * wf, y0, y1);
-      const nX = Math.ceil(6.2 / 1.5), nZ = Math.ceil(2 * hz / 1.5);
-      P.buildings.push({ id: 'rtun' + Math.round((x + ox) * 10) + '_' + Math.round((z + oz) * 10), c: [x, z], u: [ux, uz], nx: nX, nz: nZ, mask: new Array(nX * nZ).fill(1),
+      // 4.5 m over the cut, 3 m into the tunnel: as far as the 2 m terrain raster can lie within a step of the deck there
+      // (a carved sample at the portal line, interpolated across one cell). Further in, the record would drop a body standing
+      // on the ground over the tunnel onto the deck below.
+      const nX = Math.ceil(6.2 / 1.5), nZ = Math.ceil(2 * hz / 1.5), back = nX * 0.75 - 3.0;
+      P.buildings.push({ id: 'rtun' + Math.round((x + ox) * 10) + '_' + Math.round((z + oz) * 10), c: [x - ux * back, z - uz * back], u: [ux, uz], nx: nX, nz: nZ, mask: new Array(nX * nZ).fill(1),
         y0: y, base: y, top: ys, kind: 'TRANSPORT', struct: 'PUBLIC', levels: [[y, Math.max(0.5, ys - y)]] });
     }
   }

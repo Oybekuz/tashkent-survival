@@ -60,7 +60,7 @@ export class Zombies {
   }
 
   paint(z) {
-    const h = (k) => ((z.seed >>> k) & 255) / 255;
+    const h = (k) => (Math.imul(z.seed + Math.imul(k, 0x9e3779b9), 2654435761) >>> 24) / 255;   // one hashed byte per k (seeds are < 2^30: their own high bytes were nearly constant)
     let flags = 0;
     if (z.hat === 2 || z.police || z.seed % 3) flags |= F_LONG;
     if ((z.hat === 2 && h(23) < 0.5) || (!z.hat && h(27) < 0.1)) flags |= F_DRESS;   // a dress: some of the women

@@ -458,6 +458,22 @@ export class UI {
     add('🎒', ['Heavy load', 'Overloaded', 'Badly overloaded', 'Crushed'], lvl(over, 1.0001, 1.25, 1.5, 1.8));
     add('🍶', ['Tipsy', 'Drunk', 'Very drunk', 'Wasted'], lvl(P.drunk, 15, 35, 60, 85));
     add('☔', ['Damp', 'Wet', 'Soaked', 'Drenched'], lvl(P.wet, 25, 50, 75, 95));
+    // wounds that need care, fractures, low health: shown as well, with what to do about them
+    const open = P.inj.filter((j) => !j.band && j.type !== 'fracture'), dirty = P.inj.filter((j) => j.band && j.dirty > 0.7), frac = P.inj.some((j) => j.type === 'fracture');
+    if (open.length) add('🩹', ['Open wound', 'Open wounds', 'Many wounds'], Math.min(3, open.length));
+    if (dirty.length) add('🧻', ['Dirty bandage'], 1);
+    if (frac) add('🦴', ['Fracture'], 2);
+    const hp = P.hp ?? 100;
+    add('❤️', ['Hurt', 'Badly hurt', 'Critical', 'Dying'], lvl(100 - hp, 25, 50, 70, 85));
+    // a hint: which key opens the health screen and what to do first
+    const fix = P.bleeding > 0.05 ? (P.count('bandage') || P.count('rag') ? 'bandage the bleeding wound' : 'find a bandage or rip a sheet into rags')
+      : P.inj.some((j) => j.wi) ? (P.count('antibiotics') ? 'take antibiotics, clean the wound' : 'disinfect the wound, find antibiotics')
+      : dirty.length ? 'change the dirty bandage'
+      : open.some((j) => !j.clean && j.type !== 'scratch') ? 'disinfect and bandage the wound'
+      : frac ? 'rest: a fracture heals with time'
+      : P.pain >= 30 ? (P.count('painkillers') ? 'take painkillers' : 'rest, find painkillers')
+      : hp < 75 ? 'eat, drink and rest to heal' : '';
+    if (fix) M.push(`<div class="mhint"><kbd>H</kbd> Health — ${fix}</div>`);
     if (P.crouch) M.push('<div class="moodle good l1"><b>Sneaking</b><i>🤫</i></div>');
     $('moodles').innerHTML = M.join('');
   }

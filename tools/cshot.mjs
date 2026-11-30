@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const [out, urlPath, waitMs = '1500'] = process.argv.slice(2);
 if (!out || !urlPath) { console.log('usage: node tools/cshot.mjs <out> <url path> [extraWaitMs]'); process.exit(1); }
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PORT = 8123;
+const PORT = Number(process.env.CSHOT_PORT || 8123);     // CSHOT_PORT: a static server of another checkout
 const up = await new Promise((r) => { const s = net.connect(PORT, '127.0.0.1'); s.on('connect', () => { s.end(); r(true); }); s.on('error', () => r(false)); });
 let srv = null;
 if (!up) { srv = spawn('node', [path.join(root, 'server.js'), String(PORT)], { stdio: 'ignore', cwd: root }); await new Promise((r) => setTimeout(r, 600)); }

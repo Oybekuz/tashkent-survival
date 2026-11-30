@@ -130,6 +130,13 @@ for bi, b in enumerate(C.B):
     lx = (ii + 0.5) * CELLM - gx * CELLM / 2; lz = (jj + 0.5) * CELLM - gz * CELLM / 2
     wx = cx + lx * ca - lz * sa; wz = cz + lx * sa + lz * ca
     inside = shapely.contains_xy(poly.buffer(0.35), wx.ravel(), wz.ravel()).astype(np.uint8)
+    # the part over an open cut (trench, its walls and half a cell) is left out: a floor or a wall would hang across the ramp
+    cut = [CUTS[j] for j in ctree.query(poly.buffer(1.2), predicate='intersects')] if ctree is not None else []
+    if cut:
+        cutb = shapely.union_all(cut).buffer(1.15)
+        inside &= ~shapely.contains_xy(cutb, wx.ravel(), wz.ravel())
+        if not inside.any(): stats['skip_roadcut'] += 1; pads.pop(); continue
+        stats['notched_roadcut'] += 1                                       # (its pad stays: the bake carves the cut after the pads)
     if not inside.any(): inside[(gz // 2) * gx + gx // 2] = 1
     runs = []; cur = 0; n = 0
     for v in inside:

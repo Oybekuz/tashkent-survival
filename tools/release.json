@@ -1,6 +1,6 @@
 {
  "_": "Large files of the game, kept out of git. tools/setup.mjs downloads each one, checks its sha256 and unpacks it into the project. Add mirror URLs to 'urls' (tried in order); never change a file without changing its name and checksum. 'gives' are paths the archive must leave in place (checked after unpacking); 'clean' are removed before unpacking.",
- "release": "data-2026-11-27",
+ "release": "data-2026-11-30b",
  "files": [
   {
    "file": "tashkent-assets-2026-11-27.tar.gz",
@@ -19,13 +19,13 @@
    ]
   },
   {
-   "file": "tashkent-world-2026-11-27.tar.gz",
+   "file": "tashkent-world-2026-11-30b.tar.gz",
    "what": "the built city: terrain, streets, buildings, metro (derived from OpenStreetMap, ODbL)",
    "default": true,
-   "bytes": 85457718,
-   "sha256": "d67d0e54271715fea89234caaab1b8acf1b814cee2fdce8bc172466f31f44911",
+   "bytes": 83001697,
+   "sha256": "bfe312781d99e9199b04b35515a5f6ac081618445c5447f3ed3574881d1a3592",
    "urls": [
-    "https://github.com/Oybekuz/tashkent-survival/releases/download/data-2026-11-27/tashkent-world-2026-11-27.tar.gz"
+    "https://github.com/Oybekuz/tashkent-survival/releases/download/data-2026-11-30b/tashkent-world-2026-11-30b.tar.gz"
    ],
    "gives": [
     "world/tiles/",
@@ -56,13 +56,13 @@
    "clean": []
   },
   {
-   "file": "tashkent-pipeline-2026-11-27.tar.gz",
+   "file": "tashkent-pipeline-2026-11-30b.tar.gz",
    "what": "frozen outputs of every map pipeline stage (world/build, the OSM feature cache): rebuilds start from these",
    "default": false,
-   "bytes": 335834440,
-   "sha256": "5eed7bc0648f0bc69e638d6180ce098f30a09bd584d731703d439d2a0034335f",
+   "bytes": 335751264,
+   "sha256": "59750add86a05863ac8f023680d5370e98bd98326ca6e0946cc11723507afadb",
    "urls": [
-    "https://github.com/Oybekuz/tashkent-survival/releases/download/data-2026-11-27/tashkent-pipeline-2026-11-27.tar.gz"
+    "https://github.com/Oybekuz/tashkent-survival/releases/download/data-2026-11-30b/tashkent-pipeline-2026-11-30b.tar.gz"
    ],
    "gives": [
     "world/build/roads.pkl",

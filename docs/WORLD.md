@@ -22,17 +22,13 @@ tools/build_world.sh --from roads    # re-run from the stage you changed down (s
 
 The world was built up stage by stage while the pipeline code changed, so **the snapshot of every stage's output
 (`world/build/`) is part of the frozen inputs**: a rebuild starts from it and re-runs only the stages from the one you changed
-down. With the code of the release, re-running bake + pack + metro from the snapshot gave the released world byte for byte
-(checked with `tools/world_hash.mjs`). `tools/build_world.sh --all` runs everything from the OSM extract with today's code instead: that is
-a **new** world (other trees, plots and ids), for a fresh server only.
+down. `tools/build_world.sh --all` also re-reads the OSM extract and runs every stage (a few minutes more; that it gives
+the identical world has not been checked yet, so compare with `--verify`).
 
-**Known drift (2026-11-27): the code is ahead of the released world.** For map patches to stay local, trees and house
-plots are now seeded per object (by OSM id / place) instead of by one city-wide sequence, and the terrain bake draws
-overlapping shapes in a fixed order. A rebuild with today's code is therefore a slightly different world than release
-`data-2026-11-27` (other tree and house variants everywhere, small terrain differences where building pads overlap, one
-building classified differently), and `--verify` reports those differences. It is repeatable: the same inputs give the same
-world on every run, and a patch changes only the tiles it touches (tested: removing one building and retagging another
-changed 4 of 12,565 files). The next world release will be built with it.
+Since release `data-2026-11-30` the released world is built with today's pipeline: re-running bake + pack + metro from the
+snapshot gives it byte for byte (`--verify`), and a full rebuild with the same inputs gives the same world on every run.
+Trees and house plots are seeded per object and the terrain bake draws overlapping shapes in a fixed order, so a map patch
+changes only the tiles it touches.
 
 `build_world.sh` creates `tools/.venv` with the pinned packages of `tools/requirements.txt` on first run and sets
 `PYTHONHASHSEED=0`. The stages, in order (names for `--from`):

@@ -6,25 +6,33 @@
 </head><body><div id="ui"></div><div id="i"></div>
 <script type="module">
 // Look-dev for src/bodies.js: a line-up of the infected and survivors in their poses.
-//   body.html?view=line|face|near|far|head&i=<who 0..6>&a=<angle>&pose=walk|aware|attack|crouch|dead|stand|mix&t=<seconds>&lod=hi|lo
+//   body.html?view=line|face|near|far|head|back&i=<who 0..6>&a=<angle>&d=<head view distance>&ty=<head view height>&pose=walk|aware|attack|crouch|dead|stand|mix&t=<seconds>&lod=hi|mid|lo
 //   body.html?who=players&pose=stand|walk|run|crouch|sneak|torch|dead|mix&acct=<first account id>: other players, drawn by the game's own code
+//   body.html?show=<outfit>,..: those outfits (src/bodies.js OUTFITS) on a man's and a woman's look, in the zombie poses
+//   body.html?crowd=<n>[&bench=1]: n of the infected walking about in a square, seen from a few metres (the detail levels as
+//     in the game: close-up within 11 m, medium within 30 m); bench=1 times 120 frames (window.__stats.ms per frame)
 // Headless shots: SOFTGL=1 node tools/cshot.mjs out.jpg "body.html?view=near&t=0.4"  (the GPU path loses its context here)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { Bodies, makeLook, newPose, walk, crouch, playerLook, playerPose, F_LONG, F_DRESS, F_PLAYER, F_POLICE, F_BALD } from './src/bodies.js';
+import { Bodies, makeLook, newPose, walk, crouch, playerLook, playerPose, OUTFITS, F_LONG, F_DRESS, F_PLAYER, F_POLICE, F_BALD } from './src/bodies.js';
 const q = new URLSearchParams(location.search), view = q.get('view') || 'line', T = +(q.get('t') || 0.4);
 const r = new THREE.WebGLRenderer({ antialias: !q.has('noaa'), preserveDrawingBuffer: true, powerPreference: 'high-performance' }); r.setPixelRatio(1); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = !q.has('nosh'); r.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(r.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9aa6ad);
 scene.add(new THREE.HemisphereLight(0xdfe8f0, 0x5a5048, 1.1));
-const sun = new THREE.DirectionalLight(0xfff2e0, 2.4); sun.position.set(4, 7, 6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+const sun = new THREE.DirectionalLight(0xfff2e0, 2.4); sun.position.set(4, 7, 6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.02;   // as the game sets them (src/w/env.js)
 Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 }); scene.add(sun);
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshLambertMaterial({ color: 0x8a8478 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 const cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.05, 200);
-const hi = +(q.get('i') || 2) - 3, ha = +(q.get('a') || 0);
-const V = { head: [[hi + Math.sin(ha) * 0.75, 1.66, Math.cos(ha) * 0.75], [hi, 1.62, 0]], line: [[0, 1.4, 7.5], [0, 1.0, 0]], face: [[-1.5, 1.66, 1.0], [-1.5, 1.6, 0]], near: [[-0.6, 1.5, 3.2], [-0.6, 1.0, 0]], far: [[0, 4, 40], [0, 1, 0]] }[view];
+const hi = +(q.get('i') || 2) - 3, ha = +(q.get('a') || 0), hd = +(q.get('d') || 0.75), ty = +(q.get('ty') || 1.62);
+const crowdN = +(q.get('crowd') || 0);
+const V = { back: [[hi - Math.sin(ha) * 0.9, 1.5, -1.6], [hi, 1.2, 0]], crowd: [[0, 1.7, 6], [0, 1.0, -12]], head: [[hi + Math.sin(ha) * hd, ty + 0.04, Math.cos(ha) * hd], [hi, ty, 0]], line: [[0, 1.4, 7.5], [0, 1.0, 0]], face: [[-1.5, 1.66, 1.0], [-1.5, 1.6, 0]], near: [[-0.6, 1.5, 3.2], [-0.6, 1.0, 0]], far: [[0, 4, 40], [0, 1, 0]] }[crowdN ? 'crowd' : view];
 cam.position.set(...V[0]); const ctl = new OrbitControls(cam, r.domElement); ctl.target.set(...V[1]); ctl.update();
-const B = new Bodies(scene, { max: 40, maxNear: q.get('lod') === 'lo' ? 0 : 40, near: q.get('lod') === 'lo' ? -1 : 1e9 });
+const lod = q.get('lod') || 'hi', LODS = { hi: [1e9, 1e9], mid: [-1, 1e9], lo: [-1, -1], game: [11, 30] };
+const B = crowdN ? new Bodies(scene, { max: crowdN + 8, maxNear: 32, near: 30, close: 11, maxClose: 16 }) : new Bodies(scene, { max: 40, maxNear: 40, maxClose: 40 });
+if (!crowdN) [B.close, B.near] = LODS[lod];
+if (q.has('close')) B.close = +q.get('close');   // (timing: move the close-up switch)
+if (crowdN) { sun.shadow.camera.left = sun.shadow.camera.bottom = -40; sun.shadow.camera.right = sun.shadow.camera.top = 40; sun.shadow.camera.far = 120; sun.shadow.camera.updateProjectionMatrix(); }
 const SK = [0x8f9a80, 0x9aa08a, 0x7f8a78, 0xa79f88, 0x868f84, 0x9c917c];
 const people = [
   { look: makeLook({ skin: SK[0], shirt: 0x7a2f2a, pants: 0x2e3440, hair: 0x16120e, hat: 1, hatCol: 0x14140f, seed: 12345, gore: 0.8, flags: F_LONG }), z: true },
@@ -41,7 +49,24 @@ const P = newPose();
 const PPOSE = { stand: [0, 0], walk: [1.4, 0], run: [5, 0], crouch: [0, 1], sneak: [1.0, 1], torch: [1.2, 2], dead: [0, 8] };
 const PMIX = ['stand', 'walk', 'run', 'crouch', 'sneak', 'torch', 'dead'];
 const players = () => PMIX.map((_, i) => ({ look: playerLook(acct + i), z: false }));
-let shown = who === 'p' ? players() : people;
+// a crowd: the infected as src/zombies.js dresses them (palettes and flags), on a jittered grid
+const ZSH = [0x6b6f76, 0x7a2f2a, 0x2f4a6b, 0x566b3a, 0xb0a78f, 0x3a3a40, 0x8a6a3a, 0xc8c2b4, 0x4f3a5a, 0x2f5a58, 0xa35a2a], ZPA = [0x2e3440, 0x3d3a34, 0x4a4f5a, 0x27303a, 0x5a5046, 0x1f1f24], ZHA = [0x16120e, 0x2a2018, 0x3a3a3a, 0x0c0c0c];
+const ZSC = [0xa8322c, 0x2f6a8a, 0xd8c8a0, 0x6a3a7a, 0x2f7a52, 0xc88a2a];
+const crowd = () => { const out = [], side = Math.ceil(Math.sqrt(crowdN)); let s = 12345;
+  const rnd = () => ((s = (s * 1103515245 + 12345) >>> 0) / 4294967296);
+  for (let i = 0; i < crowdN; i++) {
+    const seed = Math.floor(rnd() * 1e9), hr = rnd(), hat = hr < 0.03 ? 1 : hr < 0.12 ? 2 : hr < 0.3 ? 3 : 0, h = (k) => (Math.imul(seed + Math.imul(k, 0x9e3779b9), 2654435761) >>> 24) / 255;   // (as src/zombies.js paint())
+    let flags = 0; if (hat === 2 || seed % 3) flags |= F_LONG; if ((hat === 2 && h(23) < 0.5) || (!hat && h(27) < 0.1)) flags |= F_DRESS; if (!hat && h(19) < 0.12) flags |= F_BALD;
+    const look = makeLook({ skin: SK[Math.floor(rnd() * SK.length)], shirt: ZSH[Math.floor(rnd() * ZSH.length)], pants: ZPA[Math.floor(rnd() * ZPA.length)], hair: ZHA[Math.floor(rnd() * ZHA.length)],
+      hat, hatCol: hat === 2 ? ZSC[seed % ZSC.length] : ZSH[Math.floor(rnd() * ZSH.length)], seed, gore: 0.45 + h(11) * 0.55, flags });
+    out.push({ look, z: true, cx: ((i % side) - side / 2) * 2.2 + (rnd() - 0.5), cz: -Math.floor(i / side) * 2.2 - 1 + (rnd() - 0.5), yaw: rnd() * 6.28, ph: rnd() * 6.28, s: (1.62 + rnd() * 0.22) / 1.75, w: 0.9 + rnd() * 0.3 });
+  }
+  return out; };
+// show=<outfit>,<outfit>..: those outfits on the infected, each on a man's and a woman's look
+const showList = (q.get('show') || '').split(',').filter((k) => OUTFITS.includes(k));
+const showcase = () => showList.flatMap((k, i) => [0, 1].map((fem) => ({ z: true, look: makeLook({ skin: SK[(i * 2 + fem) % SK.length], shirt: ZSH[(i * 3 + fem) % ZSH.length], pants: ZPA[i % ZPA.length], hair: ZHA[(i + fem) % ZHA.length],
+  seed: 1000 + i * 77 + fem * 31, gore: 0.7, flags: F_LONG, fem, outfit: OUTFITS.indexOf(k) }) }))).slice(0, 8);
+let shown = crowdN ? crowd() : showList.length ? showcase() : who === 'p' ? players() : people;
 // on-screen controls: zombies / players, pose, detail level, pause; drag to orbit, wheel to zoom
 const ui = document.getElementById('ui');
 function btns(list, get, set, into = ui) {
@@ -57,11 +82,12 @@ function poseButtons() {
   btns(list, () => mode, (v) => { mode = v; }, poseBox);
 }
 btns([['z', 'Zombies'], ['p', 'Players']], () => who, (v) => { if (v === who) return; who = v; mode = 'mix'; shown = who === 'p' ? players() : people; poseButtons(); });
-btns([[1e9, 'Close-up model'], [-1, 'Distant model']], () => B.near, (v) => { B.near = v; });
+if (!crowdN) btns([['hi', 'Close-up model'], ['mid', 'Medium model'], ['lo', 'Distant model']], () => (B.close > 1e8 ? 'hi' : B.near > 1e8 ? 'mid' : 'lo'), (v) => { [B.close, B.near] = LODS[v]; });
 btns([[true, 'Animate'], [false, 'Pause']], () => anim, (v) => { anim = v; });
 ui.appendChild(poseBox); poseButtons();
 function pose(i, o, t) {
   for (const k in P) P[k] = 0; P.s = 1; P.w = 1; P.x = (i - (shown.length - 1) / 2) * 1.0; P.z = 0; P.yaw = view === 'face' ? 0 : 0.25;
+  if (crowdN) { P.x = o.cx + Math.sin(o.yaw) * ((t * 0.5) % 2); P.z = o.cz + Math.cos(o.yaw) * ((t * 0.5) % 2); P.yaw = o.yaw; P.s = o.s; P.w = o.w; walk(P, t * 3.4 + o.ph, 1, 0); P.lean = 0.14; P.aLx *= 0.6; P.aRx *= 0.6; P.eL = 0.35; P.eR = 0.25; P.wL = P.wR = 0.25; P.hx = 0.2; return; }
   if (!o.z) { const m = mode === 'mix' ? PMIX[i] : mode, [sp, fl] = PPOSE[m] || PPOSE.stand; if (m === 'dead' && mode === 'mix') P.x += 0.5; playerPose(P, sp, t * sp * 3.3, fl, 0); return; }
   const m = mode === 'mix' ? ['walk', 'aware', 'attack', 'aware', 'walk', 'walk', 'crouch'][i] : mode;
   const ph = t * 3.4;
@@ -79,6 +105,15 @@ function frame(t) {
 }
 const t0 = performance.now(); let n = 0;
 let tt = T, last = performance.now();
-function loop() { const now = performance.now(); if (anim) tt += (now - last) / 1000; last = now; const t = tt; frame(t); ctl.update(); if (++n === 3) { window.__stats = { tris: r.info.render.triangles, calls: r.info.render.calls, hi: B.tris.hi, lo: B.tris.lo }; window.__ready = true; } if (n % 30 === 3) document.getElementById('i').textContent = `${r.info.render.triangles.toLocaleString()} triangles on screen · drag to rotate, wheel to zoom`; requestAnimationFrame(loop); }
-loop();
+function loop() { const now = performance.now(); if (anim) tt += (now - last) / 1000; last = now; const t = tt; frame(t); ctl.update(); if (++n === 3) { window.__stats = { tris: r.info.render.triangles, calls: r.info.render.calls, hi: (B.typical || B.tris).hi, mid: (B.typical || B.tris).mid, lo: (B.typical || B.tris).lo }; window.__ready = true; } if (n % 30 === 3) document.getElementById('i').textContent = `${r.info.render.triangles.toLocaleString()} triangles on screen · drag to rotate, wheel to zoom`; requestAnimationFrame(loop); }
+if (q.has('bench')) {
+  // timing: 30 frames to warm up, then 120 frames each waited for (a 1-pixel read stalls until the GPU is done)
+  const gl = r.getContext(), px = new Uint8Array(4); let t = T;
+  const step = () => { t += 1 / 60; frame(t); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+  for (let i = 0; i < 30; i++) step();
+  const t0b = performance.now(); for (let i = 0; i < 120; i++) step(); const ms = (performance.now() - t0b) / 120;
+  window.__stats = { ms: +ms.toFixed(2), tris: r.info.render.triangles, calls: r.info.render.calls, n: shown.length, used: B.sets.map((s) => s.name + ':' + s.used).join(' '), hi: (B.typical || B.tris).hi, mid: (B.typical || B.tris).mid, lo: (B.typical || B.tris).lo };
+  document.getElementById('i').textContent = `${ms.toFixed(2)} ms per frame · ${r.info.render.triangles.toLocaleString()} triangles · ${window.__stats.used}`;
+  window.__ready = true;
+} else loop();
 </script></body></html>

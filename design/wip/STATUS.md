@@ -134,7 +134,7 @@ To resume a family, give a worker: `src/kit/README.md` (section "Construction gr
   Uzbek words dropped from names (hunting knife, heavy hoe, rolling pin, checkered bag); skullcaps and galoshes rare; start
   clothes T-shirt, jeans, trainers. Occupations: Police officer, Cook, Groundskeeper, Wrestler (ids unchanged).
 - Zombies: skullcap 3 %, headscarf 9 %, dresses on some women only, the silk pattern on a quarter of dresses. Menu music in
-  a plain minor scale. Sedans (the Cobalt-like one) ~42 % of parked cars. Plov stays.
+  a plain minor scale. Sedans (the common white mid-size one) ~42 % of parked cars. Plov stays.
 - Not changed: the baked world (yard platforms and clay ovens in private-house courtyards, real landmarks).
 - Fixtures: `node tools/export_fixtures.mjs` after changing src/items.js or src/cartypes.js.
 
@@ -161,7 +161,13 @@ To resume a family, give a worker: `src/kit/README.md` (section "Construction gr
 6. Content alongside: ~~missing building families~~ done 2026-11-25 (see below; no madrasas, owner), and
    landmark models in the new city, house-vs-block overlaps in the map, loot balance for the new furniture.
 7. Clean-up: delete the dead single-player code (browser zombie AI, local world saves) and `classic.html`.
-8. Release: one download (server + game) runnable locally or hosted; HTTPS, database backups, admin tools.
+8. Building in the metro (owner, 2026-11-30: later): station halls, platforms and tunnels as underground structures like the
+   entrance corridors, so walls, frames, barriers and doors can be built there (barricade a tunnel, live on a platform). Today
+   server/game/build.go CheckPlace refuses them ("The ground is in the way"). Test in the game: block a tunnel, zombies stop.
+0. **Tomorrow (2026-12-01, owner): map generation v2** — the world built from compact OSM map data kept in git, map patches
+   (add / remove / reshape), stable ids, no world releases needed; contributors improve the map by pull request. Plan:
+   `design/wip/mapgen_v2/PLAN.md`.
+9. Release: one download (server + game) runnable locally or hosted; HTTPS, database backups, admin tools.
 
 ## 2026-11-25 (evening): roofs in three sizes, support and collapse, doors moved between doorways; eight building helpers
 - Build mode (HANDOFF 13i): `roof` / `roof2` / `roof3` decks that are also the floor of the next level; structural support for city

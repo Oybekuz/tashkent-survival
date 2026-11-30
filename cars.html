@@ -4,27 +4,73 @@
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
 </head><body>
 <script type="module">
-// Look-dev for the car models in src/vehicles.js: every type in a row.  cars.html?a=<view angle deg>&wreck=1
+// Look-dev for the car models (src/carmodels.js through src/vehicles.js): every type in a row.
+//   cars.html?a=<view angle deg>&wreck=1&far=1&night=1&only=<type>&d=<camera distance>&h=<camera height>&many=<n cars, frame time>
+//   &seat=1 (with only=: the driver's view; &look=<deg> turns the head)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { carModel, CAR_TYPES } from './src/vehicles.js';
-const q = new URLSearchParams(location.search), A = +(q.get('a') || 35) * Math.PI / 180;
+import { carMaterial, tyreGeometry, rimGeometry, wheelSpots } from './src/carmodels.js';
+const q = new URLSearchParams(location.search), A = +(q.get('a') || 35) * Math.PI / 180, night = q.has('night'), far = q.has('far');
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping;
 document.body.appendChild(r.domElement);
-const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9aa6ad);
-scene.add(new THREE.HemisphereLight(0xdfe8f0, 0x5a5048, 1.2));
-const sun = new THREE.DirectionalLight(0xfff2e0, 2.6); sun.position.set(8, 12, 10); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20 }); scene.add(sun);
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(100, 100), new THREE.MeshLambertMaterial({ color: 0x6e6a64 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.12 }), glass = new THREE.MeshStandardMaterial({ color: 0x33434e, roughness: 0.1, metalness: 0.25, transparent: true, opacity: 0.58, depthWrite: false, side: THREE.DoubleSide });
-const tyreG = new THREE.CylinderGeometry(1, 1, 1, 18); tyreG.rotateZ(Math.PI / 2); const tyreM = new THREE.MeshStandardMaterial({ color: 0x161618, roughness: 0.9 });
+const scene = new THREE.Scene(); scene.background = new THREE.Color(night ? 0x10141a : 0x9aa6ad);
+// sky for reflections: a gradient dome with a bright sun patch, like the game's environment map
+{
+  const sky = new THREE.Scene(), g = new THREE.SphereGeometry(50, 32, 16), c = [], p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 50, k = Math.max(0, y); const col = y < 0 ? new THREE.Color(0x5a554e).multiplyScalar(0.6) : new THREE.Color(0xb8d0e8).lerp(new THREE.Color(0x4a78b8), k); c.push(col.r, col.g, col.b); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  sky.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  const s = new THREE.Mesh(new THREE.SphereGeometry(4, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.95, 0.85).multiplyScalar(12) })); s.position.set(24, 34, 28); sky.add(s);
+  const pm = new THREE.PMREMGenerator(r); scene.environment = pm.fromScene(sky, 0.02).texture; scene.environmentIntensity = night ? 0.08 : 1;
+}
+scene.add(new THREE.HemisphereLight(0xdfe8f0, 0x5a5048, night ? 0.05 : 0.6));
+const sun = new THREE.DirectionalLight(0xfff2e0, night ? 0.05 : 2.8); sun.position.set(8, 12, 10); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20 }); scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x6e6a64, roughness: 0.95 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const mat = carMaterial(), glass = new THREE.MeshStandardMaterial({ color: 0x2c3a44, roughness: 0.05, metalness: 0.4, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
+const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
 const cols = [0xe8e8e4, 0x7a1e1c, 0x2a4a7a, 0xd8b020, 0x2f5a3c, 0xb9bcc0, 0x1c1d20, 0xc8c0a8];
-CAR_TYPES.forEach((t, i) => {
-  const m = carModel(t, cols[i % cols.length], q.has('wreck')), g = new THREE.Group();
-  const b = new THREE.Mesh(m.body, mat); b.castShadow = b.receiveShadow = true; g.add(b); if (m.glass) g.add(new THREE.Mesh(m.glass, glass));
-  for (const [x, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const w = new THREE.Mesh(tyreG, tyreM); w.scale.set(0.21, m.S.wr, m.S.wr); w.position.set(x * (t.W / 2 - 0.13), m.S.wr, z * m.S.ax * t.L); w.castShadow = true; g.add(w); }
-  g.position.set((i % 4 - 1.5) * 3.2, 0, Math.floor(i / 4) * -8 + 3); g.rotation.y = A; scene.add(g);
-});
-const cam = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 200); cam.position.set(0, 9, 19);
-const ctl = new OrbitControls(cam, r.domElement); ctl.target.set(0, 0.8, -1); ctl.update();
-let n = 0; (function loop() { r.render(scene, cam); ctl.update(); if (++n === 3) window.__ready = true; requestAnimationFrame(loop); })();
+const many = +(q.get('many') || 0), only = q.get('only');
+const types = only ? CAR_TYPES.filter((t) => t.id === only) : CAR_TYPES;
+const N = many || types.length;
+const tyres = new THREE.InstancedMesh(tyreGeometry(far), mat, N * 6), rims = new THREE.InstancedMesh(rimGeometry(far), mat, N * 6);
+for (const m of [tyres, rims]) { m.castShadow = true; m.count = 0; scene.add(m); }
+const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+let nw = 0;
+for (let i = 0; i < N; i++) {
+  const t = types[i % types.length], wreck = q.has('wreck') || (many && i % 7 === 3);
+  const m = carModel(t, cols[(i + (many ? Math.floor(i / 8) : 0)) % cols.length], wreck), g = new THREE.Group();
+  const b = new THREE.Mesh(far ? m.far : m.body, mat); b.castShadow = b.receiveShadow = true; g.add(b);
+  if (m.glass && !far) g.add(new THREE.Mesh(m.glass, glass));
+  if (m.lamps && night && !far) g.add(new THREE.Mesh(m.lamps, glow));
+  if (many) { const k = Math.ceil(Math.sqrt(N)); g.position.set((i % k - k / 2) * 3.4, 0, (Math.floor(i / k) - k / 2) * 7.5); g.rotation.y = A; }
+  else if (only) { g.rotation.y = A; }
+  else { g.position.set((i % 4 - 1.5) * 3.2, 0, Math.floor(i / 4) * -8 + 3); g.rotation.y = A; }
+  scene.add(g); g.updateMatrixWorld(true);
+  const S = m.S;
+  for (const [x, z, , ] of wheelSpots(t, S)) {
+    const right = x < 0; e.set(0, (right ? Math.PI : 0), 0, 'YXZ'); qq.setFromEuler(e);
+    v.set(x, S.wr - (S.sink || 0), z).applyMatrix4(g.matrixWorld); qq.premultiply(g.quaternion);
+    sc.set(wreck ? 0 : S.tw, wreck ? 0 : S.wr, wreck ? 0 : S.wr); m4.compose(v, qq, sc); tyres.setMatrixAt(nw, m4);
+    sc.set(S.tw, S.wr, S.wr); m4.compose(v, qq, sc); rims.setMatrixAt(nw, m4); nw++;
+  }
+}
+tyres.count = rims.count = nw;
+const cam = new THREE.PerspectiveCamera(only ? 30 : 38, innerWidth / innerHeight, 0.05, 400);
+const d = +(q.get('d') || (many ? 60 : only ? 9 : 19)), hgt = +(q.get('h') || (many ? 30 : only ? 2.2 : 9));
+cam.position.set(0, hgt, d);
+const ctl = new OrbitControls(cam, r.domElement); ctl.target.set(0, only ? 0.75 : 0.8, only ? 0 : -1); ctl.update();
+if (q.has('seat') && only) {
+  const M = carModel(types[0], cols[0], q.has('wreck')), s = M.seat, lk = +(q.get('look') || 0) * Math.PI / 180;
+  const p = new THREE.Vector3(s.x, s.y, s.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), A), dir = new THREE.Vector3(Math.sin(lk), -0.12, Math.cos(lk)).applyAxisAngle(new THREE.Vector3(0, 1, 0), A);
+  cam.fov = 70; cam.updateProjectionMatrix(); cam.position.copy(p); ctl.target.copy(p).add(dir); ctl.update();
+}
+let n = 0, t0 = 0; const ft = [];
+(function loop() {
+  const now = performance.now(); if (n > 5) ft.push(now - t0); t0 = now;
+  r.render(scene, cam); ctl.update();
+  if (++n === 3) window.__ready = true;
+  if (ft.length >= 60) { ft.sort((a, b) => a - b); window.__stats = { fps: Math.round(1000 / ft[30]), calls: r.info.render.calls, tris: r.info.render.triangles, medMs: +ft[30].toFixed(2), p95Ms: +ft[57].toFixed(2) }; ft.length = 0; }
+  requestAnimationFrame(loop);
+})();
 </script></body></html>

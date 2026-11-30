@@ -184,6 +184,30 @@ def carve_cuts(H, cover, X0, Z0, xs, zs, n):
         cover[j0:j1 + 1, i0:i1 + 1] = np.where(on, COVER['paved'], cv)
     return H, cover
 
+# covered road tunnels (stage 3): the ground over a tunnel never lies below its roof. The depth was measured from the natural
+# ground; a building pad levelled lower than that (a large footprint on a slope) would leave the roof sticking out of it.
+# Runs after the pads and before the open cuts are carved (a portal's mouth stays carved).
+tun = [w for w in roads if w.get('cov') is not None and w['cov'].any()] if roads is not None else []
+def cover_tunnels(H, X0, Z0, xs, zs, n):
+    x1, z1 = xs[-1], zs[-1]
+    for w in tun:
+        D, Y, cov = w['D'], w['y'], w['cov']; clear, roof = w['tp']; R = w['w'] / 2 + 0.5 + 0.4         # wall face + wall
+        if D[:, 0].max() < X0 - R or D[:, 0].min() > x1 + R or D[:, 1].max() < Z0 - R or D[:, 1].min() > z1 + R: continue
+        for k in range(len(D) - 1):
+            if not (cov[k] and cov[k + 1]): continue
+            a, b = D[k], D[k + 1]; d = b - a; L2 = float(d @ d)
+            if L2 < 1e-9: continue
+            i0, i1 = max(0, int((min(a[0], b[0]) - R - X0) // FCELL)), min(n - 1, int((max(a[0], b[0]) + R - X0) // FCELL) + 1)
+            j0, j1 = max(0, int((min(a[1], b[1]) - R - Z0) // FCELL)), min(n - 1, int((max(a[1], b[1]) + R - Z0) // FCELL) + 1)
+            if i1 < i0 or j1 < j0: continue
+            gx, gz = np.meshgrid(xs[i0:i1 + 1], zs[j0:j1 + 1])
+            t = ((gx - a[0]) * d[0] + (gz - a[1]) * d[1]) / L2
+            on = (t >= 0) & (t <= 1) & (np.abs((gx - a[0]) * d[1] - (gz - a[1]) * d[0]) / np.sqrt(L2) <= R)
+            top = Y[k] + np.clip(t, 0, 1) * (Y[k + 1] - Y[k]) + clear + roof + 0.05
+            sub = H[j0:j1 + 1, i0:i1 + 1]
+            H[j0:j1 + 1, i0:i1 + 1] = np.where(on, np.maximum(sub, top), sub)
+    return H
+
 def paint(img, geom, val, X0, Z0):
     """Fill a (multi)polygon into a PIL image whose pixel (i, j) is the grid node at X0 + 2 i, Z0 + 2 j."""
     d = ImageDraw.Draw(img)
@@ -278,6 +302,7 @@ def bake_chunk(cx, cz):
         H, cover = level_pads(H, cover, X0, Z0, xs, zs, n)
     if xpads is not None:
         H, cover = level_pads(H, cover, X0, Z0, xs, zs, n, xpads, xtree, force=True)
+    H = cover_tunnels(H, X0, Z0, xs, zs, n)
     H, cover = carve_cuts(H, cover, X0, Z0, xs, zs, n)
 
     out = {}

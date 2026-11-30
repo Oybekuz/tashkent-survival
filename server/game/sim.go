@@ -34,11 +34,12 @@ type Player struct {
 	Hits                []Event // zombie hits this player must apply (sent then cleared)
 	lastX, lastZ, lastY float64
 	lastT               float64
+	lastOver            float64 // when this player last climbed over a wall (Accept)
 	atkWin              float64 // zombie attacks on this player: only a few can land in a short window
 	atkN                int
 	spawnedAt           float64
 	Corrections         int
-	rejoin              bool // the first move after a reconnect (Rejoined)
+	rejoin              bool    // the first move after a reconnect (Rejoined)
 	Crush               float64 // falling pieces landed on this player (the world applies it as a wound)
 }
 
@@ -96,7 +97,7 @@ type Sim struct {
 	Density float64   // zombies a tile gets on its first visit (1 = normal); server config zombies.density
 	Mig     Migration // respawning outside the city and drifting (server config "zombies")
 	respAcc float64
-	wakeQ   []supWake          // support.go: pieces to check (what a removal held)
+	wakeQ   []supWake // support.go: pieces to check (what a removal held)
 	wakeSet map[supRef]bool
 	crashes [][4]float64
 }
@@ -237,7 +238,7 @@ func (s *Sim) Carry(p *Player, x, y, z, speed float64) {
 func (s *Sim) Accept(p *Player, x, y, z float64, inCar bool) (ok bool, cx, cy, cz float64) {
 	dt := math.Max(0.05, s.clock-p.lastT)
 	d := math.Hypot(x-p.lastX, z-p.lastZ)
-	maxSpeed := 7.5 // sprinting with margin
+	maxSpeed := 9.0 // sprinting (up to ~8.4 m/s with top fitness and running shoes) with margin
 	if inCar || p.InCar {
 		maxSpeed = 40
 	}
@@ -258,7 +259,13 @@ func (s *Sim) Accept(p *Player, x, y, z float64, inCar bool) (ok bool, cx, cy, c
 		// walls: the straight move must not cross a blocking segment at the body's height
 		if h := s.Map.Col.Ray(p.lastX, p.lastZ, x, z, BlockMove, nil, p.lastY+1.0); h != nil && h.Seg.Type != SegFurn && h.Seg.Type != SegRound && h.Seg.Type != SegCar {
 			if h.Seg.Type != SegDoor || h.Seg.Block != 0 {
-				return reject()
+				// climbing over a wall no higher than ~2.4 m above the feet (yard walls, fences): one short hop, at most once a
+				// second (the client takes about a second to get over)
+				top := math.Max(h.Seg.Y0, h.Seg.Y1)
+				if h.Seg.Type != SegWall || top > p.lastY+2.45 || d > 1.8 || s.clock-p.lastOver < 0.8 {
+					return reject()
+				}
+				p.lastOver = s.clock
 			}
 		}
 	}

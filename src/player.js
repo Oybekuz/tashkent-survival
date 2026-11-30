@@ -385,9 +385,9 @@ export class Player {
     if (inp.pressed.has('KeyF') && locked) this.toggleLight();
     this.fwd.set(-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch));
 
-    this.cool -= dt; this.shoveCool -= dt; this.slowT -= dt; this.grab = Math.max(0, this.grab - dt * 1.5);
+    this.cool -= dt; this.shoveCool -= dt; this.slowT -= dt; this.vaultCool = (this.vaultCool || 0) - dt; this.grab = Math.max(0, this.grab - dt * 1.5);
     if (this.vehicle) { this.tickNeeds(dt, 0, false); this.updateAction(dt, false); this.applyCamera(dt); return; }
-    if (this.climb) {                                     // on a ladder (slide along it) or in a lift (held until the server moves me)
+    if (this.climb && this.climb.kind) {                  // on a ladder (slide along it) or in a lift (held until the server moves me); windows and vaults are below
       const c = this.climb; c.t += dt; this.vy = 0;
       if (c.kind === 'ladder') { const k = Math.min(1, c.t / Math.max(0.1, c.dur)), e = k * k * (3 - 2 * k); this.pos.x = c.from[0] + (c.to[0] - c.from[0]) * e; this.pos.y = c.from[1] + (c.to[1] - c.from[1]) * k; this.pos.z = c.from[2] + (c.to[2] - c.from[2]) * e; }
       if (c.t > c.dur + 6) this.climb = null;           // no answer: walk again (the server's fix follows)
@@ -405,7 +405,7 @@ export class Player {
     const moving = mx !== 0 || mz !== 0;
     const wantSprint = inp.keys.ShiftLeft && moving && !this.crouch && this.endur > 3 && !this.aiming && !this.hasLegInjury();
     this.sprinting = wantSprint;
-    let sp = this.crouch ? 1.55 : wantSprint ? 5.7 + this.lv('fitness') * 0.08 : 3.0;
+    let sp = this.crouch ? 1.6 : wantSprint ? 6.9 + this.lv('fitness') * 0.1 : 3.3;          // sprint: a real run (server allows 9 m/s)
     const feet = this.item(this.worn.feet);
     if (feet && ITEMS[feet.id].speed) sp *= 1 + ITEMS[feet.id].speed; else if (!feet) sp *= 0.93;
     const over = this.weight() / this.capacity();
@@ -424,14 +424,15 @@ export class Player {
       const c = this.climb; c.t += dt / c.dur;
       const k = clamp(c.t, 0, 1), e = k * k * (3 - 2 * k);
       this.pos.x = lerp(c.x0, c.x1, e); this.pos.z = lerp(c.z0, c.z1, e);
-      this.eye = lerp(this.eye, 1.15 + Math.sin(k * Math.PI) * 0.35, dt * 10);
+      this.eye = lerp(this.eye, c.vault ? 1.4 + Math.sin(k * Math.PI) * Math.max(0.3, c.vault - 0.3) : 1.15 + Math.sin(k * Math.PI) * 0.35, dt * 12);   // over a wall: the head goes over its top
       if (c.t >= 1) this.climb = null;
       this.vel.x = this.vel.z = 0;
     } else {
       // pick up speed a little slower than you stop; turning keeps momentum for a moment
-      const cur = Math.hypot(this.vel.x, this.vel.z), want = (mx || mz) ? sp : 0, acc = want > cur + 0.05 ? (wantSprint ? 6.5 : 9.5) : 15;
+      const cur = Math.hypot(this.vel.x, this.vel.z), want = (mx || mz) ? sp : 0, acc = want > cur + 0.05 ? (wantSprint ? 10 : 12) : 15;
       this.vel.x = lerp(this.vel.x, mx * sp, clamp(dt * acc, 0, 1)); this.vel.z = lerp(this.vel.z, mz * sp, clamp(dt * acc, 0, 1));
-      g.world.col.move(this.pos, R, this.vel.x * dt, this.vel.z * dt);
+      const blocker = g.world.col.move(this.pos, R, this.vel.x * dt, this.vel.z * dt);
+      this.tryVault(blocker, mx, mz, wantSprint || inp.pressed.has('Space'));
       this.eye = lerp(this.eye, this.crouch ? 1.08 : 1.66, dt * 9);
       if (g.world.floorAt) {                                        // floors, stairs and terrain: step up, fall down
         // unknown ground (tile still loading): stay put. A new character whose height was not known yet (settle) is put on the
@@ -476,6 +477,28 @@ export class Player {
     void moving;
   }
 
+  // Over a wall: running into it (or Space against it) vaults a low wall or fence (top up to 1 m above the feet) and climbs a
+  // yard wall up to 2.4 m (slower, costs breath, not with an injured leg or overloaded), when there is free floor right
+  // behind it to land on. The server accepts one such hop a second (server/game/sim.go Accept).
+  tryVault(seg, mx, mz, want) {
+    const g = this.game;
+    if (!seg || !want || this.crouch || this.vehicle || this.climb || (this.vaultCool || 0) > 0 || !(mx || mz) || this.endur < 5) return false;
+    const top = Math.max(seg.y0, seg.y1) - this.pos.y; if (top < 0.3 || top > 2.4 || seg.type !== SEG.WALL) return false;
+    if (top > 1.0 && (this.hasLegInjury() || this.weight() > this.capacity() || this.endur < 15)) return false;      // a wall to climb, not a fence to hop
+    const ex = seg.x1 - seg.x0, ez = seg.z1 - seg.z0, L = Math.hypot(ex, ez) || 1;
+    let nx = -ez / L, nz = ex / L; if ((this.pos.x - seg.x0) * nx + (this.pos.z - seg.z0) * nz > 0) { nx = -nx; nz = -nz; }   // normal away from me
+    if (mx * nx + mz * nz < 0.55) return false;                                    // heading at it, not along it
+    const t = clamp(((this.pos.x - seg.x0) * ex + (this.pos.z - seg.z0) * ez) / (L * L), 0.02, 0.98), px = seg.x0 + ex * t, pz = seg.z0 + ez * t;
+    const x1 = px + nx * (0.3 + (seg.r || 0.13) + 0.32), z1 = pz + nz * (0.3 + (seg.r || 0.13) + 0.32);
+    const fy = g.world.floorAt ? g.world.floorAt(x1, z1, this.pos.y + top + 0.1) : this.pos.y;
+    if (fy == null || fy > this.pos.y + top - 0.2 || fy < this.pos.y - 2.0) return false;       // a floor to land on, not a drop
+    if (!g.world.col.free(x1, z1, 0.28, fy)) return false;
+    this.climb = { t: 0, dur: top <= 1.0 ? 0.42 + top * 0.2 : 0.5 + top * 0.32, x0: this.pos.x, z0: this.pos.z, x1, z1, vault: top };
+    this.vaultCool = 1.0; this.endur = clamp(this.endur - (top <= 1.0 ? 3 : 4 + top * 3), 0, 100);
+    g.audio.play('climb', this.pos.x, this.pos.z, 0.55); g.noise(this.pos.x, this.pos.z, 7, 'step');
+    return true;
+  }
+
   tickNeeds(dt, speed, sprint) {
     const g = this.game, gh = g.gameHours(dt);   // game hours elapsed
     const gm = gh * 60;
@@ -486,7 +509,7 @@ export class Player {
     if (sleeping) this.fatigue = clamp(this.fatigue - gh * 12.5 * g.sleepQuality, 0, 100);
     else this.fatigue = clamp(this.fatigue + gh * 4.3, 0, 100);
     const fit = this.lv('fitness');
-    if (sprint) this.endur = clamp(this.endur - dt * (4.6 - fit * 0.22) * (this.weight() > this.capacity() ? 1.6 : 1), 0, 100);
+    if (sprint) this.endur = clamp(this.endur - dt * (3.8 - fit * 0.2) * (this.weight() > this.capacity() ? 1.6 : 1), 0, 100);
     else this.endur = clamp(this.endur + dt * (speed > 0.5 ? 1.7 : 3.4) * (1 + fit * 0.06) * (this.fatigue > 75 ? 0.6 : 1), 0, 100);
     if (this.weight() > this.capacity() * 1.25 && speed > 0.5) this.endur = clamp(this.endur - dt * 1.4, 0, 100);
     // panic from visible / close infected
@@ -537,7 +560,7 @@ export class Player {
   // stamina, panic, calm, wetness: short-lived, kept here (multiplayer too)
   tickFeel(dt, speed, sprint) {
     const g = this.game, fit = this.lv('fitness');
-    if (sprint) this.endur = clamp(this.endur - dt * (4.6 - fit * 0.22) * (this.weight() > this.capacity() ? 1.6 : 1), 0, 100);
+    if (sprint) this.endur = clamp(this.endur - dt * (3.8 - fit * 0.2) * (this.weight() > this.capacity() ? 1.6 : 1), 0, 100);
     else this.endur = clamp(this.endur + dt * (speed > 0.5 ? 1.7 : 3.4) * (1 + fit * 0.06) * (this.fatigue > 75 ? 0.6 : 1), 0, 100);
     if (this.weight() > this.capacity() * 1.25 && speed > 0.5) this.endur = clamp(this.endur - dt * 1.4, 0, 100);
     const near = g.zombies.threat(this.pos.x, this.pos.z);
@@ -803,11 +826,13 @@ export class Player {
     const drunk = this.drunk > 15 ? Math.sin(g.clock * 0.9) * this.drunk * 0.0009 : 0;
     const fever = this.infected && this.infT / this.infLen > 0.5 ? Math.sin(g.clock * 1.7) * 0.012 : 0;
     if (!this.vehicle) cam.position.set(this.pos.x + Math.cos(this.yaw) * bobX, this.camY + this.eye + bobY + this.dip, this.pos.z - Math.sin(this.yaw) * bobX);
-    const nod = Math.sin(this.bob * 2 + 0.6) * 0.0045 * bk + this.dip * 0.35;
-    cam.rotation.set(this.pitch + this.kick + nod + (Math.random() - 0.5) * sh + fever, this.yaw + (Math.random() - 0.5) * sh + drunk, this.roll + (this.vehicle ? 0 : this.lean) + (Math.random() - 0.5) * sh * 0.6 + drunk * 2, 'YXZ');
+    // the body goes with a melee swing: the head lifts a little on the wind-up and drops into the strike
+    const ef = g.view && g.view.effort, swingNod = ef ? 0.03 * ef.w - 0.055 * ef.hv * ef.s - 0.02 * ef.f : 0, swingRoll = ef ? -0.02 * ef.w + 0.03 * ef.s : 0;
+    const nod = Math.sin(this.bob * 2 + 0.6) * 0.0045 * bk + this.dip * 0.35 + swingNod;
+    cam.rotation.set(this.pitch + this.kick + nod + (Math.random() - 0.5) * sh + fever, this.yaw + (Math.random() - 0.5) * sh + drunk, this.roll + (this.vehicle ? 0 : this.lean + swingRoll) + (Math.random() - 0.5) * sh * 0.6 + drunk * 2, 'YXZ');
     const car = this.vehicle, carFov = car ? clamp(Math.abs(car.vf || 0) * 0.3, 0, 9) : 0;
     if (car && g.vehicles.view === 'seat' && car.susp) cam.rotation.z += car.susp.rx * 0.7;   // lean with the body
-    const fovT = (g.opts.fov || 75) + (this.sprinting ? 6 : 0) - this.aimK * 22 + carFov;
+    const fovT = (g.opts.fov || 75) + (this.sprinting ? 10 : 0) - this.aimK * 22 + carFov;
     if (Math.abs(cam.fov - fovT) > 0.05) { cam.fov = lerp(cam.fov, fovT, clamp(dt * 8, 0, 1)); cam.updateProjectionMatrix(); }
   }
 

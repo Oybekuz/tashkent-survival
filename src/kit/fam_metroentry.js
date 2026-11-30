@@ -17,7 +17,7 @@
 import { def, getPart, PARTS as PARTS_REF } from './index.js';
 import { M, RNG, hex } from './geo.js';
 import { defMaterial } from './materials.js';
-import { STATIONS, ENTRANCES, TYPES, OPENINGS as OPENINGS_DATA } from './metroentry_data.js';
+import { STATIONS, ENTRANCES, TYPES, OPENINGS as OPENINGS_DATA, NETWORKS } from './metroentry_data.js';
 
 defMaterial('mentry_polycarb', { color: [1, 1, 1], rough: 0.5, metal: 0.0, double: true });          // cellular polycarbonate, tinted per vertex
 defMaterial('mentry_steel', { color: [1, 1, 1], rough: 0.32, metal: 0.85 });                          // brushed stainless handrails, trims
@@ -384,6 +384,7 @@ function pavilion(g, lod, spec, P, zB, zM, front, R) {
   for (const s of [1, -1]) g.box('marble', s > 0 ? hw : -xo, 0.0, z1, s > 0 ? xo : -hw, 0.02, front, { only: 'Y', color: COL.granite_grey });
   // low balustrade round the stair well inside
   if (!lod) for (const s of [1, -1]) { tube(g, [s * (hw + 0.05), 1.0, front], [s * (hw + 0.05), 1.0, zB + 0.1], 0.025, 6); for (let z = front; z > zB; z -= 1.2) tube(g, [s * (hw + 0.05), 0, z], [s * (hw + 0.05), 1.0, z], 0.02, 4); }
+  for (const s of [1, -1]) { const x = s * (hw + 0.05); g.quad('metal_paint', [x, 0.08, front], [x, 0.08, zB + 0.1], [x, 0.94, zB + 0.1], [x, 0.94, front], { color: COL.arch_grey, double: true }); }   // steel infill: the stair-well edge reads as a barrier
   if (!lod) for (let z = z1 + 1.2; z < z0 - 0.6; z += 2.4) g.box('lamp_room_lit', -0.6, H - 0.06, z - 0.08, 0.6, H - 0.02, z + 0.08, { color: [1, 0.98, 0.94] });
   // fascia: METRO in red letters + station name
   if (!lod) {
@@ -397,13 +398,14 @@ function pavilion(g, lod, spec, P, zB, zM, front, R) {
 // Underpass corridor bays. Frame: floor at y = 0, the corridor runs along -z from z = 0 to z = -BAY, width CW, clear height
 // CLEAR. Placed by mentryTile() from the stair foot to the vestibule point given by fam_metro (INTERFACE.md).
 export const BAY = 3.0, CW = 4.8;
-function corridor(g, lod, w = CW, R, len = BAY) {
+// dbl: walls two-sided (separate runs: at a sharp turn one leg's wall can stand at the edge of the other leg's floor)
+function corridor(g, lod, w = CW, R, len = BAY, dbl = false) {
   const hw = w / 2, z0 = 0, z1 = -len, H = CLEAR;
   g.box('marble', -hw, -0.02, z1, hw, 0, z0, { only: 'Y', color: jit(R, COL.floor, 0.04) });
   g.box('concrete', -hw, H, z1, hw, H + 0.02, z0, { only: 'y', color: COL.ceiling });
   for (const s of [1, -1]) {
     const x = s * hw;
-    g.quad('marble', [x, 0, s < 0 ? z0 : z1], [x, 0, s < 0 ? z1 : z0], [x, H, s < 0 ? z1 : z0], [x, H, s < 0 ? z0 : z1], { color: COL.tile_wall });
+    g.quad('marble', [x, 0, s < 0 ? z0 : z1], [x, 0, s < 0 ? z1 : z0], [x, H, s < 0 ? z1 : z0], [x, H, s < 0 ? z0 : z1], { color: COL.tile_wall, double: dbl });
     if (!lod) g.box('marble', s > 0 ? x - 0.02 : x, 0, z1, s > 0 ? x : x + 0.02, 0.15, z0, { only: s > 0 ? 'x' : 'X', color: COL.granite_dark });      // skirting
   }
   if (lod) return;
@@ -504,19 +506,23 @@ const L2W = (p, x, z) => [p.x + p.c * x + p.s * z, p.z - p.s * x + p.c * z];
 // vestibule boxes of its station; any difference between the stair foot level and the vestibule floor is taken by flights in
 // the corridor (riser <= 0.16 m), placed on the longest legs. Corridor clear width = max(4.5 m, stair width).
 let OPENINGS = OPENINGS_DATA || [], OPEN_BY_ENT = null;
-export function setOpenings(list) { OPENINGS = list || []; OPEN_BY_ENT = null; ROUTES.clear(); }
+export function setOpenings(list) { OPENINGS = list || []; OPEN_BY_ENT = null; ROUTES.clear(); BOXES.clear(); NETS = null; NET_OF.clear(); }
 export function openingOf(id) {
   if (!OPEN_BY_ENT) {        // an entrance listed by two openings (interchanges) takes the nearer one; the other gets sealed
     OPEN_BY_ENT = new Map(); const pos = new Map(ENTRANCES.map((e) => [e.id, mentryPlace(e)]));
     for (const o of OPENINGS) for (const i of o.ent || []) { const q = pos.get(+i), old = OPEN_BY_ENT.get(+i), d = (x) => q ? Math.hypot(x.x - q.x, x.z - q.z) : 0; if (!old || d(o) < d(old)) OPEN_BY_ENT.set(+i, o); }
+    // entrances of a mapped underpass network (NETWORKS) reach the vestibule through the network's opening
+    for (const D of Object.values(NETWORKS || {})) { const o = OPENINGS.find((x) => x.id === D.open); if (o) for (const i of Object.keys(D.stairs || {})) OPEN_BY_ENT.set(+i, o); }
   }
   return OPEN_BY_ENT.get(+id) || null;
 }
 const ROUTES = new Map();
 const NODE_N = 24;
 // vestibule boxes of one station, inflated by m: { cx, cz, ax, az, a0, a1, r }
+const BOXES = new Map();
 function boxesOf(station, m) {
-  const seen = new Set(), out = [];
+  const key = station + ':' + m; if (BOXES.has(key)) return BOXES.get(key);
+  const seen = new Set(), out = []; BOXES.set(key, out);
   for (const o of OPENINGS) if (o.station === station && o.vest && o.frame) {
     const k = o.station + o.vest.e; if (seen.has(k)) continue; seen.add(k);
     out.push({ ...o.frame, a0: Math.min(o.vest.a0, o.vest.a1) - m, a1: Math.max(o.vest.a0, o.vest.a1) + m, r: o.vest.w / 2 + 0.3 + m });
@@ -597,16 +603,54 @@ export function stubOf(e, y0) {
   const risers = P0.flights.reduce((k, f) => k + f.n, 0), depth = y0 - o.y;
   if (depth / risers > 0.19 || depth / risers < 0.12) return null;                       // too steep / shallow: route a corridor instead
   const name = name0 + '_s' + Math.round(depth * 100); if (!VARIANTS[name]) register(name, { ...spec, depth, risers });
-  const W = spec.w || 4.2, hw = Math.max(o.w || 4.5, W) / 2, aL = aS + 0.02;          // the hall ends at the stair foot (stair and hall never overlap)
-  const tMin = Math.min(-hw, tS - W / 2 - WALL - 0.5), tMax = Math.max(hw, tS + W / 2 + WALL + 0.5);
-  // walk: off the last step along the stair, then across the hall to the opening's axis, then straight in
-  const st = Math.min(0.6, Math.max(0, (aS - 0.25) / Math.max(0.3, facing))), S2 = [S[0] + d0[0] * st, S[1] + d0[1] * st], a2 = (S2[0] - o.x) * n[0] + (S2[1] - o.z) * n[1];
+  const W = spec.w || 4.2, hw = Math.max(o.w || 4.5, W) / 2;
+  // pit wall corners at the foot (opening frame: a out from the wall, t along it); a skewed stair has one nearer the wall.
+  // The hall reaches the farther one (no floorless corner beside the stair); its back wall meets each pit wall's outer face
+  // where that face crosses the back line (G), so nothing of the hall's walls stands in front of the stair
+  const F = [1, -1].map((k) => { const q = [S[0] + p.c * k * (W / 2 + WALL), S[1] - p.s * k * (W / 2 + WALL)]; return [(q[0] - o.x) * n[0] + (q[1] - o.z) * n[1], (q[0] - o.x) * tv[0] + (q[1] - o.z) * tv[1]]; }).sort((a, b) => a[1] - b[1]);
+  const aL = Math.max(aS, F[0][0], F[1][0]) + 0.02, dt = d0[0] * tv[0] + d0[1] * tv[1], G = F.map(([fa, ft]) => [aL, ft - dt * (aL - fa) / facing]);
+  const tMin = Math.min(-hw, tS - W / 2 - WALL - 0.5, G[0][1] - 0.5), tMax = Math.max(hw, tS + W / 2 + WALL + 0.5, G[1][1] + 0.5);
+  // walk: off the last step along the stair to in front of both pit corners, then across the hall to the opening's axis,
+  // then straight in
+  const aW = Math.max(0.15, Math.min(aS - 0.25, F[0][0] - 0.15, F[1][0] - 0.15)), st = Math.max(0, (aS - aW) / facing), S2 = [S[0] + d0[0] * st, S[1] + d0[1] * st], a2 = (S2[0] - o.x) * n[0] + (S2[1] - o.z) * n[1];
   const P2 = [o.x + n[0] * a2, o.z + n[1] * a2];
-  const rt = { o, wc: 2 * hw, S, d0, pts: [S, S2, P2, [o.x, o.z]], inside: false, conflict: false, tight: false, stub: { aS, aL, tS, tMin, tMax, W, n, tv, F: [1, -1].map((k) => { const q = [S[0] + p.c * k * (W / 2 + WALL), S[1] - p.s * k * (W / 2 + WALL)]; return [(q[0] - o.x) * n[0] + (q[1] - o.z) * n[1], (q[0] - o.x) * tv[0] + (q[1] - o.z) * tv[1]]; }).sort((a, b) => a[1] - b[1]) } };
+  const rt = { o, wc: 2 * hw, S, d0, pts: [S, S2, P2, [o.x, o.z]], inside: false, conflict: false, tight: false, stub: { aS, aL, tS, tMin, tMax, W, n, tv, F, G } };
+  return { name, depth, rt };
+}
+// Side case: the opening is in a wall that runs beside the lower end of the stair (stair roughly parallel to the wall, the
+// opening level with the stair or just past its foot), so a corridor from the foot would have to squeeze past the stair.
+// Instead an L-shaped hall in the opening's frame: the strip between the vestibule wall and the stair's pit wall, and a
+// landing across the whole stair beyond its foot. The stair keeps its riser count and length and takes the drop to the
+// vestibule floor (risers 0.135-0.16 m).
+export function sideOf(e, y0) {
+  const o = openingOf(e.id); if (!o || e.t === 'none' || e.t === 'bldg' || netOf(e.id)) return null;
+  const rt0 = mentryRoute(e, null); if (!rt0) return null;
+  const sp0 = VARIANTS[partName(e)];                     // only where the usual corridor is squeezed, or has no room for its flights
+  if (!rt0.tight && Math.ceil(Math.abs(y0 - (sp0.depth || 4.2) - o.y) / 0.16 - 1e-6) <= routeCapacity(rt0)) return null;
+  const name0 = partName(e), spec = VARIANTS[name0], p = mentryPlace(e), d0 = [-p.s, -p.c], depth = y0 - o.y, { lo, hi, n: n0 } = stairRange(spec);
+  const risers = depth > hi ? Math.ceil(depth / 0.16 - 1e-6) : depth < lo ? Math.floor(depth / 0.135 + 1e-6) : n0;     // more (fewer) risers: a longer (shorter) stair
+  if (risers < 8 || depth / risers > 0.16 + 1e-6 || depth / risers < 0.135 - 1e-6) return null;
+  const P0 = stairPlan(depth, { ...spec, risers });
+  const S = L2W(p, 0, P0.zFoot), n = [o.nx, o.nz], tv = [o.nz, -o.nx], dn = d0[0] * n[0] + d0[1] * n[1], dtv = d0[0] * tv[0] + d0[1] * tv[1];
+  if (Math.abs(dn) > 0.35) return null;
+  const sg = Math.sign(dtv), W = spec.w || 4.2, xo = W / 2 + WALL, hwO = (o.w || 4.5) / 2;
+  const aS = (S[0] - o.x) * n[0] + (S[1] - o.z) * n[1], uS = sg * ((S[0] - o.x) * tv[0] + (S[1] - o.z) * tv[1]);      // u: along the wall, the way the stair descends
+  const aP = aS - xo * Math.sqrt(1 - dn * dn) - 0.02 - Math.abs(dn) * 0.5;      // front strip: up to just short of the pit's outer face
+  if (aP < 2.4 || aP > 9 || uS < -hwO - 3 || uS > hwO + 14) return null;
+  const name = name0 + '_s' + Math.round(depth * 100) + 'r' + risers; if (!VARIANTS[name]) register(name, { ...spec, depth, risers });
+  const aM = aS + xo + 0.3, u1 = Math.max(uS + 4.0, hwO + 0.3), u0 = Math.min(-hwO - 0.3, uS - 1);
+  const rects = [{ a0: 0.02, a1: aM, u0: uS, u1 }];                                  // landing beyond the foot, across the stair
+  if (u0 < uS - 0.01) rects.unshift({ a0: 0.02, a1: aP, u0, u1: uS });             // the strip between the wall and the stair
+  const aE = Math.min(aP, aM) / 2, U = (a, u) => [o.x + n[0] * a + tv[0] * sg * u, o.z + n[1] * a + tv[1] * sg * u];
+  const S2 = [S[0] + d0[0] * 1.5, S[1] + d0[1] * 1.5], a2 = (S2[0] - o.x) * n[0] + (S2[1] - o.z) * n[1], u2 = sg * ((S2[0] - o.x) * tv[0] + (S2[1] - o.z) * tv[1]);
+  const pts = [S, S2, U(aE, u2), U(aE, 0), [o.x, o.z]];
+  const rt = { o, wc: 2 * hwO, S, d0, pts, inside: false, conflict: false, tight: false, stub: true, side: { rects, sg, n, tv, gap: [aS - W / 2, aS + W / 2], uS, hwO, a2 } };
   return { name, depth, rt };
 }
 export function entranceDepth(e, y0) {
+  const mp = netOf(e.id) ? memberPlan(e, y0) : null; if (mp) return { name: mp.name, depth: mp.depth, rt: memberRoute(mp), mp };
   const st = stubOf(e, y0); if (st) return st;
+  const sd = sideOf(e, y0); if (sd) return sd;
   let name = partName(e); const spec = VARIANTS[name]; let depth = spec.depth || 4.2, rt = mentryRoute(e, null);
   for (let it = 0; rt && it < 3; it++) {
     const drop = y0 - depth - rt.o.y, need = Math.ceil(drop / 0.16 - 1e-6), cap = routeCapacity(rt);
@@ -634,30 +678,31 @@ export function routeLevels(rt, yS) {
 }
 // Corridor flight piece: k risers of r (negative = down) along -z from z = 0, floor 0 before, k*r after; side walls,
 // ceiling at the upper floor + CLEAR, with the step in the ceiling closed at the lower end.
-function corrFlight(g, lod, w, k, r) {
+function corrFlight(g, lod, w, k, r, dbl = false) {
   const hw = w / 2, run = k * GOING, yTop = Math.max(0, k * r), yb = Math.min(0, k * r), H = CLEAR;
   const yAt = (i) => (i + 1) * r;           // tread i (0..k-1) level
   for (let i = 0; i < k; i++) g.box('marble', -hw, yb - 0.02, -(i + 1) * GOING, hw, yAt(i), -i * GOING, { skip: 'y', color: COL.granite_grey });     // solid blocks down to the lower floor
   if (r < 0) g.box('marble', -hw, yb - 0.02, -0.02, hw, 0, 0, { only: 'z', color: COL.granite_grey });                // the first riser, under the upper floor's edge
   g.box('concrete', -hw, yTop + H, -run, hw, yTop + H + 0.02, 0, { only: 'y', color: COL.ceiling });
   const zLow = r < 0 ? -run : 0; g.quad('concrete', [hw, yb + H, zLow], [-hw, yb + H, zLow], [-hw, yTop + H, zLow], [hw, yTop + H, zLow], { color: COL.ceiling, double: true });
-  for (const s of [1, -1]) { const x = s * hw, a = [x, yb - 0.2, 0], b = [x, yb - 0.2, -run], c = [x, yTop + H, -run], d = [x, yTop + H, 0]; if (s < 0) g.quad('marble', a, b, c, d, { color: COL.tile_wall }); else g.quad('marble', b, a, d, c, { color: COL.tile_wall }); }
+  for (const s of [1, -1]) { const x = s * hw, a = [x, yb - 0.2, 0], b = [x, yb - 0.2, -run], c = [x, yTop + H, -run], d = [x, yTop + H, 0]; if (s < 0) g.quad('marble', a, b, c, d, { color: COL.tile_wall, double: dbl }); else g.quad('marble', b, a, d, c, { color: COL.tile_wall, double: dbl }); }
   if (!lod) for (const x of [hw - 0.07, -(hw - 0.07), 0]) tube(g, [x, 0.9, 0.3], [x, k * r + 0.9, -run - 0.3], 0.022, 6);
 }
 // Node room: a 16-sided room of circumradius R at floor 0, open toward the given directions.
-function nodeRoom(g, lod, R, hw, dirs) {
+function nodeRoom(g, lod, R, hw, dirs, dbl = false) {
   const H = CLEAR, open = (th) => dirs.some((d) => { let a = Math.abs(Math.atan2(d[1], d[0]) - th) % TAU; if (a > Math.PI) a = TAU - a; return a + Math.PI / NODE_N <= Math.asin(Math.min(1, hw / R)) + 0.02; });
   const P = (i) => { const a = i / NODE_N * TAU; return [Math.cos(a) * R, Math.sin(a) * R]; }, Rf = R / Math.cos(Math.PI / NODE_N) + 0.1, PF = (i) => { const a = i / NODE_N * TAU; return [Math.cos(a) * Rf, Math.sin(a) * Rf]; };
   for (let i = 0; i < NODE_N; i++) {
     const a = P(i), b = P(i + 1), fa = PF(i), fb = PF(i + 1);
     g.tri('marble', [0, 0.004, 0], [fb[0], 0.004, fb[1]], [fa[0], 0.004, fa[1]], { color: COL.floor });
     g.tri('concrete', [0, H - 0.004, 0], [fa[0], H - 0.004, fa[1]], [fb[0], H - 0.004, fb[1]], { color: COL.ceiling });
-    if (!open((i + 0.5) / NODE_N * TAU)) g.quad('marble', [a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], H, b[1]], [a[0], H, a[1]], { color: COL.tile_wall });
+    if (!open((i + 0.5) / NODE_N * TAU)) g.quad('marble', [a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], H, b[1]], [a[0], H, a[1]], { color: COL.tile_wall, double: dbl });
   }
   if (!lod) g.box('lamp_room_lit', -0.3, H - 0.06, -0.3, 0.3, H - 0.01, 0.3, { color: [1, 1, 0.97] });
 }
 // Draw + physics of one entrance's corridor, in world metres (absolute y). Returns { g builder fn, phys, lights, bld }.
 function buildRun(e, rt, yS, wS) {
+  if (rt.side) return buildSide(e, rt);
   if (rt.stub) return buildLobby(e, rt);
   const { legs, t, R } = routeLevels(rt, yS), hw = rt.wc / 2;
   const phys = { segs: [], floors: [], ramps: [] }, lights = [], bld = [], items = [];
@@ -696,10 +741,10 @@ function buildRun(e, rt, yS, wS) {
   const draw = (g, lod, ox) => {
     const Rr = RNG(seedOf('run' + e.id));
     for (const it of items) {
-      if (it.kind === 'node') { g.push(M.translate(it.v[0] - ox[0], it.y, it.v[1] - ox[1])); nodeRoom(g, lod, R, hw, it.dirs); g.pop(); continue; }
+      if (it.kind === 'node') { g.push(M.translate(it.v[0] - ox[0], it.y, it.v[1] - ox[1])); nodeRoom(g, lod, R, hw, it.dirs, true); g.pop(); continue; }
       if (it.kind === 'cap') { const a = [it.a[0] - ox[0], it.a[1] - ox[1]], b = [it.b[0] - ox[0], it.b[1] - ox[1]]; g.quad('marble', [a[0], it.y, a[1]], [b[0], it.y, b[1]], [b[0], it.y + CLEAR, b[1]], [a[0], it.y + CLEAR, a[1]], { color: COL.tile_wall, double: true }); continue; }
       const yaw = Math.atan2(-it.d[0], -it.d[1]); g.push(M.mul(M.translate(it.P0[0] - ox[0], it.y, it.P0[1] - ox[1]), M.rotY(yaw)));
-      if (it.kind === 'lev') corridor(g, lod, rt.wc, Rr, it.len); else corrFlight(g, lod, rt.wc, it.k, it.r);
+      if (it.kind === 'lev') corridor(g, lod, rt.wc, Rr, it.len, true); else corrFlight(g, lod, rt.wc, it.k, it.r, true);
       g.pop();
     }
     // drainage channel across the corridor at the stair foot
@@ -713,7 +758,7 @@ function buildRun(e, rt, yS, wS) {
 // (a = 0.02) back to the stair foot (a = aL), wide enough for both the opening and the stair; the stair comes in through its
 // back wall. Floor at the vestibule floor.
 function buildLobby(e, rt) {
-  const { aL, tS, tMin, tMax, W, n, tv, F } = rt.stub, o = rt.o, y = o.y, hw = rt.wc / 2, H = CLEAR;
+  const { aL, tS, tMin, tMax, W, n, tv, F, G } = rt.stub, o = rt.o, y = o.y, hw = rt.wc / 2, H = CLEAR;
   const P = (a, t) => [o.x + n[0] * a + tv[0] * t, o.z + n[1] * a + tv[1] * t];
   const phys = { segs: [], floors: [], ramps: [] }, lights = [], bld = [];
   const seg = (p0, p1) => phys.segs.push(p0[0], p0[1], p1[0], p1[1], y - 0.3, y + H);
@@ -722,7 +767,7 @@ function buildLobby(e, rt) {
   bld.push({ c, u, hx: (tMax - tMin) / 2 + 0.3, hz: aL / 2, y0: y, y1: y + H });
   seg(P(0.02, tMin), P(aL, tMin)); seg(P(0.02, tMax), P(aL, tMax));                                   // sides
   if (-hw > tMin + 0.01) seg(P(0.02, tMin), P(0.02, -hw)); if (tMax > hw + 0.01) seg(P(0.02, hw), P(0.02, tMax));   // front, beside the opening
-  seg(P(aL, tMin), P(aL, F[0][1])); seg(P(aL, F[0][1]), P(F[0][0], F[0][1])); seg(P(F[1][0], F[1][1]), P(aL, F[1][1])); seg(P(aL, F[1][1]), P(aL, tMax));   // back, closing on the stair's pit walls
+  seg(P(aL, tMin), P(aL, G[0][1])); seg(P(aL, G[0][1]), P(F[0][0], F[0][1])); seg(P(F[1][0], F[1][1]), P(aL, G[1][1])); seg(P(aL, G[1][1]), P(aL, tMax));   // back, closing on the stair's pit walls
   const m = P(aL / 2, (tMin + tMax) / 2); lights.push(m[0], y + H - 0.1, m[1]);
   const draw = (g, lod, ox) => {
     const a = Math.atan2(n[0], n[1]);
@@ -732,8 +777,10 @@ function buildLobby(e, rt) {
     g.box('concrete', x0, H, z0, x1, H + 0.02, z1, { only: 'y', color: COL.ceiling });
     const wallZ = (xa, xb, z, face) => { if (xb - xa < 0.01) return; if (face > 0) g.quad('marble', [xb, 0, z], [xa, 0, z], [xa, H, z], [xb, H, z], { color: COL.tile_wall }); else g.quad('marble', [xa, 0, z], [xb, 0, z], [xb, H, z], [xa, H, z], { color: COL.tile_wall }); };
     wallZ(x0, -hw, z0, -1); wallZ(hw, x1, z0, -1);                                  // front beside the opening, facing the hall (+z)
-    wallZ(x0, F[0][1], z1, 1); wallZ(F[1][1], x1, z1, 1);                         // back beside the stair, facing the hall (-z)
-    for (const [fa, ft] of F) if (Math.abs(fa - z1) > 0.01) g.quad('marble', [ft, 0, z1], [ft, 0, fa], [ft, H, fa], [ft, H, z1], { color: COL.tile_wall, double: true });   // short returns to the stair's pit walls
+    wallZ(x0, G[0][1], z1, 1); wallZ(G[1][1], x1, z1, 1);                         // back beside the stair, facing the hall (-z)
+    F.forEach(([fa, ft], k) => {                   // along the pit walls' outer faces to the foot, 2 cm off them (no depth fight)
+      const gt = G[k][1], ox = Math.sign(ft - tS) * 0.02;
+      if (Math.hypot(fa - z1, ft - gt) > 0.01) g.quad('marble', [gt + ox, 0, z1], [ft + ox, 0, fa], [ft + ox, H, fa], [gt + ox, H, z1], { color: COL.tile_wall, double: true }); });
     g.quad('marble', [x0, 0, z1], [x0, 0, z0], [x0, H, z0], [x0, H, z1], { color: COL.tile_wall });       // side walls facing in
     g.quad('marble', [x1, 0, z0], [x1, 0, z1], [x1, H, z1], [x1, H, z0], { color: COL.tile_wall });
     if (!lod) { g.box('lamp_room_lit', (x0 + x1) / 2 - 0.6, H - 0.05, z1 / 2 - 0.08, (x0 + x1) / 2 + 0.6, H, z1 / 2 + 0.08, { color: [1, 1, 0.97] });
@@ -742,6 +789,621 @@ function buildLobby(e, rt) {
   };
   return { draw, phys, lights, bld, legs: [] };
 }
+// The L-shaped hall of a side entrance (see sideOf): rectangles in the opening's frame (a out from the wall, u along it),
+// walled on their outline except the opening and the stair's mouth. Floor at the vestibule floor.
+function buildSide(e, rt) {
+  const { rects, sg, n, tv, gap, uS, hwO } = rt.side, o = rt.o, y = o.y, H = CLEAR;
+  const W2 = (a, u) => [o.x + n[0] * a + tv[0] * sg * u, o.z + n[1] * a + tv[1] * sg * u];
+  const inside = (a, u) => rects.some((r) => a > r.a0 - 1e-6 && a < r.a1 + 1e-6 && u > r.u0 - 1e-6 && u < r.u1 + 1e-6);
+  // outline: rectangle sides split at every other rectangle's coordinates; a piece is a wall where only one side is hall
+  const As = [...new Set(rects.flatMap((r) => [r.a0, r.a1]))].sort((p, q) => p - q), Us = [...new Set(rects.flatMap((r) => [r.u0, r.u1]))].sort((p, q) => p - q);
+  const walls = [], eps = 0.01;
+  const cut = (v0, v1, holes) => { let out = [[v0, v1]]; for (const [h0, h1] of holes) out = out.flatMap(([x0, x1]) => (h1 <= x0 || h0 >= x1 ? [[x0, x1]] : [[x0, Math.max(x0, h0)], [Math.min(x1, h1), x1]].filter(([p, q]) => q - p > 0.01))); return out; };
+  for (const r of rects) {
+    for (const a of [r.a0, r.a1]) { const br = [r.u0, ...Us.filter((u) => u > r.u0 && u < r.u1), r.u1];
+      for (let i = 0; i < br.length - 1; i++) { const um = (br[i] + br[i + 1]) / 2, inL = inside(a - eps, um), inH = inside(a + eps, um); if (inL === inH) continue;
+        for (const [p0, p1] of cut(br[i], br[i + 1], Math.abs(a - 0.02) < 1e-6 ? [[-hwO, hwO]] : [])) walls.push({ k: 'a', v: a, s0: p0, s1: p1, face: inL ? -1 : 1 }); } }
+    for (const u of [r.u0, r.u1]) { const br = [r.a0, ...As.filter((a) => a > r.a0 && a < r.a1), r.a1];
+      for (let i = 0; i < br.length - 1; i++) { const am = (br[i] + br[i + 1]) / 2, inL = inside(am, u - eps), inH = inside(am, u + eps); if (inL === inH) continue;
+        for (const [p0, p1] of cut(br[i], br[i + 1], Math.abs(u - uS) < 1e-6 ? [gap] : [])) walls.push({ k: 'u', v: u, s0: p0, s1: p1, face: inL ? -1 : 1 }); } }
+  }
+  const ends = (w) => (w.k === 'a' ? [[w.v, w.s0], [w.v, w.s1]] : [[w.s0, w.v], [w.s1, w.v]]);         // (a, u) end points
+  const phys = { segs: [], floors: [], ramps: [] }, lights = [], bld = [];
+  for (const w of walls) { const [p0, p1] = ends(w).map(([a, u]) => W2(a, u)); phys.segs.push(p0[0], p0[1], p1[0], p1[1], y - 0.3, y + H); }
+  for (const r of rects) { const c = W2((r.a0 + r.a1) / 2, (r.u0 + r.u1) / 2), u = [tv[0] * sg, tv[1] * sg]; phys.floors.push(c[0], c[1], u[0], u[1], (r.u1 - r.u0) / 2, (r.a1 - r.a0) / 2, y);
+    bld.push({ c, u, hx: (r.u1 - r.u0) / 2 + 0.3, hz: (r.a1 - r.a0) / 2, y0: y, y1: y + H }); lights.push(c[0], y + H - 0.1, c[1]); }
+  const draw = (g, lod, ox) => {
+    const L = (a, u, h) => { const q = W2(a, u); return [q[0] - ox[0], y + h, q[1] - ox[1]]; };
+    for (const r of rects) {
+      g.quad('marble', L(r.a0, r.u0, 0), L(r.a1, r.u0, 0), L(r.a1, r.u1, 0), L(r.a0, r.u1, 0), { color: COL.floor, double: true });
+      g.quad('concrete', L(r.a0, r.u0, H), L(r.a1, r.u0, H), L(r.a1, r.u1, H), L(r.a0, r.u1, H), { color: COL.ceiling, double: true });
+      if (!lod) { const m = L((r.a0 + r.a1) / 2, (r.u0 + r.u1) / 2, H - 0.05); g.box('lamp_room_lit', m[0] - 0.5, m[1], m[2] - 0.5, m[0] + 0.5, m[1] + 0.04, m[2] + 0.5, { color: [1, 1, 0.97] }); }
+    }
+    for (const w of walls) {
+      const [p, q] = ends(w), a = L(p[0], p[1], 0), b = L(q[0], q[1], 0), c = L(q[0], q[1], H), d = L(p[0], p[1], H);
+      g.quad('marble', a, b, c, d, { color: COL.tile_wall, double: true });
+      if (!lod) { const nx = (w.k === 'a' ? n[0] : tv[0] * sg) * w.face, nz = (w.k === 'a' ? n[1] : tv[1] * sg) * w.face, k = 0.02;     // skirting on the hall side (face: the side the hall is on)
+        g.quad('marble', [a[0] + nx * k, a[1], a[2] + nz * k], [b[0] + nx * k, b[1], b[2] + nz * k], [b[0] + nx * k, a[1] + 0.15, b[2] + nz * k], [a[0] + nx * k, a[1] + 0.15, a[2] + nz * k], { color: COL.granite_dark, double: true }); }
+    }
+  };
+  return { draw, phys, lights, bld, legs: [] };
+}
+// ---------------------------------------------------------------------------------------------------------- networks
+// Where several entrances reach the vestibule through one opening, their corridors used to be routed separately and met
+// in the same place: one corridor's walls and its stair-foot fittings stood inside the other's walkway (walls drawn for
+// the other side only, so they could not be seen). Such entrances now share one underpass network: one corridor per
+// edge, junctions where edges meet, no two corridors over the same ground.
+//   - mapped networks (NETWORKS, from design/research/metroentry/networks.json: the OSM layer -1 footways and steps of
+//     a station, e.g. Olmazor with its sunken plaza): nodes, edges and levels from the data;
+//   - every other opening shared by several entrances: the longest route is the trunk, each further route runs as
+//     before until it comes within two corridor widths of the network and then turns straight onto it (a T junction).
+// The shared part of a network lies at the vestibule floor (or the data's levels) and is drawn with the tile of its
+// anchor (the opening, or the plaza); each entrance draws its own stair, its spur from the stair foot and its private
+// legs (which take its level difference with corridor flights) with its own tile, so nothing depends on another tile's
+// terrain.
+// Junction plates: at a node the arms of all its edges are cut back to the same distance t, at which neighbouring arms no
+// longer overlap; the plate between the arm ends is walled where arms leave gaps (rounded over wide gaps).
+const NHW = 2.25;                                   // network corridor half width (4.5 m clear)
+const LLm = (ll) => [(ll[0] - LON0) * KX, -(ll[1] - LAT0) * KZ];
+let NETS = null; const NET_OF = new Map(); export const NET_BAD = [];
+function plateOf(dirs, hw) {
+  const A = dirs.map((d) => ({ d, th: Math.atan2(d[1], d[0]) })).sort((a, b) => a.th - b.th), n = A.length;
+  const gapOf = (i) => (n === 1 ? TAU : ((A[(i + 1) % n].th - A[i].th) + TAU) % TAU || TAU);
+  let t = n >= 3 ? hw * 1.25 : 0.3;
+  for (let i = 0; i < n; i++) { const D = gapOf(i); if (D < Math.PI - 1e-6) t = Math.max(t, hw / Math.tan(D / 2) + 0.05); }
+  const rc = Math.hypot(t, hw), da = Math.atan(hw / t), P = (th) => [Math.cos(th) * rc, Math.sin(th) * rc];
+  const ring = [], walls = [];
+  for (let i = 0; i < n; i++) {
+    const a0 = A[i].th + da, a1 = A[i].th + gapOf(i) - da, g = a1 - a0;
+    ring.push(P(A[i].th - da), P(a0));                                   // right and left corner of arm i
+    if (g > 1e-3) { const k = g <= 0.5 ? 1 : Math.ceil(g / 0.35), w = [P(a0)]; for (let q = 1; q <= k; q++) w.push(P(a0 + g * q / k)); walls.push(w); for (let q = 1; q < k; q++) ring.push(w[q]); }
+  }
+  return { t, rc, ring, walls, arms: A, n };
+}
+// The drop a network member's stair can take at its usual length: the same riser count with risers of 0.135-0.16 m.
+// Returns { lo, hi } (stair depths) for the entrance spec.
+function stairRange(spec) { const d = spec.depth || 4.2, n = spec.risers || Math.max(2, Math.round(d / RISE)); return { lo: Math.min(d, n * 0.135), hi: Math.max(d, n * 0.16), n }; }
+// Risers the corridor of entrance e must take on its own legs to reach floor yX (terrain height at the stair head from
+// the data, e.y; 0.6 m to spare when it is missing).
+function risersNeeded(e, yX) {
+  const spec = VARIANTS[partName(e)], { lo, hi } = stairRange(spec), d = (e.y ?? yX + (spec.depth || 4.2) + 0.6) - yX;
+  return Math.ceil(Math.max(0, d - hi, lo - d) / 0.16 - 1e-6);
+}
+// Obstacle box of an entrance's stair inflated by m (the frame of boxesOf), as mentryRoute uses for the other stairs.
+function stairBoxOf(x, m) {
+  const q = mentryPlace(x), sx = VARIANTS[partName(x)]; if (!sx) return null;
+  const Px = stairPlan(sx.depth || 4.2, sx);
+  return { cx: q.x, cz: q.z, ax: q.s, az: q.c, a0: Px.zFoot - m, a1: (sx.front ?? 0.5) + 2.5 + m, r: (sx.w || 4.2) / 2 + WALL + 0.6 + m };
+}
+// Do two convex polygons overlap by more than tol (separating axis test)?
+function polyOverlap(A, B, tol) {
+  for (const P of [A, B]) for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-6) continue;
+    const n = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L]; let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for (const q of A) { const d = q[0] * n[0] + q[1] * n[1]; a0 = Math.min(a0, d); a1 = Math.max(a1, d); }
+    for (const q of B) { const d = q[0] * n[0] + q[1] * n[1]; b0 = Math.min(b0, d); b1 = Math.max(b1, d); }
+    if (Math.min(a1, b1) - Math.max(a0, b0) < tol) return false;
+  }
+  return true;
+}
+const inBoxP = (b, q) => { const [a, rr] = toBox(b, q[0], q[1]); return a > b.a0 && a < b.a1 && Math.abs(rr) < b.r; };
+const norm = (d) => { const L = Math.hypot(d[0], d[1]); return [d[0] / L, d[1] / L]; };
+// Shortest polyline P -> A clear of the boxes B, straight or round one or two box corners (corners 0.3 m off the boxes).
+function visRoute(B, P, A) {
+  if (clearPath(B, [P, A])) return [P, A];
+  const C = []; for (const b of B) for (const [a, rr] of [[b.a0 - 0.3, -b.r - 0.3], [b.a0 - 0.3, b.r + 0.3], [b.a1 + 0.3, -b.r - 0.3], [b.a1 + 0.3, b.r + 0.3]]) C.push(fromBox(b, a, rr));
+  let best = null, bl = Infinity;
+  for (const c of C) { const q = [P, c, A], L = plen(q); if (L < bl && clearPath(B, q)) { bl = L; best = q; } }
+  if (!best) for (const c1 of C) for (const c2 of C) { if (c1 === c2) continue; const q = [P, c1, c2, A], L = plen(q); if (L < bl && clearPath(B, q)) { bl = L; best = q; } }
+  return best;
+}
+// Pieces of one corridor edge from s0 to s1 (metres from its start a, direction d), floor y at s0, flights [{ s, k, r }].
+function edgePieces(L, s0, s1, y, flights) {
+  const out = []; let s = s0;
+  for (const f of flights) { const fs = Math.max(s, Math.min(f.s, s1 - f.k * GOING)); if (fs > s + 0.01) out.push({ kind: 'lev', s, e: fs, y }); out.push({ kind: 'fl', s: fs, e: fs + f.k * GOING, y, k: f.k, r: f.r }); s = fs + f.k * GOING; y += f.k * f.r; }
+  if (s1 > s + 0.01) out.push({ kind: 'lev', s, e: s1, y });
+  return out;
+}
+// Geometry accumulator in world metres: items to draw, phys records, lights.
+const newAcc = () => ({ items: [], segs: [], floors: [], ramps: [], lights: [] });
+function accEdge(acc, a, b, s0, s1, y, flights, hw) {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], u = [-d[1], d[0]];
+  for (const pc of edgePieces(L, s0, s1, y, flights)) {
+    const len = pc.e - pc.s, P0 = [a[0] + d[0] * pc.s, a[1] + d[1] * pc.s], mid = [a[0] + d[0] * (pc.s + pc.e) / 2, a[1] + d[1] * (pc.s + pc.e) / 2];
+    acc.items.push({ ...pc, P0, d, len: len + (pc.kind === 'lev' && pc.e < s1 - 1e-6 ? 0.03 : 0) });
+    const top = pc.kind === 'fl' ? Math.max(pc.y, pc.y + pc.k * pc.r) : pc.y, bot = pc.kind === 'fl' ? Math.min(pc.y, pc.y + pc.k * pc.r) : pc.y;
+    for (const sg of [1, -1]) acc.segs.push(a[0] + d[0] * pc.s + u[0] * hw * sg, a[1] + d[1] * pc.s + u[1] * hw * sg, a[0] + d[0] * pc.e + u[0] * hw * sg, a[1] + d[1] * pc.e + u[1] * hw * sg, bot - 0.3, top + CLEAR);
+    if (pc.kind === 'lev') acc.floors.push(mid[0], mid[1], u[0], u[1], hw, len / 2, pc.y);
+    else { const k = pc.k * pc.r / len; acc.ramps.push(mid[0], mid[1], u[0], u[1], hw, len / 2, pc.y + pc.k * pc.r / 2, d[0] * k, d[1] * k); }
+    for (let z = 3; z < len; z += 6) acc.lights.push(P0[0] + d[0] * z, top + CLEAR - 0.1, P0[1] + d[1] * z);
+  }
+  return { L, d, u };
+}
+function accPlate(acc, v, y, pl, hw) {
+  acc.items.push({ kind: 'plate', v, y, pl });
+  for (const w of pl.walls) for (let i = 0; i < w.length - 1; i++) {
+    const a = w[i], b = w[i + 1]; acc.segs.push(v[0] + a[0], v[1] + a[1], v[0] + b[0], v[1] + b[1], y - 0.3, y + CLEAR);
+    const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], h = Math.hypot(m[0], m[1]), c = Math.hypot(b[0] - a[0], b[1] - a[1]);     // the triangle centre-a-b inside a rectangle
+    if (h > 1e-3) acc.floors.push(v[0] + m[0] / 2, v[1] + m[1] / 2, (b[0] - a[0]) / c, (b[1] - a[1]) / c, c / 2, h / 2, y);
+  }
+  for (const A of pl.arms) acc.floors.push(v[0] + A.d[0] * pl.t / 2, v[1] + A.d[1] * pl.t / 2, -A.d[1], A.d[0], hw, pl.t / 2, y);
+  acc.lights.push(v[0], y + CLEAR - 0.1, v[1]);
+}
+function drawPlate(g, lod, it, ox) {
+  const { pl } = it, H = CLEAR, R = pl.ring, n = R.length;
+  g.push(M.translate(it.v[0] - ox[0], it.y, it.v[1] - ox[1]));
+  for (let i = 0; i < n; i++) {
+    const a = R[i], b = R[(i + 1) % n];
+    g.tri('marble', [0, 0, 0], [b[0], 0, b[1]], [a[0], 0, a[1]], { color: COL.floor });
+    g.tri('concrete', [0, H, 0], [a[0], H, a[1]], [b[0], H, b[1]], { color: COL.ceiling });
+  }
+  for (const w of pl.walls) for (let i = 0; i < w.length - 1; i++) {
+    const a = w[i], b = w[i + 1]; g.quad('marble', [a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], H, b[1]], [a[0], H, a[1]], { color: COL.tile_wall });
+    if (!lod) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L * 0.02, nz = (b[0] - a[0]) / L * 0.02;      // skirting, toward the centre
+      g.quad('marble', [a[0] - nx, 0, a[1] - nz], [b[0] - nx, 0, b[1] - nz], [b[0] - nx, 0.15, b[1] - nz], [a[0] - nx, 0.15, a[1] - nz], { color: COL.granite_dark }); }
+  }
+  if (!lod) g.box('lamp_room_lit', -0.35, H - 0.06, -0.35, 0.35, H - 0.01, 0.35, { color: [1, 1, 0.97] });
+  g.pop();
+}
+// Draw every item of an accumulator into g (world metres minus ox).
+function drawAcc(g, lod, acc, hw, seed, ox) {
+  const Rr = RNG(seed);
+  for (const it of acc.items) {
+    if (it.kind === 'plate') { drawPlate(g, lod, it, ox); continue; }
+    if (it.kind === 'cap') { const a = [it.a[0] - ox[0], it.a[1] - ox[1]], b = [it.b[0] - ox[0], it.b[1] - ox[1]]; g.quad('marble', [a[0], it.y, a[1]], [b[0], it.y, b[1]], [b[0], it.y + CLEAR, b[1]], [a[0], it.y + CLEAR, a[1]], { color: COL.tile_wall, double: true }); continue; }
+    if (it.kind === 'drain') { g.push(M.mul(M.translate(it.S[0] - ox[0], it.y, it.S[1] - ox[1]), M.rotY(Math.atan2(-it.d[0], -it.d[1]))));
+      g.box('metal_dark', -it.w, -0.002, -0.55, it.w, 0.002, -0.25, { only: 'Y' }); if (!lod) for (let x = -it.w + 0.04; x < it.w; x += 0.05) g.box('metal_paint', x, 0.002, -0.55, x + 0.012, 0.006, -0.25, { only: 'Y', color: COL.arch_grey }); g.pop(); continue; }
+    const yaw = Math.atan2(-it.d[0], -it.d[1]); g.push(M.mul(M.translate(it.P0[0] - ox[0], it.y, it.P0[1] - ox[1]), M.rotY(yaw)));
+    if (it.kind === 'lev') corridor(g, lod, 2 * hw, Rr, it.len); else corrFlight(g, lod, 2 * hw, it.k, it.r);
+    g.pop();
+  }
+}
+// Flights for a level change dy on one edge: centred between s0 and s1 (0.6 m clear of each end where there is room).
+function flightsFor(s0, s1, dy) {
+  const k = Math.ceil(Math.abs(dy) / 0.16 - 1e-6); if (!k) return [];
+  return [{ s: Math.max(s0 + 0.3, (s0 + s1) / 2 - k * GOING / 2), k, r: dy / k }];
+}
+// All networks (computed once from the data and the default routes; independent of terrain).
+export function mentryNets() {
+  if (NETS) return NETS;
+  NETS = []; NET_OF.clear(); NET_BAD.length = 0;
+  const ENT = new Map(ENTRANCES.map((e) => [e.id, e])), OPID = new Map(OPENINGS.map((o) => [o.id, o]));
+  const finish = (net, ext = null) => {          // plates, trims, validity (ext: other corridors and stairs to keep clear of)
+    const nb = net.nodes.map(() => []);
+    net.edges.forEach((ed, i) => { const a = net.nodes[ed.a].p, b = net.nodes[ed.b].p, L = Math.hypot(b[0] - a[0], b[1] - a[1]); ed.L = L; ed.d = [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; nb[ed.a].push([ed.d[0], ed.d[1]]); nb[ed.b].push([-ed.d[0], -ed.d[1]]); });
+    for (const m of net.members) nb[m.node].push([-m.d0[0], -m.d0[1]]);         // the spur arrives along the stair axis
+    net.nodes.forEach((nd, i) => { nd.pl = nd.kind === 'j' ? plateOf(nb[i], net.hw) : null; nd.t = nd.pl ? nd.pl.t : 0; });
+    net.bad = [];
+    for (const ed of net.edges) if (ed.L < net.nodes[ed.a].t + net.nodes[ed.b].t + 0.2) net.bad.push('edge too short ' + ed.a + '-' + ed.b);
+    for (const nd of net.nodes) if (nd.t > 4 * net.hw) net.bad.push('junction too acute');
+    for (const m of net.members) { const nd = net.nodes[m.node]; m.lat = (nd.p[0] - m.head[0]) * -m.d0[1] + (nd.p[1] - m.head[1]) * m.d0[0]; m.proj = (nd.p[0] - m.head[0]) * m.d0[0] + (nd.p[1] - m.head[1]) * m.d0[1]; }
+    // footprints: trimmed edges and spurs (centre segments, half width hw), plates (discs); no two may overlap, none may
+    // cross a stair of the network or a vestibule box
+    const hw = net.hw, parts = [];
+    net.edges.forEach((ed, i) => { const A = net.nodes[ed.a], B = net.nodes[ed.b]; parts.push({ k: 'e' + i, a: [A.p[0] + ed.d[0] * A.t, A.p[1] + ed.d[1] * A.t], b: [B.p[0] - ed.d[0] * B.t, B.p[1] - ed.d[1] * B.t], r: hw, n: [ed.a, ed.b] }); });
+    for (const m of net.members) {
+      const sp = VARIANTS[partName(m.e)], P = stairPlan(sp.depth || 4.2, sp), nd = net.nodes[m.node], L0 = m.proj - nd.t, S = [nd.p[0] - m.d0[0] * m.proj, nd.p[1] - m.d0[1] * m.proj];
+      if (net.kind === 'auto' && L0 + P.zFoot < 0.3) net.bad.push('no room for the spur of ' + m.id);
+      if (Math.abs(m.lat) + (sp.w || 4.2) / 2 > hw - (ext ? -1e-3 : 0.05)) net.bad.push('spur of ' + m.id + ' off the stair axis');      // a stair as wide as the corridor fits
+      parts.push({ k: 's' + m.id, a: [S[0] - m.d0[0] * P.zFoot, S[1] - m.d0[1] * P.zFoot], b: [nd.p[0] - m.d0[0] * nd.t, nd.p[1] - m.d0[1] * nd.t], r: hw, n: [m.node], own: m.id });
+      m.box = { cx: m.head[0], cz: m.head[1], ax: -m.d0[0], az: -m.d0[1], a0: P.zFoot, a1: (sp.front ?? 0.5) + 0.3, r: (sp.w || 4.2) / 2 + WALL };
+    }
+    net.nodes.forEach((nd, i) => { if (nd.pl) parts.push({ k: 'p' + i, a: nd.p, b: nd.p, r: nd.pl.rc, n: [i] }); });
+    net.parts = parts;
+    if (net.kind === 'auto') {             // each member's own legs (spur, private edges) must hold the flights it needs
+      const out = new Map(net.edges.map((ed) => [ed.a, ed])), use = net.nodes.map(() => 0), paths = net.members.map((m) => { const pa = []; for (let k = m.node, g = 0; k !== undefined && g < 200; g++) { pa.push(k); use[k]++; const ed = out.get(k); k = ed ? ed.b : undefined; } return pa; });
+      net.members.forEach((m, i) => {
+        const sp = VARIANTS[partName(m.e)], P = stairPlan(sp.depth || 4.2, sp), nd = net.nodes[m.node], spur = m.proj - nd.t + P.zFoot;
+        let cap = Math.max(0, Math.floor((spur - 0.9) / GOING));
+        for (const k of paths[i]) { if (use[k] > 1 || net.nodes[k].kind === 'open') break; const ed = out.get(k); if (ed) cap += Math.max(0, Math.floor((ed.L - net.nodes[ed.a].t - net.nodes[ed.b].t - 1.2) / GOING)); }
+        if (cap < risersNeeded(m.e, net.o.y)) net.bad.push('no room for the flights of ' + m.id);
+      });
+    }
+    if (ext && net.bad.length) return net;                                      // new layouts: only valid or not
+    const sd = (p, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz, t = L2 > 1e-9 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L2)) : 0; return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t); };
+    const segd = (P, Q) => { let d = Math.min(sd(P.a, Q.a, Q.b), sd(P.b, Q.a, Q.b), sd(Q.a, P.a, P.b), sd(Q.b, P.a, P.b)); const c = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]); if (c(P.a, P.b, Q.a) * c(P.a, P.b, Q.b) < 0 && c(Q.a, Q.b, P.a) * c(Q.a, Q.b, P.b) < 0) d = 0; return d; };
+    // new layouts (ext) compare the exact outlines: corridor pieces are rectangles, plates convex polygons
+    const poly = (P) => { if (P.k[0] === 'p') { const v = net.nodes[P.n[0]]; return v.pl.ring.map((q) => [v.p[0] + q[0], v.p[1] + q[1]]); }
+      const L = Math.hypot(P.b[0] - P.a[0], P.b[1] - P.a[1]) || 1, u = [-(P.b[1] - P.a[1]) / L * P.r, (P.b[0] - P.a[0]) / L * P.r];
+      return [[P.a[0] + u[0], P.a[1] + u[1]], [P.b[0] + u[0], P.b[1] + u[1]], [P.b[0] - u[0], P.b[1] - u[1]], [P.a[0] - u[0], P.a[1] - u[1]]]; };
+    for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) {
+      const P = parts[i], Q = parts[j], shared = P.n.some((x) => Q.n.includes(x)); if (shared) continue;
+      if (segd(P, Q) < P.r + Q.r - 0.05 && (!ext || polyOverlap(poly(P), poly(Q), 0.05))) { net.bad.push('overlap ' + P.k + ' ' + Q.k); if (ext) return net; }
+    }
+    const inB = (b, x, z, m) => { const [a, r] = toBox(b, x, z); return a > b.a0 - m && a < b.a1 + m && Math.abs(r) < b.r + m; };
+    if (ext) {                    // new layouts: exact segment tests against the boxes grown by the corridor half width
+      if (net.bad.length) return net;
+      const grow = (b, m) => ({ ...b, a0: b.a0 - m, a1: b.a1 + m, r: b.r + m }), vb = boxesOf(net.o.station, 0).map((b) => grow(b, hw - 0.1)), memb = new Set(net.members.map((m) => m.id));
+      const sb = ext.stairs.filter((x) => !memb.has(x.id)).map((x) => { const q = mentryPlace(x), sx = VARIANTS[partName(x)], Px = stairPlan(sx.depth || 4.2, sx); return { id: x.id, b: { cx: q.x, cz: q.z, ax: q.s, az: q.c, a0: Px.zFoot, a1: (sx.front ?? 0.5) + 0.3, r: (sx.w || 4.2) / 2 + WALL } }; });
+      const fin = (P) => P.n.some((i) => net.nodes[i].kind === 'open');
+      for (const P of parts) {
+        const pt = P.k[0] === 'p', seg = (b) => (pt ? inBoxP(b, P.a) : hits(b, P.a, P.b));
+        if (!pt) for (const m of net.members) if (m.id !== P.own && seg(grow(m.box, hw - 0.1))) { net.bad.push(P.k + ' crosses the stair of ' + m.id); return net; }
+        for (const x of sb) if (pt ? inBoxP(grow(x.b, P.r - 0.1), P.a) : hits(grow(x.b, P.r - 0.1), P.a, P.b)) { net.bad.push(P.k + ' crosses the stair of ' + x.id); return net; }
+        if (!pt) { let a = P.a, b = P.b; if (fin(P)) { const o = net.nodes.find((nd) => nd.kind === 'open').p, L = Math.hypot(b[0] - a[0], b[1] - a[1]), cut = hw + 0.5;      // the end at the opening touches the vestibule
+            if (Math.hypot(b[0] - o[0], b[1] - o[1]) < Math.hypot(a[0] - o[0], a[1] - o[1])) { if (L <= cut) continue; b = [b[0] - (b[0] - a[0]) / L * cut, b[1] - (b[1] - a[1]) / L * cut]; } else { if (L <= cut) continue; a = [a[0] + (b[0] - a[0]) / L * cut, a[1] + (b[1] - a[1]) / L * cut]; } }
+          for (const B of vb) if (hits(B, a, b)) { net.bad.push(P.k + ' enters a vestibule'); return net; } }
+        const f = fin(P); for (const Q of ext.others) if (!(f && Q.fin) && segd(P, Q) < P.r + Q.r - 0.05) { net.bad.push('overlap ' + P.k + ' ' + Q.k); return net; }
+      }
+      return net;
+    }
+    for (const P of parts) { if (P.k[0] === 'p') continue; const L = Math.hypot(P.b[0] - P.a[0], P.b[1] - P.a[1]), n = Math.max(1, Math.ceil(L / 0.5));
+      for (let q = 0; q <= n; q++) { const x = P.a[0] + (P.b[0] - P.a[0]) * q / n, z = P.a[1] + (P.b[1] - P.a[1]) * q / n;
+        for (const m of net.members) if (m.id !== P.own && inB(m.box, x, z, hw - 0.1)) { net.bad.push(P.k + ' crosses the stair of ' + m.id); break; }
+        if (!net.nodes.some((nd) => nd.kind === 'open' && Math.hypot(nd.p[0] - x, nd.p[1] - z) < hw + 0.5)) for (const b of boxesOf(net.o.station, 0)) if (inB(b, x, z, hw - 0.1)) { net.bad.push(P.k + ' enters a vestibule'); break; } } }
+    net.bad = [...new Set(net.bad)];
+    return net;
+  };
+  const member = (e, node) => { const q = mentryPlace(e); return { e, id: e.id, node, d0: [-q.s, -q.c], head: [q.x, q.z] }; };
+  // a route's own points after the stair foot; the first lies on the stair axis (the spur runs along it)
+  const ownPts = (rt) => { const S = rt.pts[0], d0 = rt.d0, q = rt.pts[1], lat = (q[0] - S[0]) * -d0[1] + (q[1] - S[1]) * d0[0];
+    if (Math.abs(lat) < 0.3) return rt.pts.slice(1); const L = rt.wc / 2 * 1.3 + 0.6; return [[S[0] + d0[0] * L, S[1] + d0[1] * L], ...rt.pts.slice(1)]; };
+  // ---- mapped networks
+  for (const [nid, D] of Object.entries(NETWORKS || {})) {
+    const o = OPID.get(D.open); if (!o) continue;
+    const hw = NHW, c = D.plaza ? LLm(D.plaza.ll) : null, Rp = D.plaza ? D.plaza.r : 0, key = Object.keys(D.nodes), idx = new Map(key.map((k, i) => [k, i]));
+    const ub = (deg) => [Math.sin(deg * Math.PI / 180), -Math.cos(deg * Math.PI / 180)];
+    const nodes = key.map((k) => {
+      const n = D.nodes[k]; let p, kind = 'j', oo = o;
+      if (n.open) { oo = OPID.get(n.open) || o; p = [oo.x, oo.z]; kind = 'open'; }
+      else if (n.gate != null) { const u = ub(n.gate); p = [c[0] + u[0] * Math.sqrt(Rp * Rp - hw * hw), c[1] + u[1] * Math.sqrt(Rp * Rp - hw * hw)]; kind = 'gate'; }
+      else if (n.apr != null) { const u = ub(n.apr); p = [c[0] + u[0] * (Rp + 3), c[1] + u[1] * (Rp + 3)]; }
+      else {
+        p = LLm(n.ll);
+        if (n.snap && ENT.get(n.snap)) { const q = mentryPlace(ENT.get(n.snap)), d0 = [-q.s, -q.c], s = (p[0] - q.x) * d0[0] + (p[1] - q.z) * d0[1]; p = [q.x + d0[0] * s, q.z + d0[1] * s]; }
+        if (n.axis && OPID.get(n.axis)) { const a = OPID.get(n.axis), s = (p[0] - a.x) * a.nx + (p[1] - a.z) * a.nz; p = [a.x + a.nx * s, a.z + a.nz * s]; }
+      }
+      return { k, p, kind, y: (n.lv === 'v' || !n.lv ? oo.y : oo.y + (D.dy || {})[n.lv]), o: kind === 'open' ? oo : null, owner: 'net' };
+    });
+    const net = { id: nid, st: D.st, kind: 'data', o, hw, nodes, edges: D.edges.map(([a, b]) => ({ a: idx.get(a), b: idx.get(b), owner: 'net' })), members: [], anchor: c || [o.x, o.z], plaza: D.plaza ? { c, r: Rp, gates: nodes.map((n, i) => (n.kind === 'gate' ? i : -1)).filter((i) => i >= 0) } : null };
+    for (const [eid, nk] of Object.entries(D.stairs || {})) { const e = ENT.get(+eid); if (e && idx.has(nk)) net.members.push(member(e, idx.get(nk))); }
+    finish(net); NETS.push(net); for (const m of net.members) NET_OF.set(m.id, { net, m });
+  }
+  // ---- openings shared by several entrances
+  const groups = new Map();
+  for (const e of ENTRANCES) {
+    if (e.t === 'none' || e.t === 'bldg' || NET_OF.has(e.id)) continue;
+    const o = openingOf(e.id); if (!o) continue;
+    const spec = VARIANTS[partName(e)], P0 = stairPlan(spec.depth || 4.2, spec), p = mentryPlace(e), d0 = [-p.s, -p.c], S = L2W(p, 0, P0.zFoot);
+    const n = [o.nx, o.nz], aS = (S[0] - o.x) * n[0] + (S[1] - o.z) * n[1]; if (-(n[0] * d0[0] + n[1] * d0[1]) > 0.8 && aS > 0.3 && aS < 9) continue;    // end-wall entrance: its own lobby
+    const rt = mentryRoute(e, null); if (!rt) continue;
+    (groups.get(o.id) || groups.set(o.id, []).get(o.id)).push({ e, rt });
+  }
+  const build = (oid, L, Dj) => {
+    const o = L[0].rt.o, hw = Math.max(NHW, ...L.map((x) => x.rt.wc / 2)), nodes = [], edges = [], members = [];
+    const node = (p, kind = 'j') => { nodes.push({ p: [p[0], p[1]], kind, y: kind === 'open' ? o.y : null, o: kind === 'open' ? o : null }); return nodes.length - 1; };
+    // trunk
+    const tp = [L[0].rt.pts[0], ...ownPts(L[0].rt)]; let prev = -1;
+    for (let i = 1; i < tp.length; i++) { const k = node(tp[i], i === tp.length - 1 ? 'open' : 'j'); if (prev >= 0) edges.push({ a: prev, b: k }); else members.push(member(L[0].e, k)); prev = k; }
+    for (const { e, rt } of L.slice(1)) {
+      const pts = [rt.pts[0], ...ownPts(rt)], segs = edges.map((ed, i) => ({ i, a: nodes[ed.a].p, b: nodes[ed.b].p }));
+      const near = (q) => { let best = null; for (const s of segs) { const dx = s.b[0] - s.a[0], dz = s.b[1] - s.a[1], L2 = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((q[0] - s.a[0]) * dx + (q[1] - s.a[1]) * dz) / L2)), x = s.a[0] + dx * t, z = s.a[1] + dz * t, dd = Math.hypot(q[0] - x, q[1] - z); if (!best || dd < best.dd) best = { dd, s, t, J: [x, z] }; } return best; };
+      let hit = null;
+      for (let i = 0; i < pts.length - 1 && !hit; i++) {
+        const a = pts[i], b = pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        for (let s = 0; s <= l; s += 0.25) { const q = [a[0] + (b[0] - a[0]) * s / l, a[1] + (b[1] - a[1]) * s / l], nr = near(q); if (nr && nr.dd < Dj) { hit = { i: Math.max(i, 1), q: i === 0 ? pts[1] : q, nr: i === 0 ? near(pts[1]) : nr }; break; } }
+      }
+      if (!hit) return null;
+      // branch: the route's own vertices before the hit, the turning point, then straight onto the network
+      const chain = []; for (let i = 1; i <= hit.i; i++) chain.push(pts[i]);
+      if (Math.hypot(hit.q[0] - chain[chain.length - 1][0], hit.q[1] - chain[chain.length - 1][1]) > 1.0) chain.push(hit.q);
+      const { s, t } = hit.nr, ed = edges[s.i], La = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]), snap = 2.5 * hw;
+      let J;
+      if (t * La < snap && nodes[ed.a].kind === 'j') J = ed.a;
+      else if ((1 - t) * La < snap && nodes[ed.b].kind === 'j') J = ed.b;
+      else if ((1 - t) * La < snap) J = ed.a;                       // never onto the opening itself: the last leg stays straight
+      else { J = node(hit.nr.J); edges.push({ a: J, b: ed.b }); ed.b = J; }
+      let p2 = -1; for (const q of chain) { const k = node(q); if (p2 >= 0) edges.push({ a: p2, b: k }); else members.push(member(e, k)); p2 = k; }
+      edges.push({ a: p2, b: J });
+    }
+    return finish({ id: 'o' + oid, st: L[0].e.st, kind: 'auto', o, hw, nodes, edges, members, anchor: [o.x, o.z], plaza: null });
+  };
+  // corridors already laid out near a group: accepted networks and the separate routes of entrances in no group; a new
+  // layout must keep clear of them and of every stair of the station
+  const inGroup = new Set([...groups.values()].filter((L) => L.length > 1).flatMap((L) => L.map((x) => x.e.id)));
+  const othersOf = (L) => {
+    const st = L[0].e.st, own = new Set(L.map((x) => x.e.id)), out = [];
+    for (const x of ENTRANCES) {
+      if (x.st !== st || own.has(x.id) || x.t === 'none' || x.t === 'bldg' || inGroup.has(x.id) || NET_OF.has(x.id)) continue;
+      const rt = mentryRoute(x, null); if (rt) for (let i = 0; i < rt.pts.length - 1; i++) out.push({ a: rt.pts[i], b: rt.pts[i + 1], r: rt.wc / 2, k: 'route ' + x.id, fin: i === rt.pts.length - 2 });
+    }
+    for (const N of NETS) if (N.st === st) for (const P of N.parts || []) out.push({ ...P, k: 'net ' + N.id, fin: P.n.some((i) => N.nodes[i].kind === 'open') });
+    return out;
+  };
+  // Other layouts for an opening whose T-join layout fails. Each member's spur runs a chosen length down its stair axis to
+  // its first node V. Trunk layouts: one member's V, optionally a short kick ahead or to a side, then round the obstacles
+  // to the point 4 m in front of the opening; every other member goes straight from its V to the nearest good point of
+  // the trunk. Hub layouts (pairs): both spurs meet at one junction (one member's V, between the two Vs, or where the
+  // axes cross), the trunk leaves it square to the spurs. Candidates are checked in order of length; the first valid wins.
+  const tryAlt = (oid, L0) => {
+    const o = L0[0].rt.o, hw = Math.max(NHW, ...L0.map((x) => x.rt.wc / 2)), R = hw * 1.3, A = [o.x + o.nx * 4, o.z + o.nz * 4], O = [o.x, o.z];
+    const others = othersOf(L0), stairs = ENTRANCES.filter((x) => x.st === L0[0].e.st && x.t !== 'none' && x.t !== 'bldg');
+    const ext = { others, stairs };
+    const OB = new Map(), obst = (m) => OB.get(m) || OB.set(m, [...boxesOf(o.station, m), ...stairs.map((x) => stairBoxOf(x, m)).filter(Boolean)]).get(m);
+    const RC = new Map();
+    const routeTo = (P, T = A) => {        // P -> T round the vestibules and stairs, widest clearance first
+      const key = P[0].toFixed(2) + ',' + P[1].toFixed(2) + ':' + T[0].toFixed(2) + ',' + T[1].toFixed(2); if (RC.has(key)) return RC.get(key);
+      let r = null;
+      for (const m of [hw + 0.4, hw, hw * 0.5, 0.2]) { const B = obst(m).filter((b) => !inBoxP(b, P) && !inBoxP(b, T)); r = visRoute(B, P, T); if (r) break; }
+      RC.set(key, r); return r;
+    };
+    const foot = L0.map(({ e, rt }) => { const need = 0.9 + risersNeeded(e, o.y) * GOING + 0.3;      // spur room for its flights
+      return { e, S: rt.pts[0], d0: rt.d0, leads: [...new Set([R + 0.6, 2.4, 5, 7.5, need + hw, need + 1.25 * hw + 0.5].map((x) => Math.round(x * 10) / 10))].sort((a, b) => a - b) }; });
+    const V = (f, l) => [f.S[0] + f.d0[0] * l, f.S[1] + f.d0[1] * l];
+    const dedup = (pts) => { const out = []; for (const p of pts) if (!out.length || Math.hypot(p[0] - out[out.length - 1][0], p[1] - out[out.length - 1][1]) > 0.5) out.push(p); return out; };
+    // skeleton -> finished network: points (the opening last), edges [a, b] toward the opening, members [foot index, node]
+    const mk = (pts, edges, mem) => finish({ id: 'o' + oid, st: L0[0].e.st, kind: 'auto', o, hw, nodes: pts.map((p, i) => ({ p: [p[0], p[1]], kind: i === pts.length - 1 ? 'open' : 'j', y: i === pts.length - 1 ? o.y : null, o: i === pts.length - 1 ? o : null })), edges: edges.map(([a, b]) => ({ a, b })), members: mem.map(([fi, n]) => member(foot[fi].e, n)), anchor: [o.x, o.z], plaza: null }, ext);
+    const lenOf = (pts, edges) => edges.reduce((s, [a, b]) => s + Math.hypot(pts[b][0] - pts[a][0], pts[b][1] - pts[a][1]), 0);
+    // candidates are built lazily, in order of a straight-line estimate of their length (routing every one costs time)
+    const dist = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]), sk = [];
+    for (let k = 0; k < foot.length; k++) for (const l of foot[k].leads) {         // trunk: none, or a kick ahead / to a side first
+      const f = foot[k], Vk = V(f, l), u = [-f.d0[1], f.d0[0]];
+      for (const dd of [null, f.d0, u, [-u[0], -u[1]]]) for (const kk of dd ? [4, 7] : [0]) {
+        const K = dd ? [Vk[0] + dd[0] * kk, Vk[1] + dd[1] * kk] : Vk;
+        sk.push({ kind: 'trunk', k, est: kk + dist(K, A) + 4, make: () => { const tr = routeTo(K); if (!tr) return null; const pts = [...dedup([Vk, ...tr]), O], edges = pts.slice(1).map((p, i) => [i, i + 1]); return { pts, edges, mem: [[k, 0]], cost: lenOf(pts, edges) }; } });
+      }
+    }
+    const hubs = [];
+    if (foot.length === 2) {
+      const [fa, fb] = foot, cr = fa.d0[0] * fb.d0[1] - fa.d0[1] * fb.d0[0];
+      for (const la of fa.leads) for (const lb of fb.leads) { const Va = V(fa, la), Vb = V(fb, lb); hubs.push({ J: Va, Vs: [null, Vb] }, { J: Vb, Vs: [Va, null] }, { J: [(Va[0] + Vb[0]) / 2, (Va[1] + Vb[1]) / 2], Vs: [Va, Vb] }); }
+      if (Math.abs(cr) > 0.2) {             // the axes cross ahead of both feet: one junction on both
+        const dx = fb.S[0] - fa.S[0], dz = fb.S[1] - fa.S[1], ta = (dx * fb.d0[1] - dz * fb.d0[0]) / cr, tb = (dx * fa.d0[1] - dz * fa.d0[0]) / cr;
+        if (ta > 2 && tb > 2 && ta < 30 && tb < 30) hubs.unshift({ J: V(fa, ta), Vs: [null, null] });
+      }
+      for (const h of hubs) h.est = h.Vs.reduce((t, v) => t + (v ? dist(v, h.J) : 0), 0) + dist(h.J, A) + 4;
+    }
+    // a hub's layouts (one per kick of the trunk out of the junction), shortest first
+    const hubMake = ({ J, Vs }) => {
+      const links = Vs.map((v) => (v ? routeTo(v, J) : null)); if (Vs.some((v, i) => v && !links[i])) return [];
+      const arms = Vs.map((v, i) => (v ? norm([links[i][links[i].length - 2][0] - J[0], links[i][links[i].length - 2][1] - J[1]]) : [-foot[i].d0[0], -foot[i].d0[1]]));
+      if (arms.some((d) => !Number.isFinite(d[0]))) return [];
+      const th = arms.map((d) => Math.atan2(d[1], d[0])).sort((a, b) => a - b), gaps = th.map((a, i) => [(((i + 1 < th.length ? th[i + 1] : th[0] + TAU) - a) + TAU) % TAU || TAU, a]);
+      const kicks = [null, ...gaps.sort((x, y) => y[0] - x[0]).slice(0, 2).filter((x) => x[0] > 1.2).map(([g, a0]) => [Math.cos(a0 + g / 2), Math.sin(a0 + g / 2)])], out = [];
+      for (const dd of kicks) for (const k of dd ? [hw * 1.25 + 2.5, 7, 10] : [0]) {
+        const K = dd ? [J[0] + dd[0] * k, J[1] + dd[1] * k] : J, tr = routeTo(K); if (!tr) continue;
+        const pts = dedup([J, ...tr]), edges = [], mem = [];
+        pts.push(O); for (let i = 0; i < pts.length - 1; i++) edges.push([i, i + 1]);
+        let jx = 0;                                                     // index of J
+        Vs.forEach((v, i) => {
+          if (!v) { mem.push([i, -1]); return; }
+          const ch = dedup(links[i].slice(0, -1)); if (ch.length > 1 && Math.hypot(ch[ch.length - 1][0] - J[0], ch[ch.length - 1][1] - J[1]) < 0.5) ch.pop();
+          const c = ch.length;                                          // the routed link V .. (corners) .. J, prepended
+          pts.unshift(...ch); edges.forEach((ed) => { ed[0] += c; ed[1] += c; }); mem.forEach((m) => { if (m[1] >= 0) m[1] += c; }); jx += c;
+          for (let q = 0; q < c; q++) edges.push([q, q + 1 < c ? q + 1 : jx]);
+          mem.push([i, 0]);
+        });
+        for (const m of mem) if (m[1] < 0) m[1] = jx;
+        out.push({ pts, edges, mem, cost: lenOf(pts, edges) });
+      }
+      return out.sort((x, y) => x.cost - y.cost);
+    };
+    hubs.sort((x, y) => x.est - y.est); sk.sort((x, y) => x.est - y.est);
+    let best = null, tries = 0;
+    for (const h of hubs) { if (best || tries > 2000) break; for (const c of hubMake(h)) { tries++; const n = mk(c.pts, c.edges, c.mem); if (!n.bad.length) { best = { n, cost: c.cost }; break; } } }
+    // trunk: join the other members one by one, each by the shortest straight link from its V that keeps the net valid;
+    // links that would make a sharp junction (at V or on the trunk) are skipped before the full check
+    const tOf = (gap) => (gap >= Math.PI ? 0.3 : hw / Math.tan(gap / 2) + 0.05), ang = (u, v) => Math.acos(Math.max(-1, Math.min(1, u[0] * v[0] + u[1] * v[1])));
+    tries = 0;
+    for (const s0 of sk) {
+      if ((best && s0.est > best.cost) || tries > 300) break;
+      const s = s0.make(); if (!s) continue; s.k = s0.k;
+      let { pts, edges, mem } = s, ok = true, add = 0;
+      for (let q = 0; q < foot.length && ok; q++) {
+        if (q === s.k) continue;
+        const f = foot[q], C = [];
+        for (const l of f.leads) { const Vq = V(f, l);
+          for (let ei = 0; ei < edges.length; ei++) {
+            const [ia, ib] = edges[ei], a = pts[ia], b = pts[ib], Le = Math.hypot(b[0] - a[0], b[1] - a[1]), de = [(b[0] - a[0]) / Le, (b[1] - a[1]) / Le];
+            if (ib === pts.length - 1) continue;                                // the last leg into the opening stays straight
+            for (let t = 0; t <= Le + 1e-6; t += 1.0) {
+              const J = [a[0] + de[0] * t, a[1] + de[1] * t], dj = Math.hypot(J[0] - Vq[0], J[1] - Vq[1]); if (dj < 2 * hw) continue;
+              const lk = [(J[0] - Vq[0]) / dj, (J[1] - Vq[1]) / dj], tV = tOf(ang(lk, [-f.d0[0], -f.d0[1]]));
+              if (tV > l - 0.3) continue;                                       // no room for the spur
+              const tJ = Math.max(t > 0.01 ? tOf(ang([-lk[0], -lk[1]], [-de[0], -de[1]])) : 0, t < Le - 0.01 ? tOf(ang([-lk[0], -lk[1]], de)) : 0);
+              if (tJ > 2.5 * hw || dj < tV + tJ + 0.2) continue;
+              C.push({ dj, Vq, ei, t, Le });
+            }
+          } }
+        C.sort((x, y) => x.dj - y.dj);
+        let found = null;
+        for (const c of C.slice(0, 15)) {
+          const oi = pts.length - 1, [ia, ib] = edges[c.ei], P2 = pts.slice(0, -1), E2 = edges.map((x) => x.map((v) => (v === oi ? -1 : v))), M2 = mem.map((x) => [...x]); let jx;
+          const J = [pts[ia][0] + (pts[ib][0] - pts[ia][0]) * c.t / c.Le, pts[ia][1] + (pts[ib][1] - pts[ia][1]) * c.t / c.Le];
+          if (c.t < 0.01) jx = ia; else if (c.t > c.Le - 0.01) jx = ib; else { jx = P2.length; P2.push(J); E2[c.ei] = [ia, jx]; E2.push([jx, ib]); }
+          const vx = P2.length; P2.push(c.Vq); E2.push([vx, jx]); M2.push([q, vx]);
+          const ni = P2.length; P2.push(pts[oi]); for (const x of E2) { if (x[0] === -1) x[0] = ni; if (x[1] === -1) x[1] = ni; }
+          const n = mk(P2, E2, M2); tries++;
+          if (!n.bad.length) { found = { pts: P2, edges: E2, mem: M2 }; add += c.dj; break; }
+        }
+        if (found) ({ pts, edges, mem } = found); else ok = false;
+      }
+      if (ok && (!best || s.cost + add < best.cost)) { best = { n: mk(pts, edges, mem), cost: s.cost + add }; }
+    }
+    return best ? best.n : null;
+  };
+  for (const [oid, L0] of groups) {
+    if (L0.length < 2) continue;
+    L0.sort((a, b) => plen(b.rt.pts) - plen(a.rt.pts) || a.e.id - b.e.id);
+    // the longest route as the trunk first; then the others; nearer and farther joins
+    let net = null, first = null;
+    for (let k = 0; k < L0.length && !(net && !net.bad.length); k++) for (const f of [4, 6, 3, 8]) {
+      const L = [L0[k], ...L0.filter((x, i) => i !== k)], n = build(oid, L, f * NHW + 1.0);
+      if (n && !first) first = n; if (n && !n.bad.length) { net = n; break; }
+    }
+    if (!net || net.bad.length) { const n2 = tryAlt(oid, L0); if (n2) net = n2; }
+    if (!net || net.bad.length) { if (first) NET_BAD.push(first); continue; }        // reported by the test (tools/tests/metroentry_test.mjs)
+    const { nodes, edges, members, o } = net;
+    // paths to the opening (tree: every edge points toward the opening); a node on two members' paths is shared
+    const par = new Map(edges.map((ed) => [ed.a, ed])), use = nodes.map(() => new Set());
+    for (const m of members) { m.path = []; for (let k = m.node, g = 0; k !== undefined && g < 200; g++) { m.path.push(k); use[k].add(m.id); const ed = par.get(k); k = ed ? ed.b : undefined; } }
+    nodes.forEach((nd, i) => { nd.owner = use[i].size >= 2 || nd.kind === 'open' ? 'net' : [...use[i]][0]; if (nd.owner === 'net') nd.y = o.y; });
+    edges.forEach((ed) => { ed.owner = nodes[ed.a].owner; });
+    NETS.push(net); for (const m of members) NET_OF.set(m.id, { net, m });
+  }
+  for (const net of NETS) if (net.kind === 'data') for (const m of net.members) { m.path = [m.node]; }
+  return NETS;
+}
+export function netOf(id) { mentryNets(); return NET_OF.get(+id) || null; }
+// One member's own part for its terrain height y0: stair depth, spur from the stair foot, private legs with their flights.
+export function memberPlan(e, y0) {
+  const N = netOf(e.id); if (!N) return null;
+  const { net, m } = N, hw = net.hw, name0 = partName(e), spec = VARIANTS[name0];
+  const priv = m.path.filter((k) => net.nodes[k].owner === m.id), X = m.path.find((k) => net.nodes[k].owner !== m.id), yX = net.nodes[X].y;
+  const chain = [...priv, X], V = net.nodes[m.node];
+  const plan = (depth, risers = null) => {
+    const P = stairPlan(depth, risers ? { ...spec, risers } : spec), S = [m.head[0] + m.d0[0] * -P.zFoot + -m.d0[1] * m.lat, m.head[1] + m.d0[1] * -P.zFoot + m.d0[0] * m.lat];    // on the spur's axis
+    const legs = [{ a: S, b: V.p, s0: 0, s1: Math.hypot(V.p[0] - S[0], V.p[1] - S[1]) - V.t, spur: true }];
+    for (let i = 0; i < chain.length - 1; i++) { const A = net.nodes[chain[i]], B = net.nodes[chain[i + 1]], L = Math.hypot(B.p[0] - A.p[0], B.p[1] - A.p[1]); legs.push({ a: A.p, b: B.p, s0: A.t, s1: L - B.t }); }
+    const room = (l) => l.s1 - l.s0 - (l.spur ? 0.9 : 1.2), cap = legs.reduce((k, l) => k + Math.max(0, Math.floor(room(l) / GOING)), 0);
+    return { P, S, legs, cap, depth };
+  };
+  let depth = spec.depth || 4.2;
+  if (net.kind === 'data') depth = Math.min(7.5, Math.max(2.6, y0 - yX));                 // mapped networks: the stair takes the whole drop
+  let pl = plan(depth), risers = null;
+  if (net.kind !== 'data' && Math.ceil(Math.abs(y0 - depth - yX) / 0.16 - 1e-6) > pl.cap) {     // first the same stair, steeper or flatter
+    const { lo, hi, n } = stairRange(spec), d2 = Math.min(hi, Math.max(lo, y0 - yX));
+    if (Math.abs(d2 - depth) > 1e-3) { risers = n; depth = d2; pl = plan(depth, risers); }
+  }
+  for (let it = 0; it < 3 && net.kind !== 'data' && !risers; it++) { const need = Math.ceil(Math.abs(y0 - depth - yX) / 0.16 - 1e-6); if (need <= pl.cap || y0 - depth - yX < 0) break; depth += (need - pl.cap) * 0.155 + 0.01; pl = plan(depth); }
+  // flights: the longest private legs first; level of every private node along the chain
+  let dy = yX - (y0 - depth); if (Math.abs(dy) < 0.06) dy = 0;
+  const n0 = Math.ceil(Math.abs(dy) / 0.16 - 1e-6), r = n0 ? dy / n0 : 0; let left = n0;
+  const order = pl.legs.map((l, i) => i).sort((i, j) => (pl.legs[j].s1 - pl.legs[j].s0) - (pl.legs[i].s1 - pl.legs[i].s0));
+  for (const l of pl.legs) l.flights = [];
+  for (const i of order) { if (!left) break; const l = pl.legs[i], k = Math.min(left, Math.max(0, Math.floor((l.s1 - l.s0 - (l.spur ? 0.9 : 1.2)) / GOING))); if (k > 0) { l.flights.push({ s: Math.max(l.s0 + (l.spur ? 0.3 : 0.6), (l.s0 + l.s1) / 2 - k * GOING / 2), k, r }); left -= k; } }
+  if (left) pl.legs[0].flights.push({ s: 0.3, k: left, r, forced: true });
+  let y = y0 - depth; const nodeY = new Map(); pl.legs.forEach((l, i) => { l.y0 = y; for (const f of l.flights) y += f.k * f.r; l.y1 = y; if (i < chain.length) nodeY.set(chain[i], y); });
+  let name = name0; if (Math.abs(depth - (spec.depth || 4.2)) > 1e-6) { name = name0 + '_n' + Math.round(depth * 100) + (risers ? 'r' + risers : ''); if (!VARIANTS[name]) register(name, risers ? { ...spec, depth, risers } : { ...spec, depth }); }
+  return { name, depth, net, m, S: pl.S, P: pl.P, legs: pl.legs, chain, nodeY, forced: !!left, yX };
+}
+// The route summary the tests walk: polyline from the stair foot along the member's path to the opening (mapped networks:
+// through the plaza, if any, when that is the way).
+function memberRoute(mp) {
+  const { net, m } = mp, pts = [mp.S], o = net.o;
+  if (net.kind === 'auto') { for (const k of m.path) pts.push(net.nodes[k].p); }
+  else {                                         // shortest path over edges (and across the plaza between its gates) to the opening
+    const n = net.nodes.length, adj = net.nodes.map(() => []), add = (a, b) => { const L = Math.hypot(net.nodes[b].p[0] - net.nodes[a].p[0], net.nodes[b].p[1] - net.nodes[a].p[1]); adj[a].push([b, L]); adj[b].push([a, L]); };
+    for (const ed of net.edges) add(ed.a, ed.b);
+    let pc = -1; if (net.plaza) { pc = n; adj.push([]); net.nodes.push({ p: net.plaza.c, kind: 'plaza', virt: true }); for (const g of net.plaza.gates) { const L = net.plaza.r; adj[g].push([pc, L]); adj[pc].push([g, L]); } }
+    const dist = new Array(adj.length).fill(Infinity), prev = new Array(adj.length).fill(-1), seen = new Set(); dist[m.node] = 0;
+    for (;;) { let u = -1; for (let i = 0; i < adj.length; i++) if (!seen.has(i) && dist[i] < Infinity && (u < 0 || dist[i] < dist[u])) u = i; if (u < 0) break; seen.add(u); for (const [v, L] of adj[u]) if (dist[u] + L < dist[v]) { dist[v] = dist[u] + L; prev[v] = u; } }
+    const dest = net.nodes.findIndex((nd) => nd.kind === 'open' && nd.o === o), path = []; for (let k = dest; k >= 0; k = prev[k]) path.unshift(k);
+    for (const k of path) pts.push(net.nodes[k].p);
+    if (pc >= 0) net.nodes.pop();
+  }
+  return { o, wc: 2 * net.hw, S: mp.S, d0: m.d0, pts, inside: false, conflict: false, tight: !!mp.forced, net: net.id };      // tight: a flight forced right at the stair foot
+}
+// Own part of a member (spur, private legs and plates) as an accumulator, world metres.
+function memberAcc(mp, W) {
+  const { net, m } = mp, hw = net.hw, acc = newAcc();
+  mp.legs.forEach((l, i) => {
+    const { d, u } = accEdge(acc, l.a, l.b, l.s0, l.s1, l.y0, l.flights, hw);
+    if (l.spur) {             // closing walls from the stair's pit walls to the corridor walls, and the drain across the foot
+      const lat = -m.lat, w0 = W / 2;                    // the stair's centre line in the spur's frame
+      for (const [x0, x1] of [[-hw, lat - w0], [lat + w0, hw]]) if (x1 - x0 > 0.01) { const a = [l.a[0] + u[0] * x0, l.a[1] + u[1] * x0], b = [l.a[0] + u[0] * x1, l.a[1] + u[1] * x1]; acc.segs.push(a[0], a[1], b[0], b[1], l.y0 - 0.3, l.y0 + CLEAR); acc.items.push({ kind: 'cap', a, b, y: l.y0 }); }
+      acc.items.push({ kind: 'drain', S: l.a, d, y: l.y0, w: w0 });
+    }
+    if (i > 0 && i < mp.legs.length) { const k = mp.chain[i - 1], nd = net.nodes[k]; if (nd.owner === m.id && nd.pl) accPlate(acc, nd.p, mp.nodeY.get(k), nd.pl, hw); }
+  });
+  // plate of the member's first node when it is private (the spur arrives there)
+  const nd0 = net.nodes[m.node]; if (nd0.owner === m.id && nd0.pl && !acc.items.some((it) => it.kind === 'plate' && it.v === nd0.p)) accPlate(acc, nd0.p, mp.legs[0].y1, nd0.pl, hw);
+  return acc;
+}
+// The shared part of a network (edges and plates owned by the network), world metres.
+function netAcc(net) {
+  if (net.acc) return net.acc;
+  const acc = newAcc(), hw = net.hw;
+  for (const ed of net.edges) {
+    if (ed.owner !== 'net') continue;
+    const A = net.nodes[ed.a], B = net.nodes[ed.b], s1 = ed.L - B.t;
+    accEdge(acc, A.p, B.p, A.t, s1, A.y, flightsFor(A.t, s1, B.y - A.y), hw);
+  }
+  net.nodes.forEach((nd) => { if (nd.owner === 'net' && nd.pl) accPlate(acc, nd.p, nd.y, nd.pl, hw); });
+  return (net.acc = acc);
+}
+
+// ---------------------------------------------------------------------------------------------------------- the sunken plaza
+// Olmazor (mapped network with `plaza`): an open-air round court sunk into the ground beside the bus station, reached only
+// through the underpasses: a vertical rendered wall (cream, ~3.5-4.5 m over the floor, following the ground) with a
+// rounded concrete coping just above the grass, a floor of grey / beige / red stone in a radial pattern and a raised
+// octagonal dais of three steps in the middle. Rectangular openings where the tunnels come in (the corridor walls run
+// through the wall as the jambs). Research: design/research/metro/field/olmazor_portal/ (pano_user_227, sat_z19).
+export const PLAZA = { wall: 0.35, cope: 0.28, dais: [5.4, 5.0, 4.6], step: 0.15, N: 96 };
+export const PLAZA_COL = { wall: hex(0xe4d9b4), wallOut: hex(0xd8cca8), cope: hex(0xdcd6c6), grey: hex(0xa29e97), red: hex(0xa3644f), beige: hex(0xd5c9b0), dark: hex(0x7c776f), white: hex(0xe8e2d4), band: hex(0x8f8b85) };
+// ground(xw, zw): terrain height at world metres. Returns { yP, c, Ri, Ro, top(th), gates, segs, floors, holes, lights, foot(ox, oz), draw }.
+export function plazaGeom(net, ground) {
+  const c = net.plaza.c, Ri = net.plaza.r, Ro = Ri + PLAZA.wall, hw = net.hw, N = PLAZA.N, gn = net.plaza.gates.map((i) => net.nodes[i]);
+  const yP = gn.length ? gn[0].y : net.o.y;
+  const gates = gn.map((nd) => Math.atan2(nd.p[1] - c[1], nd.p[0] - c[0]));
+  const samp = []; for (let k = 0; k <= N; k++) { const th = k * TAU / N; samp.push(Math.max(ground(c[0] + Math.cos(th) * (Ro + 0.6), c[1] + Math.sin(th) * (Ro + 0.6)) - yP + 0.2, CLEAR + 0.7)); }
+  const top = (th) => { const f = (((th % TAU) + TAU) % TAU) / TAU * N, i = Math.floor(f), a = f - i; return samp[i] * (1 - a) + samp[Math.min(N, i + 1)] * a; };
+  const angles = (r) => { const al = Math.asin(Math.min(1, hw / r)), A = []; for (let k = 0; k <= N; k++) A.push(k * TAU / N); for (const g of gates) for (const s of [-1, 1]) A.push((((g + s * al) % TAU) + TAU) % TAU); A.sort((a, b) => a - b);
+    const out = []; for (let i = 0; i < A.length - 1; i++) { if (A[i + 1] - A[i] < 1e-5) continue; const m = (A[i] + A[i + 1]) / 2, inG = gates.some((g) => { let d = Math.abs(m - g) % TAU; if (d > Math.PI) d = TAU - d; return d < al; }); out.push([A[i], A[i + 1], inG]); } return out; };
+  // physics: the wall (a little inside its thickness), the floor disc (inscribed rectangles), the dais tiers
+  const segs = [], floors = [], lights = [], rs = Ri + 0.12;
+  for (const [a, b, inG] of angles(rs)) if (!inG) segs.push(c[0] + Math.cos(a) * rs, c[1] + Math.sin(a) * rs, c[0] + Math.cos(b) * rs, c[1] + Math.sin(b) * rs, yP - 0.3, yP + Math.max(top(a), top(b)) + PLAZA.cope);
+  const rf = Ri / Math.sqrt(1 + Math.sin(Math.PI / 24) ** 2);
+  for (let k = 0; k < 12; k++) { const th = k * Math.PI / 12; floors.push(c[0], c[1], Math.cos(th), Math.sin(th), rf, rf * Math.sin(Math.PI / 24), yP); }
+  PLAZA.dais.forEach((ap, i) => { for (let k = 0; k < 4; k++) { const th = k * Math.PI / 4 + Math.PI / 8; floors.push(c[0], c[1], Math.cos(th), Math.sin(th), ap, ap * Math.tan(Math.PI / 8), yP + PLAZA.step * (i + 1)); } });
+  // terrain holes: 8 rectangles whose union covers the floor disc and stays inside the wall's outer face
+  const holes = []; for (let k = 0; k < 8; k++) { const th = k * Math.PI / 8; holes.push(c[0], c[1], Math.cos(th), Math.sin(th), Ri, Ri * Math.sin(Math.PI / 16)); }
+  for (const g of gates) lights.push(c[0] + Math.cos(g) * (Ri - 0.4), yP + CLEAR + 0.3, c[1] + Math.sin(g) * (Ri - 0.4));
+  lights.push(c[0], yP + 6, c[1]);
+  const foot = (ox, oz) => { const R2 = Ro + 1.0, x0 = c[0] - R2 - ox, z0 = c[1] - R2 - oz, n = Math.ceil(2 * R2 / 1.5), f = new Uint8Array(n * n);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (Math.hypot(x0 + (i + 0.5) * 1.5 + ox - c[0], z0 + (j + 0.5) * 1.5 + oz - c[1]) < R2) f[i + j * n] = 1;
+    return { m: [1, 0, 0, x0, 0, 1, 0, 0, 0, 0, 1, z0], nx: n, nz: n, f }; };
+  const draw = (g, lod) => {             // local frame: origin at the centre on the floor
+    const R = RNG(seedOf('plaza' + net.id)), P = (r, th, y) => [Math.cos(th) * r, y, Math.sin(th) * r], C = PLAZA_COL;
+    // inner face (toward the centre) and outer face; in a gate span only the lintel above the opening
+    for (const [a, b, inG] of angles(Ri)) { const y0 = inG ? CLEAR - 0.01 : 0; g.quad('plaster', P(Ri, a, y0), P(Ri, b, y0), P(Ri, b, top(b)), P(Ri, a, top(a)), { color: lod ? C.wall : jit(R, C.wall, 0.025), uv: [[a * Ri, y0], [b * Ri, y0], [b * Ri, top(b)], [a * Ri, top(a)]] }); }
+    if (lod < 2) for (const [a, b, inG] of angles(Ro)) { const y0 = inG ? CLEAR - 0.01 : -0.4; g.quad('plaster', P(Ro, b, y0), P(Ro, a, y0), P(Ro, a, top(a)), P(Ro, b, top(b)), { color: C.wallOut, uv: [[b * Ro, y0], [a * Ro, y0], [a * Ro, top(a)], [b * Ro, top(b)]] }); }
+    for (const gth of gates) {                                         // soffit of the lintel over each opening
+      const ai = Math.asin(hw / Ri), ao = Math.asin(hw / Ro), k = 4;
+      for (let q = 0; q < k; q++) { const t0 = q / k, t1 = (q + 1) / k, A = (al, t) => gth - al + 2 * al * t;
+        g.quad('concrete', P(Ri, A(ai, t0), CLEAR - 0.01), P(Ro, A(ao, t0), CLEAR - 0.01), P(Ro, A(ao, t1), CLEAR - 0.01), P(Ri, A(ai, t1), CLEAR - 0.01), { color: C.cope }); }
+      if (!lod) { const v = P(Ri - 0.04, gth, CLEAR + 0.3); g.push(M.mul(M.translate(v[0], v[1], v[2]), M.rotY(-gth - Math.PI / 2))); g.box('lamp_room_lit', -0.4, -0.06, -0.08, 0.4, 0.06, 0.0, { color: [1, 0.97, 0.9] }); g.pop(); }
+    }
+    // rounded coping on the wall top (follows the top line)
+    const prof = lod === 2 ? [[-0.06, 0], [PLAZA.wall + 0.06, 0]] : lod ? [[-0.06, -0.06], [-0.04, 0.16], [PLAZA.wall / 2, PLAZA.cope], [PLAZA.wall + 0.04, 0.16], [PLAZA.wall + 0.06, -0.06]]
+      : [[-0.07, -0.08], [-0.07, 0.1], [-0.02, 0.2], [0.06, 0.26], [PLAZA.wall / 2, PLAZA.cope], [PLAZA.wall - 0.06, 0.26], [PLAZA.wall + 0.02, 0.2], [PLAZA.wall + 0.07, 0.1], [PLAZA.wall + 0.07, -0.08]];
+    const nc = lod === 2 ? 32 : lod ? 48 : N;
+    for (let k = 0; k < nc; k++) { const a = k * TAU / nc, b = (k + 1) * TAU / nc;
+      for (let i = 0; i < prof.length - 1; i++) { const [r0, y0] = prof[i], [r1, y1] = prof[i + 1];
+        g.quad('concrete', P(Ri + r0, a, top(a) + y0), P(Ri + r0, b, top(b) + y0), P(Ri + r1, b, top(b) + y1), P(Ri + r1, a, top(a) + y1), { color: C.cope, uv: [[a * Ri, i * 0.1], [b * Ri, i * 0.1], [b * Ri, (i + 1) * 0.1], [a * Ri, (i + 1) * 0.1]] }); } }
+    // floor: stone mosaic in rings and sectors (lod 0), plain at distance; under the dais nothing
+    const rings = lod ? [PLAZA.dais[0] - 0.4, Ri] : [PLAZA.dais[0] - 0.4, 6.4, 7.4, 8.4, 9.4, 10.4, 11.4, 12.4, 13.3, 14.2, 15.0, Ri - 0.9, Ri - 0.45, Ri], ns = lod ? 32 : 96;
+    for (let j = 0; j < rings.length - 1; j++) for (let k = 0; k < ns; k++) {
+      const a = k * TAU / ns, b = (k + 1) * TAU / ns, r0 = rings[j], r1 = rings[j + 1];
+      let col = C.grey;
+      if (!lod) {
+        const band = r0 >= Ri - 0.95, ray = k % 6 === 0 || k % 6 === 5, u = R();
+        col = band ? (r0 >= Ri - 0.5 ? C.band : C.dark) : j === 0 ? C.dark : ray && r1 <= 12.4 ? C.beige : u < 0.5 ? C.grey : u < 0.78 ? C.beige : C.red;
+        col = jit(R, col, 0.07);
+      }
+      const v = [P(r0, a, 0), P(r1, a, 0), P(r1, b, 0), P(r0, b, 0)];
+      g.quad('marble', v[0], v[3], v[2], v[1], { color: col, uv: [[v[0][0], v[0][2]], [v[3][0], v[3][2]], [v[2][0], v[2][2]], [v[1][0], v[1][2]]] });
+    }
+    // the dais: three octagonal tiers, the top with a radial star
+    PLAZA.dais.forEach((ap, i) => {
+      const cr = ap / Math.cos(Math.PI / 8), y1 = PLAZA.step * (i + 1), y0 = y1 - PLAZA.step - (i ? 0 : 0.02), O = (q) => { const th = q * Math.PI / 4 + Math.PI / 8; return [Math.cos(th) * cr, Math.sin(th) * cr]; };
+      for (let q = 0; q < 8; q++) { const a = O(q), b = O(q + 1);
+        g.quad('marble', [a[0], y0, a[1]], [a[0], y1, a[1]], [b[0], y1, b[1]], [b[0], y0, b[1]], { color: C.grey, uv: [[0, y0], [0, y1], [cr * 0.77, y1], [cr * 0.77, y0]] });
+        const last = i === PLAZA.dais.length - 1, inner = last ? 0 : PLAZA.dais[i + 1] / Math.cos(Math.PI / 8) - 0.05;
+        if (!last) { const ia = [a[0] * inner / cr, a[1] * inner / cr], ib = [b[0] * inner / cr, b[1] * inner / cr]; g.quad('marble', [a[0], y1, a[1]], [ia[0], y1, ia[1]], [ib[0], y1, ib[1]], [b[0], y1, b[1]], { color: jit(R, C.grey, 0.04), uv: [[a[0], a[1]], [ia[0], ia[1]], [ib[0], ib[1]], [b[0], b[1]]] }); }
+        else {                                                         // top: 16 star rays (red / beige) round a pale centre
+          const S2 = lod ? 1 : 2;
+          for (let h = 0; h < S2; h++) { const ta = q * Math.PI / 4 + Math.PI / 8 + h * Math.PI / 4 / S2, tb = ta + Math.PI / 4 / S2, ra = cr, pa = [Math.cos(ta) * ra, Math.sin(ta) * ra], pb = [Math.cos(tb) * ra, Math.sin(tb) * ra];
+            const cc = lod ? C.beige : ((q * S2 + h) % 2 ? C.red : C.beige), rm = 1.2, ma = [Math.cos(ta) * rm, Math.sin(ta) * rm], mb = [Math.cos(tb) * rm, Math.sin(tb) * rm];
+            g.quad('marble', [ma[0], y1, ma[1]], [pa[0], y1, pa[1]], [pb[0], y1, pb[1]], [mb[0], y1, mb[1]], { color: cc, uv: [[ma[0], ma[1]], [pa[0], pa[1]], [pb[0], pb[1]], [mb[0], mb[1]]] });
+            g.tri('marble', [0, y1, 0], [mb[0], y1, mb[1]], [ma[0], y1, ma[1]], { color: C.white, uv: [[0, 0], [mb[0], mb[1]], [ma[0], ma[1]]] }); }
+        }
+      }
+    });
+  };
+  return { yP, c, Ri, Ro, top, gates, segs, floors, holes, lights, foot, draw };
+}
+
 // Grille closing an opening no entrance continues (INTERFACE rule 4): steel bars in a frame, 0.15 m outside the plane.
 def('mentry_seal', { kind: 'merge', lods: 2, player: false, size: [4.5, CLEAR, 0.1] }, (g, lod) => {
   g.box('metal_paint', -2.3, 0, -0.05, 2.3, 0.08, 0.05, { color: COL.arch_grey }); g.box('metal_paint', -2.3, CLEAR - 0.08, -0.05, 2.3, CLEAR, 0.05, { color: COL.arch_grey });
@@ -749,20 +1411,29 @@ def('mentry_seal', { kind: 'merge', lods: 2, player: false, size: [4.5, CLEAR, 0
   if (!lod) for (let x = -2.2; x <= 2.2; x += 0.15) g.box('metal_paint', x - 0.012, 0.08, -0.012, x + 0.012, CLEAR - 0.08, 0.012, { color: COL.arch_grey });
 });
 
+// world-metre accumulator -> tile-local records of out (segs with ids, floors, ramps, lights)
+function pushAcc(out, acc, ox, oz, idp) {
+  const S = acc.segs; for (let i = 0; i < S.length; i += 6) { out.phys.segs.push(S[i] - ox, S[i + 1] - oz, S[i + 2] - ox, S[i + 3] - oz, S[i + 4], S[i + 5], 0); out.phys.segIds.push(idp + i / 6); }
+  for (let i = 0; i < acc.floors.length; i += 7) out.phys.floors.push(acc.floors[i] - ox, acc.floors[i + 1] - oz, ...acc.floors.slice(i + 2, i + 7));
+  for (let i = 0; i < acc.ramps.length; i += 9) out.phys.ramps.push(acc.ramps[i] - ox, acc.ramps[i + 1] - oz, ...acc.ramps.slice(i + 2, i + 9));
+  for (let i = 0; i < acc.lights.length; i += 3) out.lights.push(acc.lights[i] - ox, acc.lights[i + 1], acc.lights[i + 2] - oz, -1, 0);
+}
 // Everything the world needs for the entrances whose stair head lies in tile (tx, tz), and seals for openings in it:
 //   draws: [{ name, m, under? }] parts with tile-local 3x4 matrices (under: the underground corridor; draw it at detail 0 only)
 //   holes: terrain holes [cx, cz, ux, uz, hx, hz] in WORLD metres (the format of tilebuild's basement holes), one per stair
 //   phys: { segs, segIds, floors, ramps } in tile-local metres (tilebuild's phys formats; segs kind 0)
 //   buildings: phys.buildings records (kind TRANSPORT) over stair and corridor, so floorAt accepts the floors below the terrain
 //   lights: [x, y, z, -1, 0] tile-local (district to be filled by the caller); ids, routes (diagnostics), seals (opening ids)
+//   nets: underpass networks drawn here; plazas; foot: footprints (tilebuild's foot format) where trees must not stand
+// opts.only: one entrance id (tests); opts.net with it: that network's shared part as well.
 // ground(x, z): terrain height at tile-local metres (heightAt(bin.h, x, z)). opts.only: one entrance id (tests).
 export function mentryTile(tx, tz, ground, opts = {}) {
-  const TILE = 256, ox = tx * TILE, oz = tz * TILE, out = { draws: [], holes: [], phys: { segs: [], segIds: [], floors: [], ramps: [] }, buildings: [], lights: [], ids: [], routes: [], seals: [] };
+  const TILE = 256, ox = tx * TILE, oz = tz * TILE, out = { draws: [], holes: [], phys: { segs: [], segIds: [], floors: [], ramps: [] }, buildings: [], lights: [], ids: [], routes: [], seals: [], nets: [], plazas: [], foot: [] };
   for (const e of ENTRANCES) {
     if (e.t === 'none') continue;
     const p = mentryPlace(e); if (Math.floor(p.x / TILE) !== tx || Math.floor(p.z / TILE) !== tz) continue;
     if (opts.only && opts.only !== e.id) continue;
-    const y0 = ground(p.x - ox, p.z - oz), { name, depth, rt } = entranceDepth(e, y0);
+    const y0 = ground(p.x - ox, p.z - oz), { name, depth, rt, mp } = entranceDepth(e, y0);
     const spec = VARIANTS[name], P = stairPlan(depth, spec), zM = mouthZ(P), W = spec.w || 4.2, hw = W / 2, xo = hw + WALL, front = spec.front ?? 0.5;
     const enclosed = spec.type === 'pav_glass' || spec.type === 'pav_stone';
     const mat = (lx, ly, lz, yaw2 = 0) => { const [wx, wz] = L2W(p, lx, lz), a = p.yaw + yaw2, c = Math.cos(a), s = Math.sin(a); return [c, 0, s, wx - ox, 0, 1, 0, y0 + ly, -s, 0, c, wz - oz]; };
@@ -774,6 +1445,13 @@ export function mentryTile(tx, tz, ground, opts = {}) {
     // corridor from the stair foot to the vestibule opening (or a short stub with doors when no opening serves it)
     let zc = P.zFoot;
     if (!rt) { const cn = corrNames(W); for (let i = 0; i < 2; i++) { out.draws.push({ name: cn.bay, m: mat(0, -P.depth, zc) }); zc -= BAY; } out.draws.push({ name: cn.end, m: mat(0, -P.depth, zc) }); }
+    else if (mp) {                                   // member of an underpass network: its spur and private legs
+      const acc = memberAcc(mp, W), rn = 'mentry_np_' + e.id + '_' + Math.round(depth * 100) + '_' + Math.round((y0 - depth) * 100);
+      if (!PARTS_REF[rn]) def(rn, { kind: 'merge', lods: 2, player: false, size: [1, CLEAR, 1], run: true }, (g, lod) => drawAcc(g, lod, acc, mp.net.hw, seedOf('run' + e.id), [p.x, p.z]));
+      out.draws.push({ name: rn, m: [1, 0, 0, p.x - ox, 0, 1, 0, 0, 0, 0, 1, p.z - oz], under: true });
+      pushAcc(out, acc, ox, oz, 'mentry' + e.id + ':r');
+      out.routes.push({ id: e.id, opening: rt.o.id, net: mp.net.id, pts: rt.pts, tight: mp.forced });
+    }
     else {
       const run = buildRun(e, rt, y0 - P.depth, W / 2), rn = 'mentry_run_' + e.id;
       if (!PARTS_REF[rn]) def(rn, { kind: 'merge', lods: 2, player: false, size: [1, CLEAR, 1], run: true }, (g, lod) => run.draw(g, lod, [p.x, p.z]));
@@ -809,6 +1487,23 @@ export function mentryTile(tx, tz, ground, opts = {}) {
       out.buildings.push({ id: 'mentry' + e.id, c: T(0, zf - nz * 0.75), u: [p.c, -p.s], nx, nz, mask: new Array(nx * nz).fill(1), y0: y0 - P.depth, base: y0 - P.depth, top: y0 + (enclosed ? spec.pavH || 3.6 : 0), kind: 'TRANSPORT', struct: 'PUBLIC', levels: [[y0 - P.depth, P.depth]] }); }
     // lights: pit and corridor
     for (const [lx, ly, lz] of [[0, -P.depth + CLEAR - 0.1, zM - 0.8], [0, (spec.canopyH || 3.2) - 0.2, (front + zM) / 2]]) { const [wx, wz] = T(lx, lz); out.lights.push(wx, y0 + ly, wz, -1, 0); }
+  }
+  // shared parts of underpass networks anchored in this tile (and the sunken plaza)
+  for (const net of mentryNets()) {
+    if (Math.floor(net.anchor[0] / TILE) !== tx || Math.floor(net.anchor[1] / TILE) !== tz) continue;
+    if (opts.only && opts.net !== net.id) continue;
+    const acc = netAcc(net), nn = 'mentry_net_' + net.id;
+    if (!PARTS_REF[nn]) def(nn, { kind: 'merge', lods: 2, player: false, size: [1, CLEAR, 1], run: true }, (g, lod) => drawAcc(g, lod, acc, net.hw, seedOf('net' + net.id), net.anchor));
+    out.draws.push({ name: nn, m: [1, 0, 0, net.anchor[0] - ox, 0, 1, 0, 0, 0, 0, 1, net.anchor[1] - oz], under: true });
+    pushAcc(out, acc, ox, oz, 'mentrynet' + net.id + ':');
+    out.nets.push(net.id);
+    if (net.plaza) {
+      const PG = plazaGeom(net, (x, z) => ground(x - ox, z - oz)), pn = 'mentry_plaza_' + net.id + '_' + Math.round(PG.top(0) * 100);
+      if (!PARTS_REF[pn]) def(pn, { kind: 'merge', lods: 3, player: false, size: [2 * PG.Ro, 5, 2 * PG.Ro], plaza: true }, (g, lod) => PG.draw(g, lod));
+      out.draws.push({ name: pn, m: [1, 0, 0, PG.c[0] - ox, 0, 1, 0, PG.yP, 0, 0, 1, PG.c[1] - oz] });
+      pushAcc(out, { segs: PG.segs, floors: PG.floors, ramps: [], lights: PG.lights }, ox, oz, 'mentryplaza' + net.id + ':');
+      out.holes.push(...PG.holes); out.foot.push(PG.foot(ox, oz)); out.plazas.push({ id: net.id, c: PG.c, r: PG.Ri, y: PG.yP });
+    }
   }
   for (const o of OPENINGS) {
     if (Math.floor(o.x / TILE) !== tx || Math.floor(o.z / TILE) !== tz) continue;

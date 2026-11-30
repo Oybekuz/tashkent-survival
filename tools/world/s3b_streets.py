@@ -29,6 +29,7 @@ import numpy as np
 import shapely
 from shapely.geometry import LineString, box, Polygon, Point
 import shapely.affinity
+import shapely.prepared
 from shapely.strtree import STRtree
 from common import *
 
@@ -111,8 +112,11 @@ for wi, w in enumerate(ways):
         core = D[i0:i1 + 1]
         pts = [tuple(p) for p in core]; caps = [True, True]          # flat end (False: the cut goes on in the next way)
         for c, o, front in ((i0, i0 + 1, True), (i1, i1 - 1, False)):
-            if c in (0, n - 1) and st[c] == 1 and w['dr'][c] > 0: caps[0 if front else 1] = False
-            if st[c] == 2 or (c in (0, n - 1) and (round(float(D[c][0]), 1), round(float(D[c][1]), 1)) in COVKEY):   # portal at sample c, the tunnel continues away from o
+            portal = st[c] == 2 or (c in (0, n - 1) and (round(float(D[c][0]), 1), round(float(D[c][1]), 1)) in COVKEY)
+            # a portal end stays flat: a ramp way that ends where its tunnel way begins got a round end, so the trench and the
+            # carved ground reached wf + 2.9 m into the tunnel (the ground over its first metres dug down to the deck)
+            if c in (0, n - 1) and st[c] == 1 and w['dr'][c] > 0 and not portal: caps[0 if front else 1] = False
+            if portal:                                                   # portal at sample c, the tunnel continues away from o
                 u = (D[c] - D[o]) / max(np.hypot(*(D[c] - D[o])), 1e-6)
                 PORTALS.append({'p': D[c].copy(), 'u': u, 'y': float(w['y'][c]), 'ys': float(w['ys'][c]), 'wf': wf, 'tp': w['tp'], 'way': wi})
                 e = tuple(ext_pt(D, c, o, PORTAL_EXT))
@@ -346,21 +350,36 @@ if __name__ == '__main__':
                         for (xx, zz), hh in zip(c, yy): flat += [int(round((xx - tx * T) * 10)), int(round((zz - tz * T) * 10)), int(round(float(hh) * 100))]
                         rec.append(flat)
                     out[k].setdefault('rs', []).append(rec); nslab += 1
-    # walkable strips on the slabs (the terrain under them is carved): 2.8 m wide, skipped where they would cover a trench
+    # walkable strips on the slabs (the terrain under them is carved): 2.8 m wide, left out where they would cover a trench or
+    # its walls (tested in pieces of about 1 m: a strip that only partly overlaps another cut, at a bend or a hairpin, keeps
+    # the rest; one tested at its centre only lay over the deck of the other cut, a step above it)
     nrf = 0
+    walls_u = shapely.prepared.prep(trench_u.buffer(WALLT)) if not trench_u.is_empty else None
+    def strip_ok(p0, p1, nn):
+        q = Polygon([p0 - nn * 1.4, p1 - nn * 1.4, p1 + nn * 1.4, p0 + nn * 1.4])
+        return walls_u is None or not walls_u.intersects(q.buffer(-0.05))
     for run in OPEN_RUNS:
         E = np.asarray(run['ext'].coords); wf = run['wf']
         for i in range(len(E) - 1):
             a, b = E[i], E[i + 1]; d = b - a; L = float(np.hypot(*d))
             if L < 0.3: continue
-            u = d / L; nn = np.array([-u[1], u[0]]); m = (a + b) / 2
+            u = d / L; nn = np.array([-u[1], u[0]]); np_ = max(1, int(round(L)))
             for off in np.arange(-(wf + SLAB) + 1.4, wf + SLAB - 1.3, 2.8):
-                c = m + nn * off
-                if ttree is not None and len(ttree.query(Point(c), predicate='intersects')): continue
-                ga, gb = float(ground(*(a + nn * off))) + 0.12, float(ground(*(b + nn * off))) + 0.12; k = tkey(*c)
-                if k not in out: continue
-                out[k].setdefault('rf', []).append([int(round((c[0] - k[0] * T) * 10)), int(round((c[1] - k[1] * T) * 10)), int(round(u[0] * 1000)), int(round(u[1] * 1000)),
-                                                    int(round(L / 2 * 10)), 14, int(round((ga + gb) / 2 * 100)), int(round(u[0] * (gb - ga) / L * 1000)), int(round(u[1] * (gb - ga) / L * 1000))]); nrf += 1
+                pa, pb = a + nn * off, b + nn * off
+                if strip_ok(pa, pb, nn): parts = [(0.0, 1.0)]
+                else:
+                    parts = []
+                    for j in range(np_):
+                        if not strip_ok(pa + (pb - pa) * j / np_, pa + (pb - pa) * (j + 1) / np_, nn): continue
+                        if parts and parts[-1][1] == j / np_: parts[-1] = (parts[-1][0], (j + 1) / np_)
+                        else: parts.append((j / np_, (j + 1) / np_))
+                ga0, gb0 = float(ground(*pa)) + 0.12, float(ground(*pb)) + 0.12
+                for f0, f1 in parts:
+                    c = pa + (pb - pa) * (f0 + f1) / 2; Lp = L * (f1 - f0)
+                    ga, gb = ga0 + (gb0 - ga0) * f0, ga0 + (gb0 - ga0) * f1; k = tkey(*c)
+                    if k not in out or Lp < 0.3: continue
+                    out[k].setdefault('rf', []).append([int(round((c[0] - k[0] * T) * 10)), int(round((c[1] - k[1] * T) * 10)), int(round(u[0] * 1000)), int(round(u[1] * 1000)),
+                                                        int(round(Lp / 2 * 10)), 14, int(round((ga + gb) / 2 * 100)), int(round(u[0] * (gb - ga) / Lp * 1000)), int(round(u[1] * (gb - ga) / Lp * 1000))]); nrf += 1
     log('road tunnel records', nrt, 'portals', len(PORTALS), 'slab pieces', nslab, 'slab strips', nrf)
     pickle.dump({'trench': TRENCH, 'foot': FOOT, 'runs': [{k: v for k, v in r.items() if k != 'ext'} for r in OPEN_RUNS]}, open(os.path.join(BUILD, 'roadcuts.pkl'), 'wb'))
     pickle.dump(out, open(os.path.join(BUILD, 's3_roads_tiles.pkl'), 'wb'))

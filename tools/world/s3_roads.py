@@ -94,8 +94,14 @@ tree = STRtree(geoms)
 nw = len(ways)
 for w in ways: w['lift'] = 0.0
 ncross = 0
-for wi, w in enumerate(ways):
-    if not w['bridge']: continue
+# A bridge clears what is really under it: the deck of a lower bridge it crosses (computed first: lower layers first) or the
+# ground, plus the clearance. OSM layers only order the levels; layer=3 over ground-level roads is one level up, not three.
+def under_deck(j):
+    if j >= nw:
+        r = rails[j - nw]; return (CLEAR_ROAD + 1.0) if r['bridge'] and r['layer'] > 0 else 0.0    # a rail bridge: one level up
+    return ways[j]['lift'] if ways[j]['bridge'] else 0.0
+for wi in sorted((i for i, w in enumerate(ways) if w['bridge']), key=lambda i: ways[i]['layer']):
+    w = ways[wi]
     mine = set(w['keys'])
     for j in tree.query(geoms[wi], predicate='intersects'):
         if j == wi: continue
@@ -105,7 +111,7 @@ for wi, w in enumerate(ways):
         if mine & set(o['keys']): continue                     # joined at a node: a junction, not a crossing
         clear = CLEAR_RAIL if j >= nw and o['kind'] != 'tram' else CLEAR_ROAD
         if j < nw and o['cls'] in (C_FOOT, C_STEPS, C_PEDESTRIAN): clear = 3.2
-        w['lift'] = max(w['lift'], clear * max(1, w['layer'] - max(0, o['layer'])))
+        w['lift'] = max(w['lift'], under_deck(j) + clear)
     if w['lift'] > 0: ncross += 1
 log('bridges crossing traffic', ncross)
 
@@ -139,7 +145,10 @@ while heap:
     if v < e[n] - 1e-9: continue
     for m, L, wi in adj[n]:
         w = ways[wi]
-        if w['bridge'] or w['under']: continue                  # a bridge keeps its own level; tunnels get their own profile
+        if w['under']: continue                                 # tunnels get their own profile
+        # a bridge at least as high keeps its own level; a lower one (a canal bridge on the approach to an overpass) rises
+        # with the ramp instead of leaving a step where the embankment meets its deck
+        if w['bridge'] and w['lift'] >= v: continue
         nv = v - GRADE.get(w['cls'], 0.045) * L
         if nv > e[m] + 1e-6 and nv > 0.02:
             e[m] = nv; heapq.heappush(heap, (-nv, m))
@@ -149,6 +158,10 @@ log('nodes on ramps', int((e > 0.02).sum()))
 lift_e = e
 # (clear height, roof, cover, ramp grade) by class group
 TUNP = {'main': (5.0, 0.8, 1.2, 0.06), 'minor': (4.2, 0.6, 1.0, 0.08), 'service': (3.4, 0.5, 0.8, 0.12)}
+# a tunnel mapped at layer -2 or lower runs under something at layer -1: in this map always the pedestrian underpasses of a
+# metro station (Abdulla Qodiriy, the Small Ring Road by the O'zbekiston line). Their corridor floors lie about 4.8 m under
+# the street (src/kit/fam_metroentry.js; vestibule floors 4.5 m down): the tunnel's roof top goes 5.4 m down, under them.
+UNDER_LEVEL = 4.2
 GORD = {'service': 0, 'minor': 1, 'main': 2}
 def tgroup(cls):
     if cls in (C_TRUNK, C_PRIMARY, C_SECONDARY, C_TERTIARY, C_LINK): return 'main'
@@ -174,11 +187,13 @@ for n, lst in tun_at.items():
 tcomp = defaultdict(list)
 for wi, w in enumerate(ways):
     if w['under']: tcomp[tfind(wi)].append(wi)
-nramp = 0; ramp_len = 0.0
+nramp = 0; ramp_len = 0.0; nside = [0]
 def walkable(w): return not (w['under'] or w['bridge'] or w['tunnel']) and w['cls'] in VEH
 for c, lst in tcomp.items():
     grp = max((tgroup(ways[i]['cls']) for i in lst), key=lambda g: GORD[g])
-    clear, roof, cover, grade = TUNP[grp]; depth = clear + roof + cover
+    clear, roof, cover, grade = TUNP[grp]
+    if min(ways[i]['layer'] for i in lst) <= -2: cover += UNDER_LEVEL
+    depth = clear + roof + cover
     for i in lst: ways[i]['tp'] = (clear, roof)
     nodes = set(n for i in lst for n in ways[i]['n'])
     # ends: structure nodes where an at-grade road joins, or dead ends; walk on along the straightest continuation
@@ -199,6 +214,11 @@ for c, lst in tcomp.items():
                 cs = float(d_in @ d_out / lo)
                 if cs > 0.5 and (best is None or cs > best[0]): best = (cs, e, d_in)
         path = []; s_tot = 0.0; reached = False
+        # a tunnel that branches off a road which goes on past the mouth (a car-park ramp beside a service road): that road
+        # must not dip into a ramp and jump back up beyond the junction; the tunnel takes its whole descent inside itself
+        if best is not None:
+            m_b = best[1][0]
+            if any(walkable(ways[e[2]]) and e[0] != m_b for e in outer): best = None; nside[0] += 1
         if best is not None:
             seen = {n}; cur = n; e = best[1]; d_prev = best[2]
             while e is not None and s_tot < depth / grade:
@@ -237,7 +257,31 @@ for c, lst in tcomp.items():
     for i in lst:
         w = ways[i]
         w['drv'] = np.array([min(depth, dist.get(n, depth)) for n in w['n']])
-log('tunnel structures', len(tcomp), 'ramps', nramp, 'ramp length km', round(ramp_len / 1000, 2))
+log('tunnel structures', len(tcomp), 'ramps', nramp, 'ramp length km', round(ramp_len / 1000, 2), '| side branches (no ramp on the through road)', nside[0])
+# ramps that meet: a ramp way passing a node where another ramp arrives deeper (two portals' ramps sharing roads, as in
+# the car park at -16_-6) took no depth from it there, a step of up to 2.4 m at the shared node (and a parapet across the
+# shallower way). Depth spreads from such nodes along ways that are already ramps, at their ramp grade;
+# roads with no ramp of their own are left at grade (they meet the cut at its wall, as before).
+nd = defaultdict(float); onramp = [walkable(w) and w['drv'].max() > 0 for w in ways]
+for wi, w in enumerate(ways):
+    if not onramp[wi]: continue
+    for n_, v in zip(w['n'], w['drv']):
+        if v > nd[n_]: nd[n_] = float(v)
+heap = [(-v, n_) for n_, v in nd.items() if v > 0]; heapq.heapify(heap)
+while heap:
+    v, n_ = heapq.heappop(heap); v = -v
+    if v < nd[n_] - 1e-9: continue
+    for (m, L, wi, i, j) in adjv[n_]:
+        if not onramp[wi]: continue
+        nv = v - TUNP[tgroup(ways[wi]['cls'])][3] * L
+        if nv > nd[m] + 1e-6: nd[m] = nv; heapq.heappush(heap, (-nv, m))
+nj = 0
+for wi, w in enumerate(ways):
+    if not onramp[wi]: continue
+    new = np.array([max(float(a), nd.get(n_, 0.0)) for n_, a in zip(w['n'], w['drv'])])
+    if (new > w['drv'] + 1e-6).any(): nj += 1
+    w['drv'] = new
+log('ramp ways deepened where another ramp meets them', nj)
 
 # ---------------------------------------------------------------- dense profiles
 G = base_relief()
@@ -275,15 +319,16 @@ for c, lst in comp.items():
     # terminals: structure points that are also on a non-bridge way, or dangling ends
     deg = np.zeros(n, int)
     for a, b, L in edges: deg[a] += 1; deg[b] += 1
-    fixed = np.zeros(n, bool)
+    fixed = np.zeros(n, bool); efix = np.zeros(n)
     for wi in lst:
         w = ways[wi]
         for gi, p in zip(w['n'], w['P']):
-            if any(not ways[x[2]]['bridge'] for x in adj[gi]): fixed[pid(p)] = True
+            k = pid(p); efix[k] = max(efix[k], lift_e[gi])          # the ramp height there (0 off ramps)
+            if any(not ways[x[2]]['bridge'] for x in adj[gi]): fixed[k] = True
     fixed |= deg <= 1
     if fixed.sum() < 2: fixed[np.argsort(deg)[:2]] = True
     P = np.array(pts); lift = ways[lst[0]]['lift']
-    yfix = ground(P[:, 0], P[:, 1]) + lift
+    yfix = ground(P[:, 0], P[:, 1]) + np.maximum(lift, efix)    # ends meet the road that joins them, ramp included
     A = lil_matrix((n, n)); bvec = np.zeros(n)
     for a, b, L in edges:
         wgt = 1.0 / max(L, 0.05)

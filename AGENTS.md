@@ -98,9 +98,11 @@ Run what covers your change and paste the summary lines into the PR.
 | stairs, interiors, furniture | `node tools/tests/stair_test.mjs`, `node tools/tests/interior_test.mjs` |
 | tile building (`src/w/tilebuild.js`, `src/gamedata.js`) | `node tools/tests/gamedata_test.mjs` (browser and server agree), `node tools/tests/power_test.mjs` |
 | gameplay over the network | start a throwaway server: `tools/testserver.sh --build --fresh` (port 8090, its own data in `data/test/`), then e.g. `node tools/chartest.mjs http://localhost:8090`, `node tools/buildtest.mjs http://localhost:8090`, `node tools/supporttest.mjs`, `node tools/towertest.mjs` |
+| movement, health hints, melee feel | `node tools/movetest.mjs http://localhost:8090` (sprint speed vs the server, climbing a yard wall, the health hint, swing screenshots) |
 | two players | `node tools/mptest.mjs <outdir> http://localhost:8090`, `node tools/synctest.mjs …`, `node tools/nettest.mjs …` |
 | map patches (`map/patches/`) | `tools/.venv/bin/python -I tools/world/patches.py --check` (after `node tools/setup.mjs --inputs`) |
-| map pipeline | rebuild ([docs/WORLD.md](docs/WORLD.md)), then `node tools/tests/metro_test.mjs`, `node tools/tests/roadtunnel_test.mjs`, `node tools/world_hash.mjs --check` (expected to differ only where you meant it) |
+| metro entrances / underpasses | `node tools/tests/metroentry_test.mjs`, in the game: `node tools/olmazortest.mjs http://localhost:8090` (walks Olmazor's underpass and plaza) |
+| map pipeline | rebuild ([docs/WORLD.md](docs/WORLD.md)), `tools/.venv/bin/python -I tools/world/check_grades.py` (roads steeper than possible), then `node tools/tests/metro_test.mjs`, `node tools/tests/roadtunnel_test.mjs`, `node tools/world_hash.mjs --check` (expected to differ only where you meant it) |
 
 Never point tests at a server other people play on; use `tools/testserver.sh`.
 
