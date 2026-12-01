@@ -1,4 +1,4 @@
-# Work in progress — status of the modular world (updated 2026-11-20)
+# Work in progress — status of the modular world (updated 2026-12-01; start with "OPEN NOW")
 
 Everything needed to continue is in the repository. Worker plans that were not yet code are in `design/wip/<name>/PLAN.md`
 (written on pause); unmerged code and old versions are kept beside them.
@@ -137,6 +137,25 @@ To resume a family, give a worker: `src/kit/README.md` (section "Construction gr
   a plain minor scale. Sedans (the common white mid-size one) ~42 % of parked cars. Plov stays.
 - Not changed: the baked world (yard platforms and clay ovens in private-house courtyards, real landmarks).
 - Fixtures: `node tools/export_fixtures.mjs` after changing src/items.js or src/cartypes.js.
+
+## OPEN NOW (2026-12-01, do these first, one heavy job at a time: three parallel workers froze the PC)
+1. **One clean full test run** of the combined state (`node tools/test.mjs full`). Each change passed alone; together not yet.
+   Under heavy load nettest (car reversed after stopping) and towertest (connection dropped) failed once and passed alone.
+2. **The map screen is almost empty** (no roads, rails, water, parks, street names, metro markers, district labels) and the HUD
+   area name above the street name is missing: `src/ui.js` reads `data/overview.json`, which the Go server never serves
+   (`server/static.go` blocks `data/`), and which only the old pipeline (`tools/build_tiles.py`) writes, so a new machine
+   has none. Fix: make `tools/build_world.mjs` write it from map/data (e.g. `world/overview.json`) and load it from there.
+3. **0.8 s freezes during a fast dusk sweep** (PerformanceObserver longtask, two of ~0.8 s). Ruled out: env/lighting functions,
+   post, renderer.render/compile (all < 40 ms wrapped), no new shader programs. Next: a DevTools performance trace of the sweep
+   (puppeteer page.tracing) on a test server with a short day (`-day`); the client no longer has a day-length setting, the
+   server owns the clock, so a client-side hour jump may itself be the cause. Probes: `data/test/light/hitch*.js`, `frametimes.js`.
+4. **See-through parts on some trees** (owner, 2026-12-01). Not located yet: ask for a world.html view link or an F8 dump. Maybe
+   related: the tree family's open note "transparent texels show black", pine lod 1 and rose_a not checked.
+5. **Quarantine wall** draws as plain white boxes at height 0 (uses `W.matWorld`, which the new world does not have).
+6. Look at the -16_-6 car-park fork in the game (road tunnel fix of 2026-12-01 was checked by probes only, not rendered).
+7. Old tools that opened the single-player game and now get the "no server" screen: `tools/zstairs.mjs`, `playtest2.mjs`,
+   `walltest.mjs`, `play.mjs`; also `tools/build_tiles.py` (old pipeline) after item 2. Delete when confirmed unused.
+8. Then plan step 5 below: load test with simulated players, draw-call reduction.
 
 ## NEXT STEPS, in order (2026-11-20, agreed with the owner: everything server side, multiplayer only)
 1. ~~**Character on the server**~~ **done 2026-11-24** (HANDOFF 13h, "The character is the server's"): inventory, clothing,
