@@ -303,6 +303,56 @@ for w in ways:
         clear, roof = w['tp']
         w['cov'] = (w['dr'] >= clear + roof + 0.25) & bool(w['under'])
 
+# forks of depressed ways at a small angle (a car-park ramp leaving a trench, -16_-6): the two corridors overlap over the
+# wedge, about (wf_a + wf_b) / sin(angle) long, and there the drawn decks and their surfaces lie on top of each other. A deck
+# that descends beside a level one left the level one up to a step above it inside the ramp's lanes. Over the wedge the
+# shallower branch takes the deeper one's depth (at the same distance from the fork) and returns to its own at its ramp grade.
+# A branch that climbs away from the fork (another ramp going up) is left alone: the two meet at a wall.
+FORK_MAX = 60.0                                   # degrees between the branches
+def ramp_grade(w): return TUNP[tgroup(w['cls'])][3]
+def branch(w, i, step):
+    """Dense samples of way w from sample i on in direction step: (sample indices, distances from i)."""
+    D = w['D']; idx = [i]; s = [0.0]; j = i + step
+    while 0 <= j < len(D):
+        s.append(s[-1] + float(np.hypot(*(D[j] - D[j - step])))); idx.append(j); j += step
+    return np.array(idx), np.array(s)
+fork_at = defaultdict(list)
+for wi, w in enumerate(ways):
+    if w['bridge'] or w['dr'].max() <= 0: continue
+    for i, p in enumerate(w['D']):
+        if w['dr'][i] > 0: fork_at[(round(float(p[0]), 1), round(float(p[1]), 1))].append((wi, i))
+nfork = 0; raise_ = defaultdict(dict)             # way -> {sample: new depth}
+for key, lst in fork_at.items():
+    if len(set(a for a, _ in lst)) < 2: continue
+    br_ = []
+    for wi, i in lst:
+        for step in (-1, 1):
+            if 0 <= i + step < len(ways[wi]['D']):
+                idx, s = branch(ways[wi], i, step)
+                d = ways[wi]['D'][idx[1]] - ways[wi]['D'][i]
+                if s[1] > 1e-3: br_.append((wi, idx, s, d / s[1]))
+    for a in range(len(br_)):
+        for b in range(len(br_)):
+            (wa, ia, sa, ua), (wb, ib, sb, ub) = br_[a], br_[b]
+            if wa == wb: continue
+            ang = float(np.degrees(np.arccos(np.clip(ua @ ub, -1, 1))))
+            if ang >= FORK_MAX or ang < 1: continue
+            A, B = ways[wa], ways[wb]                    # A: the branch that may take B's depth
+            Lo = min(30.0, (A['w'] / 2 + B['w'] / 2 + 1.0) / np.sin(np.radians(ang)))
+            if (A['dr'][ia[1]] - A['dr'][ia[0]]) / sa[1] < -0.02: continue      # A climbs away: another ramp
+            dB = np.interp(sa, sb, B['dr'][ib], right=np.nan)
+            for k in range(1, len(ia)):
+                if sa[k] > Lo + 1e-6 or np.isnan(dB[k]): break
+                if dB[k] > A['dr'][ia[k]] + 0.02:
+                    raise_[wa][int(ia[k])] = max(raise_[wa].get(int(ia[k]), 0.0), float(dB[k])); nfork += 1
+for wi, rs in raise_.items():
+    w = ways[wi]; D = w['D']; g = ramp_grade(w)
+    s = np.concatenate([[0.0], np.cumsum(np.hypot(*(D[1:] - D[:-1]).T))])
+    for i, v in rs.items(): w['dr'] = np.maximum(w['dr'], v - g * np.abs(s - s[i]))
+    w['y'] = w['ys'] - w['dr']
+    if 'tp' in w: w['cov'] = (w['dr'] >= sum(w['tp']) + 0.25) & bool(w['under'])
+log('fork samples deepened over the wedge', nfork, 'ways', len(raise_))
+
 # bridges: straight (harmonic) profile between the structure's ends
 nsolved = 0
 for c, lst in comp.items():

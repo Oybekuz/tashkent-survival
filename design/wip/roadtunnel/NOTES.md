@@ -78,12 +78,37 @@ Tried and dropped: spreading into every road that meets a ramp (57 ways; 150 new
 and ending every ramp at the first junction (79 of 112 ramps; several mapped tunnels lost their cover). Both changed far
 too much of the map.
 
+## 6. Decks that overlap where depressed ways meet (2026-12-01; the last 20 failures)
+The 20 "walk: stays on the deck" failures were at four junctions, not one: the -16_-6 ramp fork (31604 leaving the trench
+25593 at 38 degrees, 10 checks), the -16_-6 hairpin (-4072, -1371; 2), the east end of the same car park where ramp 31605
+meets 25593 and 25596 (-3992, -1456; 5) and the 18_30 hairpin where 57764 turns away from its ramp 63554 (4615, 7873; 3).
+Cause, in every case: near the shared node the deck of one way lies inside the other way's corridor, and the two decks have
+different grades there (one ramp at 12-14 %, the other almost level). Two kinds:
+- **Small-angle forks:** the corridors overlap over the whole wedge, (wf_a + wf_b) / sin(angle) long (7.8 m at -16_-6). A
+  deck descending beside a level one is up to a step below it inside its own lanes, and the test's left lane at 2 m from the
+  node lies 0.36 m from the other way's centre line: the two profiles must agree there; no split of the area can fix it.
+- **Junction corners (60-100 degrees, mostly the outer corner of a sharp bend beside the way that goes on straight):** the
+  overlap is a patch of about 2.4 x 2.4 m by the node. There the other deck is at about the node's height whatever its grade
+  (it starts there), so no profile within the ramp grade agrees; only a flat junction would, which moves whole ramps.
+Fixes (general rules, no map patch: the map data is right, the cut geometry at junctions was not):
+- `s3_roads.py` (after the dense profiles): at a node where two depressed ways leave less than 60 degrees apart, over the
+  wedge length the shallower branch takes the deeper one's depth at the same distance from the node, and returns to its own
+  at its ramp grade. A branch that climbs away from the node (another ramp going up) is left alone. Map-wide this deepens
+  one dense sample (25593 next to the -16_-6 fork, 2.08 -> 2.76 m): the trench floor slopes into the fork with the ramp.
+- `fam_roadtunnel.js` (drawn deck and deck surfaces, no data change): a part of a deck that lies inside another piece's
+  corridor, nearer that piece's centre line than its own and above that piece's deck (by 0.05-1.5 m) is left out; only the
+  affected segments are cut, in cells of about 0.5 x 0.6 m (a cell goes only when all of it lies in the other corridor, so
+  no holes). Applies in 10 tiles (junctions and sharp bends); the corner patch then carries the nearer way's deck.
+Tried in thought and dropped: a flat plateau at every junction (needs the -16_-6 ramp moved: 31604 needs the node >= 2.72 m
+deep, 25593 west of it allows <= 2.07 m at 12 %); the deeper-wins rule at all angles (cannot fix the corners, see above, and
+at the 25-degree fork at (-929, -7319), where one branch climbs away, it would have moved a whole ramp).
+
 ## Results (final world, built in the worktree with `tools/build_world.sh --from roads`)
 | check | before (released world, current code) | after |
 |---|---|---|
-| `node tools/tests/roadtunnel_test.mjs` | 497 of 89,434 failed | **20 of 87,749 failed** (all at one car-park fork, -16_-6, see Next) |
-| `node tools/tests/metro_test.mjs` | all 258,513 pass | all 258,818 pass |
-| `tools/.venv/bin/python -I tools/world/check_grades.py` | 66 ways > 12 % (worst 41 %) | 64 ways (worst 15 %) |
+| `node tools/tests/roadtunnel_test.mjs` | 497 of 89,434 failed | 20 of 87,749 failed; **all 87,749 pass** after section 6 |
+| `node tools/tests/metro_test.mjs` | all 258,513 pass | all 258,818 pass (also after section 6) |
+| `tools/.venv/bin/python -I tools/world/check_grades.py` | 66 ways > 12 % (worst 41 %) | 64 ways (worst 15 %), unchanged by section 6 |
 | `BASE=http://localhost:8125 tools/slot.sh gpu node tools/tests/gamedata_test.mjs` | — | identical (default spawn, and `auto=1&x=200&z=-1150...`) |
 Stage logs: 63 tunnel structures, 112 ramps (5.83 km), 4.74 km covered, max depth 11.2 m (Abdulla Qodiriy); 43 buildings
 notched over cuts, 5 dropped (as before); Yunusobod line under the road tunnel at Abdulla Qodiriy (rail <= -13.5 / -15.5 m).
@@ -98,14 +123,8 @@ Renders (`design/progress/roadtunnel/`, looked at):
 - `fork_16_6_top.jpg`: the -16_-6 car-park ramps (the remaining failures), before the last changes.
 
 ## Next (to continue)
-1. **-16_-6 car-park fork, the 20 remaining "walk: stays on the deck" failures.** Way 31604 (ramp down to tunnel 31603 at
-   12 %) leaves way 25593 (a flat trench about 2.1 m deep) at a small angle at node (-4057, -1367), and the hairpin at
-   (-4072, -1371) is the same. The two corridors overlap in the fork wedge, so the decks overlap there with up to
-   0.3-0.5 m between them (the drawn quads overlap in the same way, and the higher one shows and carries the body). It is
-   not a physics bug; the profiles need to agree over the wedge. Options: in `s3_roads.py`, give both ways the same
-   depth for the first wedge length past a fork node (about (wf_a + wf_b) / sin(angle)); or in `s3b_streets.py`, narrow
-   corridors of parallel depressed ways closer than wf_a + wf_b (here 2.8 m apart, 2.4 m half-widths). See it with
-   `node tools/roadtunnel_probe.mjs -16_-6 -4055.5 -1367.5` (lists the surfaces at the spot).
+1. Done (section 6): the -16_-6 fork and the three other junctions. Section 6 changes only tile -16_-6 (bin + json) of
+   the world; the deck cutting in `fam_roadtunnel.js` changes how 10 tiles are built, not their data.
 2. **Metro entrance corridors (not road tunnels, other owner):** the corridor building records `mentry<id>r<i>`
    (`fam_metroentry.js`) make floorAt drop a body standing on the street above any underpass corridor onto the corridor
    floor (the "below the terrain inside a building: a basement" rule). Over road tunnels the new ground surface hides it;
@@ -125,4 +144,4 @@ Renders (`design/progress/roadtunnel/`, looked at):
 - New: `tools/roadtunnel_probe.mjs` (surfaces and tunnel samples at one spot).
 
 ## World stages to rebuild
-From `roads` (`tools/build_world.sh --from roads`): s3_roads, s3b_streets, s8_buildings, bake_terrain and s9_metro changed.
+From `roads` (`node tools/build_world.mjs --from roads`): s3_roads, s3b_streets, s8_buildings, bake_terrain and s9_metro changed.

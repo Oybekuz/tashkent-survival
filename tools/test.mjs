@@ -20,7 +20,6 @@ const only = (args.find((a) => a.startsWith('--only=')) || '').slice(7) || (args
 const B = 'http://localhost:8090';
 // failing tests whose cause is known and tracked; reported, but they do not fail the run (remove an entry when fixed)
 const KNOWN = {
-  roadtunnel: '20 checks at one car-park ramp fork, tile -16_-6 (design/wip/roadtunnel/NOTES.md, "Next")',
 };
 
 // node tests: name -> file (kit, pipeline, physics; no server)

@@ -72,6 +72,31 @@ export function buildRoadTunnels(json, ctx) {
     }
     return out;
   };
+  // decks that overlap where two pieces meet (a junction, the outer corner of a sharp bend beside the way that goes on
+  // straight): the drawn decks and their surfaces lay on top of each other, and where the other piece's deck was higher (by
+  // up to a step) a body in this piece's lanes stood on it. A part of a deck (centre x, z at deck height y) is left out when
+  // it lies inside another piece's corridor, nearer that piece's centre line than its own, and above that piece's deck
+  // (that deck, lower, would otherwise be hidden). Pieces next to each other in one record meet on their cut lines already.
+  const segD = (c, x, z) => { const dx = x - c.x0, dz = z - c.z0, al = Math.max(0, Math.min(c.L, dx * c.ux + dz * c.uz)); return Math.hypot(dx - c.ux * al, dz - c.uz * al); };
+  const CORK = new Map(COR.map((c) => [c.ri + ':' + c.k, c]));
+  const underOther = (ri, k, x, z, y, cs) => {
+    const own = CORK.get(ri + ':' + k); if (!own) return false;
+    const d0 = segD(own, x, z);
+    return COR.some((c) => {
+      if (c.ri === ri && Math.abs(c.k - k) <= 1) return false;
+      const inC = (px, pz) => { const dx = px - c.x0, dz = pz - c.z0, al = dx * c.ux + dz * c.uz; return al > 0 && al < c.L && Math.abs(-dx * c.uz + dz * c.ux) < c.wf - 0.1; };
+      if (!cs.every(([px, pz]) => inC(px, pz))) return false;
+      const al = (x - c.x0) * c.ux + (z - c.z0) * c.uz, yc = c.y0 + c.sl * al;
+      return segD(c, x, z) < d0 && y > yc + DECK + 0.05 && y < yc + 1.5;
+    });
+  };
+  const hasUnder = (ri, k, A, B, C, D) => {            // any part of the deck quad A B C D (corners, deck heights) affected
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+      const p = bil(A, B, C, D, (i + 0.5) / 4, (j + 0.5) / 4); if (underOther(ri, k, p[0], p[2], p[1], [[p[0], p[2]]])) return true;
+    }
+    return false;
+  };
+  const bil = (A, B, C, D, f, v) => { const p = lerp(A, B, f), q = lerp(D, C, f); return lerp(p, q, v); };   // f along A->B, v across A->D
   const lerp = (A, B, f) => [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f, A[2] + (B[2] - A[2]) * f];
   // ------------------------------------------------------------------ cuts and tunnels
   (json.rt || []).forEach((r, ri) => {
@@ -106,7 +131,25 @@ export function buildRoadTunnels(json, ctx) {
       const L = SL[b] - SL[a]; if (L < 0.05) continue;
       // deck (asphalt) and the service ledges at its sides
       { const A = Pt(a, -hw, Y[a] + DECK), B = Pt(b, -hw, Y[b] + DECK), C = Pt(b, hw, Y[b] + DECK), D = Pt(a, hw, Y[a] + DECK);
-        face(g, 'asphalt', A, B, C, D, [0, 1, 0], [UVh(A), UVh(B), UVh(C), UVh(D)]); }
+        if (!hasUnder(ri, k, A, B, C, D)) face(g, 'asphalt', A, B, C, D, [0, 1, 0], [UVh(A), UVh(B), UVh(C), UVh(D)]);
+        else {                                                   // in cells of about 0.5 x 0.6 m, without those over another deck
+          const nf = Math.max(1, Math.ceil(L / 0.5)), nv = Math.max(1, Math.ceil(2 * hw / 0.6));
+          for (let j = 0; j < nv; j++) {
+            let i0 = -1;
+            for (let i = 0; i <= nf; i++) {
+              let drop = i === nf;
+              if (!drop) {
+                const m = bil(A, B, C, D, (i + 0.5) / nf, (j + 0.5) / nv), cs = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([p, q]) => { const r = bil(A, B, C, D, p / nf, q / nv); return [r[0], r[2]]; });
+                drop = underOther(ri, k, m[0], m[2], m[1], cs);
+              }
+              if (!drop && i0 < 0) i0 = i;
+              if (drop && i0 >= 0) {
+                const qa = bil(A, B, C, D, i0 / nf, j / nv), qb = bil(A, B, C, D, i / nf, j / nv), qc = bil(A, B, C, D, i / nf, (j + 1) / nv), qd = bil(A, B, C, D, i0 / nf, (j + 1) / nv);
+                face(g, 'asphalt', qa, qb, qc, qd, [0, 1, 0], [UVh(qa), UVh(qb), UVh(qc), UVh(qd)]); i0 = -1;
+              }
+            }
+          }
+        } }
       const yA = Y[a], yB = Y[b], SA = SL[a] + s0, SB = SL[b] + s0;
       for (const sd of [-1, 1]) {
         const u0 = sd * hw, u1 = sd * wf, nrm = [TZ[a] * sd, 0, -TX[a] * sd];
@@ -182,11 +225,27 @@ export function buildRoadTunnels(json, ctx) {
         const cut = (i, u) => -u * (nx * TX[i] + nz * TZ[i]) / Math.max(0.2, ux * TX[i] + uz * TZ[i]);
         const ta = (u) => cut(a, u), tb = (u) => L + cut(b, u);
         const spread = Math.abs(ta(wf) - ta(-wf)) + Math.abs(tb(wf) - tb(-wf));
-        const ns = Math.min(12, Math.max(1, Math.ceil(Math.abs(Y[b] - Y[a]) / L * spread / 0.08)));
+        // where the deck lies over another piece's (see underOther) the strips are cut in cells of about 0.6 x 0.5 m, and
+        // the cells over the other deck are left out
+        const clipD = hasUnder(ri, k, Pt(a, -wf, Y[a] + DECK), Pt(b, -wf, Y[b] + DECK), Pt(b, wf, Y[b] + DECK), Pt(a, wf, Y[a] + DECK));
+        let ns = Math.min(12, Math.max(1, Math.ceil(Math.abs(Y[b] - Y[a]) / L * spread / 0.08)));
+        if (clipD) ns = Math.max(ns, Math.ceil(2 * wf / 0.6));
         for (let si = 0; si < ns; si++) {
           const u0 = -wf + 2 * wf * si / ns, u1 = u0 + 2 * wf / ns, um = (u0 + u1) / 2;
-          const t0 = Math.min(ta(u0), ta(u1)) - 0.1, t1 = Math.max(tb(u0), tb(u1)) + 0.1, k2 = (Y[b] - Y[a]) / Math.max(0.05, tb(um) - ta(um)), tm = (t0 + t1) / 2;
-          P.ramps.push(X[a] + ux * tm + nx * um, Z[a] + uz * tm + nz * um, ux, uz, (t1 - t0) / 2, (u1 - u0) / 2 + (ns > 1 ? 0.05 : 0), Y[a] + k2 * (tm - ta(um)) + DECK, ux * k2, uz * k2);
+          const t0 = Math.min(ta(u0), ta(u1)) - 0.1, t1 = Math.max(tb(u0), tb(u1)) + 0.1, k2 = (Y[b] - Y[a]) / Math.max(0.05, tb(um) - ta(um));
+          const hz = (u1 - u0) / 2 + (ns > 1 ? 0.05 : 0), yAt = (t) => Y[a] + k2 * (t - ta(um)) + DECK;
+          const push = (r0, r1) => { const tm = (r0 + r1) / 2; P.ramps.push(X[a] + ux * tm + nx * um, Z[a] + uz * tm + nz * um, ux, uz, (r1 - r0) / 2, hz, yAt(tm), ux * k2, uz * k2); };
+          if (!clipD) { push(t0, t1); continue; }
+          const nc = Math.max(1, Math.ceil((t1 - t0) / 0.5)), dt = (t1 - t0) / nc; let c0 = -1;
+          for (let ci = 0; ci <= nc; ci++) {
+            let drop = ci === nc;
+            if (!drop) {
+              const tc = t0 + (ci + 0.5) * dt, P2 = (t, u) => [X[a] + ux * t + nx * u, Z[a] + uz * t + nz * u], m = P2(tc, um);
+              drop = underOther(ri, k, m[0], m[1], yAt(tc), [P2(tc - dt / 2, u0), P2(tc + dt / 2, u0), P2(tc + dt / 2, u1), P2(tc - dt / 2, u1)]);
+            }
+            if (!drop && c0 < 0) c0 = ci;
+            if (drop && c0 >= 0) { push(t0 + c0 * dt, t0 + ci * dt); c0 = -1; }
+          }
         }
       }
     }
