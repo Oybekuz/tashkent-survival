@@ -176,11 +176,11 @@ def do_tile(t):
     tx, tz = t
     x0, z0 = tx * T, tz * T
     big = box(x0 - MARGIN, z0 - MARGIN, x0 + T + MARGIN, z0 + T + MARGIN)
-    idx = tree.query(big, predicate='intersects')
+    idx = qsorted(tree, big, predicate='intersects')
     if not len(idx): return t, {}, None
     A1, A2, AD, AK, Q, WB, WX, OUT, BR = [], [], [], [], [], [], [], [], []
     if ftree is not None:
-        BR += [FOOT[j] for j in ftree.query(big, predicate='intersects')]     # open cuts of road tunnels: walls and slabs, no street
+        BR += [FOOT[j] for j in qsorted(ftree, big, predicate='intersects')]     # open cuts of road tunnels: walls and slabs, no street
     for i, piece in ((i, pc) for i in idx for pc in pieces[i]):
         w = ways[i]; cls = w['cls']
         ln = clip(piece, x0 - MARGIN - 30, z0 - MARGIN - 30, x0 + T + MARGIN + 30, z0 + T + MARGIN + 30)

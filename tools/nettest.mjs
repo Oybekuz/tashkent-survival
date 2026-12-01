@@ -7,6 +7,7 @@
 // connection drops while the car rolls: it brakes, comes back, A has the wheel again with the engine running, no snap back.
 import puppeteer from 'puppeteer-core';
 const [out = '.', base = 'http://localhost:8080', spawn = '3'] = process.argv.slice(2);
+(await import('node:fs')).mkdirSync(out, { recursive: true });
 const acct = async (name) => { const r = await fetch(`${base}/api/register`, { method: 'POST', body: JSON.stringify({ name, password: 'secret123' }) }); return r.json(); };
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=vulkan', '--enable-features=Vulkan', '--window-size=800,450', '--mute-audio'] });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

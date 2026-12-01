@@ -8,6 +8,7 @@ import puppeteer from 'puppeteer-core';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 const [out = '.', base = 'http://localhost:8080', confArg] = process.argv.slice(2);
+(await import('node:fs')).mkdirSync(out, { recursive: true });
 const conf = confArg || new URL('../data/game.json', import.meta.url).pathname, db = process.env.DB || new URL('../data/server.db', import.meta.url).pathname;
 const acct = async (name) => { const r = await fetch(`${base}/api/register`, { method: 'POST', body: JSON.stringify({ name, password: 'secret123' }) }); return r.json(); };
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=vulkan', '--enable-features=Vulkan', '--window-size=800,450', '--mute-audio'] });

@@ -1,69 +1,76 @@
-# The world: download or rebuild
+# The world: map data, patches, generator
 
-The city is generated from **one frozen OpenStreetMap extract** (Geofabrik `uzbekistan-261112`, 2026-11-12). A newer
-extract would move, add and renumber buildings, so every saved world would break. The extract and every other large input
-are kept in this repository's releases, with checksums in `tools/release.json`.
+The city is **built on your machine** from data in this repository; no built world is downloaded. Three parts:
 
-## Just run the game
+| Part | Where | What |
+|---|---|---|
+| Map data | `map/data/` (in git, ~65 MB) | the parts of one frozen OpenStreetMap extract (Geofabrik `uzbekistan-261112`, 2026-11-12) that the generator reads: outlines and tags of buildings, roads, water, land use, parks, points of interest, metro; the SRTM relief of the city; the 12 power districts |
+| Map patches | `map/patches/` (in git) | reviewed corrections and additions on top of the frozen data: see [map/README.md](../map/README.md) |
+| Generator | `tools/world/` (+ `src/kit/`, `src/w/` in the game) | fixed rules that turn the map into terrain, streets, buildings, trees, metro |
 
-`node tools/setup.mjs` downloads the **built** world (`world/tiles`, `world/meta.json`, `world/metro`), so there is nothing
-to build. This is the same world the reference server runs.
+The same data, patches and generator give the same city on every machine (every random choice is seeded by the map object
+it belongs to, every list is in a fixed order). The extract stays frozen: a newer one would move and renumber buildings and
+break saved worlds. The raw extract and relief tile are kept in the release `data-2026-11-13` (`node tools/setup.mjs --inputs`)
+only for writing `map/data/` again on purpose.
 
-## Rebuild it from the map
+## Building it
 
-Needed when you change the pipeline (`tools/world/`) or want to check that the published world comes from the published
-inputs. Needs Python 3.12 (on Ubuntu / Debian also `sudo apt install python3-venv`).
+`./start.sh` (Windows `start.cmd`) builds the city on the first run and again whenever the map data, the patches or the
+generator changed. By hand:
 
 ```
-node tools/setup.mjs --inputs        # map inputs (~140 MB) + the pipeline snapshot (~340 MB)
-tools/build_world.sh --verify        # bake, pack, metro from the snapshot, then compare with tools/world.sha256
-tools/build_world.sh --from roads    # re-run from the stage you changed down (stages in the table below)
+node tools/build_world.mjs                  # the whole city (about 7 minutes on a fast machine)
+node tools/build_world.mjs --if-needed      # only if world/ was built from other data or generator code
+node tools/build_world.mjs --from roads     # only from a stage down (after one whole build), while working on that stage
+node tools/build_world.mjs --verify         # and compare the result with tools/world.sha256 (the reference city)
 ```
 
-The world was built up stage by stage while the pipeline code changed, so **the snapshot of every stage's output
-(`world/build/`) is part of the frozen inputs**: a rebuild starts from it and re-runs only the stages from the one you changed
-down. `tools/build_world.sh --all` also re-reads the OSM extract and runs every stage (a few minutes more; that it gives
-the identical world has not been checked yet, so compare with `--verify`).
+It needs Python 3.11–3.13 and creates `tools/.venv` with the pinned packages of `tools/requirements.txt` on the first run
+(`tools/build_world.sh` does the same on Linux / macOS). Outputs: `world/tiles/`, `world/meta.json`, `world/metro/` (the city),
+`world/build/` (intermediate files of the stages), `world/source.sha256` (what the city was built from). The game server
+keeps a cache of generated tile data per city version in `data/gamedata/`; a new city gets a new cache by itself.
 
-Since release `data-2026-11-30` the released world is built with today's pipeline: re-running bake + pack + metro from the
-snapshot gives it byte for byte (`--verify`), and a full rebuild with the same inputs gives the same world on every run.
-Trees and house plots are seeded per object and the terrain bake draws overlapping shapes in a fixed order, so a map patch
-changes only the tiles it touches.
-
-`build_world.sh` creates `tools/.venv` with the pinned packages of `tools/requirements.txt` on first run and sets
-`PYTHONHASHSEED=0`. The stages, in order (names for `--from`):
+The stages, in order (names for `--from`):
 
 | Stage | Script | Output |
 |---|---|---|
-| extract | `tools/extract.py` | `tools/cache/features.pkl`: buildings, roads, water, land use, POIs of greater Tashkent |
 | relief | `tools/world/s1_relief.py` | `world/build/relief8.npy` (8 m grid, y = 0 at Amir Timur square) |
 | water | `tools/world/s2_water.py` | rivers, canals, lakes and the water table |
 | roads | `tools/world/s3_roads.py`, `s3b_streets.py` | 3D road profiles, bridges, tunnels, street polygons per tile |
 | plots | `tools/world/s7_plots.py` | walled mahalla house plots |
 | green | `tools/world/s5_green.py` | ground cover, 1.1 million trees, street furniture |
-| buildings | `tools/world/s8_buildings.py` | building footprints as 1.5 m cell masks, building pads |
+| buildings | `tools/world/s8_buildings.py` | building footprints as 1.5 m cell masks, building pads, stable ids |
 | pads | `tools/world/tvtower_pads.mjs` | extra level pads (the TV tower site) |
 | bake | `tools/world/bake_terrain.py` | `world/tiles/*.bin.gz`: 2 m heights and ground cover |
 | pack | `tools/world/pack_tiles.py` | `world/tiles/*.json`, `world/meta.json` |
 | metro | `tools/world/s9_metro.py --install` | `world/metro/*.json`: tunnels, stations, viaducts |
 
-Details of each stage: `HANDOFF.md` sections 5 and 13, and `design/wip/*/NOTES.md`.
+All stages read the map through `tools/world/mapdata.py` (`load()`: map data + patches, `relief()`, `districts()`). Details of
+each stage: `HANDOFF.md` sections 5 and 13, and `design/wip/*/NOTES.md`.
 
-After a rebuild, delete the server's tile cache (`data/gamedata/`) and use a fresh database: the server's saved world state
-refers to the old ids.
+## Ids and saved worlds
 
-## Fixing map data
+Every building and house plot has an id from its map object: `w123456` (an OSM way), `r123` (a relation; `.1`, `.2` for its
+further outlines), `x-name` (added by a patch), `hw123456` (the yard of house `w123456`). Doors, containers and furniture are
+named after their building. So a patch or a generator change that adds, removes or reshapes one building leaves the ids of
+every other building as they were: saved worlds stay valid except for what was changed.
 
-The extract stays frozen; corrections (remove an object, change its tags) are JSON patches in `map/patches/`, applied by
-every stage that reads the map. How to write one: [map/README.md](../map/README.md). After changing patches the world must be
-rebuilt from the `water` stage (`tools/build_world.sh --from water`); the script refuses a shorter rebuild.
+## Rules for the generator
+
+- **Deterministic.** Seed random choices by the object (`h01(osm id, …)`), never by position in a list or by
+  `random` / time; spatial index queries go through `qsorted()` (common.py) so their order does not depend on other objects.
+- **Local.** A change to one object must change only the tiles around it. Check with two builds and
+  `node tools/world_hash.mjs --check`.
+- **Tags.** `map/data/` keeps only the tag keys listed in `KEYS` (tools/world/mapdata.py). A stage that reads a new key
+  needs it added there and `map/data/` written again (`node tools/build_world.mjs --extract`, which needs
+  `node tools/setup.mjs --inputs`); `tools/tests/mapkeys_test.mjs` catches a key that was forgotten.
 
 ## Changing the world on purpose
 
-A pipeline change that alters `world/` must say so in its PR, with the output of `node tools/world_hash.mjs --check`
-(which tiles changed) and why. When the owner accepts it, they publish a new world release, update `tools/release.json`
-and `tools/world.sha256` together, and reset the reference server.
+A pull request that changes the city (generator or patches) says so, with the output of `node tools/world_hash.mjs --check`
+(which tiles changed) and why. When the owner merges it they update `tools/world.sha256` (`node tools/world_hash.mjs`); servers
+rebuild the city from the new data on their next start.
 
 ## Licence
 
-The extract and everything built from it are under the ODbL, © OpenStreetMap contributors (see `NOTICE.md`).
+The map data and everything built from it are under the ODbL, © OpenStreetMap contributors (see `NOTICE.md`).

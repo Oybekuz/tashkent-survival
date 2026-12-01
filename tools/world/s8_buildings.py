@@ -24,7 +24,7 @@ from shapely.strtree import STRtree
 from shapely.ops import nearest_points
 from collections import Counter, defaultdict
 import common
-from common import ROOT, BUILD, T, TILES, log, ground
+from common import ROOT, BUILD, T, TILES, log, ground, qsorted
 import classify as C
 
 CELLM = 1.5
@@ -72,7 +72,7 @@ def candidates(b, L, D, fill):
 # private houses already turned into plots by stage 7
 PL = pickle.load(open(os.path.join(BUILD, 'plots.pkl'), 'rb')) if os.path.exists(os.path.join(BUILD, 'plots.pkl')) else {'plots': [], 'handled': set()}
 handled = PL['handled']
-tiles = defaultdict(lambda: {'b': [], 'bx': [], 'hp': [], 'bs': ['']})
+tiles = defaultdict(lambda: {'b': [], 'bi': [], 'bx': [], 'hp': [], 'hi': [], 'bs': ['']})   # bi / hi: stable ids of b / hp, same order
 sidx = defaultdict(dict)                    # tile -> string -> index in its table
 def S(k, v):
     if not v: return 0
@@ -90,14 +90,14 @@ WATER = [r['g'] for r in _w if r.get('kind') in ('flow', 'lake', 'pond', 'basin'
 wtree = STRtree(WATER) if WATER else None
 def wet(poly):
     if wtree is None or poly is None or poly.area <= 0: return 0.0
-    return sum(WATER[j].intersection(poly).area for j in wtree.query(poly, predicate='intersects')) / poly.area
+    return sum(WATER[j].intersection(poly).area for j in qsorted(wtree, poly, predicate='intersects')) / poly.area
 pads = []                       # (polygon, y) for the terrain bake
 stats = Counter(); fam_count = Counter()
 tileset = set(TILES)
 for bi, b in enumerate(C.B):
     if bi in handled: continue
     if b['id'] in EXCLUDE: stats['skip_metro'] += 1; continue
-    if ctree is not None and any(CUTS[j].intersection(b['p']).area > 0.3 * b['p'].area for j in ctree.query(b['p'], predicate='intersects')):
+    if ctree is not None and any(CUTS[j].intersection(b['p']).area > 0.3 * b['p'].area for j in qsorted(ctree, b['p'], predicate='intersects')):
         stats['skip_roadcut'] += 1; continue
     if wet(b['p']) > 0.3: stats['skip_water'] += 1; continue
     poly = b['p']; c = poly.representative_point()
@@ -131,7 +131,7 @@ for bi, b in enumerate(C.B):
     wx = cx + lx * ca - lz * sa; wz = cz + lx * sa + lz * ca
     inside = shapely.contains_xy(poly.buffer(0.35), wx.ravel(), wz.ravel()).astype(np.uint8)
     # the part over an open cut (trench, its walls and half a cell) is left out: a floor or a wall would hang across the ramp
-    cut = [CUTS[j] for j in ctree.query(poly.buffer(1.2), predicate='intersects')] if ctree is not None else []
+    cut = [CUTS[j] for j in qsorted(ctree, poly.buffer(1.2), predicate='intersects')] if ctree is not None else []
     if cut:
         cutb = shapely.union_all(cut).buffer(1.15)
         inside &= ~shapely.contains_xy(cutb, wx.ravel(), wz.ravel())
@@ -151,7 +151,7 @@ for bi, b in enumerate(C.B):
     if 'lm' in b or info: rec.append(b.get('lm', 0))
     if info: rec.append(info); stats['tagged'] += 1
     if b.get('sub'): stats['sub_' + b['sub']] += 1
-    tiles[k]['b'].append(rec); stats['grid'] += 1; stats['struct_' + STRUCT_NAME[b['s']]] += 1
+    tiles[k]['b'].append(rec); tiles[k]['bi'].append(b['sid']); stats['grid'] += 1; stats['struct_' + STRUCT_NAME[b['s']]] += 1
 # house plots from stage 7: hp = [arch, x_dm, z_dm, y_cm, ang_mrad, W_dm, D_dm, seed, flags, verge_dm] (tile-local), plus a level pad
 for p in PL['plots']:
     k = (int(p['x'] // T), int(p['z'] // T))
@@ -160,6 +160,7 @@ for p in PL['plots']:
     if wet(p.get('poly')) > 0.3: stats['skip_water_plot'] += 1; continue
     tiles[k]['hp'].append([int(p['arch']), int(round((p['x'] - k[0] * T) * 10)), int(round((p['z'] - k[1] * T) * 10)), int(round(p['y'] * 100)),
                            int(round(p['ang'] * 1000)), int(round(p['W'] * 10)), int(round(p['D'] * 10)), int(p['seed']), int(p['flags']), int(round(p.get('verge', 0) * 10))])
+    tiles[k]['hi'].append('h' + C.B[p['bid']]['sid'])                       # a plot is its house's: h + the house's id
     if p.get('poly') is not None: pads.append((p['poly'], float(p['y'])))
     stats['plot'] += 1
 pickle.dump({k: {a: v for a, v in d.items() if v and (a != 'bs' or len(v) > 1)} for k, d in tiles.items()}, open(os.path.join(BUILD, 's8_buildings_tiles.pkl'), 'wb'))

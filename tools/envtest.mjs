@@ -3,6 +3,7 @@
 // Checks: the welcome carries the power / water / weather settings; editing the config file reaches connected players
 // (power forced off, water off, fixed weather) and is put back afterwards; cooking needs heat the server can see; a campfire
 // is laid from a kit, lit, fed, seen by others and dismantled; tap water is refused when the server has it off.
+import fsMeta from 'node:fs';
 import { readFileSync, writeFileSync } from 'node:fs';
 const base = process.argv[2] || 'http://localhost:8080';
 const conf = process.argv[3] || new URL('../data/game.json', import.meta.url).pathname;
@@ -29,7 +30,7 @@ function connect(token) {
 const until = async (f, ms = 8000) => { for (let t = 0; t < ms; t += 100) { if (f()) return true; await wait(100); } return false; };
 const has = (S, id) => (S.char ? S.char.inv.filter((i) => i.id === id) : []);
 
-const sp = { x: 339.75, y: -4.47, z: 757.43 };
+const sp = (() => { const s = JSON.parse(fsMeta.readFileSync(new URL('../world/meta.json', import.meta.url))).spawns.find((q) => q.name === 'City Centre'); return { x: s.x, y: s.y, z: s.z }; })();   // City Centre spawn (world/meta.json: follows the terrain)
 const s1 = await acct('env_' + Date.now().toString(36).slice(-6)), s2 = await acct('env2_' + Date.now().toString(36).slice(-6));
 const A = await connect(s1.token), B = await connect(s2.token);
 check('the welcome carries the world settings', A.env && A.env.power && A.env.water && typeof A.env.weather === 'string', A.env);

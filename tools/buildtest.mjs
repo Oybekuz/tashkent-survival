@@ -6,8 +6,10 @@
 // second player (event and tile state); a move through the wall is sent back (fix); kept across a restart; dismantling gives
 // materials back; knocking down needs a sledgehammer. Browser: the snap preview (green / red), every piece built through the
 // real client, a city wall knocked down with a sledgehammer (collision gone on both sides).
+import fsMeta from 'node:fs';
 import { execSync } from 'node:child_process';
 const base = process.argv[2] || 'http://localhost:8080', out = process.argv[3] || null;
+if (out) (await import('node:fs')).mkdirSync(out, { recursive: true });
 const ws0 = base.replace(/^http/, 'ws');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let fails = 0;
@@ -37,7 +39,7 @@ async function answer(S, m) { S.res.length = 0; S.send(m); await until(() => S.r
 function keep(S, p) { S.at = p; S.timer = setInterval(() => S.send({ t: 'pos', x: S.at.x, y: S.at.y, z: S.at.z, yaw: 0, pitch: 0, cr: false, lt: '', car: false }), 100); }
 async function walk(S, x, z) { const p = S.at; for (;;) { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d < 0.01) break; const k = Math.min(1, 0.45 / d); S.at = { ...p, x: p.x + dx * k, z: p.z + dz * k }; Object.assign(p, S.at); await wait(110); } }
 
-const sp = { x: 339.75, y: -4.47, z: 757.43 };            // City Centre spawn (world/meta.json)
+const sp = (() => { const s = JSON.parse(fsMeta.readFileSync(new URL('../world/meta.json', import.meta.url))).spawns.find((q) => q.name === 'City Centre'); return { x: s.x, y: s.y, z: s.z }; })();   // City Centre spawn (world/meta.json: follows the terrain)
 const tag = Date.now().toString(36).slice(-5);
 const sa = await acct('bld_a' + tag), sb = await acct('bld_b' + tag);
 let A = await connect(sa.token); const B = await connect(sb.token);

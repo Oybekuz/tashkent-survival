@@ -103,7 +103,7 @@ def under_deck(j):
 for wi in sorted((i for i, w in enumerate(ways) if w['bridge']), key=lambda i: ways[i]['layer']):
     w = ways[wi]
     mine = set(w['keys'])
-    for j in tree.query(geoms[wi], predicate='intersects'):
+    for j in qsorted(tree, geoms[wi], predicate='intersects'):
         if j == wi: continue
         o = ways[j] if j < nw else rails[j - nw]
         if o['layer'] >= w['layer']: continue

@@ -10,7 +10,7 @@ await import('../src/kit/all.js');
 const { TOWER } = await import('../src/kit/fam_tvtower.js');
 const base = process.argv[2] || 'http://localhost:8090', out = process.argv[3] || new URL('../design/progress/tvtower_game', import.meta.url).pathname;
 fs.mkdirSync(out, { recursive: true });
-const [AX, AZ] = TOWER.anchor.world, AY = 16.95, W = (p) => [AX + p[0], AY + p[1], AZ + p[2]], RAD = Math.PI / 180;
+const [AX, AZ] = TOWER.anchor.world; let AY = 16.95; const W = (p) => [AX + p[0], AY + p[1], AZ + p[2]], RAD = Math.PI / 180;
 const pol = (r, a, y) => W([r * Math.cos(a * RAD), y, r * Math.sin(a * RAD)]);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let fails = 0;
@@ -48,7 +48,7 @@ const ride = async (id, to) => {
 const shot = async (name, yaw, pitch) => { await page.evaluate((yaw, pitch) => { const P = window.__game.player; P.yaw = yaw; P.pitch = pitch; }, yaw, pitch); await wait(900); await page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 84 }); };
 
 // 1. the lift from the ground to 216.5 m
-const s0 = await state();
+const s0 = await state(); AY = s0.y;                     // the base floor where the game put me (the terrain under the tower can change)
 check('spawned in the base by lift 1', Math.hypot(s0.x - col[0], s0.z - col[2]) < 2.4 && Math.abs(s0.y - AY) < 1.2, { s0, col });
 await walk([pol(4.2, dir / RAD, 0)]);
 let r = await ride('lift_1', AY + 216.5);

@@ -30,6 +30,29 @@ FCELL = 2.0
 FN = int(T / FCELL) + 1
 
 _t0 = time.time()
+def qsorted(tree, geom, **kw):
+    """STRtree.query with the results in index order. The tree returns them in traversal order, which depends on every
+    other geometry in the tree: one more or one less object anywhere (a map patch) would reorder them, and the loops that
+    keep the first or smallest match, append in order or sum areas would change result far from the edit."""
+    r = tree.query(geom, **kw)
+    if r.ndim == 1:
+        return np.sort(r)
+    return r[:, np.lexsort((r[1], r[0]))]
+
+def qnearest(tree, geom, return_distance=False, **kw):
+    """STRtree.query_nearest that breaks ties by index. With several geometries at exactly the same distance (a point at a
+    junction, a house on a corner) the tree returns any one of them, depending on every other geometry in the tree."""
+    kw['all_matches'] = True
+    idx, d = tree.query_nearest(geom, return_distance=True, **kw)
+    if idx.ndim == 1:
+        if len(idx):
+            j = int(np.argmin(idx)); idx, d = idx[j:j + 1], d[j:j + 1]
+    elif idx.shape[1]:
+        o = np.lexsort((idx[1], idx[0])); idx, d = idx[:, o], d[o]
+        first = np.concatenate([[True], idx[0, 1:] != idx[0, :-1]])
+        idx, d = idx[:, first], d[first]
+    return (idx, d) if return_distance else idx
+
 def log(*a):
     print('[%6.1fs]' % (time.time() - _t0), *a, flush=True)
 
@@ -44,9 +67,8 @@ def projs(pts):
 
 def load_features():
     """The frozen OSM features with the map patches applied (map/patches/*.json, tools/world/patches.py)."""
-    import patches
-    d = pickle.load(open(os.path.join(CACHE, 'features.pkl'), 'rb'))
-    return patches.apply(d['areas'], d['lines'], d['nodes'], log=lambda m: print(m, flush=True))
+    import mapdata                      # the compact map data in git (map/data/) + map patches
+    return mapdata.load(log=lambda m: print(m, flush=True))
 
 def bilinear(grid, x0, z0, cell, x, z):
     """Sample grid[zi, xi] (row = z) at world positions; x, z may be arrays."""

@@ -8,14 +8,15 @@ and clear places to live in. One authoritative Go server runs the shared, persis
 
 ## Quick start
 
-You need two free programs: **Node.js 20+** and **Go 1.22+**, plus Chrome or Edge to play. About 2 GB of disk space and an
-internet connection for the first start (it downloads ~200 MB of textures and the city once).
+You need three free programs: **Node.js 20+**, **Go 1.22+** and **Python 3.11–3.13**, plus Chrome or Edge to play. About
+3 GB of disk space and an internet connection for the first start (it downloads ~120 MB of textures and Python packages once,
+then builds the city from the map data in this repository, which takes a few minutes).
 
-| | Install Node.js | Install Go |
-|---|---|---|
-| Windows | `winget install --id OpenJS.NodeJS.LTS -e` or [nodejs.org](https://nodejs.org) | `winget install --id GoLang.Go -e` or [go.dev/dl](https://go.dev/dl/) |
-| macOS | `brew install node` or [nodejs.org](https://nodejs.org) | `brew install go` or [go.dev/dl](https://go.dev/dl/) |
-| Ubuntu / Debian | [nodejs.org](https://nodejs.org) (the apt version is often too old) | `sudo snap install go --classic` |
+| | Install Node.js | Install Go | Install Python |
+|---|---|---|---|
+| Windows | `winget install --id OpenJS.NodeJS.LTS -e` or [nodejs.org](https://nodejs.org) | `winget install --id GoLang.Go -e` or [go.dev/dl](https://go.dev/dl/) | `winget install --id Python.Python.3.12 -e` or [python.org](https://www.python.org/downloads/) |
+| macOS | `brew install node` or [nodejs.org](https://nodejs.org) | `brew install go` or [go.dev/dl](https://go.dev/dl/) | `brew install python@3.12` |
+| Ubuntu / Debian | [nodejs.org](https://nodejs.org) (the apt version is often too old) | `sudo snap install go --classic` | `sudo apt install python3 python3-venv` |
 
 After installing, open a **new** terminal window. Then:
 
@@ -25,8 +26,8 @@ cd tashkent-survival
 ./start.sh          # Windows: start.cmd (or double-click it)
 ```
 
-The start script checks everything, explains anything that is missing, downloads the game files on the first run, builds
-and starts the server. When it says **"The game is running"**, open <http://localhost:8080/>, create an account and play.
+The start script checks everything, explains anything that is missing, downloads the textures and builds the city on the
+first run, builds and starts the server. When it says **"The game is running"**, open <http://localhost:8080/>, create an account and play.
 Keep the window open while playing; `Ctrl+C` stops the server. Friends on the same network can join with your computer's
 address instead of `localhost`.
 

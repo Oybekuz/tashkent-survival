@@ -12,6 +12,7 @@ import shapely
 from shapely.geometry import Polygon, LineString, Point, MultiPolygon, MultiPoint, box
 from shapely.strtree import STRtree
 from shapely.prepared import prep
+from common import qsorted
 
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'cache', 'features.pkl')
 LAT0, LON0 = 41.31115, 69.27970
@@ -29,9 +30,8 @@ t0 = time.time()
 def log(*a):
     print('[%6.1fs]' % (time.time() - t0), *a, flush=True)
 
-d = pickle.load(open(SRC, 'rb'))
-import patches   # map/patches/*.json: corrections on top of the frozen extract (same as common.load_features)
-AREAS, LINES, NODES = patches.apply(d['areas'], d['lines'], d['nodes'], log=log)
+import mapdata   # the compact map data in git (map/data/) with the map patches (same as common.load_features)
+AREAS, LINES, NODES = mapdata.load(log=log)
 log('loaded', len(AREAS), len(LINES), len(NODES))
 
 def nm(t):
@@ -188,7 +188,7 @@ for oid, from_way, rings, t in AREAS:
     bt = t.get('building')
     if not bt or bt == 'no':
         continue
-    for ext, holes in rings:
+    for ri, (ext, holes) in enumerate(rings):
         pts = projs(ext)
         cx = sum(p[0] for p in pts) / len(pts); cz = sum(p[1] for p in pts) / len(pts)
         if not inside(cx, cz): continue
@@ -204,7 +204,9 @@ for oid, from_way, rings, t in AREAS:
             poly = Polygon(poly.exterior)  # courtyards are roofed over
         except Exception:
             continue
-        B.append({'p': poly, 't': t, 'id': oid, 'a': poly.area})
+        # sid: the building's stable id in the game (the prefix of its doors, containers, furniture in saved worlds): from the map
+        # object itself, never from a position in a list, so adding or removing other buildings does not renumber it
+        B.append({'p': poly, 't': t, 'id': oid, 'a': poly.area, 'sid': (oid if isinstance(oid, str) else ('w' if from_way else 'r') + str(oid)) + ('.%d' % ri if ri else '')})
 log('buildings in boundary', len(B))
 
 polys = [b['p'] for b in B]
@@ -234,7 +236,7 @@ for oid, from_way, rings, t in AREAS:
 log('zones', len(zone_polys))
 cents = shapely.points([(b['p'].representative_point().x, b['p'].representative_point().y) for b in B])
 ztree = STRtree(zone_polys)
-zi = ztree.query(cents, predicate='within')
+zi = qsorted(ztree, cents, predicate='within')
 b_zone = {}
 for bi, zj in zip(zi[0], zi[1]):
     k = zone_kinds[zj]
@@ -249,14 +251,14 @@ for nid, lon, lat, t in NODES:
     x, z = proj(lon, lat)
     poi_pts.append((x, z)); poi_tags.append((k, nm(t), t))
 poi_geo = shapely.points(poi_pts)
-pi = tree.query(poi_geo, predicate='within')
+pi = qsorted(tree, poi_geo, predicate='within')
 b_poi = defaultdict(list)
 for pj, bi in zip(pi[0], pi[1]):
     b_poi[bi].append(poi_tags[pj])
 log('pois attached', len(pi[0]), 'of', len(poi_pts))
 # POIs inside or along a footprint (mapped on the pavement in front of a shop unit): each goes to its nearest building within 6 m
 b_near = defaultdict(list)
-near = tree.query(poi_geo, predicate='dwithin', distance=6.0)
+near = qsorted(tree, poi_geo, predicate='dwithin', distance=6.0)
 best_b = {}
 for pj, bi in zip(near[0], near[1]):
     d = polys[bi].distance(poi_geo[pj])

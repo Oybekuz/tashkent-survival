@@ -81,8 +81,15 @@ function connected(G) {
 
 // --------------------------------------------------------------------------------------------- fine doorway check (0.1 m, 0.6 m body)
 // Every doorway of room ri must reach every other one, around walls (incl. partition stubs) and the given furniture boxes.
-export function doorsConnected(bp, k, rm, ri, PIECES, boxes) {
-  const STEP = 0.1, BODY = 0.3, nx = bp.nx, nz = bp.nz, L = LVS(bp)[k], room = rm.rooms[ri];
+// The room's grid without furniture (its cells, the wall margins, the partition stubs, the doorway points) does not change
+// while the room is furnished: it is built once per room and level and kept; each call only stamps its boxes on a copy.
+// Same cells, same tests, same answers as building it all every call (which made furnishing large halls very slow).
+const DC_BASE = new WeakMap();                     // rm -> Map('k:ri' -> base grid)
+function doorsBase(bp, k, rm, ri, PIECES) {
+  let M = DC_BASE.get(rm); if (!M) DC_BASE.set(rm, (M = new Map()));
+  const L = LVS(bp)[k], key = k + ':' + ri, old = M.get(key);
+  if (old && old.walls === L.walls && old.nw === L.walls.length && old.P === PIECES && old.bp === bp) return old;
+  const STEP = 0.1, BODY = 0.3, nx = bp.nx, nz = bp.nz, room = rm.rooms[ri];
   const roomOf = (x, z) => { const i = Math.floor(x / CELL), j = Math.floor(z / CELL); return i >= 0 && j >= 0 && i < nx && j < nz ? rm.id[i + j * nx] : -1; };
   const inR = (a, b) => a >= 0 && b >= 0 && a < nx && b < nz && rm.id[a + b * nx] === ri;
   let i0 = 1e9, j0 = 1e9, i1 = -1, j1 = -1; for (const c of room.cells) { const i = c % nx, j = (c - i) / nx; i0 = Math.min(i0, i); j0 = Math.min(j0, j); i1 = Math.max(i1, i); j1 = Math.max(j1, j); }
@@ -93,19 +100,46 @@ export function doorsConnected(bp, k, rm, ri, PIECES, boxes) {
   for (let b = 0; b < H; b++) for (let a = 0; a < W; a++) { const x = X0 + (a + 0.5) * STEP, z = Z0 + (b + 0.5) * STEP; if (roomOf(x, z) !== ri) continue;
     const ci = Math.floor(x / CELL), cj = Math.floor(z / CELL), fx = x - ci * CELL, fz = z - cj * CELL;
     if ((fx < m && !inR(ci - 1, cj)) || (fx > CELL - m && !inR(ci + 1, cj)) || (fz < m && !inR(ci, cj - 1)) || (fz > CELL - m && !inR(ci, cj + 1))) continue;
-    if (inner.some(([ax, ex, ez]) => ax === 0 ? Math.abs(z - ez) < m && x > ex - 0.05 && x < ex + CELL + 0.05 : Math.abs(x - ex) < m && z > ez - 0.05 && z < ez + CELL + 0.05)) continue;
-    let hit = false; for (const B of boxes) if (x > B[0] - BODY + 0.05 && x < B[2] + BODY - 0.05 && z > B[1] - BODY + 0.05 && z < B[3] + BODY - 0.05) { hit = true; break; }
-    if (!hit) free[a + b * W] = 1; }
+    free[a + b * W] = 1; }
+  // partition stubs: the same test as before, on the cells near each stub only
+  for (const [ax, ex, ez] of inner) {
+    const xa = ax === 0 ? ex - 0.05 : ex - m, xb = ax === 0 ? ex + CELL + 0.05 : ex + m, za = ax === 0 ? ez - m : ez - 0.05, zb = ax === 0 ? ez + m : ez + CELL + 0.05;
+    const a0 = Math.max(0, Math.floor((xa - X0) / STEP) - 1), a1 = Math.min(W - 1, Math.ceil((xb - X0) / STEP) + 1), b0 = Math.max(0, Math.floor((za - Z0) / STEP) - 1), b1 = Math.min(H - 1, Math.ceil((zb - Z0) / STEP) + 1);
+    for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) { const x = X0 + (a + 0.5) * STEP, z = Z0 + (b + 0.5) * STEP;
+      if (ax === 0 ? Math.abs(z - ez) < m && x > ex - 0.05 && x < ex + CELL + 0.05 : Math.abs(x - ex) < m && z > ez - 0.05 && z < ez + CELL + 0.05) free[a + b * W] = 0; }
+  }
   const pts = [];
   for (const w of L.walls) { const [i, j, axis, face, piece] = w; const P = PIECES[piece]; if (!P || (P.open !== 'door' && P.open !== 'opening')) continue;
     const cx = axis === 0 ? (i + 0.5) * CELL : i * CELL, cz = axis === 0 ? j * CELL : (j + 0.5) * CELL;
     for (const sg of [-1, 1]) { const px = cx + (axis === 1 ? sg * 0.45 : 0), pz = cz + (axis === 0 ? sg * 0.45 : 0); if (roomOf(px, pz) === ri) pts.push([px, pz]); } }
-  if (pts.length < 2) return true;
-  const idx = ([x, z]) => Math.floor((x - X0) / STEP) + Math.floor((z - Z0) / STEP) * W;
-  const withoutFurniture = boxes.length ? doorsConnected(bp, k, rm, ri, PIECES, []) : null;          // a room that is cut even when empty: judge only what furniture changes
-  const seen = new Uint8Array(W * H); const s0 = idx(pts[0]); if (!free[s0]) return withoutFurniture === false; const q = [s0]; seen[s0] = 1;
+  const e = { walls: L.walls, nw: L.walls.length, P: PIECES, bp, STEP, BODY, X0, Z0, W, H, free, pts, empty: undefined };
+  M.set(key, e); return e;
+}
+function doorsReach(e, free) {
+  const { STEP, X0, Z0, W, H, pts } = e, idx = ([x, z]) => Math.floor((x - X0) / STEP) + Math.floor((z - Z0) / STEP) * W;
+  const seen = new Uint8Array(W * H), s0 = idx(pts[0]); if (!free[s0]) return null; const q = [s0]; seen[s0] = 1;
   while (q.length) { const c = q.pop(), a = c % W, b = (c - a) / W; for (const [da, db] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = a + da, y = b + db; if (x < 0 || y < 0 || x >= W || y >= H) continue; const d = x + y * W; if (free[d] && !seen[d]) { seen[d] = 1; q.push(d); } } }
-  return pts.every((p) => seen[idx(p)]) || withoutFurniture === false;
+  return pts.every((p) => seen[idx(p)]);
+}
+export function doorsConnected(bp, k, rm, ri, PIECES, boxes) {
+  const e = doorsBase(bp, k, rm, ri, PIECES); if (e.pts.length < 2) return true;
+  const { STEP, BODY, X0, Z0, W, H } = e;
+  // a room that is cut even when empty: judge only what furniture changes
+  if (e.empty === undefined) { const r = doorsReach(e, e.free); e.empty = r === null ? false : r; }
+  const withoutFurniture = boxes.length ? e.empty : null;
+  let free = e.free;
+  if (boxes.length) {
+    free = e.free.slice();
+    for (const B of boxes) {
+      const a0 = Math.max(0, Math.floor((B[0] - BODY + 0.05 - X0) / STEP) - 1), a1 = Math.min(W - 1, Math.ceil((B[2] + BODY - 0.05 - X0) / STEP) + 1);
+      const b0 = Math.max(0, Math.floor((B[1] - BODY + 0.05 - Z0) / STEP) - 1), b1 = Math.min(H - 1, Math.ceil((B[3] + BODY - 0.05 - Z0) / STEP) + 1);
+      for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) { const x = X0 + (a + 0.5) * STEP, z = Z0 + (b + 0.5) * STEP;
+        if (x > B[0] - BODY + 0.05 && x < B[2] + BODY - 0.05 && z > B[1] - BODY + 0.05 && z < B[3] + BODY - 0.05) free[a + b * W] = 0; }
+    }
+  }
+  const r = doorsReach(e, free);
+  if (r === null) return withoutFurniture === false;
+  return r || withoutFurniture === false;
 }
 
 // --------------------------------------------------------------------------------------------- one level

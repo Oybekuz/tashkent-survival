@@ -53,7 +53,7 @@ if os.path.exists(ap):
     atree = STRtree([g for g, c in areas])
 
 def paint_cover(cover, X0, Z0, xs, zs, n):
-    idx = atree.query(shapely.box(X0, Z0, xs[-1], zs[-1]))
+    idx = qsorted(atree, shapely.box(X0, Z0, xs[-1], zs[-1]))
     if not len(idx): return cover
     img = Image.fromarray(cover)
     for i in sorted(idx, key=lambda i: (-areas[i][0].area, i)):     # small areas on top of large ones (ties: list order)
@@ -81,7 +81,7 @@ if pads:
 
 def level_pads(H, cover, X0, Z0, xs, zs, n, pads=None, ptree=None, force=False):
     pads, ptree = (pads, ptree) if pads is not None else (globals()['pads'], globals()['ptree'])
-    idx = ptree.query(shapely.box(X0, Z0, xs[-1], zs[-1]))
+    idx = qsorted(ptree, shapely.box(X0, Z0, xs[-1], zs[-1]))
     if not len(idx): return H, cover
     img = Image.new('F', (n, n), -1e9); d = ImageDraw.Draw(img)
     # overlapping pads: the later one in the list wins. List order, not the spatial index's order (which depends on the
@@ -107,7 +107,7 @@ def street_half(w):
 
 def grade_streets(H, cover, X0, Z0, xs, zs, n):
     bb = shapely.box(X0, Z0, xs[-1], zs[-1])
-    idx = rtree.query(bb, predicate='intersects')
+    idx = qsorted(rtree, bb, predicate='intersects')
     if not len(idx): return H, cover
     yimg = Image.new('F', (n, n), -1e9); wimg = Image.new('F', (n, n), 0.0); bimg = Image.new('L', (n, n), 0)
     dy, dw, db = ImageDraw.Draw(yimg), ImageDraw.Draw(wimg), ImageDraw.Draw(bimg)
@@ -155,7 +155,7 @@ if os.path.exists(cp):
 
 def carve_cuts(H, cover, X0, Z0, xs, zs, n):
     if not cuts or ctree is None: return H, cover
-    for ci in sorted(ctree.query(shapely.box(X0, Z0, xs[-1], zs[-1]))):
+    for ci in sorted(qsorted(ctree, shapely.box(X0, Z0, xs[-1], zs[-1]))):
         r = cuts[ci]; D, Y, R = r['D'], r['y'], r['R']
         x0, z0 = D.min(axis=0) - R - 2; x1, z1 = D.max(axis=0) + R + 2
         i0, i1 = max(0, int((x0 - X0) // FCELL)), min(n - 1, int((x1 - X0) // FCELL) + 1)
@@ -238,7 +238,7 @@ def bake_chunk(cx, cz):
     if areas is not None: cover = paint_cover(cover, X0, Z0, xs, zs, n)
 
     # ---- water (mask rasterised at 0.5 m so banks follow the mapped waterline, not the 2 m grid)
-    idx = wtree.query(bb)
+    idx = qsorted(wtree, bb)
     if len(idx):
         SS = 4; hs = FCELL / SS; nh = (n - 1) * SS + 1
         cls_img = Image.new('L', (nh, nh), 0)           # 0 none, 1..4 flowing classes (ditch..big), 10+ still kinds

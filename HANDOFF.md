@@ -11,11 +11,13 @@ file is for whoever continues development.
 `design/wip/STATUS.md` (what is in progress and what is next). Section 13 describes the new world.
 
 The project is the git repository `github.com/Oybekuz/tashkent-survival`. Large files are not in git: they are release
-files listed with their checksums in `tools/release.json` (textures, the built world, the map inputs).
+files listed with their checksums in `tools/release.json` (textures; the raw map sources on request). The city is built
+locally from `map/data/` + `map/patches/` (docs/WORLD.md).
 
 ```
 git clone https://github.com/Oybekuz/tashkent-survival.git && cd tashkent-survival
-node tools/setup.mjs             # assets + built world, npm ci, go build (add --inputs for the map inputs)
+node tools/setup.mjs             # textures, go build (--dev: npm ci; --inputs: the raw map sources)
+node tools/build_world.mjs       # the city from map/data (Python 3.11-3.13, a few minutes)
 cd server && ./tashkent-server -addr :8080 -root .. -db ../data/server.db -day 60
 # play: http://localhost:8080/  (the database starts empty: new accounts, a fresh world)
 ```
@@ -42,7 +44,7 @@ demand), logs.
 | `export/` | 41 MB | exported city tiles as glTF | `node tools/export_area.mjs` |
 | `design/` | 14 MB in git | concepts c01/c02, research notes, plans (research photos stay local) | — |
 | `tools/osm_raw/uzbekistan.osm.pbf` | 120 MB | rebuilding from OSM: **the exact extract** | map-inputs release |
-| `tools/cache/features.pkl` | 99 MB | old map rebuild without re-reading the pbf | regenerated from the pbf |
+| `tools/cache/features.pkl` | 99 MB | only for `build_world.mjs --extract` (raw extract → map/data) | regenerated from the pbf |
 | `tools/dem/` | 36 MB | SRTM relief for stage 1 | — |
 | `node_modules/` | 62 MB | puppeteer-core + three for tools and tests | `npm install` |
 | `tools/.venv/` | 323 MB | Python pipeline | `python3 -m venv tools/.venv && tools/.venv/bin/pip install -r tools/requirements.txt` |

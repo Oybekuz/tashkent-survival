@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 )
 
@@ -31,8 +32,8 @@ type TileFile struct {
 	Furn      [][]json.RawMessage `json:"furn"`    // id type x z y yaw building piece
 	Switches  [][]json.RawMessage `json:"switches"`
 	Zout      []float64           `json:"zout"`
-	Links     []*Link             `json:"links"`   // ladders and lifts of set pieces (the TV tower)
-	Zmet      []float64           `json:"zmet"`    // metro spawn points x y z kind (1 station, 2 tunnel): first population only
+	Links     []*Link             `json:"links"` // ladders and lifts of set pieces (the TV tower)
+	Zmet      []float64           `json:"zmet"`  // metro spawn points x y z kind (1 station, 2 tunnel): first population only
 	Zin       []float64           `json:"zin"`
 	Cars      []float64           `json:"cars"`
 	Pop       float64             `json:"pop"`
@@ -131,11 +132,42 @@ type Gen struct {
 type genJob struct{ tx, tz int }
 
 func NewGen(root, cacheDir string, seed int64, procs int) *Gen {
-	g := &Gen{root: root, cache: filepath.Join(cacheDir, fmt.Sprintf("s%d", seed)), seed: seed, jobs: make(chan genJob, 4096), busy: map[string][]chan error{}}
+	g := &Gen{root: root, cache: filepath.Join(cacheDir, cacheName(root, seed)), seed: seed, jobs: make(chan genJob, 4096), busy: map[string][]chan error{}}
+	dropOldCaches(cacheDir, seed, filepath.Base(g.cache))
 	for i := 0; i < procs; i++ {
 		go g.worker()
 	}
 	return g
+}
+
+// cacheName: the cache folder of a world seed and the city it was generated from. tools/build_world.mjs writes
+// world/source.sha256 (map data + patches + generator); a rebuilt city gets a new folder, so no tile of the old city is
+// served from the cache.
+func cacheName(root string, seed int64) string {
+	name := fmt.Sprintf("s%d", seed)
+	if b, err := os.ReadFile(filepath.Join(root, "world", "source.sha256")); err == nil {
+		if src := strings.TrimSpace(string(b)); len(src) >= 12 {
+			name += "-" + src[:12]
+		}
+	}
+	return name
+}
+
+// dropOldCaches removes the cache folders of the same seed made for an earlier city (only folders named s<seed> or
+// s<seed>-<12 hex>, only inside the cache folder).
+func dropOldCaches(cacheDir string, seed int64, keep string) {
+	ents, err := os.ReadDir(cacheDir)
+	if err != nil {
+		return
+	}
+	base := fmt.Sprintf("s%d", seed)
+	for _, e := range ents {
+		n := e.Name()
+		if !e.IsDir() || n == keep || !(n == base || (strings.HasPrefix(n, base+"-") && len(n) == len(base)+13)) {
+			continue
+		}
+		os.RemoveAll(filepath.Join(cacheDir, n))
+	}
 }
 
 func (g *Gen) Path(tx, tz int) string {

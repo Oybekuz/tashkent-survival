@@ -31,7 +31,7 @@ const walk = (pts) => page.evaluate(async (pts) => {
   const g = window.__game, P = g.player, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   for (const [x, z] of pts) for (let k = 0; k < 400; k++) {
     const dx = x - P.pos.x, dz = z - P.pos.z, d = Math.hypot(dx, dz); if (d < 0.15) break;
-    const s = Math.min(1, 0.1 / d);                                  // 1.4 m/s: walking pace
+    const s = Math.min(1, 0.3 / d);                                  // 4.3 m/s: a run (the server allows up to 9 m/s)
     g.world.col.move(P.pos, 0.3, dx * s, dz * s);                   // the game's own collision: walls stop the step
     const f = g.world.floorAt(P.pos.x, P.pos.z, P.pos.y); if (f !== null && f <= P.pos.y + 0.55) P.pos.y = f;
     await sleep(70);

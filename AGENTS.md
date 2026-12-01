@@ -8,13 +8,16 @@ here conflicts with an explicit instruction from the repository owner in an issu
 
 Do exactly this; do not change any code to make it start.
 
-1. Check the two requirements: `node --version` (must be v20 or newer) and `go version` (go1.22 or newer).
+1. Check the three requirements: `node --version` (v20 or newer), `go version` (go1.22 or newer) and Python 3.11–3.13
+   (`python3 --version`; on Windows `py --version`).
    - If one is missing or too old, tell the user what to install and offer to do it. Use the commands in README.md
      ("Quick start"); on Windows `winget install --id OpenJS.NodeJS.LTS -e` and `winget install --id GoLang.Go -e`, on macOS
-     `brew install node go`. Commands with `sudo` or an installer window need the user: ask them to run it.
+     `brew install node go python@3.12`; Python on Windows `winget install --id Python.Python.3.12 -e`, on Ubuntu / Debian
+     `sudo apt install python3 python3-venv`. Commands with `sudo` or an installer window need the user: ask them to run it.
    - After installing, a **new terminal** is needed before `node` / `go` are found.
 2. Run the start script from the project folder: `./start.sh` on Linux / macOS, `start.cmd` on Windows. It checks the
-   requirements again, downloads the game files once (~200 MB, checksummed), builds the server and starts it. It keeps
+   requirements again, downloads the textures once (~120 MB, checksummed), builds the city from the map data on the first
+   run (a few minutes; again only after map changes), builds the server and starts it. It keeps
    running in the foreground: start it so it can keep running (for example in its own terminal) and do not wait for it to
    finish.
 3. When it prints "The game is running", tell the user to open `http://localhost:8080/` in Chrome or Edge and create an
@@ -26,11 +29,12 @@ Do exactly this; do not change any code to make it start.
 | Node.js / Go is not installed or too old | install it (step 1), open a new terminal, run the start script again |
 | the game files could not be downloaded | check the internet connection and run again (finished downloads are kept in `dist/`) |
 | port 8080 is used by another program | `PORT=8081 ./start.sh` (Windows: `set PORT=8081` then `start.cmd`), then open `http://localhost:8081/` |
+| Python is not installed / the city could not be built | install Python (step 1), open a new terminal, run again; the first build installs Python packages, so it needs internet |
 | the server did not build | make sure `go version` is 1.22+; Go downloads its libraries on the first build, so it needs internet |
 | the page is black or says WebGL is unavailable | use Chrome or Edge, enable hardware acceleration in the browser settings, update the graphics driver |
 
 `node tools/start.mjs --check` checks everything without starting the server. The server log is `data/server.log`. Nothing
-else (Python, Chrome for tests, npm packages) is needed just to play.
+else (Chrome for tests, npm packages) is needed just to play.
 
 ## Read first, in this order
 
@@ -50,10 +54,10 @@ or try to recreate it from map services.
 ```
 ./start.sh                           # play (checks requirements, downloads the game files, builds, starts on :8080)
 node tools/setup.mjs --dev           # for development: also the npm packages of the tests and tools (puppeteer-core, three)
-node tools/setup.mjs --inputs        # only for rebuilding the world: map inputs + pipeline snapshot (docs/WORLD.md)
+node tools/build_world.mjs           # the city from map/data + map/patches (start.sh does it when needed; docs/WORLD.md)
 ```
 Playing needs Node 20+ and Go 1.22+. Development also needs npm (comes with Node) and Google Chrome for the browser tests
-(`CHROME=/path/to/chrome` if it is not `/usr/bin/google-chrome`); the map pipeline needs Python 3.12. No GPU: set `SOFTGL=1`
+(`CHROME=/path/to/chrome` if it is not `/usr/bin/google-chrome`); the city build needs Python 3.11–3.13. No GPU: set `SOFTGL=1`
 for screenshots (slow).
 
 ## How the project fits together
@@ -89,7 +93,17 @@ for screenshots (slow).
 
 ## Tests
 
-Run what covers your change and paste the summary lines into the PR.
+Two stages, one command each (they start their own test servers on :8090-8092, never touch :8080):
+
+```
+node tools/test.mjs light     # ~1.5 min: server build + Go tests, fast kit tests, every page loads without a script error,
+                              # character / inventory, movement / climbing / health / melee, world settings
+node tools/test.mjs full      # ~10 min: every test (Node tests in parallel on all cores, the browser tests in three lanes)
+node tools/test.mjs full --only metro,roadtunnel     # some tests of a stage;  --list shows them
+```
+Run `light` after every change and `full` before a pull request that touches the generators, the map pipeline, the server or
+the tile code. Logs go to `data/test/runs/`. Tests with a known, tracked failure are listed in `KNOWN` in tools/test.mjs and
+do not fail the run. Single tests (below) are for working on one part.
 
 | What you touched | Run |
 |---|---|
@@ -100,7 +114,7 @@ Run what covers your change and paste the summary lines into the PR.
 | gameplay over the network | start a throwaway server: `tools/testserver.sh --build --fresh` (port 8090, its own data in `data/test/`), then e.g. `node tools/chartest.mjs http://localhost:8090`, `node tools/buildtest.mjs http://localhost:8090`, `node tools/supporttest.mjs`, `node tools/towertest.mjs` |
 | movement, health hints, melee feel | `node tools/movetest.mjs http://localhost:8090` (sprint speed vs the server, climbing a yard wall, the health hint, swing screenshots) |
 | two players | `node tools/mptest.mjs <outdir> http://localhost:8090`, `node tools/synctest.mjs …`, `node tools/nettest.mjs …` |
-| map patches (`map/patches/`) | `tools/.venv/bin/python -I tools/world/patches.py --check` (after `node tools/setup.mjs --inputs`) |
+| map patches (`map/patches/`) | `tools/.venv/bin/python -I tools/world/patches.py --check`, then `node tools/build_world.mjs` and `node tools/world_hash.mjs --check` (only the tiles around the patch change) |
 | metro entrances / underpasses | `node tools/tests/metroentry_test.mjs`, in the game: `node tools/olmazortest.mjs http://localhost:8090` (walks Olmazor's underpass and plaza) |
 | map pipeline | rebuild ([docs/WORLD.md](docs/WORLD.md)), `tools/.venv/bin/python -I tools/world/check_grades.py` (roads steeper than possible), then `node tools/tests/metro_test.mjs`, `node tools/tests/roadtunnel_test.mjs`, `node tools/world_hash.mjs --check` (expected to differ only where you meant it) |
 

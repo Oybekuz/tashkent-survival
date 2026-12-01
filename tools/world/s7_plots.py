@@ -16,7 +16,7 @@ import shapely
 from shapely.geometry import LineString, Polygon, Point
 from shapely.strtree import STRtree
 from collections import defaultdict, Counter
-from common import ROOT, BUILD, T, TILES, LON0, LAT0, KX, KZ, BOUNDARY, log, ground
+from common import ROOT, BUILD, T, TILES, LON0, LAT0, KX, KZ, BOUNDARY, log, ground, qsorted, qnearest
 import classify as C
 
 ARCH = ['O1', 'O2', 'O3', 'O4', 'O5', 'O6', 'G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8', 'W1', 'W2', 'W3', 'W4', 'W5']
@@ -49,12 +49,12 @@ cx, cz = shapely.get_x(cents), shapely.get_y(cents)
 area = shapely.area(polys)
 log('houses', len(H))
 # nearest lane; vehicle lanes are preferred over footpaths unless the path is much nearer
-(qi, li), dist = ltree.query_nearest(cents, max_distance=70.0, return_distance=True, all_matches=False)
+(qi, li), dist = qnearest(ltree, cents, max_distance=70.0, return_distance=True, all_matches=False)
 near = np.full(len(H), -1); nd = np.full(len(H), 1e9)
 near[qi] = li; nd[qi] = dist
 veh_mask = np.array([w['cls'] in VEH for w in lanes])
 vtree = STRtree(lane_geom[veh_mask]); vidx = np.where(veh_mask)[0]
-(qi2, li2), dist2 = vtree.query_nearest(cents, max_distance=70.0, return_distance=True, all_matches=False)
+(qi2, li2), dist2 = qnearest(vtree, cents, max_distance=70.0, return_distance=True, all_matches=False)
 for q, l, d in zip(qi2, li2, dist2):
     if near[q] < 0 or not veh_mask[near[q]]:
         if d < nd[q] + 9.0: near[q] = vidx[l]; nd[q] = d
@@ -81,7 +81,7 @@ ENCLAVES = [(69.329, 41.343), (69.2557, 41.2979), (69.329, 41.344)]
 def lonlat(x, z): return LON0 + x / KX, LAT0 - z / KZ
 # gap from each house to its nearest neighbour: fringe plots are loose, grid and old-city plots touch
 htree = STRtree(polys)
-(gq, gn), gd = htree.query_nearest(polys, return_distance=True, all_matches=False, exclusive=True, max_distance=40.0)
+(gq, gn), gd = qnearest(htree, polys, return_distance=True, all_matches=False, exclusive=True, max_distance=40.0)
 gap = np.full(len(H), 40.0); gap[gq] = gd
 ttype = {}
 for t, idx in tile_houses.items():
@@ -139,7 +139,7 @@ for k in np.arange(6.0, 48.0, 2.0):
     m = alive & (k <= maxd)
     if not m.any(): break
     pts = shapely.points(frx[m] + nx[m] * k, frz[m] + nz[m] * k)
-    (q, l), dd = ltree.query_nearest(pts, return_distance=True, all_matches=False)
+    (q, l), dd = qnearest(ltree, pts, return_distance=True, all_matches=False)
     dmin = np.full(m.sum(), 1e9); dmin[q] = dd
     crossed = dmin < (k + off[m]) - 2.0      # some other lane is now nearer than our own
     ids = np.where(m)[0]
@@ -167,7 +167,7 @@ for i in order:
     c = cand[i]; W = c['hi'] - c['lo']; D = float(depth[i]); p = None
     for attempt in range(6):
         r = rect(i, W, D); bad = False
-        for j in otree.query(r, predicate='intersects'):
+        for j in qsorted(otree, r, predicate='intersects'):
             if r.intersection(obst[j]).area > 0.03 * r.area: bad = True; break
         if not bad:
             seen = set()
@@ -222,7 +222,7 @@ for i in order:
     handled.add(H[h][0])
 # every house whose centre lies inside an accepted plot is part of that compound
 ptree = STRtree([p['poly'] for p in plots])
-qi, pj = ptree.query(cents, predicate='within')
+qi, pj = qsorted(ptree, cents, predicate='within')
 for q in qi: handled.add(H[q][0])
 npass1 = len(plots)
 
@@ -256,7 +256,7 @@ house_tree = STRtree(polys)
 for h in left:
     b = H[h][1]; poly = b['p']
     # facing: nearest lane within 150 m, else the footprint's long side
-    li_, dl = all_lanes_tree.query_nearest(cents[h], max_distance=150.0, return_distance=True, all_matches=False)
+    li_, dl = qnearest(all_lanes_tree, cents[h], max_distance=150.0, return_distance=True, all_matches=False)
     if len(li_):
         L = lane_geom[int(li_[0])]; ss = L.project(cents[h]); p0 = L.interpolate(ss)
         ddx, ddz = cx[h] - p0.x, cz[h] - p0.y; dl_ = math.hypot(ddx, ddz) or 1.0
@@ -280,10 +280,10 @@ for h in left:
         r = Polygon([(ox - uxi * W / 2, oz - uzi * W / 2), (ox + uxi * W / 2, oz + uzi * W / 2),
                      (ox + uxi * W / 2 + nxi * D, oz + uzi * W / 2 + nzi * D), (ox - uxi * W / 2 + nxi * D, oz - uzi * W / 2 + nzi * D)])
         bad = False
-        for j in otree.query(r, predicate='intersects'):
+        for j in qsorted(otree, r, predicate='intersects'):
             if r.intersection(obst[j]).area > 0.03 * r.area: bad = True; break
         if not bad:
-            for j in house_tree.query(r, predicate='intersects'):        # other houses that keep their own plot
+            for j in qsorted(house_tree, r, predicate='intersects'):        # other houses that keep their own plot
                 if j != h and H[j][0] not in handled and r.intersection(polys[j]).area > 0.25 * float(area[j]): bad = True; break
         if not bad:
             seen = set()
@@ -320,7 +320,7 @@ for pi in range(npass1, len(plots)):
     for bit, (dx, dz) in ((1, (-ux_, -uz_)), (2, (ux_, uz_)), (4, (-fx_, -fz_))):
         ext = P['W'] / 2 if bit in (1, 2) else P['D'] / 2
         probe = Point(P['x'] + dx * (ext + 0.8), P['z'] + dz * (ext + 0.8))
-        if any(j != pi for j in ptree2.query(probe, predicate='within')): fl |= bit
+        if any(j != pi for j in qsorted(ptree2, probe, predicate='within')): fl |= bit
     P['flags'] = fl
 # ---------------------------------------------------------------- close slivers between neighbouring yards
 # A gap under GAPMAX between two plots is a dead-end slot nobody uses (and a trap for the player): the plot grows sideways or
@@ -342,7 +342,7 @@ for it in range(2):
             strip = Polygon([(cx0 + tx_ * span * 0.8, cz0 + tz_ * span * 0.8), (cx0 - tx_ * span * 0.8, cz0 - tz_ * span * 0.8),
                              (cx0 - tx_ * span * 0.8 + dx * GAPMAX, cz0 - tz_ * span * 0.8 + dz * GAPMAX), (cx0 + tx_ * span * 0.8 + dx * GAPMAX, cz0 + tz_ * span * 0.8 + dz * GAPMAX)])
             best = None
-            for j in ptree3.query(strip, predicate='intersects'):
+            for j in qsorted(ptree3, strip, predicate='intersects'):
                 if j == pi: continue
                 seg = LineString([(cx0 + tx_ * span * 0.8, cz0 + tz_ * span * 0.8), (cx0 - tx_ * span * 0.8, cz0 - tz_ * span * 0.8)])
                 d = seg.distance(others_poly[j])
@@ -351,12 +351,12 @@ for it in range(2):
             # obstacles (buildings that are not houses, streets) must not be crossed by the grown plot
             grow = best + 0.02; Q = dict(P); Q[side] = P[side] + grow; Q['x'] = P['x'] + dx * grow / 2; Q['z'] = P['z'] + dz * grow / 2
             r = rect_of(Q)
-            if any(r.intersection(obst[k]).area > 0.03 * r.area for k in otree.query(r, predicate='intersects')): continue
+            if any(r.intersection(obst[k]).area > 0.03 * r.area for k in qsorted(otree, r, predicate='intersects')): continue
             P.update({'W': Q['W'], 'D': Q['D'], 'x': Q['x'], 'z': Q['z'], 'poly': r, 'flags': P['flags'] | bit}); others_poly[pi] = r; grown += 1
             P['y'] = float(ground(P['x'], P['z']))
 log('slivers closed', grown)
 ptree = STRtree([p['poly'] for p in plots])
-qi, pj = ptree.query(cents, predicate='within')
+qi, pj = qsorted(ptree, cents, predicate='within')
 for q in qi: handled.add(H[q][0])
 log('pass 2: plots', n2, '| dropped', n2drop)
 pickle.dump({'plots': plots, 'handled': handled, 'arch': ARCH}, open(os.path.join(BUILD, 'plots.pkl'), 'wb'))

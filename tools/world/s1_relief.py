@@ -11,13 +11,15 @@ from scipy import ndimage as ndi
 from PIL import Image
 from common import *
 
-hgt = np.fromfile(os.path.join(ROOT, 'tools', 'dem', 'N41E069.hgt'), dtype='>i2').reshape(3601, 3601).astype(np.float32)
-# row r = latitude 42 - r/3600, column c = longitude 69 + c/3600
+import mapdata
+# row r = latitude 42 - r/3600, column c = longitude 69 + c/3600 of the SRTM tile; map/data keeps the window this stage reads
 lon_a, lat_a = unproj(BX0, BZ0 + (BNZ - 1) * BCELL)       # south-west corner
 lon_b, lat_b = unproj(BX0 + (BNX - 1) * BCELL, BZ0)       # north-east corner
 r0, r1 = int((42 - lat_b) * 3600) - 12, int((42 - lat_a) * 3600) + 12
 c0, c1 = int((lon_a - 69) * 3600) - 12, int((lon_b - 69) * 3600) + 12
-sub = hgt[r0:r1, c0:c1]
+win, wr0, wc0 = mapdata.relief()
+assert wr0 == r0 and wc0 == c0 and win.shape == (r1 - r0, c1 - c0), 'map/data/relief does not match the relief grid: write map/data again'
+sub = win
 log('srtm window', sub.shape, 'range', sub.min(), sub.max())
 
 opened = ndi.grey_opening(sub, size=(5, 7))

@@ -3,6 +3,7 @@
 // A new account spawns as a builder at the City Centre and checks: the starting kit; that the server refuses a gun hit without
 // a gun, an item it does not have, a recipe without materials; equipping; dropping onto the ground (a pile other players
 // see) and taking it back; drinking; crafting; that the character is the same after reconnecting; that giving it up ends it.
+import fsMeta from 'node:fs';
 const base = process.argv[2] || 'http://localhost:8080';
 const ws0 = base.replace(/^http/, 'ws');
 const name = 'chk_' + Date.now().toString(36).slice(-6);
@@ -34,7 +35,7 @@ const until = async (f, ms = 8000) => { for (let t = 0; t < ms; t += 100) { if (
 const sess = await acct();
 let S = await connect(sess.token);
 check('a new account has no character', S.welcome.char == null);
-const sp = { x: 339.75, y: -4.47, z: 757.43 };            // City Centre spawn (world/meta.json)
+const sp = (() => { const s = JSON.parse(fsMeta.readFileSync(new URL('../world/meta.json', import.meta.url))).spawns.find((q) => q.name === 'City Centre'); return { x: s.x, y: s.y, z: s.z }; })();   // City Centre spawn (world/meta.json: follows the terrain)
 S.send({ t: 'spawn', ...sp, occ: 'builder' });
 await until(() => S.char);
 check('builder kit from the server', S.char && has(S, 'hammer').length === 1 && has(S, 'nails')[0]?.q === 12 && has(S, 'water').length === 1, S.char && S.char.inv.map((i) => i.id));
@@ -64,9 +65,12 @@ check('drinking takes one use', has(S, 'water')[0]?.u === u0 - 1, { before: u0, 
 // drop 5 nails onto the ground (waits for the tile to be loaded on the server), take them back
 const nails = has(S, 'nails')[0];
 let pile = null;
+// the server ignores the drop until the area is generated; resend only while the nails are still all in the inventory, so a
+// slow first answer does not drop them twice
 for (let k = 0; k < 60 && !pile; k++) {
-  S.conts.length = 0; S.send({ t: 'drop', uid: nails.uid, q: 5, x: sp.x + 0.5, z: sp.z });
-  await until(() => S.conts.some((c) => c.upd), 1000);
+  const q0 = has(S, 'nails')[0]?.q;
+  if (q0 === 12) { S.conts.length = 0; S.send({ t: 'drop', uid: nails.uid, q: 5, x: sp.x + 0.5, z: sp.z }); }
+  await until(() => S.conts.some((c) => c.upd && c.id.startsWith('g:')), 1000);
   pile = S.conts.find((c) => c.upd && c.id.startsWith('g:'));
 }
 // (the world is persistent: an earlier run may have left a pile here, so check what changed)

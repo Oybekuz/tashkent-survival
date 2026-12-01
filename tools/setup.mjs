@@ -1,9 +1,10 @@
-// Gets a fresh clone ready to run: downloads the large files listed in tools/release.json (textures, the built city), checks
-// each sha256, unpacks them, installs the Node packages and builds the Go server.
+// Gets a fresh clone ready to run: downloads the large files listed in tools/release.json (textures and models), checks
+// each sha256, unpacks them, installs the Node packages and builds the Go server. The city is not downloaded: it is built
+// from the map data in git (node tools/build_world.mjs; ./start.sh does it on the first run).
 //
-//   node tools/setup.mjs                 assets + built world + the server (everything needed to play; ./start.sh does this too)
+//   node tools/setup.mjs                 textures + the server (./start.sh does this too)
 //   node tools/setup.mjs --dev           also the npm packages for the tests and tools (needs npm)
-//   node tools/setup.mjs --inputs        also the map inputs and the pipeline snapshot, for rebuilding the world (docs/WORLD.md)
+//   node tools/setup.mjs --inputs        also the raw map sources, only for writing map/data again (docs/WORLD.md)
 //   node tools/setup.mjs --only-files    only download / unpack, do not build
 //   node tools/setup.mjs --check         only verify what is already unpacked or downloaded
 //
@@ -96,7 +97,8 @@ try {
     else console.log('Go is not installed: skipped building the server (Go 1.22+ is needed to run the game; ./start.sh explains how to install it).');
   }
   if (!args.has('--only-files') && !args.has('--check')) console.log(`
-Ready. Start the game with  ./start.sh  (Windows: start.cmd), then open http://localhost:8080/ in Chrome or Edge.`);
+Ready. Start the game with  ./start.sh  (Windows: start.cmd; it builds the city on the first run), then open
+http://localhost:8080/ in Chrome or Edge.`);
 } catch (err) {
   console.error('\nSetup failed: ' + err.message);
   process.exit(1);

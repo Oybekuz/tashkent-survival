@@ -164,9 +164,14 @@ To resume a family, give a worker: `src/kit/README.md` (section "Construction gr
 8. Building in the metro (owner, 2026-11-30: later): station halls, platforms and tunnels as underground structures like the
    entrance corridors, so walls, frames, barriers and doors can be built there (barricade a tunnel, live on a platform). Today
    server/game/build.go CheckPlace refuses them ("The ground is in the way"). Test in the game: block a tunnel, zombies stop.
-0. **Tomorrow (2026-12-01, owner): map generation v2** — the world built from compact OSM map data kept in git, map patches
-   (add / remove / reshape), stable ids, no world releases needed; contributors improve the map by pull request. Plan:
-   `design/wip/mapgen_v2/PLAN.md`.
+0. **Map generation v2: done 2026-12-01** (`design/wip/mapgen_v2/PLAN.md`, docs/WORLD.md, map/README.md). The city is built
+   locally from `map/data/` (64 MB in git, 204 cell files; identical world to the raw extract) + `map/patches/` (remove, tags,
+   reshape, add) by `node tools/build_world.mjs` (5 min; start.sh runs it with --if-needed; needs Python 3.11-3.13). Stable
+   ids from map objects (`w123`, `r123.1`, `x-name`, plots `hw123`) in tile fields `bi` / `hi`. Spatial queries ordered
+   (`qsorted`, `qnearest` in common.py): four test patches change only the 9 files around them
+   (`tools/tests/patchlocal/run.sh`, 15 min). Server tile cache keyed by `world/source.sha256`. No world release any more
+   (release.json: textures + raw map sources on request). Not yet done: publish (commit, then the owner's server rebuilds);
+   the old releases data-2026-11-30/30b can be deleted after that.
 9. Release: one download (server + game) runnable locally or hosted; HTTPS, database backups, admin tools.
 
 ## 2026-11-25 (evening): roofs in three sizes, support and collapse, doors moved between doorways; eight building helpers

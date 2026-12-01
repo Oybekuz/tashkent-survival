@@ -105,9 +105,9 @@ if os.path.exists(cp):
 # ---------------------------------------------------------------- power districts: 16 m raster per tile, run-length coded
 # dz = [value, count, value, count, ...] over 16 x 16 cells, row-major (z rows); value = index into meta.districts (0 = outskirts)
 DNAMES = ['Outskirts']
-dpath = os.path.join(BUILD, 'districts.pkl')
-if os.path.exists(dpath):
-    DIST = pickle.load(open(dpath, 'rb'))
+import mapdata
+DIST = mapdata.districts()            # map/data/districts.json (drawn by hand from OSM boundary relations)
+if DIST:
     order = sorted(DIST)
     DNAMES += order
     DC = 16; NC = int(T // DC)

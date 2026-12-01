@@ -16,7 +16,7 @@ import shapely
 from shapely.geometry import LineString, Polygon, Point, box
 from shapely.strtree import STRtree
 from collections import defaultdict, Counter
-from common import ROOT, BUILD, T, TILES, log, projs, proj
+from common import ROOT, BUILD, T, TILES, log, projs, proj, qsorted, qnearest
 import classify as C
 
 COVER = {'earth': 0, 'grass': 1, 'wood': 2, 'field': 3, 'pitch': 8, 'paved': 7, 'sand': 10}
@@ -72,7 +72,7 @@ log('obstacles', len(obst))
 def clear(xs, zs):
     """Mask of points that are not inside any obstacle."""
     pts = shapely.points(xs, zs); hit = np.zeros(len(pts), bool)
-    q, _ = otree.query(pts, predicate='within'); hit[q] = True
+    q, _ = qsorted(otree, pts, predicate='within'); hit[q] = True
     return ~hit
 
 out = defaultdict(lambda: defaultdict(list))
@@ -229,16 +229,16 @@ for w in veh:
         furn(typ, x - tz * sg * offd, z + tx * sg * offd, math.atan2(tz * sg, -tx * sg) if False else math.atan2(-(-tz * sg), -(tx * sg)))
 # mapped bus stops, signals, benches, bins: put them at the kerb of the nearest street, facing it
 vlines = np.array([LineString(w['D']) for w in veh]); vtree = STRtree(vlines)
-pts, kinds = [], []
+pts, kinds, nids = [], [], []
 for nid, lon, lat, t in C.NODES:
     k = None
     if t.get('highway') == 'bus_stop': k = 'bus'
     elif t.get('highway') == 'traffic_signals': k = 'signal'
     elif t.get('amenity') == 'bench': k = 'bench'
     elif t.get('amenity') in ('waste_basket', 'waste_disposal', 'recycling'): k = 'bin'
-    if k: x, z = proj(lon, lat); pts.append((x, z)); kinds.append(k)
+    if k: x, z = proj(lon, lat); pts.append((x, z)); kinds.append(k); nids.append(nid)
 P = shapely.points(pts)
-(qi, li), dd = vtree.query_nearest(P, max_distance=40.0, return_distance=True, all_matches=False)
+(qi, li), dd = qnearest(vtree, P, max_distance=40.0, return_distance=True, all_matches=False)
 for q, l, d in zip(qi, li, dd):
     w = veh[l]; x, z = pts[q]; s0 = shapely.line_locate_point(vlines[l], P[q]); a = vlines[l].interpolate(s0); b = vlines[l].interpolate(min(s0 + 1, vlines[l].length))
     tx, tz = b.x - a.x, b.y - a.y; tl = math.hypot(tx, tz) or 1; tx /= tl; tz /= tl
@@ -248,7 +248,8 @@ for q, l, d in zip(qi, li, dd):
         for s2 in (1, -1): furn(6, a.x + nx * s2 * (w['w'] / 2 + 0.5), a.y + nz * s2 * (w['w'] / 2 + 0.5), math.atan2(-nx * s2, -nz * s2))
         continue
     offd = w['w'] / 2 + {'bus': 1.6, 'bench': 2.2, 'bin': 1.2}[k]
-    typ = {'bus': (3 if h01(nid if False else q, 'b') < 0.4 else 4 if h01(q, 'b') < 0.75 else 5), 'bench': 7, 'bin': 8}[k]
+    nq = nids[q]                                                       # by the map object's own id, not its place in the list
+    typ = {'bus': (3 if h01(nq, 'b') < 0.4 else 4 if h01(nq, 'b') < 0.75 else 5), 'bench': 7, 'bin': 8}[k]
     furn(typ, a.x + nx * offd, a.y + nz * offd, math.atan2(-nx, -nz))
 log('furniture', dict(nf))
 

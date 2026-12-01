@@ -1,7 +1,8 @@
 // Starts the game with one command (the start.sh / start.cmd scripts at the top of the project call this).
 // Every step says what it does; anything missing is explained with the exact command to install it.
 //
-//   node tools/start.mjs              check requirements, get the game files on the first run, build and start the server
+//   node tools/start.mjs              check requirements, get the textures and build the city on the first run, build and
+//                                     start the server
 //   node tools/start.mjs --check      only check the requirements and the game files, do not start anything
 //   PORT=8081 node tools/start.mjs    use another port (default 8080)
 import fs from 'node:fs';
@@ -52,19 +53,35 @@ const gm = !gv.error && gv.status === 0 && /go(\d+)\.(\d+)/.exec(gv.stdout || ''
 if (!gm) fail('Go is not installed (it builds and runs the game server).', installGo());
 if (+gm[1] < 1 || (+gm[1] === 1 && +gm[2] < 22)) fail(`Go ${gm[1]}.${gm[2]} is too old (1.22 or newer is needed).`, installGo());
 ok(`Go ${gm[1]}.${gm[2]}`);
+// Python builds the city from the map data in git (tools/build_world.mjs), once and after map changes
+const VENV = path.join(ROOT, 'tools', '.venv', WIN ? 'Scripts' : 'bin', WIN ? 'python.exe' : 'python');
+let pyv = null;
+for (const c of fs.existsSync(VENV) ? [[VENV]] : WIN ? [['py', '-3.12'], ['py', '-3.13'], ['py', '-3.11'], ['python']] : [['python3.12'], ['python3'], ['python3.13'], ['python3.11']]) {
+  const r = spawnSync(c[0], [...c.slice(1), '-c', 'import sys; print("%d.%d" % sys.version_info[:2])'], { encoding: 'utf8' });
+  const v = (r.stdout || '').trim().split('.').map(Number);
+  if (r.status === 0 && v[0] === 3 && v[1] >= 11 && v[1] <= 13) { pyv = v.join('.'); break; }
+}
+if (!pyv) fail('Python 3.11, 3.12 or 3.13 is not installed (it builds the city from the map data, once).', WIN ? ['winget install --id Python.Python.3.12 -e', 'or download Python 3.12 from https://www.python.org/downloads/ (tick "Add python.exe to PATH")', 'Then CLOSE this window and open a new one.'] : MAC ? ['brew install python@3.12'] : /ubuntu|debian/.test(linuxId()) ? ['sudo apt install python3 python3-venv'] : ['Install Python 3.12 with your package manager (it needs the venv module).']);
+ok(`Python ${pyv}`);
 const free = os.freemem() / 1073741824, disk = (() => { try { const s = fs.statfsSync(ROOT); return s.bavail * s.bsize / 1073741824; } catch { return 99; } })();
 if (disk < 2) fail(`only ${disk.toFixed(1)} GB of disk space is free here (about 2 GB is needed).`, ['Free some disk space, or clone the project onto another drive.']);
 ok(`disk space ${disk.toFixed(0)} GB free, memory ${free.toFixed(1)} GB free`);
 
-// 2. the game files (textures and the built city are downloaded once, ~200 MB)
-step('2. Game files (downloaded on the first run, about 200 MB, then reused)');
+// 2. the textures (downloaded once, ~120 MB)
+step('2. Textures and models (downloaded on the first run, about 120 MB, then reused)');
 const setup = spawnSync(process.execPath, [path.join(ROOT, 'tools/setup.mjs'), '--only-files', ...(CHECK ? ['--check'] : [])], { cwd: ROOT, stdio: 'inherit' });
 if (setup.status !== 0) fail('the game files could not be downloaded or checked (see the lines above).', ['Check the internet connection and run the start script again; finished downloads are kept.', 'Behind a proxy or firewall, download the files listed in tools/release.json by hand into the "dist" folder.']);
-ok('textures and the city are in place');
+ok('textures and models are in place');
 if (CHECK) { console.log('\nEverything needed is installed. Run the start script without --check to play.'); process.exit(0); }
 
-// 3. the server program (built with Go; rebuilt when its source changed)
-step('3. Building the game server');
+// 3. the city: built from the map data in git on the first run (a few minutes) and after map changes
+step('3. The city (built from the map data the first time and after map changes; a few minutes)');
+const bw = spawnSync(process.execPath, [path.join(ROOT, 'tools/build_world.mjs'), '--if-needed'], { cwd: ROOT, stdio: 'inherit' });
+if (bw.status !== 0) fail('the city could not be built (see the lines above).', ['The first build installs Python packages: it needs the internet.', 'Run the start script again; if it fails the same way, report the lines above in an issue.']);
+ok('the city is built');
+
+// 4. the server program (built with Go; rebuilt when its source changed)
+step('4. Building the game server');
 const newest = (dir) => { let t = 0; for (const f of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, f.name); if (f.isDirectory()) { if (f.name !== 'testdata') t = Math.max(t, newest(p)); } else if (/\.(go|mod|sum)$/.test(f.name)) t = Math.max(t, fs.statSync(p).mtimeMs); } return t; };
 if (!fs.existsSync(BIN) || fs.statSync(BIN).mtimeMs < newest(path.join(ROOT, 'server'))) {
   console.log('  building (the first time Go downloads a few small libraries; takes about a minute)…');
@@ -73,8 +90,8 @@ if (!fs.existsSync(BIN) || fs.statSync(BIN).mtimeMs < newest(path.join(ROOT, 'se
 }
 ok('server built');
 
-// 4. a free port
-step(`4. Starting on port ${PORT}`);
+// 5. a free port
+step(`5. Starting on port ${PORT}`);
 const portFree = await new Promise((res) => { const s = net.createServer().once('error', () => res(false)).once('listening', () => s.close(() => res(true))).listen(PORT); });
 if (!portFree) {
   let ours = false; try { ours = (await fetch(`http://localhost:${PORT}/api/status`)).ok; } catch {}

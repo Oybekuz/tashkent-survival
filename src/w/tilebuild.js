@@ -427,10 +427,11 @@ export function buildKit(json, meta, detail, inst = null, out = null) {
       const nx = Math.max(2, Math.round(p.W / GCELL)), nz = Math.max(2, Math.round(p.D / GCELL));
       bp = plotGen.gen({ struct: 'PLOT', kind: 'HOUSE', nx, nz, mask: new Uint8Array(nx * nz).fill(1), levels: 1, seed, plot: p });
     } catch (e) { bp = null; }
-    if (bp) { try { place(M.mul(base, M.translate(-bp.nx * GCELL / 2, 0, -bp.nz * GCELL / 2)), bp, x / 10, z / 10, 'p' + ri, { kind: 'HOUSE', struct: 'PLOT' }); continue; } catch (e) { /* fall through */ } }
+    if (bp) { try { place(M.mul(base, M.translate(-bp.nx * GCELL / 2, 0, -bp.nz * GCELL / 2)), bp, x / 10, z / 10, (json.hi && json.hi[ri]) || 'p' + ri, { kind: 'HOUSE', struct: 'PLOT' }); continue; } catch (e) { /* fall through */ } }
     const t = split ? target(x / 10, z / 10, '1') : g; t.push(base); plotStandIn(t, detail, p); t.pop();
     if (split) { const t0 = target(x / 10, z / 10, '0'); t0.push(base); plotStandIn(t0, 0, p); t0.pop(); }
   }
+  // ids: json.bi / json.hi hold each building's / plot's stable id (from its map object, s8_buildings.py); older tiles: position
   for (let ri = 0; ri < (json.b || []).length; ri++) {
     const r = json.b[ri];
     const [x, z, y, a, nx, nz, levels, seed, flags, kind, struct, runs, lm0, info] = r, lm = lm0 || undefined;
@@ -441,7 +442,7 @@ export function buildKit(json, meta, detail, inst = null, out = null) {
       if (info.length > 5) { spec.pois = []; for (let i = 5; i + 1 < info.length; i += 2) spec.pois.push([s(i), s(i + 1)]); } }
     let bp = null; try { bp = pickGenerator(spec); } catch (e) { try { bp = GENERATORS.generic.gen(spec); } catch (e2) { bp = null; } }
     if (!bp) continue;
-    try { place(M.mul(M.translate(x / 10, y / 100, z / 10), M.mul(M.rotY(-a / 1000), M.translate(-nx * GCELL / 2, 0, -nz * GCELL / 2))), bp, x / 10, z / 10, 'b' + ri, { kind: spec.kind, struct: spec.struct, shop: spec.shop, ...(spec.pois ? { pois: spec.pois } : {}) }, mask, nx, nz); } catch (e) { /* skip a broken blueprint */ }
+    try { place(M.mul(M.translate(x / 10, y / 100, z / 10), M.mul(M.rotY(-a / 1000), M.translate(-nx * GCELL / 2, 0, -nz * GCELL / 2))), bp, x / 10, z / 10, (json.bi && json.bi[ri]) || 'b' + ri, { kind: spec.kind, struct: spec.struct, shop: spec.shop, ...(spec.pois ? { pois: spec.pois } : {}) }, mask, nx, nz); } catch (e) { /* skip a broken blueprint */ }
   }
   // outlines no kit family serves yet: a plain extruded shell so the block is not empty
   for (const r of json.bx || []) {

@@ -2,6 +2,7 @@
 // A and B log in, stand near each other; A opens a door and switches a light; B must see A, the open door and the light change.
 import puppeteer from 'puppeteer-core';
 const [out = '.', base = 'http://localhost:8080'] = process.argv.slice(2);
+(await import('node:fs')).mkdirSync(out, { recursive: true });
 const acct = async (name) => { for (const ep of ['register', 'login']) { const r = await fetch(`${base}/api/${ep}`, { method: 'POST', body: JSON.stringify({ name, password: 'secret123' }) }); if (r.ok) return r.json(); } throw new Error('no account'); };
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=vulkan', '--enable-features=Vulkan', '--window-size=1280,720'] });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

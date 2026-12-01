@@ -6,6 +6,7 @@
 // door is taken off its hinges, a second one too, and the first one is hung in the second doorway.
 import puppeteer from 'puppeteer-core';
 const base = process.argv[2] || 'http://localhost:8090', out = process.argv[3] || null;
+if (out) (await import('node:fs')).mkdirSync(out, { recursive: true });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let fails = 0;
 const check = (what, ok, info) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${info !== undefined ? '  ' + JSON.stringify(info) : ''}`); if (!ok) fails++; };

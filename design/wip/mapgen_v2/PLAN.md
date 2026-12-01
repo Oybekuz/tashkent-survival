@@ -1,4 +1,4 @@
-# Map generation v2: the world built from compact map data in git (planned 2026-12-01)
+# Map generation v2: the world built from compact map data in git (planned and done 2026-12-01; state: STATUS.md item 0)
 
 ## Goal
 Anyone who clones the repository can build exactly the same city, and improve it through a pull request (map patches or

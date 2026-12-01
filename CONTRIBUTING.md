@@ -22,13 +22,15 @@ in `data/test/`. Rebuilding the city from the map: [docs/WORLD.md](docs/WORLD.md
 
 ## Fixing the map
 
-A building that should not be there, or has the wrong type or height: add a map patch, see [map/README.md](map/README.md).
-You never publish world files or releases; the owner rebuilds and releases the world after merging.
+A building that should not be there, is missing, has the wrong outline, type or height: add a map patch, see
+[map/README.md](map/README.md). You never publish world files or releases: every server builds the city from the map data
+and patches in git.
 
 ## What a pull request must have
 
 1. **One topic.** One fix or one feature per PR. No drive-by reformatting, renames or moved files.
-2. **Tests pass.** Run the checks for what you touched (list in [AGENTS.md](AGENTS.md#tests)) and paste the summary lines in
+2. **Tests pass.** `node tools/test.mjs light` always, `node tools/test.mjs full` for generator / pipeline / server / tile changes
+   (see [AGENTS.md](AGENTS.md#tests)); paste the summary lines in
    the PR. Server changes: `cd server && go vet ./... && go test ./...`. New behaviour needs a test.
 3. **Screenshots for anything visible**, at the same place and time of day before and after, next to the matching concept
    shot when it is about the look. Give the URL you used (`index.html?x=..&z=..&time=..`).
@@ -41,7 +43,8 @@ You never publish world files or releases; the owner rebuilds and releases the w
 
 - Breaking a rule in [docs/DESIGN.md](docs/DESIGN.md): real brands or logos, ancient or stereotyped content, single-player
   code paths, trusting the client, non-deterministic generation, 2D stand-ins for 3D.
-- Large files in git. Nothing over 1 MB without asking; textures, models and map data go to releases (`tools/release.json`).
+- Large files in git. Nothing over 1 MB without asking; textures and models go to releases (`tools/release.json`). `map/data/`
+  is written only by `tools/world/mapdata.py`, never by hand.
 - New dependencies (npm, Go or Python) without agreement in an issue. The client has no build step and must stay that way.
 - Content you do not have the right to give: photos, street panoramas or screenshots of map services, textures or models
   from the web, code copied from projects whose licence does not allow it. Research material stays on your machine.

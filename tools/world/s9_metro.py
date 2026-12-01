@@ -825,7 +825,7 @@ for P, K in chain([w for w in YARD if w['kind'] == 1]):
     if len(P) < 2: continue
     Q, ss = resample(P, D)
     if ss[-1] < 30: continue
-    inside = np.array([any(BLD[k].contains(Point(q)) for k in btree.query(Point(q))) for q in Q])
+    inside = np.array([any(BLD[k].contains(Point(q)) for k in qsorted(btree, Point(q))) for q in Q])
     near_run = np.array([min(LineString(pp['Q']).distance(Point(q)) for pp in pieces) < 9 for q in Q])
     ok = ~inside & ~near_run
     i = 0
@@ -867,7 +867,7 @@ for oid, fw, rings, t in AREAS:
         if not bp.is_valid: bp = bp.buffer(0)
     except Exception: continue
     lv = t.get('building:levels'); h = 3.0 * (float(lv) if lv and lv.replace('.', '', 1).isdigit() else 1.0) + 1.0
-    for j in ctree.query(bp):
+    for j in qsorted(ctree, bp):
         poly, kind, soffit = corr[j]
         if not poly.intersects(bp) or poly.intersection(bp).area < 2.0: continue
         if kind in (5, 7) and h < soffit: continue
