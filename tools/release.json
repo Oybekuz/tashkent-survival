@@ -1,23 +1,7 @@
 {
- "_": "Large files of the game, kept out of git: textures and models (and the raw map sources, on request). The city is not here: it is built from map/data/ in git (tools/build_world.mjs). tools/setup.mjs downloads each file, checks its sha256 and unpacks it into the project. Add mirror URLs to 'urls' (tried in order); never change a file without changing its name and checksum. 'gives' are paths the archive must leave in place (checked after unpacking); 'clean' are removed before unpacking.",
- "release": "data-2026-11-27",
+ "_": "Large files kept out of git: the raw map sources, only for writing map/data again (tools/setup.mjs --inputs). The city is not here: it is built from map/data/ in git (tools/build_world.mjs). tools/setup.mjs downloads each file, checks its sha256 and unpacks it into the project. Add mirror URLs to 'urls' (tried in order); never change a file without changing its name and checksum. 'gives' are paths the archive must leave in place (checked after unpacking); 'clean' are removed before unpacking.",
+ "release": "data-2026-11-13",
  "files": [
-  {
-   "file": "tashkent-assets-2026-11-27.tar.gz",
-   "what": "textures, sky maps and props (Poly Haven, CC0)",
-   "default": true,
-   "bytes": 117013287,
-   "sha256": "59f2f6ca747f2b414e817ccd7cecfe085fe9d2076c40e13d4a9bb33e5deec3cb",
-   "urls": [
-    "https://github.com/Oybekuz/tashkent-survival/releases/download/data-2026-11-27/tashkent-assets-2026-11-27.tar.gz"
-   ],
-   "gives": [
-    "assets/"
-   ],
-   "clean": [
-    "assets/"
-   ]
-  },
   {
    "file": "tashkent-map-inputs-2026-11-13.tar.gz",
    "what": "the raw map sources, only for writing map/data again (node tools/build_world.mjs --extract): OSM extract of 2026-11-12, SRTM relief, power districts (ODbL / public domain)",

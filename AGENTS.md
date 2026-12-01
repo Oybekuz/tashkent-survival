@@ -16,8 +16,7 @@ Do exactly this; do not change any code to make it start.
      `sudo apt install python3 python3-venv`. Commands with `sudo` or an installer window need the user: ask them to run it.
    - After installing, a **new terminal** is needed before `node` / `go` are found.
 2. Run the start script from the project folder: `./start.sh` on Linux / macOS, `start.cmd` on Windows. It checks the
-   requirements again, downloads the textures once (~120 MB, checksummed), builds the city from the map data on the first
-   run (a few minutes; again only after map changes), builds the server and starts it. It keeps
+   requirements again, builds the city from the map data on the first run (a few minutes; again only after map changes), builds the server and starts it. It keeps
    running in the foreground: start it so it can keep running (for example in its own terminal) and do not wait for it to
    finish.
 3. When it prints "The game is running", tell the user to open `http://localhost:8080/` in Chrome or Edge and create an
@@ -27,7 +26,6 @@ Do exactly this; do not change any code to make it start.
 | Message | What to do |
 |---|---|
 | Node.js / Go is not installed or too old | install it (step 1), open a new terminal, run the start script again |
-| the game files could not be downloaded | check the internet connection and run again (finished downloads are kept in `dist/`) |
 | port 8080 is used by another program | `PORT=8081 ./start.sh` (Windows: `set PORT=8081` then `start.cmd`), then open `http://localhost:8081/` |
 | Python is not installed / the city could not be built | install Python (step 1), open a new terminal, run again; the first build installs Python packages, so it needs internet |
 | the server did not build | make sure `go version` is 1.22+; Go downloads its libraries on the first build, so it needs internet |
@@ -52,7 +50,7 @@ or try to recreate it from map services.
 ## Setup
 
 ```
-./start.sh                           # play (checks requirements, downloads the game files, builds, starts on :8080)
+./start.sh                           # play (checks requirements, builds the city and the server, starts on :8080)
 node tools/setup.mjs --dev           # for development: also the npm packages of the tests and tools (puppeteer-core, three)
 node tools/build_world.mjs           # the city from map/data + map/patches (start.sh does it when needed; docs/WORLD.md)
 ```
@@ -86,7 +84,7 @@ for screenshots (slow).
 - **Shared files.** `src/kit/grid.js`, `grid_base.js`, `geo.js`, `materials.js`, `furnish.js`, `furniture.js`, `src/w/*.js` are
   used by everything: keep edits small and additive; never reformat them.
 - **Budgets.** Triangle budgets per piece and building are in `src/kit/README.md`; check them in tests.
-- **No large or foreign files.** Nothing over 1 MB in git; no photos, panoramas or screenshots of map services, no
+- **No large or foreign files.** Nothing over 1 MB in git (except textures and models in `assets/`); no photos, panoramas or screenshots of map services, no
   textures or models from the web. Research material stays on your machine (`design/research/` is git-ignored).
 - **No attribution.** Do not mention AI systems, assistants or agents in code, comments, docs or commit messages, and do not
   add "generated with" lines or co-author trailers.

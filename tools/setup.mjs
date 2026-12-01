@@ -1,8 +1,8 @@
-// Gets a fresh clone ready to run: downloads the large files listed in tools/release.json (textures and models), checks
-// each sha256, unpacks them, installs the Node packages and builds the Go server. The city is not downloaded: it is built
-// from the map data in git (node tools/build_world.mjs; ./start.sh does it on the first run).
+// Gets a fresh clone ready for development: installs the Node packages, builds the Go server and, on request, downloads the
+// raw map sources listed in tools/release.json (checked by sha256). Textures and models (assets/) and the map data are in
+// git; the city is built from the map data (node tools/build_world.mjs; ./start.sh does it on the first run).
 //
-//   node tools/setup.mjs                 textures + the server (./start.sh does this too)
+//   node tools/setup.mjs                 the server (./start.sh does this too)
 //   node tools/setup.mjs --dev           also the npm packages for the tests and tools (needs npm)
 //   node tools/setup.mjs --inputs        also the raw map sources, only for writing map/data again (docs/WORLD.md)
 //   node tools/setup.mjs --only-files    only download / unpack, do not build
@@ -89,7 +89,7 @@ const major = +process.versions.node.split('.')[0];
 if (major < 20) { console.error(`Node 20 or newer is needed (this is ${process.version}).`); process.exit(1); }
 try {
   const want = M.files.filter((e) => e.default || args.has('--inputs'));
-  console.log(`Large files (release ${M.release}):`);
+  if (want.length) console.log(`Large files (release ${M.release}):`);
   for (const e of want) unpack(e, await download(e));
   if (!args.has('--only-files') && !args.has('--check')) {
     if (args.has('--dev')) run('npm', ['ci', '--no-audit', '--no-fund']);

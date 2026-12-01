@@ -9,8 +9,8 @@ and clear places to live in. One authoritative Go server runs the shared, persis
 ## Quick start
 
 You need three free programs: **Node.js 20+**, **Go 1.22+** and **Python 3.11–3.13**, plus Chrome or Edge to play. About
-3 GB of disk space and an internet connection for the first start (it downloads ~120 MB of textures and Python packages once,
-then builds the city from the map data in this repository, which takes a few minutes).
+3 GB of disk space and an internet connection for the first start (it downloads the Python packages once, then builds the
+city from the map data in this repository, which takes a few minutes).
 
 | | Install Node.js | Install Go | Install Python |
 |---|---|---|---|
@@ -26,8 +26,7 @@ cd tashkent-survival
 ./start.sh          # Windows: start.cmd (or double-click it)
 ```
 
-The start script checks everything, explains anything that is missing, downloads the textures and builds the city on the
-first run, builds and starts the server. When it says **"The game is running"**, open <http://localhost:8080/>, create an account and play.
+The start script checks everything, explains anything that is missing, builds the city on the first run, builds and starts the server. When it says **"The game is running"**, open <http://localhost:8080/>, create an account and play.
 Keep the window open while playing; `Ctrl+C` stops the server. Friends on the same network can join with your computer's
 address instead of `localhost`.
 

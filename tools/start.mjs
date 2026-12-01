@@ -1,9 +1,8 @@
 // Starts the game with one command (the start.sh / start.cmd scripts at the top of the project call this).
 // Every step says what it does; anything missing is explained with the exact command to install it.
 //
-//   node tools/start.mjs              check requirements, get the textures and build the city on the first run, build and
-//                                     start the server
-//   node tools/start.mjs --check      only check the requirements and the game files, do not start anything
+//   node tools/start.mjs              check requirements, build the city on the first run, build and start the server
+//   node tools/start.mjs --check      only check the requirements, do not build or start anything
 //   PORT=8081 node tools/start.mjs    use another port (default 8080)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -67,21 +66,18 @@ const free = os.freemem() / 1073741824, disk = (() => { try { const s = fs.statf
 if (disk < 2) fail(`only ${disk.toFixed(1)} GB of disk space is free here (about 2 GB is needed).`, ['Free some disk space, or clone the project onto another drive.']);
 ok(`disk space ${disk.toFixed(0)} GB free, memory ${free.toFixed(1)} GB free`);
 
-// 2. the textures (downloaded once, ~120 MB)
-step('2. Textures and models (downloaded on the first run, about 120 MB, then reused)');
-const setup = spawnSync(process.execPath, [path.join(ROOT, 'tools/setup.mjs'), '--only-files', ...(CHECK ? ['--check'] : [])], { cwd: ROOT, stdio: 'inherit' });
-if (setup.status !== 0) fail('the game files could not be downloaded or checked (see the lines above).', ['Check the internet connection and run the start script again; finished downloads are kept.', 'Behind a proxy or firewall, download the files listed in tools/release.json by hand into the "dist" folder.']);
+if (!fs.existsSync(path.join(ROOT, 'assets', 'tex'))) fail('the folder assets/ (textures and models) is missing.', ['It is part of the repository: clone it again with git (a downloaded ZIP of the code works too).']);
 ok('textures and models are in place');
 if (CHECK) { console.log('\nEverything needed is installed. Run the start script without --check to play.'); process.exit(0); }
 
-// 3. the city: built from the map data in git on the first run (a few minutes) and after map changes
-step('3. The city (built from the map data the first time and after map changes; a few minutes)');
+// 2. the city: built from the map data in git on the first run (a few minutes) and after map changes
+step('2. The city (built from the map data the first time and after map changes; a few minutes)');
 const bw = spawnSync(process.execPath, [path.join(ROOT, 'tools/build_world.mjs'), '--if-needed'], { cwd: ROOT, stdio: 'inherit' });
 if (bw.status !== 0) fail('the city could not be built (see the lines above).', ['The first build installs Python packages: it needs the internet.', 'Run the start script again; if it fails the same way, report the lines above in an issue.']);
 ok('the city is built');
 
-// 4. the server program (built with Go; rebuilt when its source changed)
-step('4. Building the game server');
+// 3. the server program (built with Go; rebuilt when its source changed)
+step('3. Building the game server');
 const newest = (dir) => { let t = 0; for (const f of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, f.name); if (f.isDirectory()) { if (f.name !== 'testdata') t = Math.max(t, newest(p)); } else if (/\.(go|mod|sum)$/.test(f.name)) t = Math.max(t, fs.statSync(p).mtimeMs); } return t; };
 if (!fs.existsSync(BIN) || fs.statSync(BIN).mtimeMs < newest(path.join(ROOT, 'server'))) {
   console.log('  building (the first time Go downloads a few small libraries; takes about a minute)…');
@@ -90,8 +86,8 @@ if (!fs.existsSync(BIN) || fs.statSync(BIN).mtimeMs < newest(path.join(ROOT, 'se
 }
 ok('server built');
 
-// 5. a free port
-step(`5. Starting on port ${PORT}`);
+// 4. a free port
+step(`4. Starting on port ${PORT}`);
 const portFree = await new Promise((res) => { const s = net.createServer().once('error', () => res(false)).once('listening', () => s.close(() => res(true))).listen(PORT); });
 if (!portFree) {
   let ours = false; try { ours = (await fetch(`http://localhost:${PORT}/api/status`)).ok; } catch {}

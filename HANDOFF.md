@@ -11,7 +11,8 @@ file is for whoever continues development.
 `design/wip/STATUS.md` (what is in progress and what is next). Section 13 describes the new world.
 
 The project is the git repository `github.com/Oybekuz/tashkent-survival`. Large files are not in git: they are release
-files listed with their checksums in `tools/release.json` (textures; the raw map sources on request). The city is built
+files listed with their checksums in `tools/release.json` (only the raw map sources, on request; textures and models are in
+`assets/` in git). The city is built
 locally from `map/data/` + `map/patches/` (docs/WORLD.md).
 
 ```
@@ -36,7 +37,7 @@ demand), logs.
 | Path | Size | Needed for | If missing |
 |---|---|---|---|
 | `src/`, `vendor/`, `*.html`, `style.css`, `server.js` | 3 MB | everything | — |
-| `assets/` | 119 MB | textures, HDRI, models | assets release (`node tools/setup.mjs`) |
+| `assets/` | 119 MB | textures, HDRI, models (Poly Haven, CC0) | in git |
 | `data/meta.json`, `data/overview.json` | 0.5 MB | map anchors, overview map (in git) | `npm run build-map` |
 | `world/tiles/`, `world/meta.json`, `world/metro/` | 150 MB | the city | world release, or `tools/build_world.sh` |
 | `world/build/` | 373 MB | intermediate pipeline stages | pipeline, section 13 |

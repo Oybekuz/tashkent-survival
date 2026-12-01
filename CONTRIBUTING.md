@@ -13,7 +13,7 @@ Thank you for helping. This is a large, opinionated project with one owner who d
 ## Setting up
 
 ```
-./start.sh                                # play: checks requirements, downloads the game files, builds and starts the server
+./start.sh                                # play: checks requirements, builds the city and the server, starts it
 node tools/setup.mjs --dev                # the npm packages for tests and tools
 ```
 
@@ -43,8 +43,8 @@ and patches in git.
 
 - Breaking a rule in [docs/DESIGN.md](docs/DESIGN.md): real brands or logos, ancient or stereotyped content, single-player
   code paths, trusting the client, non-deterministic generation, 2D stand-ins for 3D.
-- Large files in git. Nothing over 1 MB without asking; textures and models go to releases (`tools/release.json`). `map/data/`
-  is written only by `tools/world/mapdata.py`, never by hand.
+- Large files in git. Nothing over 1 MB without asking (textures and models in `assets/` excepted). `map/data/` is written
+  only by `tools/world/mapdata.py`, never by hand.
 - New dependencies (npm, Go or Python) without agreement in an issue. The client has no build step and must stay that way.
 - Content you do not have the right to give: photos, street panoramas or screenshots of map services, textures or models
   from the web, code copied from projects whose licence does not allow it. Research material stays on your machine.
