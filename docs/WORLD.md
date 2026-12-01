@@ -10,7 +10,7 @@ The city is **built on your machine** from data in this repository; no built wor
 
 The same data, patches and generator give the same city on every machine (every random choice is seeded by the map object
 it belongs to, every list is in a fixed order). The extract stays frozen: a newer one would move and renumber buildings and
-break saved worlds. The raw extract and relief tile are kept in the release `data-2026-11-13` (`node tools/setup.mjs --inputs`)
+break saved worlds. The raw extract and relief tile (dated 2026-11-13) are the only file of the GitHub release `data-2026-11-27` (`node tools/setup.mjs --inputs`)
 only for writing `map/data/` again on purpose.
 
 ## Building it

@@ -1,15 +1,14 @@
 // The survivor: first-person controller, needs, injuries, inventory, combat and timed actions.
-// Multiplayer (game.mp): the server keeps the character (server/game/char.go, the same rules ported). Here actions are
-// predicted for a quick response and sent to the server (mp.op), which answers with the real state; health, needs, wounds,
-// skills and weapon wear come only from the server. Stamina, panic, calm and wetness stay local.
+// The server keeps the character (server/game/char.go: the rules of needs, wounds, infection, items, skills). Here actions are
+// predicted for a quick response and sent to the server (game.mp.op), which answers with the real state; health, needs,
+// wounds, skills and weapon wear come only from the server. Stamina, panic, calm and wetness stay local.
 import * as THREE from 'three';
 import { clamp, lerp, rand, angDiff } from './util.js';
-import { ITEMS, SKILLS, XP_LEVELS, OCCUPATIONS, makeItem, itemWeight, freshness, itemName, LORE } from './items.js';
+import { ITEMS, SKILLS, XP_LEVELS, OCCUPATIONS, makeItem, itemWeight, itemName, LORE } from './items.js';
 import { SEG, BLOCK } from './collide.js';
 
 export const ZONES = ['head', 'neck', 'torso', 'arms', 'hands', 'legs', 'feet'];
 export const ZONE_NAMES = { head: 'Head', neck: 'Neck', torso: 'Torso', arms: 'Arm', hands: 'Hand', legs: 'Leg', feet: 'Foot' };
-const ZONE_W = [5, 6, 22, 30, 12, 20, 5], ZONE_W_BACK = [10, 16, 34, 18, 4, 16, 2];
 const INJ = {
   scratch: { n: 'Scratch', bleed: 0.35, pain: 8, heal: 14, infect: 0.07 },
   laceration: { n: 'Laceration', bleed: 1.1, pain: 16, heal: 40, infect: 0.25 },
@@ -72,20 +71,6 @@ export class Player {
     this.pos.x = spawn.x; this.pos.z = spawn.z; const fy = this.game.world.floorAt ? this.game.world.floorAt(spawn.x, spawn.z, null) : 0; this.pos.y = fy ?? 0; this.settle = fy == null; this.vy = 0; this.loadedY = false; this.yaw = Math.random() * 6.28; this.pitch = 0;
   }
 
-  serialize() {
-    const o = {};
-    for (const k of ['hp', 'hunger', 'thirst', 'fatigue', 'endur', 'panic', 'sick', 'drunk', 'painkill', 'calm', 'infected', 'infT', 'infLen', 'inj', 'inv', 'primary', 'worn', 'skills', 'occ', 'kills', 'read', 'flashBat', 'yaw', 'pitch', 'crouch']) o[k] = this[k];
-    o.x = this.pos.x; o.y = this.pos.y; o.z = this.pos.z;
-    return JSON.parse(JSON.stringify(o));
-  }
-
-  load(o) {
-    this.reset();
-    for (const k in o) if (k !== 'x' && k !== 'z') this[k] = o[k];
-    if (Array.isArray(this.inv)) this.inv = this.inv.filter((it) => it && ITEMS[it.id]);      // items since removed from the game
-    this.pos.x = o.x; this.pos.z = o.z; this.pos.y = o.y ?? 0; this.loadedY = o.y !== undefined; this.settle = o.y === undefined; this.vy = 0;
-  }
-
   // ------------------------------------------------------------------ inventory
   def(it) { return ITEMS[it.id]; }
   item(uid) { return uid ? this.inv.find((i) => i.uid === uid) : null; }
@@ -138,7 +123,7 @@ export class Player {
     if (d.empty) this.add(makeItem(d.empty));
   }
   equip(it) {
-    if (this.game.mp) this.game.mp.op({ t: 'equip', uid: it.uid });
+    this.game.mp.op({ t: 'equip', uid: it.uid });
     if (this.primary === it.uid) { this.primary = null; } else this.primary = it.uid;
     this.swing = null; this.cool = 0.3;
     this.game.audio.play('equip');
@@ -146,7 +131,7 @@ export class Player {
   }
   wear(it, silent) {
     const d = ITEMS[it.id];
-    if (this.game.mp && !silent) this.game.mp.op({ t: 'wear', uid: it.uid });
+    if (!silent) this.game.mp.op({ t: 'wear', uid: it.uid });     // silent: dressing a new character (the server dresses its own)
     if (this.worn[d.slot] === it.uid) this.worn[d.slot] = null; else this.worn[d.slot] = it.uid;
     if (!silent) this.game.audio.play('equip');
   }
@@ -162,19 +147,10 @@ export class Player {
   }
 
   // ------------------------------------------------------------------ skills
+  // the server gives experience for what it sees; only mechanics (car work) is reported from here (rate-limited there)
   addXp(skill, amt) {
-    if (this.game.mp) {                                  // the server gives experience for what it sees; cars are still local
-      if (skill === 'mechanics') { this.mxp = (this.mxp || 0) + amt; if (this.mxp >= 2) { this.game.mp.op({ t: 'xp', skill, amt: Math.min(15, this.mxp) }); this.mxp = 0; } }
-      return;
-    }
-    const s = this.skills[skill];
-    if (!s || s.lv >= 10) return;
-    s.xp += amt;
-    while (s.lv < 10 && s.xp >= XP_LEVELS[s.lv + 1]) {
-      s.lv++;
-      this.game.msg(`${SKILLS[skill]} is now level ${s.lv}`, 'good');
-      this.game.audio.play('levelup');
-    }
+    const mp = this.game.mp; if (skill !== 'mechanics' || !mp) return;
+    this.mxp = (this.mxp || 0) + amt; if (this.mxp >= 2) { mp.op({ t: 'xp', skill, amt: Math.min(15, this.mxp) }); this.mxp = 0; }
   }
   lv(skill) { return this.skills[skill].lv; }
 
@@ -187,28 +163,12 @@ export class Player {
   get bleeding() { let b = 0; for (const j of this.inj) if (!j.band && j.bleed > 0) b += j.bleed; return b; }
   hasLegInjury() { return this.inj.some((j) => (j.zone === 'legs' || j.zone === 'feet') && j.type !== 'scratch'); }
 
-  injure(type, zone, quiet) {
-    if (this.game.mp) { this.game.mp.op({ t: 'hurt', amt: 0, inj: type, zone }); return; }      // the server wounds and tells
-    const I = INJ[type];
-    const side = zone === 'head' || zone === 'neck' || zone === 'torso' ? '' : (Math.random() < 0.5 ? 'Left ' : 'Right ');
-    this.inj.push({ type, zone, side, bleed: I.bleed * (zone === 'neck' ? 2.2 : 1), band: 0, dirty: 0, clean: 0, wi: 0, stitched: 0, t: 0 });
-    if (!this.infected && Math.random() < I.infect) { this.infected = true; this.infT = 0; this.infLen = 46 + Math.random() * 28; }
-    if (!quiet) this.game.msg(`${I.n}: ${side}${ZONE_NAMES[zone].toLowerCase()}!`, 'bad');
-    this.game.ui.dirty = true;
-  }
-
+  // harm the browser sees (a fall, glass, the quarantine guns): the server wounds and tells (char / vit / note)
+  injure(type, zone) { this.game.mp?.op({ t: 'hurt', amt: 0, inj: type, zone }); }
   hurt(amount, cause) {
     if (this.dead) return;
-    if (this.game.mp) {
-      this.game.mp.op({ t: 'hurt', amt: Math.round(amount * 10) / 10, cause: cause || '' });
-      this.game.ui.flash(Math.min(0.75, 0.25 + amount / 40)); this.shakeAmt = Math.min(1, this.shakeAmt + amount / 25);
-      return;
-    }
-    if (this.game.opts.god) return;
-    this.hp -= amount;
-    this.game.ui.flash(Math.min(0.75, 0.25 + amount / 40));
-    this.shakeAmt = Math.min(1, this.shakeAmt + amount / 25);
-    if (this.hp <= 0) this.die(cause);
+    this.game.mp?.op({ t: 'hurt', amt: Math.round(amount * 10) / 10, cause: cause || '' });
+    this.game.ui.flash(Math.min(0.75, 0.25 + amount / 40)); this.shakeAmt = Math.min(1, this.shakeAmt + amount / 25);
   }
 
   die(cause) {
@@ -219,7 +179,7 @@ export class Player {
     this.game.onDeath();
   }
 
-  // Multiplayer: a zombie's attack landed and the server has applied the wound (m: type, zone, stopped). Only the feel here.
+  // A zombie's attack landed and the server has applied the wound (m: type, zone, stopped). Only the feel here.
   zombieHitFx(m) {
     const g = this.game;
     this.slowT = 0.9; this.grab = 1; this.panic = Math.min(100, this.panic + 14);
@@ -229,60 +189,19 @@ export class Player {
     if (!m.stopped) g.fx.blood(this.pos.x, (this.pos.y || 0) + 1.2, this.pos.z, 6, 1.5);
   }
 
-  // A zombie's attack landed. Decide what it did.
-  zombieHit(z, fromBehind) {
-    if (this.dead) return;
-    const g = this.game;
-    this.slowT = 0.9; this.grab = 1;
-    this.panic = Math.min(100, this.panic + 14);
-    // pick zone
-    const W = fromBehind ? ZONE_W_BACK : ZONE_W;
-    let x = Math.random() * W.reduce((a, b) => a + b, 0), zone = 'arms';
-    for (let i = 0; i < W.length; i++) { x -= W[i]; if (x <= 0) { zone = ZONES[i]; break; } }
-    const crowd = g.zombies.countNear(this.pos.x, this.pos.z, 1.6);
-    const r = Math.random();
-    const biteP = 0.09 + crowd * 0.035 + (fromBehind ? 0.1 : 0), lacP = 0.24;
-    let type = r < biteP ? 'bite' : r < biteP + lacP ? 'laceration' : 'scratch';
-    const prot = this.protection(zone, type === 'bite');
-    g.audio.play(type === 'bite' ? 'bite' : 'hurt');
-    if (Math.random() < prot) {
-      this.hurt(2 + Math.random() * 3, 'the infected');
-      g.msg(`Your clothing stopped a ${type === 'bite' ? 'bite' : 'scratch'} (${ZONE_NAMES[zone].toLowerCase()})`, 'warn');
-      return;
-    }
-    this.hurt(type === 'bite' ? 12 + Math.random() * 8 : type === 'laceration' ? 8 + Math.random() * 6 : 4 + Math.random() * 4, 'the infected');
-    this.injure(type, zone);
-    g.fx.blood(this.pos.x, (this.pos.y || 0) + 1.2, this.pos.z, 6, 1.5);
-  }
-
   // ------------------------------------------------------------------ item use
   canOpenCans() { return this.inv.some((i) => ITEMS[i.id].opener); }
 
   useItem(it) {
     const d = ITEMS[it.id], g = this.game, mp = g.mp;
     if (this.action) return;
-    // multiplayer: the server applies what an item does; locally only the feel (stamina, calm) and the timing
+    // the server applies what an item does; locally only the feel (stamina, calm) and the timing
     const srv = () => { mp.op({ t: 'use', uid: it.uid }); if (d.endur) this.endur = clamp(this.endur + d.endur, 0, 100); if (d.calm) { this.panic = Math.max(0, this.panic - d.calm); this.calm = Math.max(this.calm, d.calm * 2); } g.ui.dirty = true; };
     if (d.t === 'food' || d.t === 'drink') {
       if (d.opener && !this.canOpenCans()) { g.msg('You need a can opener or a knife.', 'warn'); return; }
       if (d.raw && !d.sick) { g.msg('It needs cooking.', 'warn'); return; }
       const drink = d.t === 'drink';
-      this.startAction(drink ? 'Drinking' : 'Eating', drink ? 1.4 : 2.2, () => {
-        if (mp) { srv(); return; }
-        const fr = freshness(it, g.time.day), mult = fr === 1 ? 0.7 : fr === 2 ? 0.4 : 1;
-        if (d.hunger) this.hunger = clamp(this.hunger - d.hunger * mult * (1 + this.lv('cooking') * 0.01), 0, 100);
-        if (d.thirst) this.thirst = clamp(this.thirst + d.thirst, 0, 100);
-        if (d.fatigue) this.fatigue = clamp(this.fatigue + d.fatigue, 0, 100);
-        if (d.endur) this.endur = clamp(this.endur + d.endur, 0, 100);
-        if (d.calm) { this.panic = Math.max(0, this.panic - d.calm); this.calm = Math.max(this.calm, d.calm * 2); }
-        if (d.painkill) this.painkill = Math.max(this.painkill, d.painkill);
-        if (d.drunk) this.drunk = clamp(this.drunk + d.drunk, 0, 100);
-        let sickP = (d.sick || 0) / 100 + (fr === 2 ? 0.6 : 0);
-        if (Math.random() < sickP) { this.sick = clamp(this.sick + 45 + Math.random() * 25, 0, 100); g.msg('That did not sit well...', 'bad'); }
-        if (d.mood) g.msg(it.id === 'plov' ? 'For a moment, everything is all right.' : 'That was good.', 'good');
-        if (d.uses !== undefined) { it.u--; if (it.u <= 0) this.usedUp(it); } else this.consume(it.id, 1);
-        g.ui.dirty = true;
-      }, { sound: drink ? 'drink' : 'eat', walk: true });
+      this.startAction(drink ? 'Drinking' : 'Eating', drink ? 1.4 : 2.2, srv, { sound: drink ? 'drink' : 'eat', walk: true });
       return;
     }
     if (d.t === 'melee' || d.t === 'gun') { this.equip(it); return; }
@@ -292,21 +211,21 @@ export class Player {
       if (this.read[it.id]) { g.msg('You have already learned what this can teach.', 'warn'); return; }
       if (this.panic > 40) { g.msg('You are too panicked to read.', 'warn'); return; }
       if (g.sky.darkness > 0.75 && !this.light && !this.indoorLit()) { g.msg('It is too dark to read.', 'warn'); return; }
-      this.startAction('Reading', 9, () => { if (mp) { srv(); return; } this.read[it.id] = 1; this.addXp(d.skill, d.xp); g.time.hour += 0.75; g.msg(`You studied ${d.n.replace('Book: ', '').replace('Magazine: ', '')}.`, 'good'); });
+      this.startAction('Reading', 9, srv);
       return;
     }
     if (it.id === 'painkillers' || it.id === 'calmers') {
-      this.startAction('Taking pills', 1.2, () => { if (mp) { srv(); return; } if (d.painkill) this.painkill = Math.max(this.painkill, d.painkill); if (d.calm) { this.panic = Math.max(0, this.panic - d.calm); this.calm = 120; } it.u--; if (it.u <= 0) this.remove(it); g.ui.dirty = true; }, { sound: 'eat', walk: true });
+      this.startAction('Taking pills', 1.2, srv, { sound: 'eat', walk: true });
       return;
     }
-    if (it.id === 'charcoal') { this.startAction('Taking charcoal', 1.2, () => { if (mp) { srv(); return; } this.sick = Math.max(0, this.sick - 55); it.u--; if (it.u <= 0) this.remove(it); g.ui.dirty = true; }, { sound: 'eat', walk: true }); return; }
-    if (it.id === 'antibiotics') { this.startAction('Taking antibiotics', 1.2, () => { if (mp) { srv(); return; } for (const j of this.inj) j.wi = 0; this.sick = Math.max(0, this.sick - 15); it.u--; if (it.u <= 0) this.remove(it); g.msg('The wound infection should clear.', 'good'); g.ui.dirty = true; }, { sound: 'eat', walk: true }); return; }
+    if (it.id === 'charcoal') { this.startAction('Taking charcoal', 1.2, srv, { sound: 'eat', walk: true }); return; }
+    if (it.id === 'antibiotics') { this.startAction('Taking antibiotics', 1.2, srv, { sound: 'eat', walk: true }); return; }
     if (it.id === 'bandage' || it.id === 'rag' || it.id === 'disinfectant' || it.id === 'suture') { g.ui.open('health'); g.msg('Treat wounds from the health panel.', ''); return; }
-    if (it.id === 'battery') { if (mp) { srv(); return; } if (this.flashBat > 60) { g.msg('The flashlight still has charge.', ''); return; } this.consume('battery', 1); this.flashBat = 100; g.msg('Fresh batteries in the flashlight.', 'good'); return; }
+    if (it.id === 'battery') { srv(); return; }
     if (it.id === 'ducttape') {
       const w = this.weapon;
       if (!w || !ITEMS[w.id].dur) { g.msg('Equip the weapon you want to repair.', 'warn'); return; }
-      this.startAction('Repairing', 4, () => { if (mp) { srv(); return; } const wd = ITEMS[w.id]; w.c = Math.min(wd.dur, w.c + wd.dur * 0.4); it.u--; if (it.u <= 0) this.remove(it); g.msg(`${wd.n} patched up.`, 'good'); g.ui.dirty = true; }, { sound: 'rip' });
+      this.startAction('Repairing', 4, srv, { sound: 'rip' });
       return;
     }
     if (it.id === 'campfirekit') { g.placeCampfire(it); return; }
@@ -320,44 +239,19 @@ export class Player {
     const tgt = this.target;
     const atSink = clean || (tgt && tgt.type === 'furn' && tgt.o.t === 'sink' && g.waterOn());
     if (!inWater && !atSink) { g.msg('Stand in a canal or use a working sink.', 'warn'); return; }
-    let n = 0;
-    if (!g.mp) for (const it of this.inv.slice()) {
-      if (it.id === 'bottle') { for (let k = 0; k < it.q; k++) { const w = makeItem(atSink ? 'water' : 'dirtywater'); this.inv.push(w); n++; } this.remove(it); }
-      else if (it.id === 'water' && atSink && it.u < ITEMS.water.uses) { it.u = ITEMS.water.uses; n++; }
-      else if (it.id === 'dirtywater' && it.u < 6) { if (atSink) { it.id = 'water'; } it.u = 6; n++; }
-    }
-    if (g.mp) { g.mp.op({ t: 'fill', what: atSink ? 'sink' : 'canal' }); g.audio.play('drink'); return; }     // the server fills and tells
-    if (n) { g.audio.play('drink'); g.msg(atSink ? 'Bottles filled with clean water.' : 'Bottles filled with canal water. Boil it.', atSink ? 'good' : 'warn'); } else g.msg('Nothing to fill.', '');
-    g.ui.dirty = true;
+    g.mp.op({ t: 'fill', what: atSink ? 'sink' : 'canal' }); g.audio.play('drink');     // the server fills and tells
   }
 
   treat(j, what) {
     const g = this.game, fa = this.lv('firstaid');
     const dur = (what === 'stitch' ? 6 : 3.2) * (1 - fa * 0.05);
-    if (g.mp) {                                          // the server checks the supplies and treats; the time is spent here
-      const ji = this.inj.indexOf(j), has = (...ids) => ids.some((id) => this.has(id));
-      if (what === 'bandage' && !has('bandage', 'rag')) { g.msg('No bandages. Rip a bed sheet.', 'warn'); return; }
-      if (what === 'clean' && !has('disinfectant', 'vodka')) { g.msg('No disinfectant or vodka.', 'warn'); return; }
-      if (what === 'stitch' && !has('suture')) { g.msg('You need a needle and thread.', 'warn'); return; }
-      const names = { bandage: 'Bandaging', unband: 'Removing bandage', clean: 'Disinfecting', stitch: 'Stitching' };
-      this.startAction(names[what] || 'Treating', what === 'unband' ? 1.6 : dur, () => g.mp.op({ t: 'treat', j: ji, what }), { sound: 'bandage' });
-      return;
-    }
-    if (what === 'bandage') {
-      const item = this.inv.find((i) => i.id === 'bandage') || this.inv.find((i) => i.id === 'rag');
-      if (!item) { g.msg('No bandages. Rip a bed sheet.', 'warn'); return; }
-      this.startAction('Bandaging', dur, () => { this.consume(item.id, 1); j.band = 1; j.dirty = item.id === 'rag' ? 0.35 : 0; j.bandT = 0; this.addXp('firstaid', 12); g.ui.dirty = true; }, { sound: 'bandage' });
-    } else if (what === 'unband') {
-      this.startAction('Removing bandage', 1.6, () => { j.band = 0; g.ui.dirty = true; }, { sound: 'bandage' });
-    } else if (what === 'clean') {
-      const item = this.inv.find((i) => i.id === 'disinfectant') || this.inv.find((i) => i.id === 'vodka');
-      if (!item) { g.msg('No disinfectant or vodka.', 'warn'); return; }
-      this.startAction('Disinfecting', dur, () => { item.u--; if (item.u <= 0) this.usedUp(item); j.clean = 1; j.wi = 0; this.hurt(1, ''); this.addXp('firstaid', 10); g.ui.dirty = true; }, { sound: 'bandage' });
-    } else if (what === 'stitch') {
-      const item = this.inv.find((i) => i.id === 'suture');
-      if (!item) { g.msg('You need a needle and thread.', 'warn'); return; }
-      this.startAction('Stitching', dur, () => { item.u--; if (item.u <= 0) this.remove(item); j.stitched = 1; j.bleed *= 0.3; this.hurt(3 - fa * 0.2, ''); this.addXp('firstaid', 25); g.ui.dirty = true; }, { sound: 'bandage' });
-    }
+    // the server checks the supplies and treats; the time is spent here
+    const ji = this.inj.indexOf(j), has = (...ids) => ids.some((id) => this.has(id));
+    if (what === 'bandage' && !has('bandage', 'rag')) { g.msg('No bandages. Rip a bed sheet.', 'warn'); return; }
+    if (what === 'clean' && !has('disinfectant', 'vodka')) { g.msg('No disinfectant or vodka.', 'warn'); return; }
+    if (what === 'stitch' && !has('suture')) { g.msg('You need a needle and thread.', 'warn'); return; }
+    const names = { bandage: 'Bandaging', unband: 'Removing bandage', clean: 'Disinfecting', stitch: 'Stitching' };
+    this.startAction(names[what] || 'Treating', what === 'unband' ? 1.6 : dur, () => g.mp.op({ t: 'treat', j: ji, what }), { sound: 'bandage' });
   }
 
   startAction(name, dur, fn, o = {}) {
@@ -455,8 +349,6 @@ export class Player {
         g.audio.play(snd, undefined, undefined, this.crouch ? 0.25 : wantSprint ? 0.9 : 0.5);
         const sneak = 1 - this.lv('sneak') * 0.06;
         g.noise(this.pos.x, this.pos.z, (this.crouch ? 2.2 : wantSprint ? 13 : 6) * sneak * (this.inWater ? 1.5 : 1), 'step');
-        if (this.crouch && g.zombies.countNear(this.pos.x, this.pos.z, 14) > 0) this.addXp('sneak', 0.5);
-        if (wantSprint) this.addXp('fitness', 0.35);
       }
     }
     this.indoor = g.world.buildingAt(this.pos.x, this.pos.z);
@@ -499,66 +391,8 @@ export class Player {
     return true;
   }
 
+  // stamina, panic, calm, wetness: short-lived, kept here; needs, wounds, infection and the flashlight battery are the server's
   tickNeeds(dt, speed, sprint) {
-    const g = this.game, gh = g.gameHours(dt);   // game hours elapsed
-    const gm = gh * 60;
-    const sleeping = g.sleeping;
-    if (g.mp) { this.tickFeel(dt, speed, sprint); return; }      // needs, wounds, infection: the server's
-    this.hunger = clamp(this.hunger + gh * (sleeping ? 1.6 : 3.3), 0, 100);
-    this.thirst = clamp(this.thirst + gh * (sleeping ? 2.4 : 5.2) * (sprint ? 1.6 : 1), 0, 100);
-    if (sleeping) this.fatigue = clamp(this.fatigue - gh * 12.5 * g.sleepQuality, 0, 100);
-    else this.fatigue = clamp(this.fatigue + gh * 4.3, 0, 100);
-    const fit = this.lv('fitness');
-    if (sprint) this.endur = clamp(this.endur - dt * (3.8 - fit * 0.2) * (this.weight() > this.capacity() ? 1.6 : 1), 0, 100);
-    else this.endur = clamp(this.endur + dt * (speed > 0.5 ? 1.7 : 3.4) * (1 + fit * 0.06) * (this.fatigue > 75 ? 0.6 : 1), 0, 100);
-    if (this.weight() > this.capacity() * 1.25 && speed > 0.5) this.endur = clamp(this.endur - dt * 1.4, 0, 100);
-    // panic from visible / close infected
-    const near = g.zombies.threat(this.pos.x, this.pos.z);
-    const des = clamp(1 - g.time.day * 0.035 - this.kills * 0.002, 0.3, 1);
-    if (near > 0 && this.calm <= 0) this.panic = clamp(this.panic + dt * near * 5.5 * des, 0, 100);
-    else this.panic = clamp(this.panic - dt * (near > 0 ? 2 : 7), 0, 100);
-    this.calm = Math.max(0, this.calm - dt);
-    this.painkill = Math.max(0, this.painkill - gm * 0.25);
-    this.drunk = Math.max(0, this.drunk - gm * 0.12);
-    this.sick = Math.max(0, this.sick - gm * 0.06);
-    // injuries
-    let bleed = 0;
-    for (let i = this.inj.length - 1; i >= 0; i--) {
-      const j = this.inj[i], I = INJ[j.type];
-      j.t += gh * (j.band ? 1 : 0.35) * (j.stitched ? 1.6 : 1) * (j.wi ? 0.3 : 1) * (1 + this.lv('firstaid') * 0.05);
-      if (!j.band && j.bleed > 0) { bleed += j.bleed; if (j.type === 'scratch' || j.type === 'cut') j.bleed = Math.max(0, j.bleed - gm * 0.012); }
-      if (j.band) {
-        j.bleed = Math.max(0, j.bleed - gm * 0.02);
-        j.dirty = Math.min(1, j.dirty + gh * 0.045);
-        if (j.dirty > 0.7 && !j.clean && !j.wi && Math.random() < gh * 0.12) { j.wi = 1; g.msg('A wound is getting infected. Change the bandage and disinfect.', 'bad'); }
-      } else if (!j.clean && !j.wi && j.type !== 'scratch' && Math.random() < gh * 0.03) j.wi = 1;
-      if (j.t >= I.heal && j.bleed <= 0.05) { this.inj.splice(i, 1); g.msg(`${I.n} has healed.`, 'good'); g.ui.dirty = true; }
-    }
-    let dmg = bleed * gm * 0.55, cause = 'blood loss';
-    if (this.hunger >= 92) { dmg += gh * 3; if (!bleed) cause = 'starvation'; }
-    if (this.thirst >= 92) { dmg += gh * 7; if (!bleed) cause = 'thirst'; }
-    if (this.sick > 55) { dmg += gh * (this.sick - 50) * 0.12; }
-    for (const j of this.inj) if (j.wi) dmg += gh * 0.6;
-    if (this.infected) {
-      this.infT += gh;
-      const k = this.infT / this.infLen;
-      if (k > 0.45) dmg += gh * (k - 0.4) * 9;
-      if (k >= 1) { this.die('the infection'); return; }
-      if (!this.infMsg && k > 0.2) { this.infMsg = 1; g.msg('You feel queasy.', 'bad'); }
-      if (this.infMsg === 1 && k > 0.5) { this.infMsg = 2; g.msg('You are burning with fever.', 'bad'); }
-      if (dmg > 0 && k > 0.45) cause = 'the infection';
-    }
-    if (g.opts.god) dmg = 0;
-    if (dmg > 0) { this.hp -= dmg; if (this.hp <= 0) { this.die(cause); return; } }
-    else if (this.hunger < 60 && this.thirst < 60 && !this.infected) this.hp = Math.min(100, this.hp + gh * (sleeping ? 3.2 : 1.3));
-    if (this.infected) this.hp = Math.min(this.hp, 100 - clamp((this.infT / this.infLen - 0.3) * 110, 0, 95));
-    // flashlight
-    if (this.light === 'flash') { this.flashBat -= gm * 0.14; if (this.flashBat <= 0) { this.flashBat = 0; if (this.has('battery')) { this.consume('battery', 1); this.flashBat = 100; g.msg('Swapped in fresh batteries.', ''); } else { this.light = false; g.msg('The flashlight died.', 'warn'); } } }
-    if (g.sky.rain > 0.4 && !this.indoor && !this.vehicle) this.wet = Math.min(100, this.wet + dt * 2); else this.wet = Math.max(0, this.wet - dt * 0.8);
-  }
-
-  // stamina, panic, calm, wetness: short-lived, kept here (multiplayer too)
-  tickFeel(dt, speed, sprint) {
     const g = this.game, fit = this.lv('fitness');
     if (sprint) this.endur = clamp(this.endur - dt * (3.8 - fit * 0.2) * (this.weight() > this.capacity() ? 1.6 : 1), 0, 100);
     else this.endur = clamp(this.endur + dt * (speed > 0.5 ? 1.7 : 3.4) * (1 + fit * 0.06) * (this.fatigue > 75 ? 0.6 : 1), 0, 100);
@@ -585,7 +419,7 @@ export class Player {
     // wheel cycles weapons
     if (inp.wheel) {
       const ws = this.inv.filter((i) => ['melee', 'gun'].includes(ITEMS[i.id].t));
-      if (ws.length) { const ix = ws.findIndex((i) => i.uid === this.primary); const nx = ((ix + (inp.wheel > 0 ? 1 : -1)) % (ws.length + 1) + ws.length + 1) % (ws.length + 1); const n = ws[nx]; if (g.mp) g.mp.op({ t: 'equip', uid: n ? n.uid : this.primary }); this.primary = n ? n.uid : null; g.view.setWeapon(this.weapon); g.audio.play('equip'); this.cool = 0.25; this.swing = null; }
+      if (ws.length) { const ix = ws.findIndex((i) => i.uid === this.primary); const nx = ((ix + (inp.wheel > 0 ? 1 : -1)) % (ws.length + 1) + ws.length + 1) % (ws.length + 1); const n = ws[nx]; g.mp.op({ t: 'equip', uid: n ? n.uid : this.primary }); this.primary = n ? n.uid : null; g.view.setWeapon(this.weapon); g.audio.play('equip'); this.cool = 0.25; this.swing = null; }
     }
     if ((inp.pressed.has('Space') || (!w && inp.mpressed.has(0))) && this.shoveCool <= 0 && !this.swing) { this.tryStompOrShove(); }
     if (this.swing) {
@@ -624,7 +458,7 @@ export class Player {
     this.startAction('Reloading', d.reload * (1 - this.lv('aim') * 0.04), () => {
       const need = d.mag - w.m, have = this.count(d.ammo), n = Math.min(need, have);
       this.consume(d.ammo, n); w.m += n; g.ui.dirty = true;
-      if (g.mp) g.mp.op({ t: 'reload' });
+      g.mp.op({ t: 'reload' });
     }, { sound: 'reload', walk: true });
   }
 
@@ -642,11 +476,10 @@ export class Player {
   fire(w, d) {
     const g = this.game, aim = this.lv('aim');
     w.m--; this.cool = d.rof;
-    if (g.mp) g.mp.op({ t: 'fire' });                     // before the hits: the server lets this shot's pellets land
+    g.mp.op({ t: 'fire' });                               // before the hits: the server lets this shot's pellets land
     const spread = d.spread * (this.aiming ? 0.4 : 1) * (1 + this.panic / 70) * (this.speed > 1 ? 1.6 : 1) * (1 - aim * 0.06) * (1 + this.pain / 120) * (1 + this.drunk / 60);
     const fy0 = this.pos.y || 0, ex = this.pos.x, ey = fy0 + this.eye - 0.06, ez = this.pos.z;
     const n = d.pellets || 1;
-    let killed = 0;
     for (let p = 0; p < n; p++) {
       const dir = this.aimDir(d.pellets ? d.spread : spread);
       const range = d.pellets ? 26 : 130;
@@ -659,29 +492,26 @@ export class Player {
       const gl = g.world.col.ray(ex, ez, ex + dir[0] * maxT, ez + dir[2] * maxT, BLOCK.MOVE, null, ey);
       if (gl && gl.seg.type === SEG.WINDOW && gl.seg.tile.nd) { const wi = gl.seg.tile.nd.wins[gl.seg.ref]; const hy = ey + dir[1] * gl.t * maxT; if (wi.state === 0 && hy > wi.y0 && hy < wi.y1) g.breakWindow(gl.seg.tile, gl.seg.ref); }
       // another player in the line of fire, before the first wall (when the server allows fights between players)
-      if (g.mp) {
-        let best = null;
-        for (const o of g.mp.targets()) {
-          const p = o.g.position, t = ((p.x - ex) * dir[0] + (p.z - ez) * dir[2]) / (hl * hl);   // along the shot, in units of dir
-          if (t <= 0 || t > maxT) continue;
-          const cx = ex + dir[0] * t, cz = ez + dir[2] * t, cy = ey + dir[1] * t;
-          if (Math.hypot(cx - p.x, cz - p.z) > 0.38 || cy < p.y - 0.05 || cy > p.y + 1.85) continue;
-          if (!best || t < best.t) best = { o, t, y: cy - p.y };
-        }
-        if (best) {
-          const head = best.y > 1.5, legs = best.y < 0.8, p = best.o.g.position;
-          g.mp.pvpHit(best.o, rand(d.dmg[0], d.dmg[1]) * (head ? 3.2 : legs ? 0.6 : 1) * (1 - Math.min(0.5, best.t / range * 0.6)), { gun: true, head, legs });
-          g.fx.blood(p.x, p.y + best.y, p.z, 8, 2, dir[0] / hl, dir[2] / hl);
-          maxT = best.t;
-        }
+      let best = null;
+      for (const o of g.mp.targets()) {
+        const p = o.g.position, t = ((p.x - ex) * dir[0] + (p.z - ez) * dir[2]) / (hl * hl);   // along the shot, in units of dir
+        if (t <= 0 || t > maxT) continue;
+        const cx = ex + dir[0] * t, cz = ez + dir[2] * t, cy = ey + dir[1] * t;
+        if (Math.hypot(cx - p.x, cz - p.z) > 0.38 || cy < p.y - 0.05 || cy > p.y + 1.85) continue;
+        if (!best || t < best.t) best = { o, t, y: cy - p.y };
+      }
+      if (best) {
+        const head = best.y > 1.5, legs = best.y < 0.8, p = best.o.g.position;
+        g.mp.pvpHit(best.o, rand(d.dmg[0], d.dmg[1]) * (head ? 3.2 : legs ? 0.6 : 1) * (1 - Math.min(0.5, best.t / range * 0.6)), { gun: true, head, legs });
+        g.fx.blood(p.x, p.y + best.y, p.z, 8, 2, dir[0] / hl, dir[2] / hl);
+        maxT = best.t;
       }
       const hits = g.zombies.rayHits(ex, ey, ez, dir, maxT);
       let pierce = d.pierce || 0, endT = maxT, hitZ = false;
       for (const h of hits) {
         const head = h.y > h.z.h * 0.83, legs = h.y < h.z.h * 0.4;
         let dmg = rand(d.dmg[0], d.dmg[1]) * (head ? 3.2 : legs ? 0.6 : 1) * (1 - Math.min(0.5, h.t / range * 0.6));
-        const dead = g.zombies.damage(h.z, dmg, { dirX: dir[0] / hl, dirZ: dir[2] / hl, head, legs, gun: true, x: h.x, y: h.y, zz: h.zz });
-        if (dead) killed++;
+        g.zombies.damage(h.z, dmg, { dirX: dir[0] / hl, dirZ: dir[2] / hl, head, legs, gun: true, x: h.x, y: h.y, zz: h.zz });
         hitZ = true; endT = h.t;
         if (pierce-- <= 0) break; else endT = maxT;
       }
@@ -694,8 +524,6 @@ export class Player {
     g.fx.muzzle(ex + this.fwd.x * 0.9, ey - 0.08, ez + this.fwd.z * 0.9);
     g.view.recoil(d.recoil);
     this.kick += d.recoil * (this.aiming ? 0.7 : 1); this.shakeAmt = Math.min(1, this.shakeAmt + d.recoil * 3);
-    this.addXp('aim', killed ? 6 : 1.2);
-    if (!g.mp && Math.random() < 0.01) w.c = Math.max(0, w.c - 2);
     g.ui.dirty = true;
   }
 
@@ -734,12 +562,11 @@ export class Player {
       if (d.stab && behind) { dmg = 999; crit = true; g.msg('Silent kill.', 'good'); }
       if (crit) dmg *= 2;
       if (downed) dmg *= 1.5;
-      const dead = g.zombies.damage(z, dmg, { dirX, dirZ, knock: d.knock * (1 + str * 0.06) + (crit ? 0.3 : 0), crit, blade: d.skill !== 'blunt', head: crit, push: 0.5 + d.w * 0.25 });
-      this.addXp(d.skill, dead ? 9 : 3); this.addXp('strength', 0.8);
+      g.zombies.damage(z, dmg, { dirX, dirZ, knock: d.knock * (1 + str * 0.06) + (crit ? 0.3 : 0), crit, blade: d.skill !== 'blunt', head: crit, push: 0.5 + d.w * 0.25 });
       n++;
     }
     // players in reach (when the server allows fights between players)
-    if (g.mp && n < d.hits) {
+    if (n < d.hits) {
       const face = Math.atan2(-Math.sin(this.yaw), -Math.cos(this.yaw)), half = (d.arc * Math.PI / 180) / 2;
       for (const o of g.mp.targets()) {
         if (n >= d.hits) break;
@@ -756,8 +583,7 @@ export class Player {
       g.hitStop(0.045 + Math.min(0.03, d.w * 0.012));
       this.shakeAmt = Math.min(1, this.shakeAmt + 0.22 + d.w * 0.08);
       g.view.impact();
-      g.noise(this.pos.x, this.pos.z, 9, 'hit');
-      if (!g.mp && Math.random() < 1 / (2.2 + sk * 0.5)) { w.c -= 1; if (w.c <= 0) { g.msg(`Your ${d.n} broke!`, 'bad'); g.audio.play('woodBreak', this.pos.x, this.pos.z, 0.5); this.remove(w); g.view.setWeapon(null); } g.ui.dirty = true; }
+      g.noise(this.pos.x, this.pos.z, 9, 'hit');               // weapon wear: the server's
       return;
     }
     // no body hit: maybe a window or door
@@ -767,9 +593,8 @@ export class Player {
       else if (tgt.o.state === 0) { g.breakWindow(tgt.t, tgt.i); this.shakeAmt += 0.2; }
     } else if (tgt && tgt.type === 'door' && !tgt.o.open) {
       const dm = rand(d.dmg[0], d.dmg[1]) * (d.chop ? 1.6 : d.skill === 'blunt' ? 0.8 : 0.3) * (1 + str * 0.05);
-      g.hitDoor(tgt.t, tgt.i, dm, true);
+      g.hitDoor(tgt.t, tgt.i, dm);
       this.shakeAmt += 0.2; g.view.impact();
-      if (!g.mp && Math.random() < 0.3) { w.c -= 1; if (w.c <= 0) { g.msg(`Your ${d.n} broke!`, 'bad'); this.remove(w); g.view.setWeapon(null); } }
     }
   }
 
@@ -785,7 +610,6 @@ export class Player {
         g.zombies.damage(t.z, rand(26, 44) * (1 + this.lv('strength') * 0.05) * (this.worn.feet ? 1 : 0.7), { dirX: t.dx / l, dirZ: t.dz / l, crit: Math.random() < 0.3, head: true, stomp: true });
         g.audio.play('stomp', t.z.x, t.z.z); g.hitStop(0.05); this.shakeAmt += 0.3; this.kick -= 0.05;
         this.endur = Math.max(0, this.endur - 3);
-        this.addXp('strength', 1.5);
         return;
       }
     }
@@ -799,14 +623,14 @@ export class Player {
       g.zombies.shove(t.z, t.dx / l, t.dz / l, 1 + this.lv('strength') * 0.07);
       any = true;
     }
-    if (any) { g.audio.play('shove', this.pos.x + this.fwd.x, this.pos.z + this.fwd.z); this.shakeAmt += 0.12; this.addXp('strength', 0.6); g.hitStop(0.02); }
+    if (any) { g.audio.play('shove', this.pos.x + this.fwd.x, this.pos.z + this.fwd.z); this.shakeAmt += 0.12; g.hitStop(0.02); }
     else {
       g.audio.play('swing', undefined, undefined, 0.35, 1.3);
       const tgt = g.world.pick(g.camera.position, this.fwd, 1.9);
       if (tgt && tgt.type === 'window' && tgt.o.state === 0 && tgt.o.bars === 0 && !this.weapon) {
         g.breakWindow(tgt.t, tgt.i);
         if (Math.random() > this.protection('hands', false) && Math.random() < 0.5) { this.injure('cut', 'hands'); this.hurt(3, 'broken glass'); }
-      } else if (tgt && tgt.type === 'door' && !tgt.o.open) g.hitDoor(tgt.t, tgt.i, 6 + this.lv('strength') * 1.5, true);
+      } else if (tgt && tgt.type === 'door' && !tgt.o.open) g.hitDoor(tgt.t, tgt.i, 6 + this.lv('strength') * 1.5);
     }
   }
 

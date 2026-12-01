@@ -10,16 +10,25 @@ import * as THREE from 'three';
 
 const ZSTATE = ['idle', 'wander', 'alert', 'chase', 'attack', 'thump', 'stagger', 'down', 'rise', 'climb', 'dead'];
 const ZTYPE = ['walk', 'fast', 'run'];
-const SAVE = 'toshkent_mp_v2:';      // + account name: this browser's view of the world (map seen, home); the character is on the server
+const SAVE = 'toshkent_mp_v2:';      // + account name: this browser's notes for the character (Game.save); the character is on the server
 const CHAR_KEYS = ['hp', 'hunger', 'thirst', 'fatigue', 'sick', 'drunk', 'painkill', 'infected', 'infT', 'infLen', 'inj', 'inv', 'skills', 'occ', 'kills', 'read', 'flashBat'];
 const VIT_KEYS = ['hp', 'hunger', 'thirst', 'fatigue', 'sick', 'drunk', 'painkill', 'infected', 'infT', 'infLen', 'inj', 'flashBat'];
 
+// Connects to the game server, logging in first when needed (again when the saved session has expired). The game is
+// multiplayer only: when there is no server or no answer this throws, with a message for the player. ?offline (tools only:
+// tour.mjs, pick.mjs, the parity tests on the static server) skips the server and returns null: the city renders and the
+// player can walk, nothing else can be done.
 export async function startMulti(game) {
-  if (game.q.has('offline') || !(await serverAvailable())) return null;
-  const session = await login();
-  const mp = new Multi(game, session);
-  await Promise.race([mp.welcomed, new Promise((r) => setTimeout(r, 15000))]);
-  return mp.ready ? mp : null;
+  if (game.q.has('offline')) return null;
+  if (!(await serverAvailable())) throw new Error('Cannot reach the game server.');
+  for (let tries = 0; tries < 2; tries++) {
+    const mp = new Multi(game, await login());
+    await Promise.race([mp.welcomed, new Promise((r) => { mp.onKicked = r; }), new Promise((r) => setTimeout(r, 15000))]);
+    if (mp.ready) return mp;
+    mp.close();
+    if (!mp.expired) throw new Error(mp.kicked ? 'The server refused the connection: ' + mp.kicked : 'The game server did not answer.');
+  }
+  throw new Error('Could not log in to the game server.');
 }
 
 export class Multi {
@@ -28,13 +37,14 @@ export class Multi {
     this.welcomed = new Promise((res) => { this.onWelcomed = res; });
     this.net = new Net(game.scene, session, {
       onWelcome: (m) => this.welcome(m), onClock: (c) => this.clock(c), onGame: (m) => this.onMsg(m),
-      onChat: (name, text) => (game.chat ? game.chat.add(name, text) : game.msg(`${name}: ${text}`, '')), onKick: (r) => { this.kicked = r; game.msg('Disconnected from the server: ' + r, 'bad'); },
+      onChat: (name, text) => (game.chat ? game.chat.add(name, text) : game.msg(`${name}: ${text}`, '')), onKick: (r) => { this.kicked = r; if (!this.net.everOpen) this.expired = true; game.msg('Disconnected from the server: ' + r, 'bad'); if (this.onKicked) this.onKicked(r); },
       onStatus: (s) => this.onStatus(s),
       onJoin: (name) => game.chat && game.chat.add('', `${name} joined the game.`), onLeave: (name) => game.chat && game.chat.add('', `${name} left.`),
     }, { mode: 'game' });
   }
   get name() { return this.session.name; }
   send(m) { this.net.send(m); }
+  close() { this.net.kicked = true; try { this.net.ws.close(); } catch (e) { /* not open */ } }      // gave up connecting: no more retries
 
   // ------------------------------------------------------------------ session
   welcome(m) {
@@ -370,7 +380,7 @@ export class Multi {
       case 'sound': A.play(e.s, e.x, e.z, e.v || 1); if (e.s === 'woodBreak') G.fx.splinters(e.x, e.y, e.z, 14); break;
       case 'kill': {
         A.play(e.s || 'bodyfall', e.x, e.z, 0.9); G.fx.decal(e.x, e.z, 0.9 + Math.random() * 0.8, e.y); G.fx.blood(e.x, e.y + 0.6, e.z, 10, 2, 0, 0);
-        if (e.id === this.lastHit) { G.state.kills = (G.state.kills || 0) + 1; G.ui.dirty = true; }          // my character's count comes from the server
+        if (e.id === this.lastHit) G.ui.dirty = true;                       // my kill: the count comes with the server's char
         const z = this.zombie(e.id); if (z && !z.dead) { z.dead = true; z.corpseT = 0; z.pitchT = -1.5; z.seen = performance.now(); }   // the server sends dead ones only within 60 m
         break;
       }

@@ -6,7 +6,7 @@ const [sx, sy] = px.split(',').map(Number);
 const [x, y, z] = at.split(',').map(Number), [yaw, pitch] = dir.split(',').map((v) => Number(v) * Math.PI / 180);
 const b = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=vulkan', '--enable-features=Vulkan', '--window-size=1280,720', '--mute-audio'] });
 const p = await b.newPage(); await p.setViewport({ width: 1280, height: 720 }); p.on('pageerror', (e) => console.log('pageerror', e.message));
-await p.goto(`${base}/index.html?auto=1&offline&nz=1&god=1&time=13&weather=clear&x=${x}&z=${z}`);
+await p.goto(`${base}/index.html?auto=1&offline&time=13&weather=clear&x=${x}&z=${z}`);
 await p.waitForFunction('window.__game && window.__game.running', { timeout: 150000 });
 await p.addStyleTag({ content: '#hud,#menu,#msgs,#log,#cross{display:none!important}' });
 await p.evaluate((c) => { const g = window.__game, P = g.player; g.view.render = () => {}; window.__cam = c;

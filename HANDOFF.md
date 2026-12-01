@@ -78,6 +78,9 @@ rest wait for a slot. The older tools (`play.mjs`, `shot.mjs`) still hard-code V
 (`server/`, section 13f) runs the authoritative simulation (section 13h: zombies, doors, windows, barricades, containers, loot,
 movement checks); the browser draws and proposes. What is next, in order: `design/wip/STATUS.md` (end of file). The paragraphs
 below describe the original single-player game on the old flat map (`classic.html`, retired) and are kept for its history.
+Its code was deleted on 2026-12-01 (STATUS step 7): the flat-map world (`src/world.js`, `src/tileworker.js`, `src/textures.js`,
+`src/sky.js`, `data/tiles/`), the landmark models (`src/lmbuild.js`, `src/lmstyle.js`), the browser zombie AI and spawning,
+local loot rolling, the local character / world saves and every single-player branch; sections 3–12 still name some of it.
 
 Working and exercised by scripted tests: map streaming, enterable buildings, loot,
 inventory/health/crafting/map windows, melee and firearms, zombie senses and door
@@ -97,29 +100,22 @@ Never checked by a human: audio (all synthesised), mouse feel, balance.
 index.html, style.css      HUD, windows and menus (DOM overlay)
 server.js                  static server, gzip for .json/.js
 vendor/                    three.module.js (r170), earcut.js (copied from three/src/extras)
-data/tiles/{tx}_{tz}.json  one file per 256 m tile
-data/meta.json             boundary, tile index, spawns, landmark anchors
+data/meta.json             boundary, tile index, spawns, landmark anchors (input of tools/world/: common.py, pack_tiles.py)
 data/overview.json         simplified roads/water/parks/labels for the in-game map
 src/
   util.js        shared constants: TILE, K (building kinds), S (structure classes), L (texture layers), RNG, geometry helpers
   geo.js         Geo: vertex accumulator used by the worker and the landmark builders
-  tileworker.js  web worker: tile JSON -> meshes, collision, doors/windows, furniture, cars, spawn points
-  lmstyle.js     facade overrides for landmark buildings (imported by the worker)
-  textures.js    procedural texture array (40 layers) + the material that samples it
-  world.js       tile streaming, mesh ownership, doors/windows/planks, picking
   collide.js     2D capsule-segment collision in a spatial hash
-  sky.js         sky dome shader, sun/moon, fog, weather, rain
-  player.js      controller, needs, injuries, inventory model, combat, timed actions
-  zombies.js     AI + instanced animated rendering + corpses
+  player.js      controller, inventory model, combat, timed actions (needs and injuries: the server's, 13h)
+  zombies.js     puppets of the server's zombies, instanced animated rendering, corpses
   vehicles.js    cars: spawn, containers, actions, driving
   fx.js          particles, blood decals, tracers, muzzle flash
   viewmodel.js   first-person hands/weapons and car cockpit (separate scene pass)
   items.js       ITEMS, loot tables, RECIPES, OCCUPATIONS, SKILLS, LORE
   ui.js          HUD, inventory/character/craft/map windows, menus
-  landmarks.js   landmark registry, density/loot boosts, clear zones, quarantine wall
-  lmbuild.js     BUILDERS: one hand-written model function per landmark
+  landmarks.js   which landmark the player is in, quarantine wall
   audio.js       WebAudio synthesis for every sound
-  main.js        Game: boot, loop, interaction, containers, events, save/load
+  main.js        Game: boot, loop, interaction, events, the browser's notes per account (home, landmarks seen)
 tools/
   extract.py       pbf -> tools/cache/features.pkl (nodes, lines, areas in a generous bbox)
   build_tiles.py   pickle -> data/ (boundary, classification, tiling, landmarks, spawns, overview)
@@ -324,9 +320,10 @@ when their tile unloads.
 every 4-13 real minutes; radio broadcasts at 08:00 and 20:00 if a radio is carried;
 one helicopter flyover between days 3 and 6; leaving the boundary polygon gets you shot.
 
-**Save**: `localStorage['toshkent_save_v1'] = { v, state, time, player, weather, uid }`,
-autosaved every 45 s and on pause/unload, deleted on death. Options in
-`toshkent_opts_v1`. Tile state shape:
+**Save** (now): the character and the world are the server's. The browser keeps only its notes per account that the server
+does not have, `localStorage['toshkent_mp_v2:<account>'] = { home, spawnName, visited, flags }` (home marker, start district,
+landmarks discovered, the helicopter's day), written every 45 s and on pause/unload, deleted on death. Options in
+`toshkent_opts_v1`. (The single-player save `toshkent_save_v1` and the tile state below are history.) Tile state shape:
 `{ d: { i: [open, locked, hp, bars, broken] }, w: { i: [state, bars] }, c: { i: items[] }, k: kills }`
 (window state 0 shut, 1 open, 2 broken, 3 broken with the glass cleared out).
 
@@ -585,12 +582,13 @@ Light and atmosphere only; material colours (`src/kit/palette.js`, concepts c01/
 modernc.org/sqlite, pure Go), WebSocket (gorilla/websocket). Shared: positions, clock, doors, switches, windows, generators, chat.
 Client: `src/w/net.js`; `world.html` detects the server (`/api/status`) and shows a login; `?offline=1` forces single-player.
 Keys online: Enter = chat, Shift+L = log out; time keys are disabled (the server owns the clock). Test: `node tools/mptest.mjs`.
-The Node `server.js` stays for development (single-player).
+The Node `server.js` stays for development: a static server for pages and tools that need no game server (`world.html`,
+`kit.html`, the parity tests and render tools that open `index.html?offline`, where nothing can be played).
 
 ## 13g. The game in the new city (2026-11-20)
 
 `index.html` (`<body data-world="2">`) runs the full game (player, zombies, loot, inventory, crafting, cars, sleep, saving, UI) in
-the new city (`V2` switch in `src/main.js`; the old flat-map pages `classic.html` / `game.html` were removed).
+the new city (the old flat-map pages `classic.html` / `game.html` and, on 2026-12-01, their code were removed).
 - **`src/gworld.js`** — `GameWorld` gives the game systems the old world interface on top of the new city (`src/w/world.js`):
   `col` (collision), `nearTiles` (`nd.doors`, `nd.wins`, `nd.buildings`, `nd.zout`, `nd.zin`, `nd.cars`, `nd.streets`,
   `nd.switches`, `furn`, `base.pop/water`), `pick`, `buildingAt`, `inWater`, `streetAt`, `insideBoundary`, door / window /
@@ -610,8 +608,8 @@ the new city (`V2` switch in `src/main.js`; the old flat-map pages `classic.html
   (walk, door, container, stairs).
 - **Zombies indoors**: each building carries its stair flights (`b.stairs`: foot / head points), door and window indices.
   `GameWorld.navPath(b, y, x0, z0, x1, z1)` finds a path over the building's 1.5 m cells on one floor (walls block an edge when
-  they cover most of it, so doorways stay open; grids cached per building and floor). Zombies (`routeStairs`, `routeInside`,
-  `routeVia` in zombies.js) walk such paths to a flight and up / down it when their target is on another floor, around walls
+  they cover most of it, so doorways stay open; grids cached per building and floor). Zombies (since 13h the server's port in
+  `server/game/nav.go` / `zombies.go`; the browser AI was deleted 2026-12-01) walk such paths to a flight and up / down it when their target is on another floor, around walls
   to someone on their floor, and through the rooms to an exterior door; they hear footsteps through the floor. Closed doors on
   the way are thumped as before. `floorAt` ignores the terrain inside a building, so basements can be walked into.
 - **Stairs are walkable by construction**: `fixStairs` (grid.js, run with `fixEntrances`) removes interior walls across a flight

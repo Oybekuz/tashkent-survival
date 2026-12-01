@@ -79,8 +79,8 @@ for screenshots (slow).
   clearly in the PR that it happens and where.
 - **Server authority.** A new player action is a message the server validates (type, range, reach, line of sight, rate) and
   answers; the client only shows the result. Do not add client-side state that the server does not know about.
-- **One code path.** No single-player branches. `world.html` (the world viewer) and the old `src/world.js` /
-  `src/tileworker.js` (the retired flat map) are legacy: do not extend them.
+- **One code path.** No single-player branches: the game needs the server (`index.html?offline` is for render tools only:
+  nothing can be played). `world.html` (the world viewer) is legacy: do not extend it.
 - **Shared files.** `src/kit/grid.js`, `grid_base.js`, `geo.js`, `materials.js`, `furnish.js`, `furniture.js`, `src/w/*.js` are
   used by everything: keep edits small and additive; never reformat them.
 - **Budgets.** Triangle budgets per piece and building are in `src/kit/README.md`; check them in tests.

@@ -3,7 +3,7 @@
 //   node tools/tests/parity_fixture.mjs [outdir=server/game/testdata] [query]
 import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
 import puppeteer from 'puppeteer-core';
-const [out = 'server/game/testdata', query = 'auto=1&spawn=3&occ=builder&time=13&nz=1'] = process.argv.slice(2);
+const [out = 'server/game/testdata', query = 'auto=1&offline&spawn=3&occ=builder&time=13'] = process.argv.slice(2);   // offline: on the static server
 const base = process.env.BASE || 'http://localhost:8123';
 const b = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=vulkan', '--enable-features=Vulkan', '--mute-audio'] });
 const p = await b.newPage(); p.on('pageerror', (e) => console.log('pageerror', e.message));

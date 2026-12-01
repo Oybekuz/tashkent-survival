@@ -9,12 +9,12 @@ fs.mkdirSync(out, { recursive: true });
 const q = where.includes(',') ? `x=${where.split(',')[0]}&z=${where.split(',')[1]}` : `spawn=${where}`;
 const b = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=vulkan', '--enable-features=Vulkan', '--window-size=1280,720', '--mute-audio'] });
 const p = await b.newPage(); await p.setViewport({ width: 1280, height: 720 }); p.on('pageerror', (e) => console.log('pageerror', e.message));
-await p.goto(`${base}/index.html?auto=1&offline&nz=1&god=1&time=13&weather=clear&${q}`);
+await p.goto(`${base}/index.html?auto=1&offline&time=13&weather=clear&${q}`);
 await p.waitForFunction('window.__game && window.__game.running', { timeout: 150000 });
 await p.addStyleTag({ content: '#hud,#menu,#msgs,#log,#cross{display:none!important}' });
 // free camera: the player stands where the camera is (tiles stream around it) and does nothing else
 await p.evaluate(() => {
-  const g = window.__game, P = g.player; window.__cam = null; g.view.render = () => {}; g.sky.setWeather('clear'); g.weatherT = 1e9;
+  const g = window.__game, P = g.player; window.__cam = null; g.view.render = () => {}; g.sky.setWeather('clear');
   P.update = function () { const c = window.__cam; if (!c) return; this.pos.x = c.x; this.pos.z = c.z; this.pos.y = c.y - 1.66; g.camera.position.set(c.x, c.y, c.z); g.camera.rotation.set(c.pitch, c.yaw, 0, 'YXZ'); g.time.hour = 13; };
 });
 const blds = await p.evaluate((nb) => {

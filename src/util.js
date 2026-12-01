@@ -85,7 +85,7 @@ export const KIND_NAMES = ['House', 'Apartment block', 'Grocery', 'Eatery', 'Cli
   'School', 'Office', 'Shop', 'Fuel station', 'Mosque', 'Hotel', 'Fire station', 'Public hall', 'Shed', 'Station', 'Canopy',
   'Construction site', 'Shopping mall', 'Hunting shop'];
 
-// Texture-array layers. Keep in sync with textures.js.
+// Texture-array layer ids of the old flat map, still used by geo.js boxes (the quarantine line in landmarks.js).
 export const L = {
   ASPHALT: 0, ROAD_DASH: 1, ROAD_MAJOR: 2, SIDEWALK: 3, GRASS: 4, FOREST: 5, FIELD: 6, PLAZA: 7, PARKING: 8, RAIL: 9,
   WATER: 10, PATH: 11, GROUND: 12, PITCH: 13,

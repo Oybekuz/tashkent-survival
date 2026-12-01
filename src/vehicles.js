@@ -9,7 +9,6 @@
 import * as THREE from 'three';
 import { TILE, clamp, lerp, rand } from './util.js';
 import { SEG } from './collide.js';
-import { rollLoot, makeItem } from './items.js';
 import { CAR_TYPES, rollCar } from './cartypes.js';
 import { buildCar, carMaterial, tyreGeometry, rimGeometry, wheelSpots, steeringWheelGeometry } from './carmodels.js';
 export { CAR_TYPES };
@@ -93,18 +92,12 @@ export class Vehicles {
     car.root.position.set(car.x, car.y || 0, car.z); car.root.rotation.y = car.yaw;
   }
 
-  save(car) {
-    if (this.game.mp) return;                           // the server keeps cars
-    const o = { x: car.x, z: car.z, yaw: car.yaw, type: car.type.id, color: car.color, wreck: car.wreck, fuel: car.fuel, hp: car.hp, key: car.key, locked: car.locked, trunkLocked: car.trunkLocked, hot: car.hot, alarm: car.alarm, glass: car.glass, trunk: car.trunk, glove: car.glove };
-    this.game.state.cars[car.id] = o;
-  }
-
-  saved() { return this.game.mp ? this.game.mp.cars : this.game.state.cars; }     // multiplayer: the cars the server keeps
+  saved() { return (this.game.mp && this.game.mp.cars) || {}; }      // the cars the server keeps (moved or changed)
 
   spawnTile(t) {
-    const g = this.game, C = t.nd.cars, saved = this.saved();
+    const C = t.nd.cars, saved = this.saved();
     for (let i = 0; i < C.length; i += 4) {
-      const id = t.world2 ? t.key + ':c' + Math.round(C[i] * 10) + '_' + Math.round(C[i + 1] * 10) : t.key + ':' + (i / 4);     // new city: position ids
+      const id = t.key + ':c' + Math.round(C[i] * 10) + '_' + Math.round(C[i + 1] * 10);     // ids from the parking position
       if (saved[id]) continue;                         // handled below (it may have been driven elsewhere)
       if (this.list.some((c) => c.id === id)) continue;
       // my road angles are atan2(dz, dx); cars use yaw where forward = (sin, cos)
@@ -129,7 +122,6 @@ export class Vehicles {
 
   removeCar(i) {
     const c = this.list[i];
-    if (c.dirty && !this.game.mp) this.save(c);
     this.game.world.col.remove(c.seg);
     this.game.scene.remove(c.root);
     this.list.splice(i, 1);
@@ -142,23 +134,14 @@ export class Vehicles {
   applyState(car, d) { car.locked = d[0] ? 1 : 0; car.trunkLocked = car.type.open ? 0 : d[1] ? 1 : 0; car.key = d[2] ? 1 : 0; this.game.ui.dirty = true; }
   applyTileStates(tile, v) { for (const id in v) { const c = this.list.find((q) => q.id === id); if (c && !c.wreck) this.applyState(c, [v[id].l, v[id].t, v[id].k]); } }
   onEvent(e) { const c = this.list.find((q) => q.id === e.s); if (c && !c.wreck) this.applyState(c, e.d); }
-  op(car, what, extra) { if (this.game.mp) this.game.mp.op({ t: 'car', id: car.id, what, ...(extra || {}) }); }
+  op(car, what, extra) { this.game.mp.op({ t: 'car', id: car.id, what, ...(extra || {}) }); }
   myId() { return this.game.mp ? this.game.mp.net.id : -1; }
   drivenByOther(car) { return !!car.driver && car.driver !== this.myId(); }
 
-  // ------------------------------------------------------------------ storage (PZ-like: glovebox, seats, boot)
+  // ------------------------------------------------------------------ storage (PZ-like: glovebox, seats, boot; kept by the server)
   container(car, which) {
-    const g = this.game, names = { trunk: car.type.open ? 'load bed' : car.wreck ? 'wreck' : 'boot', glove: 'glovebox', seat: 'seats' };
-    const name = car.type.n + ' — ' + names[which];
-    if (g.mp) return g.mp.carBox(car, which, name);
-    if (which === 'trunk') { if (!car.trunk) { car.trunk = rollLoot('trunk', 0, car.id.length * 7919, g.time.day); car.dirty = true; } return { name, items: car.trunk, owner: car }; }
-    if (which === 'seat') { if (!car.seat) car.seat = []; return { name, items: car.seat, owner: car }; }
-    if (!car.glove) {
-      car.glove = rollLoot('glovebox', 0, car.id.length * 104729, g.time.day);
-      if (car.roll.key === 2) { const k = makeItem('carkey'); k.car = car.id; k.label = car.type.n; car.glove.push(k); }
-      car.dirty = true;
-    }
-    return { name, items: car.glove, owner: car };
+    const names = { trunk: car.type.open ? 'load bed' : car.wreck ? 'wreck' : 'boot', glove: 'glovebox', seat: 'seats' };
+    return this.game.mp.carBox(car, which, car.type.n + ' — ' + names[which]);
   }
   // what can be reached: from a seat the glovebox, the seats and (vans, hatchbacks) the load space; at the back the boot
   storageTabs(car, inside) {
@@ -206,7 +189,7 @@ export class Vehicles {
     if (car.locked) { if (key) doors.push(['Unlock the car', () => this.setLock(car, true, false)]); doors.push(['Smash a window (loud)', () => this.smash(car)]); }
     else {
       if (this.drivenByOther(car)) { if (T.seats > 0) doors.push(['Get in (passenger)', () => this.enter(car, true)]); }
-      else { doors.push(['Get in (driver)', () => this.enter(car)]); if (T.seats > 0 && g.mp) doors.push(['Get in (passenger)', () => this.enter(car, true)]); }
+      else { doors.push(['Get in (driver)', () => this.enter(car)]); if (T.seats > 0) doors.push(['Get in (passenger)', () => this.enter(car, true)]); }
       doors.push(['Open the door: glovebox, seats', () => { g.audio.play('carDoor', car.x, car.z, 0.6); g.ui.openContainer(this.openStorage(car, 'glove', false)); }]);
       if (key) doors.push(['Lock the car', () => this.setLock(car, true, true)]);
     }
@@ -214,10 +197,10 @@ export class Vehicles {
     if (!A.length) A.push(['Locked', () => { g.audio.play('locked', car.x, car.z); g.msg(T.open ? 'Locked.' : 'Locked. You need its key, or break a window.', 'warn'); }]);
     const can = P.inv.find((i) => i.id === 'gascan');
     if (can) {
-      if (car.fuel > 0.5 && can.u < 10) A.push(['Siphon fuel into jerry can', () => P.startAction('Siphoning', 5, () => { if (g.mp) { this.op(car, 'siphon'); return; } const n = Math.min(10 - can.u, Math.floor(car.fuel)); can.u += n; car.fuel -= n; car.dirty = true; g.msg(`Siphoned ${n} L.`, 'good'); g.ui.dirty = true; }, { sound: 'drink' })]);
-      if (can.u > 0 && car.fuel < T.tank - 1) A.push(['Refuel from jerry can', () => P.startAction('Refuelling', 4, () => { if (g.mp) { this.op(car, 'refuel'); return; } const n = Math.min(can.u, Math.ceil(T.tank - car.fuel)); can.u -= n; car.fuel += n; car.dirty = true; g.msg(`Added ${n} L. Tank: ${car.fuel.toFixed(0)} L.`, 'good'); g.ui.dirty = true; }, { sound: 'drink' })]);
+      if (car.fuel > 0.5 && can.u < 10) A.push(['Siphon fuel into jerry can', () => P.startAction('Siphoning', 5, () => this.op(car, 'siphon'), { sound: 'drink' })]);    // the server moves the fuel
+      if (can.u > 0 && car.fuel < T.tank - 1) A.push(['Refuel from jerry can', () => P.startAction('Refuelling', 4, () => this.op(car, 'refuel'), { sound: 'drink' })]);
     }
-    if (car.hp < 85 && P.has('spareparts') && P.has('wrench')) A.push(['Repair engine', () => P.startAction('Repairing engine', 9 - P.lv('mechanics') * 0.5, () => { if (g.mp) { this.op(car, 'repair'); return; } P.consume('spareparts', 1); car.hp = Math.min(100, car.hp + 30 + P.lv('mechanics') * 5); car.dirty = true; P.addXp('mechanics', 40); g.msg(`Engine at ${car.hp.toFixed(0)}%.`, 'good'); }, { sound: 'hammer', loop: 0.8 })]);
+    if (car.hp < 85 && P.has('spareparts') && P.has('wrench')) A.push(['Repair engine', () => P.startAction('Repairing engine', 9 - P.lv('mechanics') * 0.5, () => this.op(car, 'repair'), { sound: 'hammer', loop: 0.8 })]);
     return A;
   }
 
@@ -225,8 +208,7 @@ export class Vehicles {
     const g = this.game;
     car.locked = 0; car.glass--; car.dirty = true; this.op(car, 'smash');
     g.fx.shards(car.x, (car.y || 0) + 1.1, car.z, Math.cos(car.yaw), -Math.sin(car.yaw), 16);
-    if (!g.mp) { g.audio.play('glass', car.x, car.z); g.noise(car.x, car.z, 40, 'crash'); }
-    if (car.alarm) { if (!g.mp) car.alarmT = 22; g.msg('The alarm! Everything in the district heard that.', 'bad'); }
+    if (car.alarm) g.msg('The alarm! Everything in the district heard that.', 'bad');     // the server sounds the glass and the alarm
     if (!g.player.weapon && Math.random() < 0.4 && Math.random() > g.player.protection('hands', false)) { g.player.injure('cut', 'hands'); g.player.hurt(3, 'broken glass'); }
   }
 
@@ -279,8 +261,7 @@ export class Vehicles {
     this.head.intensity = 0;
     g.audio.play('carDoor', car.x, car.z);
     if (this.hud) this.hud.style.display = 'none';
-    this.save(car);
-    if (g.mp) g.mp.send({ t: 'pos', x: +P.pos.x.toFixed(2), y: +(P.pos.y || 0).toFixed(2), z: +P.pos.z.toFixed(2), yaw: +P.yaw.toFixed(3), pitch: 0, cr: false, lt: '', car: false });
+    g.mp.send({ t: 'pos', x: +P.pos.x.toFixed(2), y: +(P.pos.y || 0).toFixed(2), z: +P.pos.z.toFixed(2), yaw: +P.yaw.toFixed(3), pitch: 0, cr: false, lt: '', car: false });
   }
 
   // keys in the driver's seat: L locks, T the boot, K the ignition key, H the horn, V the view
@@ -297,7 +278,7 @@ export class Vehicles {
       else g.msg('No key for this car.', 'warn');
       g.ui.dirty = true;
     }
-    if (inp.pressed.has('KeyH')) { if (g.mp) this.op(car, 'horn'); else { g.audio.play('horn', car.x, car.z); g.noise(car.x, car.z, 70, 'alarm'); } }
+    if (inp.pressed.has('KeyH')) this.op(car, 'horn');
   }
 
   tryStart(car) {
@@ -305,27 +286,12 @@ export class Vehicles {
     if (car.starting || P.action) return;
     if (!this.hasKey(car)) {
       if (P.lv('mechanics') < 1 && !P.has('screwdriver')) { g.msg('No key. Hotwiring needs a screwdriver or some Mechanics skill.', 'warn'); car.starting = 1.2; return; }
-      P.startAction('Hotwiring', 10 - P.lv('mechanics') * 0.7, () => {
-        if (g.mp) { this.op(car, 'hotwire'); return; }                 // the server rolls it (onState 'hot:..')
-        if (Math.random() < 0.35 + P.lv('mechanics') * 0.13 + (P.has('screwdriver') ? 0.15 : 0)) { car.hot = 1; car.dirty = true; g.msg('The ignition sparks. Hotwired.', 'good'); P.addXp('mechanics', 50); }
-        else { g.msg('The wires will not catch. Try again.', 'warn'); P.addXp('mechanics', 12); }
-      }, { sound: 'engineFail' });
+      P.startAction('Hotwiring', 10 - P.lv('mechanics') * 0.7, () => this.op(car, 'hotwire'), { sound: 'engineFail' });   // the server rolls it (onState 'hot:..')
       return;
     }
     if (car.fuel <= 0) { g.msg('The tank is empty.', 'warn'); g.audio.play('engineFail', car.x, car.z); car.starting = 1.2; return; }
     car.starting = 1.1;
-    if (g.mp) { this.op(car, 'start'); return; }                     // the server answers (onState)
-    if (car.hp <= 5 || Math.random() < clamp((45 - car.hp) / 60, 0, 0.75)) { g.audio.play('engineFail', car.x, car.z); g.noise(car.x, car.z, 22, 'engine'); g.msg(car.hp <= 5 ? 'The engine is dead. It needs parts.' : 'The engine coughs and dies.', 'warn'); return; }
-    g.audio.play('engineStart', car.x, car.z); g.noise(car.x, car.z, 30, 'engine');
-    car.on = true; car.rpm = 0.5; car.gear = 1;
-  }
-
-  zombieHit(car, z) {
-    const g = this.game;
-    car.hp = Math.max(0, car.hp - 0.8); car.dirty = true;
-    g.audio.play('thump', z.x, z.z, 0.7);
-    if (car.glass > 0 && Math.random() < 0.3) { car.glass--; g.audio.play('glass', car.x, car.z, 0.7); }
-    if (car.glass <= 0 && Math.random() < 0.45) g.player.zombieHit(z, false);
+    this.op(car, 'start');                                            // the server answers (onState)
   }
 
   // ------------------------------------------------------------------ per frame
@@ -342,8 +308,7 @@ export class Vehicles {
       if (c !== car) this.setLod(c, d > NEAR_D * 1.3 ? 1 : 0);                         // (Manhattan distance: 1.3 ~ NEAR_D in a straight line)
       if (c.glowMesh) c.glowMesh.visible = !c.lod && (c === car ? this.lights && P.seat === 0 && (c.on || c.hp > 0) : !!c.lit);
     }
-    for (const c of this.list) if (c.alarmT > 0) { c.alarmT -= dt; c.alarmB = (c.alarmB || 0) - dt; if (c.alarmB <= 0) { c.alarmB = 0.5; g.audio.play('locked', c.x, c.z, 3); g.noise(c.x, c.z, 130, 'alarm'); } }
-    const driving = car && (!g.mp || P.seat === 0);
+    const driving = car && P.seat === 0;
     // cars others drive (and the one I ride in): played back from the driver's stream
     this.near = null; let nd = 45;
     for (const c of this.list) {
@@ -362,7 +327,7 @@ export class Vehicles {
   // the driver: my car to the server, 20 times a second, stamped with my game clock (the time the physics really ran: a long
   // frame is cut to 50 ms, so wall time would not match the positions)
   sendDrive(car, dt) {
-    const mp = this.game.mp; if (!mp) return;
+    const mp = this.game.mp;
     this.sendT = (this.sendT || 0) + dt;
     if (this.sendT < 0.05) return;
     this.sendT = 0;
@@ -375,7 +340,7 @@ export class Vehicles {
     if (car && car === P.vehicle && P.seat === 0) return;          // I drive it (a late echo)
     if (!car) {
       if (!g.world.gtiles || !g.world.gtiles.has(Math.floor(x / TILE) + '_' + Math.floor(z / TILE))) return;   // not near me
-      car = this.makeCar(id, x, z, yaw, g.mp && g.mp.cars[id]);
+      car = this.makeCar(id, x, z, yaw, g.mp.cars[id]);
     }
     car.driver = drv;
     const now = performance.now(), nb = car.net || (car.net = { buf: [], off: Infinity, drv });
@@ -451,8 +416,8 @@ export class Vehicles {
   // a car parked (or changed) somewhere: [fuel, hp, driver, glass]
   onPark(e) {
     const g = this.game, P = g.player, car = this.list.find((c) => c.id === e.s);
-    if (g.mp) g.mp.cars[e.s] = { ...(g.mp.cars[e.s] || {}), x: e.x, y: e.y, z: e.z, yaw: e.v || 0, fuel: e.d[0], hp: e.d[1], driver: e.d[2], glass: e.d[3] };
-    if (!car) { if (g.world.gtiles && g.world.gtiles.has(Math.floor(e.x / TILE) + '_' + Math.floor(e.z / TILE))) this.makeCar(e.s, e.x, e.z, e.v || 0, g.mp && g.mp.cars[e.s]); return; }
+    g.mp.cars[e.s] = { ...(g.mp.cars[e.s] || {}), x: e.x, y: e.y, z: e.z, yaw: e.v || 0, fuel: e.d[0], hp: e.d[1], driver: e.d[2], glass: e.d[3] };
+    if (!car) { if (g.world.gtiles && g.world.gtiles.has(Math.floor(e.x / TILE) + '_' + Math.floor(e.z / TILE))) this.makeCar(e.s, e.x, e.z, e.v || 0, g.mp.cars[e.s]); return; }
     const mine = P.vehicle === car && P.seat === 0;
     car.driver = e.d[2] || 0; car.glass = e.d[3];
     if (!mine) { car.fuel = e.d[0]; car.hp = e.d[1]; }
@@ -482,7 +447,7 @@ export class Vehicles {
     const g = this.game, P = g.player, inp = g.input, locked = g.ui.locked(), T = car.type;
     car.starting = Math.max(0, (car.starting || 0) - dt);
     if (locked) this.inCarKeys(car);
-    if (g.mp && (car.starting || 0) > 0 && !car.on && !P.action) car.starting = Math.max(car.starting, 0.3);   // waiting for the server
+    if ((car.starting || 0) > 0 && !car.on && !P.action) car.starting = Math.max(car.starting, 0.3);   // waiting for the server
     const thr = locked && inp.keys.KeyW ? 1 : 0, brk = locked && inp.keys.KeyS ? 1 : 0, hb = locked && inp.keys.Space ? 1 : 0;
     const st = locked ? (inp.keys.KeyD ? 1 : 0) - (inp.keys.KeyA ? 1 : 0) : 0;
     if (locked && inp.pressed.has('KeyF')) { this.lights = !this.lights; g.audio.play('ui'); }
@@ -499,7 +464,7 @@ export class Vehicles {
     }
     if (brk) { if (vf > 0.6) a -= 12.5; else if (car.on && vf > -7 * power) { a -= T.acc * 0.65 * power; car.load = 0.6; } }
     if (hb) a -= Math.sign(vf) * 6.5;
-    if (g.mp && g.mp.lost && Math.abs(vf) > 0.1) a -= Math.sign(vf) * 7;        // connection lost: the car brakes to a stop
+    if (g.mp.lost && Math.abs(vf) > 0.1) a -= Math.sign(vf) * 7;        // connection lost: the car brakes to a stop
     a -= Math.sign(vf) * (0.3 + 0.0018 * vf * vf + (thr || brk ? 0 : 1.0));     // coasting: engine braking
     const vf0 = vf; vf += a * dt;
     if (vf0 !== 0 && Math.sign(vf) !== Math.sign(vf0) && !(brk && car.on && vf0 <= 0.6) && !(thr && car.on && vf0 < 0)) vf = 0;   // brakes stop, they do not reverse
@@ -548,7 +513,7 @@ export class Vehicles {
           g.audio.play('crash', car.x, car.z, clamp(imp / 18, 0.3, 1)); g.noise(car.x, car.z, 30 + imp * 3, 'crash');
           g.fx.puff(car.x + fx * T.L * 0.5 * Math.sign(vf || 1), (car.y || 0) + 0.6, car.z + fz * T.L * 0.5 * Math.sign(vf || 1), 0xb8b0a0, 6);
           car.hp = Math.max(0, car.hp - imp * 0.9); P.shakeAmt = Math.min(1, 0.3 + imp / 15);
-          if (imp > 13 && !g.mp) { P.hurt((imp - 11) * 2.2, 'a car crash'); if (Math.random() < 0.5) P.injure(imp > 20 ? 'deep' : 'laceration', Math.random() < 0.5 ? 'head' : 'torso'); }
+          // injuries in a crash: the server's (a speed drop faster than brakes)
           if (car.hp <= 0) { car.on = false; g.msg('The engine is wrecked.', 'bad'); }
         } else if (imp > 1.2) { car.scrapeT = (car.scrapeT || 0) - dt; if (car.scrapeT <= 0) { car.scrapeT = 0.3; g.audio.play('scrape', car.x, car.z, 0.6); } P.shakeAmt = Math.min(1, P.shakeAmt + 0.08); }
       }
@@ -561,10 +526,9 @@ export class Vehicles {
         if (z.dead || z.state === 'down') continue;
         const d = Math.hypot(z.x - hx, z.z - hz);
         if (d > r + 0.45) continue;
-        const dead = g.zombies.damage(z, v * v * 0.55 + 10, { dirX: fx * sgn, dirZ: fz * sgn, knock: 1, push: v * 0.25, crit: v > 12 });
+        g.zombies.damage(z, v * v * 0.55 + 10, { dirX: fx * sgn, dirZ: fz * sgn, knock: 1, push: v * 0.25, crit: v > 12 });
         g.audio.play('hit', z.x, z.z, 1, 0.7); P.shakeAmt = Math.min(1, P.shakeAmt + 0.35);
         car.vx *= 0.9; car.vz *= 0.9; car.hp = Math.max(0, car.hp - 0.6 - v * 0.04); car.susp.hv += 0.25; car.susp.pv -= 0.4 * sgn;
-        if (dead) P.addXp('mechanics', 0.5);
       }
     }
     // gears and revs (for the sound): five gears forward

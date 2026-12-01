@@ -6,7 +6,7 @@
 import puppeteer from 'puppeteer-core';
 import { generate } from '../gamegen.mjs';
 import { fingerprint } from '../../src/gamedata.js';
-const query = process.argv[2] || 'auto=1&spawn=3&occ=builder&time=13&nz=1';
+const query = process.argv[2] || 'auto=1&offline&spawn=3&occ=builder&time=13';     // offline: the static server has no game server behind it
 const base = process.env.BASE || 'http://localhost:8123';
 let fails = 0; const bad = (m) => { fails++; console.log('FAIL', m); };
 const diff = (A, B, label) => {

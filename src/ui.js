@@ -45,7 +45,7 @@ export class UI {
     bindOpt('s-sens', 'sensUI', true, () => (o.sens = 0.0022 * o.sensUI));
     bindOpt('s-fov', 'fov'); bindOpt('s-view', 'viewTiles', true, () => { if (g.world) g.world.RB = o.viewTiles; });
     bindOpt('s-vol', 'volume', true, () => { if (g.audio.master) g.audio.master.gain.value = o.volume; g.audio.vol = o.volume; });
-    bindOpt('s-dens', 'zDensity'); bindOpt('s-day', 'dayLen'); bindOpt('s-shadow', 'shadowSize', true, () => g.applyShadow());
+    bindOpt('s-shadow', 'shadowSize', true, () => g.applyShadow());
     if (!o.gfx) o.gfx = 'high'; bindOpt('s-gfx', 'gfx', false);       // light, shadow and post quality (src/w/env.js GFX); read when the page loads
     document.addEventListener('mousedown', (e) => { if (!$('ctx').classList.contains('hidden') && !$('ctx').contains(e.target)) { this.hideCtx(); if (this.ctxWorld) { this.ctxWorld = false; if (!this.win) this.relock(); } } });
     // map interaction
@@ -223,8 +223,8 @@ export class UI {
     else if (d.t === 'book') use('Read');
     else if (['painkillers', 'calmers', 'charcoal', 'antibiotics', 'battery', 'ducttape', 'campfirekit', 'radio', 'bottle', 'bandage', 'rag', 'disinfectant', 'suture'].includes(it.id)) use(it.id === 'campfirekit' ? 'Place' : it.id === 'bottle' ? 'Fill' : 'Use');
     if (side === 'inv') {
-      if (d.t === 'gun' && it.m > 0) A.push(['Unload', () => { if (g.mp) g.mp.op({ t: 'unload', uid: it.uid }); P.add(Object.assign({ id: d.ammo, q: it.m, uid: Math.floor(Math.random() * 1e9) + 1e6 })); it.m = 0; this.refresh(); }]);
-      A.push(['Drop', () => { const c = this.cont && !this.cont.noPut ? this.cont : g.groundContainer(); if (g.mp) { if (c.mp && !c.ground) g.mp.put(c, it, 1e9); else g.mp.drop(it); } const m = P.remove(it, 1e9); putInto(c.items, m); c.changed = true; g.containerClosed(c); g.view.setWeapon(P.weapon); g.audio.play('drop'); this.refresh(); }]);
+      if (d.t === 'gun' && it.m > 0) A.push(['Unload', () => { g.mp.op({ t: 'unload', uid: it.uid }); P.add(Object.assign({ id: d.ammo, q: it.m, uid: Math.floor(Math.random() * 1e9) + 1e6 })); it.m = 0; this.refresh(); }]);
+      A.push(['Drop', () => { const c = this.cont && !this.cont.noPut ? this.cont : g.groundContainer(); if (c.mp && !c.ground) g.mp.put(c, it, 1e9); else g.mp.drop(it); const m = P.remove(it, 1e9); putInto(c.items, m); c.changed = true; g.containerClosed(c); g.view.setWeapon(P.weapon); g.audio.play('drop'); this.refresh(); }]);
     } else { A.push(['Take', () => this.move(it, 'loot', 1e9)]); if (it.q > 1) A.push(['Take one', () => this.move(it, 'loot', 1)]); }
     this.context(d.n, A, x, y);
   }
@@ -547,6 +547,8 @@ export class UI {
   }
 
   loading(p, text) { $('load-bar').style.width = Math.round(p * 100) + '%'; if (text) $('load-t').textContent = text; }
+  // no game server (or no answer): the game is multiplayer only, so say why and offer to try again
+  failed(text) { this.showMenu('load'); this.loading(0, text); $('load-tip').textContent = 'The game runs on its server: check that it is running and reachable, then try again.'; $('load-retry').classList.remove('hidden'); $('load-retry').onclick = () => location.reload(); }
   death(text) { $('dead-text').innerHTML = text; this.showMenu('dead'); }
   sleep(on, text) { $('fade').classList.toggle('on', on); $('sleepui').classList.toggle('hidden', !on); if (text) $('sleept').textContent = text; }
 }

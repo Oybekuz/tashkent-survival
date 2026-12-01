@@ -1,10 +1,11 @@
-// The game's world, built on the new city (src/w/, src/kit/). It gives the game systems (player, zombies, vehicles, UI, items)
-// the same interface the old flat world (world.js) had, plus heights: floors, stairs, basements and the terrain relief.
+// The game's world, built on the city (src/w/, src/kit/). It gives the game systems (player, zombies, vehicles, UI, items)
+// collision, gameplay records and heights (floors, stairs, basements, the terrain relief); doors, windows and barricades are
+// shown at once and sent to the server, whose states (tile states, events) are the truth.
 //
 //   col            Collision with a vertical range per segment (walls of other floors do not block)
 //   nearTiles      tiles with gameplay data: nd.doors / nd.wins / nd.buildings / nd.zout / nd.zin / nd.cars, furn, base
 //   floorAt(x, z, y)  walkable height under a body whose feet are at y (floors, stair flights, entrance steps, terrain)
-//   pick, buildingAt, inWater, streetAt, insideBoundary, setDoorOpen, breakDoor, setWindow, setBars, persistDoor, persistWin
+//   pick, buildingAt, inWater, streetAt, insideBoundary, setDoorOpen, setWindow, setBars, persistDoor, persistWin
 import * as THREE from 'three';
 import { TILE, pointInPoly, distToSeg, hash2 } from './util.js';
 import { Collision, SEG } from './collide.js';
@@ -204,6 +205,7 @@ export class GameWorld {
     if (a && a[d.leaf.idx * 8 + 4] < 0.001) { a[d.leaf.idx * 8 + 4] = d.leafS || 1; this.city.inst.refresh(gt.key); }   // a door hung again
     this.city.swingLeaf(ct, d.leaf, d.sw * OPEN);
   }
+  // the copy of the server's tile state (game.state.tiles): applied again when the tile loads again
   saveSlot(t) { return this.game.state.tiles[t.key] || (this.game.state.tiles[t.key] = {}); }
   persistDoor(t, i) { const d = t.nd.doors[i], s = this.saveSlot(t); (s.d || (s.d = {}))[d.id] = [d.open ? 1 : 0, d.locked ? 1 : 0, Math.round(d.hp), d.bars, d.broken ? 1 : 0]; }
   persistWin(t, i) { const w = t.nd.wins[i], s = this.saveSlot(t); (s.w || (s.w = {}))[w.id] = [w.state, w.bars]; }
@@ -212,9 +214,9 @@ export class GameWorld {
     d.open = open ? 1 : 0; if (t.doorSeg[i]) t.doorSeg[i].block = open ? 0 : 7;
     if (!this.animDoors.some((a) => a.t === t && a.i === i)) this.animDoors.push({ t, i });
     this.persistDoor(t, i);
-    if (this.game.mp) this.game.mp.door(t, i, !!open);            // multiplayer: shown at once, confirmed (or undone) by the server
+    this.game.mp.door(t, i, !!open);                                // shown at once, confirmed (or undone) by the server
   }
-  // ---- multiplayer: states from the server (server/gamenet.go events and tile states)
+  // ---- states from the server (server/gamenet.go events and tile states)
   applyDoorState(t, i, s) {
     const d = t.nd.doors[i], [open, locked, hp, bars, broken] = s;
     d.locked = locked; d.hp = hp;
@@ -236,18 +238,14 @@ export class GameWorld {
     t.nd.wins.forEach((w, i) => { if (Wn[w.id]) this.applyWinState(t, i, Wn[w.id]); });
     for (const pid in Pc) if (Pc[pid] === 0) this.removePiece(t, pid, true);
   }
-  breakDoor(t, i) {
-    const d = t.nd.doors[i]; d.broken = true; d.open = 1; d.bars = 0; d.locked = 0; if (t.doorSeg[i]) t.doorSeg[i].block = 0;
-    this.showDoor(t, d); this.persistDoor(t, i); this.planksDirty = true;
-  }
   setWindow(t, i, state, fromServer) {
     // states: 0 closed, 1 open, 2 broken (shards in the frame), 3 broken with the glass cleared out
     const w = t.nd.wins[i]; if (w.state === state || (w.state === 3 && state === 2)) return; w.state = state; this.persistWin(t, i);
-    if (this.game.mp && !fromServer) this.game.mp.win(t, i, state);
+    if (!fromServer) this.game.mp.win(t, i, state);
     if (state >= 2) { const [bid, ...rest] = w.id.split(':'), st = this.city.tileState(t.key); (st.windows[bid] || (st.windows[bid] = {}))[rest.join(':')] = { broken: true, cleared: state === 3 }; this.city.rebuildTile(t.key); }
   }
   setBars(t, kind, i, bars) {
-    const o = kind === 'door' ? t.nd.doors[i] : t.nd.wins[i]; if (this.game.mp && o.bars !== bars) this.game.mp.bars(t, kind, i, bars); o.bars = bars; o.barHp = bars * 70;
+    const o = kind === 'door' ? t.nd.doors[i] : t.nd.wins[i]; if (o.bars !== bars) this.game.mp.bars(t, kind, i, bars); o.bars = bars; o.barHp = bars * 70;
     if (kind === 'win') { if (t.winSeg[i]) t.winSeg[i].block = 1 | (bars >= 2 ? 2 : 0); this.persistWin(t, i); } else this.persistDoor(t, i);
     this.planksDirty = true;
   }

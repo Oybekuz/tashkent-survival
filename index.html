@@ -104,8 +104,6 @@
     <label>Field of view <input type="range" id="s-fov" min="60" max="100" step="1"></label>
     <label>View distance <input type="range" id="s-view" min="3" max="7" step="1"></label>
     <label>Volume <input type="range" id="s-vol" min="0" max="1" step="0.05"></label>
-    <label>Infected population <select id="s-dens"><option value="0.5">Sparse</option><option value="1">Normal</option><option value="1.6">Crowded</option><option value="2.4">Insane</option></select></label>
-    <label>Day length <select id="s-day"><option value="1800">30 minutes</option><option value="3600">1 hour</option><option value="7200">2 hours</option></select></label>
     <label>Graphics <select id="s-gfx"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select> <small>(after a reload)</small></label>
     <label>Shadows <select id="s-shadow"><option value="1024">Low</option><option value="2048">Medium</option><option value="4096">High</option></select></label>
     <div class="mrow"><button id="m-back2">Back</button></div>
@@ -137,7 +135,7 @@
     <p id="dead-text" class="lead"></p>
     <div class="mbtns"><button id="d-menu">Back to menu</button></div>
   </div>
-  <div id="menu-load" class="mpanel"><h3 id="load-t">Loading Tashkent…</h3><div class="lbar"><i id="load-bar"></i></div><p class="lead" id="load-tip"></p></div>
+  <div id="menu-load" class="mpanel"><h3 id="load-t">Loading Tashkent…</h3><div class="lbar"><i id="load-bar"></i></div><p class="lead" id="load-tip"></p><div class="mbtns"><button id="load-retry" class="hidden">Try again</button></div></div>
 </div>
 <script type="module" src="./src/main.js"></script>
 </body>
