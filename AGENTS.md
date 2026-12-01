@@ -110,6 +110,7 @@ do not fail the run. Single tests (below) are for working on one part.
 | stairs, interiors, furniture | `node tools/tests/stair_test.mjs`, `node tools/tests/interior_test.mjs` |
 | tile building (`src/w/tilebuild.js`, `src/gamedata.js`) | `node tools/tests/gamedata_test.mjs` (browser and server agree), `node tools/tests/power_test.mjs` |
 | gameplay over the network | start a throwaway server: `tools/testserver.sh --build --fresh` (port 8090, its own data in `data/test/`), then e.g. `node tools/chartest.mjs http://localhost:8090`, `node tools/buildtest.mjs http://localhost:8090`, `node tools/supporttest.mjs`, `node tools/towertest.mjs` |
+| windows: open, stuck, shut, clear the glass, climb through (server accepts) | `node tools/wintest.mjs http://localhost:8090` |
 | movement, health hints, melee feel | `node tools/movetest.mjs http://localhost:8090` (sprint speed vs the server, climbing a yard wall, the health hint, swing screenshots) |
 | two players | `node tools/mptest.mjs <outdir> http://localhost:8090`, `node tools/synctest.mjs …`, `node tools/nettest.mjs …` |
 | map patches (`map/patches/`) | `tools/.venv/bin/python -I tools/world/patches.py --check`, then `node tools/build_world.mjs` and `node tools/world_hash.mjs --check` (only the tiles around the patch change) |

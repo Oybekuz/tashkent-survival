@@ -328,7 +328,16 @@ one helicopter flyover between days 3 and 6; leaving the boundary polygon gets y
 autosaved every 45 s and on pause/unload, deleted on death. Options in
 `toshkent_opts_v1`. Tile state shape:
 `{ d: { i: [open, locked, hp, bars, broken] }, w: { i: [state, bars] }, c: { i: items[] }, k: kills }`
-(window state 0 shut, 1 open, 2 broken).
+(window state 0 shut, 1 open, 2 broken, 3 broken with the glass cleared out).
+
+**Windows (2026-12-01)**: tap `E` at a window runs its first action (open, close, clear the glass); holding `E` (0.35 s)
+climbs through, trying to open a closed window first. Each window has a `lock` rolled from the seed in `gamedata.js`
+(0 easy, 1 stiff: the server opens it on about every other try, 2 shut fast: smash it); in a building with a locked outside
+door 80 % of the windows are shut fast. Climbing through uncleared shards may cut hands, legs or the body (clothing
+protects); clearing the glass (state 3) makes it safe. Ground-floor grilles are in the window record (`grille`): those open
+and break but nobody climbs through, zombies neither. The server lets a move cross a wall only inside an open, broken or
+cleared window (`sim.go` `windowPass`). Test: `node tools/wintest.mjs http://localhost:8090`. The server's tile cache folder
+name now includes a hash of the generating code (`tiledata.go` `genCodeHash`), so kit or `gamedata.js` changes regenerate it.
 
 **Keys**: see README. `E` runs the first action for the looked-at target, `G` opens the
 full list (`actionsFor` in `main.js`).
@@ -497,12 +506,17 @@ Light and atmosphere only; material colours (`src/kit/palette.js`, concepts c01/
 - **Sky occlusion** (`SkyOcc` in env.js, lookup injected by `Mats.occ` into every world material): a 1024² half-float height
   map of the 160 m around the viewer, drawn top-down with the solid shadow casters only (no trees, instanced objects, glass,
   flat ground), redrawn after 10 m of movement or 4 s (~140 draw calls, ~1.5 ms CPU). Under a roof, slab, bridge or car the
-  sky / hemisphere / IBL light drops to 30 %, so rooms are lit by their openings, sun patches and lamps. Materials outside
+  sky / hemisphere / IBL light drops to 24 % (about 7 % while the viewer is in a basement), so rooms are lit by their openings, sun patches and lamps. Materials outside
   `Mats` (cars, characters, planks) are not affected.
 - **Post** (`src/w/post.js`): AO rewritten (samples at depth-texel centres, which removed the old stripe pattern; 4x4 rotated
   pattern + 4x4 bilateral box; weaker on sunlit pixels); weak light shafts by day; dusk has a warmer, denser forward-scatter
   haze and a slightly stronger warm key. Tone curve, grade, vignette, bloom as before. Debug views: `?look=ao`, `look=aoraw`,
   `look=depth`.
+- **Warm, darker interiors (2026-12-01)**: the warm lamp fill under the street is only for the metro (5 m and deeper); house
+  cellars and podvals get none. Room lamps 2700 K (`lights.js`), glowing fixtures and street lamps dimmer and warmer, bloom
+  weaker and only above lit-wall brightness. Eye adaptation in `Post` that only darkens: `adapt` per condition in
+  `CONDITIONS` caps the mean image brightness, so a lamp-lit room at night (exposure x3.3) does not glare. Comparison set:
+  `data/test/light/shots.sh <prefix>` (cellar, podval, room, metro, street; day and night).
 - **Cost** (RTX 3060, street level, ~2,900 draw calls): 1280x720 unchanged within noise (14 ms per synced frame before and
   after); 2560x1440 +1.5–1.9 ms on `high`, +0.1–0.3 ms on `medium`.
 

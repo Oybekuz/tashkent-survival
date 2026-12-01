@@ -89,7 +89,8 @@ export function installShadows(pcss) {
 // of seconds. A surface with something above it (roof, floor slab, balcony, bridge, a parked car) gets only part of the sky
 // and IBL light, so rooms are dark except for sun through their openings and their lamps. Trees are left out of the map
 // (their shade comes from the sun shadow and AO). World materials read it through OCC (mats.js adds the lookup).
-export const OCC = { tOcc: { value: null }, uOccMat: { value: new THREE.Matrix4().makeTranslation(9, 9, 9).multiply(new THREE.Matrix4().makeScale(0, 0, 0)) }, uOccIn: { value: new THREE.Vector3(0.3, -1e4, 1 / 160) } };
+const COVER_SKY = 0.24;                   // share of sky light a covered surface keeps (bounce through doors and windows)
+export const OCC = { tOcc: { value: null }, uOccMat: { value: new THREE.Matrix4().makeTranslation(9, 9, 9).multiply(new THREE.Matrix4().makeScale(0, 0, 0)) }, uOccIn: { value: new THREE.Vector3(COVER_SKY, -1e4, 1 / 160) } };
 export const OCC_GLSL = /* glsl */`
   uniform sampler2D tOcc; uniform mat4 uOccMat; uniform vec3 uOccIn;      // x: sky light kept under cover, y: height base of the map (m), z: 1 / map width (m)
   float occTap(vec3 q, vec2 o){ return smoothstep(0.08, 0.5, texture2D(tOcc, q.xy + o * uOccIn.z).r - q.z); }
@@ -125,7 +126,7 @@ export class SkyOcc {
     this.mat = new THREE.ShaderMaterial({ uniforms: { uBase: { value: 0 } }, side: THREE.DoubleSide,
       vertexShader: 'uniform float uBase; varying float vH; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vH = w.y - uBase; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: 'varying float vH; void main(){ gl_FragColor = vec4(max(vH, 0.001), 0.0, 0.0, 1.0); }' });
-    this.at = new THREE.Vector3(1e9, 0, 0); this.age = 1e9; OCC.tOcc.value = this.rt.texture; OCC.uOccIn.value.set(0.3, -1e4, 1 / size);
+    this.at = new THREE.Vector3(1e9, 0, 0); this.age = 1e9; OCC.tOcc.value = this.rt.texture; OCC.uOccIn.value.set(COVER_SKY, -1e4, 1 / size);
     this.ms = 0;
   }
   update(pos, dt) {
@@ -149,13 +150,15 @@ export class SkyOcc {
 }
 
 // Radiometric convention: sun ~6, clear sky ~0.4 average radiance.
+// adapt: the brightest the eye lets the image get (mean log brightness after exposure, see Post); a lamp-lit room at night
+// is brought down to it, never brighter. Street views stay below it.
 export const CONDITIONS = {
   day: {
     lightCol: [1.0, 0.955, 0.87], lightI: 6.2, skySun: [1.0, 0.95, 0.85], glow: 1.0, disc: 1, moon: [0, 0, 0], stars: 0,
     zen: [0.040, 0.135, 0.50], hor: [0.50, 0.60, 0.70], gnd: [0.34, 0.29, 0.22], hazeExp: 0.42, cloud: 0.42, cloudCol: [1.25, 1.22, 1.15], cloudDark: [0.62, 0.66, 0.74], overcast: 0,
     hemiSky: [0.55, 0.70, 1.0], hemiGnd: [1.0, 0.82, 0.58], hemiI: 1.5, envI: 1.45, leafTint: [1.0, 1.0, 1.0], trans: 1.0,
     fogCol: [0.68, 0.65, 0.57], fogSun: [1.0, 0.88, 0.66], fogD: 0.0030, fogK: 0.02, fogMax: 0.82, fogSunPow: 5,
-    exposure: 0.95, bloom: [0.3, 0.65, 0.95], contrast: 1.05, sat: 0.98, vig: 0.26, grain: 0.02, shadowTint: [0.40, 0.50, 0.57], highTint: [1.06, 1.0, 0.90], toe: 0.0,
+    exposure: 0.95, bloom: [0.2, 0.55, 1.1], contrast: 1.05, sat: 0.98, vig: 0.26, grain: 0.02, shadowTint: [0.40, 0.50, 0.57], highTint: [1.06, 1.0, 0.90], toe: 0.0, adapt: 0.3,
     wet: 0, lamps: 0, lampCol: [1.0, 0.6, 0.22], windows: 0, ao: 1.0, shaft: 0.1, shaftCol: [1.0, 0.92, 0.76], rain: 0,
   },
   night: {
@@ -163,7 +166,7 @@ export const CONDITIONS = {
     zen: [0.0035, 0.007, 0.018], hor: [0.019, 0.034, 0.058], gnd: [0.004, 0.006, 0.009], hazeExp: 0.5, cloud: 0.36, cloudCol: [0.05, 0.07, 0.10], cloudDark: [0.008, 0.012, 0.02], overcast: 0,
     hemiSky: [0.4, 0.6, 1.0], hemiGnd: [0.35, 0.4, 0.5], hemiI: 0.115, envI: 1.0, leafTint: [0.9, 1.0, 1.0], trans: 0.5,
     fogCol: [0.011, 0.019, 0.032], fogSun: [0.06, 0.09, 0.13], fogD: 0.0034, fogK: 0.02, fogMax: 0.8, fogSunPow: 5,
-    exposure: 3.3, bloom: [0.5, 0.7, 0.9], contrast: 1.04, sat: 1.0, vig: 0.42, grain: 0.035, shadowTint: [0.40, 0.50, 0.60], highTint: [1.04, 1.0, 0.94], toe: 0.012,
+    exposure: 3.3, bloom: [0.26, 0.55, 1.25], contrast: 1.04, sat: 1.0, vig: 0.42, grain: 0.035, shadowTint: [0.40, 0.50, 0.60], highTint: [1.04, 1.0, 0.94], toe: 0.012, adapt: 0.013,
     wet: 0, lamps: 1, lampCol: [1.0, 0.56, 0.20], windows: 1.6, ao: 1.0, shaft: 0.02, shaftCol: [0.5, 0.65, 0.9], rain: 0,
   },
   dusk: {
@@ -171,7 +174,7 @@ export const CONDITIONS = {
     zen: [0.045, 0.085, 0.27], hor: [0.80, 0.42, 0.20], gnd: [0.10, 0.07, 0.05], hazeExp: 0.55, cloud: 0.5, cloudCol: [1.5, 0.75, 0.38], cloudDark: [0.16, 0.13, 0.20], overcast: 0,
     hemiSky: [0.66, 0.62, 0.74], hemiGnd: [1.0, 0.66, 0.42], hemiI: 0.34, envI: 1.0, leafTint: [1.0, 1.0, 1.0], trans: 1.6,
     fogCol: [0.31, 0.25, 0.24], fogSun: [1.55, 0.76, 0.30], fogD: 0.0038, fogK: 0.03, fogMax: 0.86, fogSunPow: 3.2,
-    exposure: 1.25, bloom: [0.4, 0.75, 1.0], contrast: 1.05, sat: 1.08, vig: 0.3, grain: 0.024, shadowTint: [0.44, 0.47, 0.60], highTint: [1.05, 0.99, 0.92], toe: 0.004,
+    exposure: 1.25, bloom: [0.26, 0.6, 1.15], contrast: 1.05, sat: 1.08, vig: 0.3, grain: 0.024, shadowTint: [0.44, 0.47, 0.60], highTint: [1.05, 0.99, 0.92], toe: 0.004, adapt: 0.06,
     wet: 0, lamps: 0.6, lampCol: [1.0, 0.6, 0.24], windows: 1.6, ao: 1.0, shaft: 0.55, shaftCol: [1.0, 0.55, 0.22], rain: 0,
   },
   rain: {
@@ -179,7 +182,7 @@ export const CONDITIONS = {
     zen: [0.27, 0.30, 0.34], hor: [0.44, 0.47, 0.50], gnd: [0.07, 0.07, 0.07], hazeExp: 0.7, cloud: 1.0, cloudCol: [0.62, 0.65, 0.68], cloudDark: [0.26, 0.28, 0.31], overcast: 1,
     hemiSky: [0.8, 0.88, 1.0], hemiGnd: [0.5, 0.48, 0.44], hemiI: 0.25, envI: 1.0, leafTint: [0.82, 0.95, 0.9], trans: 0.4,
     fogCol: [0.36, 0.39, 0.43], fogSun: [0.40, 0.43, 0.46], fogD: 0.0048, fogK: 0.012, fogMax: 0.93, fogSunPow: 2,
-    exposure: 1.4, bloom: [0.3, 0.7, 0.85], contrast: 1.1, sat: 0.92, vig: 0.3, grain: 0.028, shadowTint: [0.44, 0.50, 0.56], highTint: [0.98, 1.0, 1.02], toe: 0.0,
+    exposure: 1.4, bloom: [0.2, 0.6, 1.1], contrast: 1.1, sat: 0.92, vig: 0.3, grain: 0.028, shadowTint: [0.44, 0.50, 0.56], highTint: [0.98, 1.0, 1.02], toe: 0.0, adapt: 0.12,
     wet: 1, lamps: 0, lampCol: [1.0, 0.6, 0.22], windows: 1.1, ao: 1.0, shaft: 0, shaftCol: [1, 1, 1], rain: 1,
   },
   fog: {
@@ -187,7 +190,7 @@ export const CONDITIONS = {
     zen: [0.30, 0.40, 0.56], hor: [0.60, 0.57, 0.53], gnd: [0.12, 0.11, 0.10], hazeExp: 0.8, cloud: 0.0, cloudCol: [1, 1, 1], cloudDark: [0.5, 0.5, 0.5], overcast: 0,
     hemiSky: [0.85, 0.9, 1.0], hemiGnd: [0.7, 0.62, 0.5], hemiI: 0.3, envI: 1.0, leafTint: [0.9, 0.98, 0.95], trans: 0.5,
     fogCol: [0.56, 0.55, 0.54], fogSun: [0.95, 0.80, 0.60], fogD: 0.015, fogK: 0.075, fogMax: 0.975, fogSunPow: 2.0,
-    exposure: 1.0, bloom: [0.3, 0.8, 0.9], contrast: 1.03, sat: 0.92, vig: 0.26, grain: 0.026, shadowTint: [0.48, 0.50, 0.54], highTint: [1.03, 1.0, 0.96], toe: 0.01,
+    exposure: 1.0, bloom: [0.22, 0.7, 1.05], contrast: 1.03, sat: 0.92, vig: 0.26, grain: 0.026, shadowTint: [0.48, 0.50, 0.54], highTint: [1.03, 1.0, 0.96], toe: 0.01, adapt: 0.15,
     wet: 0.25, lamps: 0.8, lampCol: [1.0, 0.62, 0.26], windows: 1.3, ao: 0.9, shaft: 0, shaftCol: [1, 1, 1], rain: 0,
   },
 };
@@ -328,7 +331,7 @@ export class Env {
     const p = this.post; if (!p) return;
     const c = p.compMat.uniforms; c.uFogCol.value.copy(col(C.fogCol)); c.uFogSun.value.copy(col(C.fogSun)); c.uLightDir.value.copy(this.lightDir); c.uFogD.value = C.fogD; c.uFogK.value = C.fogK; c.uFogMax.value = C.fogMax; c.uFogSunPow.value = C.fogSunPow;
     c.uAO.value = p.gfx.ao ? C.ao : 0; c.uShaft.value = p.gfx.shafts ? C.shaft : 0; c.uLitLum.value = Math.max(0.05, C.lightI * 0.32 + C.hemiI * 0.1); c.uShaftCol.value.copy(col(C.shaftCol));
-    const f = p.finalMat.uniforms; f.uExposure.value = C.exposure; f.uContrast.value = C.contrast; f.uSat.value = C.sat; f.uVig.value = C.vig; f.uGrain.value = C.grain; f.uShadowTint.value.copy(col(C.shadowTint)); f.uHighTint.value.copy(col(C.highTint)); f.uToe.value = C.toe;
+    const f = p.finalMat.uniforms; f.uExposure.value = C.exposure; f.uContrast.value = C.contrast; f.uSat.value = C.sat; f.uVig.value = C.vig; f.uGrain.value = C.grain; f.uShadowTint.value.copy(col(C.shadowTint)); f.uHighTint.value.copy(col(C.highTint)); f.uToe.value = C.toe; f.uKey.value = C.adapt;
     p.bloom.strength = p.gfx.bloom ? C.bloom[0] : 0; p.bloom.radius = C.bloom[1]; p.bloom.threshold = C.bloom[2] / C.exposure;
   }
   // keep the sky and the shadow frustum centred on the viewer (snapped to shadow texels so edges do not crawl)
@@ -351,14 +354,18 @@ export class Env {
       u.uFogY0.value = under > 0 ? Math.min(groundY, camera.position.y - 1.7) : groundY;
       if (this.C) { u.uFogD.value = this.C.fogD * (1 - 0.9 * under); u.uFogMax.value = this.C.fogMax * (1 - 0.6 * under); }
     }
-    // underground halls and passages are lit by their own white lamps, not by the sky: a neutral fill that follows the power
+    // Metro halls and their deep passages (5 m and more under the street) are lit by their own lamps, not by the sky: a warm
+    // fill that follows the power. A house cellar or a block's podval (2.3 - 2.5 m) gets no fill: it is dark except for its
+    // lamp, light down the stair and the player's own light, and covered surfaces there keep less of the sky than indoors.
     if (this.C) {
-      const under = this.under || 0, C = this.C, fill = 0.08 + 3.4 * lit;
-      this.hemi.color.setRGB(...[0, 1, 2].map((i) => C.hemiSky[i] + (0.96 - C.hemiSky[i]) * under));
-      this.hemi.groundColor.setRGB(...[0, 1, 2].map((i) => C.hemiGnd[i] + (0.82 - C.hemiGnd[i]) * under));
-      this.hemi.intensity = C.hemiI + (fill - C.hemiI) * under;
-      this.scene.environmentIntensity = C.envI + (0.15 + 0.9 * lit - C.envI) * under;
+      const under = this.under || 0, C = this.C, feet = camera.position.y - 1.7, deep = sstep(4.5, 7.5, groundY - feet), fill = 0.05 + 2.2 * lit;
+      this.hemi.color.setRGB(...[0, 1, 2].map((i) => C.hemiSky[i] + (WARM_FILL[0][i] - C.hemiSky[i]) * deep));
+      this.hemi.groundColor.setRGB(...[0, 1, 2].map((i) => C.hemiGnd[i] + (WARM_FILL[1][i] - C.hemiGnd[i]) * deep));
+      this.hemi.intensity = C.hemiI + (fill - C.hemiI) * deep;
+      this.scene.environmentIntensity = C.envI + (0.1 + 0.6 * lit - C.envI) * deep;
+      OCC.uOccIn.value.x = COVER_SKY * (1 - 0.7 * under * (1 - deep));
     }
   }
 }
+const WARM_FILL = [[1.0, 0.84, 0.64], [0.86, 0.68, 0.48]];     // metro fill, sky and ground side (warm lamp light)
 const _x = new THREE.Vector3(1, 0, 0), _y = new THREE.Vector3(0, 1, 0), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _f = new THREE.Vector3(), _c = new THREE.Vector3();

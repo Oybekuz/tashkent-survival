@@ -1,4 +1,5 @@
-// Post stack: HDR MSAA scene -> depth AO (half res, bilateral) -> atmosphere + light shafts -> bloom -> grade / tone map / grain.
+// Post stack: HDR MSAA scene -> depth AO (half res, bilateral) -> atmosphere + light shafts -> eye adaptation -> bloom ->
+// grade / tone map / grain.
 // Quality from renderer.gfx (GFX in env.js). Debug views by query: look=ao (AO term), look=aoraw (AO before the blur), look=depth.
 import * as THREE from 'three';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -126,8 +127,35 @@ export class Post {
       uShadowTint: { value: new THREE.Color(0.5, 0.5, 0.5) }, uHighTint: { value: new THREE.Color(1, 1, 1) }, uGain: { value: new THREE.Color(1, 1, 1) }, uRes: { value: new THREE.Vector2(W, H) },
     });
     this.bloom = new UnrealBloomPass(new THREE.Vector2(W, H), 0.2, 0.6, 1.0);
+
+    // Eye adaptation that only darkens: the exposure of each time of day is tuned for the street; a lamp-lit room or a
+    // bright hall seen at night (exposure x3) would glare. The mean log brightness of the image (centre-weighted) goes down
+    // to 1 x 1 in four small passes, then eases toward the new value over about a second; the final pass scales the
+    // exposure down when the adapted brightness is above uKey, never up (dark places stay dark).
+    const rt = (n) => new THREE.WebGLRenderTarget(n, n, { type: THREE.FloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    this.lumRT = [rt(64), rt(16), rt(4), rt(1)]; this.adaptRT = [rt(1), rt(1)]; this.adaptI = 0; this.lastT = -1;
+    this.lumMat = mk(/* glsl */`
+      varying vec2 vUv; uniform sampler2D tColor; uniform vec2 uPx;
+      void main(){ vec3 c = vec3(0.0); for (int i = 0; i < 4; i++) { vec2 o = (vec2(float(i & 1), float(i >> 1)) - 0.5) * uPx * 0.5; c += texture2D(tColor, vUv + o).rgb; }
+        float l = dot(c * 0.25, vec3(0.2126, 0.7152, 0.0722)); vec2 d = vUv - 0.5; float w = 1.0 - 0.75 * smoothstep(0.05, 0.5, length(d * vec2(1.3, 1.0)));
+        gl_FragColor = vec4(log(max(l, 1e-4)) * w, w, 0.0, 1.0); }`, { tColor: { value: this.compRT.texture }, uPx: { value: new THREE.Vector2(1 / 64, 1 / 64) } });
+    this.downMat = mk(/* glsl */`
+      varying vec2 vUv; uniform sampler2D tIn; uniform vec2 uPx;
+      void main(){ vec2 s = vec2(0.0); for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) s += texture2D(tIn, vUv + (vec2(float(x), float(y)) - 1.5) * uPx).rg;
+        gl_FragColor = vec4(s * 0.0625, 0.0, 1.0); }`, { tIn: { value: null }, uPx: { value: new THREE.Vector2() } });
+    this.adaptMat = mk(/* glsl */`
+      varying vec2 vUv; uniform sampler2D tLum, tPrev; uniform float uK;
+      void main(){ vec2 m = texture2D(tLum, vec2(0.5)).rg; float cur = exp(m.x / max(m.y, 1e-4)), prev = texture2D(tPrev, vec2(0.5)).r;
+        if (!(prev > 0.0) || prev > 1e4) prev = cur;
+        gl_FragColor = vec4(prev + (cur - prev) * uK, 0.0, 0.0, 1.0); }`, { tLum: { value: this.lumRT[3].texture }, tPrev: { value: null }, uK: { value: 1 } });
+    Object.assign(this.finalMat.uniforms, { tAdapt: { value: this.adaptRT[0].texture }, uKey: { value: 0.3 }, uMinK: { value: 0.35 } });
+    this.finalMat.fragmentShader = this.finalMat.fragmentShader
+      .replace('uniform vec2 uRes;', 'uniform vec2 uRes; uniform sampler2D tAdapt; uniform float uKey, uMinK;')
+      .replace('col *= uExposure * uGain;', 'float adapted = texture2D(tAdapt, vec2(0.5)).r * uExposure; col *= uExposure * uGain * (uMinK < 1.0 ? clamp(uKey / max(adapted, 1e-4), uMinK, 1.0) : 1.0);');
   }
-  dispose() { for (const k of ['sceneRT', 'aoRT', 'aoRT2', 'compRT']) this[k].dispose(); this.bloom.dispose(); }
+  dispose() { for (const k of ['sceneRT', 'aoRT', 'aoRT2', 'compRT']) this[k].dispose(); for (const r of [...this.lumRT, ...this.adaptRT]) r.dispose(); this.bloom.dispose(); }
+  // adapted scene brightness after exposure (for tuning uKey; reads back from the GPU, so not every frame)
+  adaptedLum() { const b = new Float32Array(4); this.r.readRenderTargetPixels(this.adaptRT[this.adaptI], 0, 0, 1, 1, b); return b[0] * this.finalMat.uniforms.uExposure.value; }
   _pass(mat, target) { this.quad.material = mat; this.r.setRenderTarget(target); this.r.render(this.qscene, this.qcam); }
   render(scene, camera, time) {
     const r = this.r;
@@ -144,6 +172,13 @@ export class Post {
     const front = cu.uLightDir.value.dot(camera.getWorldDirection(new THREE.Vector3()));
     cu.uLightUV.value.set(lp.x * 0.5 + 0.5, lp.y * 0.5 + 0.5); cu.uLightVis.value = THREE.MathUtils.smoothstep(front, 0.2, 0.6);
     this._pass(this.compMat, this.compRT);
+    if (this.finalMat.uniforms.uMinK.value < 1) {
+      this._pass(this.lumMat, this.lumRT[0]);
+      for (let i = 1; i < 4; i++) { const d = this.downMat.uniforms; d.tIn.value = this.lumRT[i - 1].texture; d.uPx.value.setScalar(1 / this.lumRT[i - 1].width); this._pass(this.downMat, this.lumRT[i]); }
+      const dt = this.lastT < 0 ? 1e3 : Math.min(1, Math.max(0, time - this.lastT)); this.lastT = time;
+      const a = this.adaptMat.uniforms; a.tPrev.value = this.adaptRT[this.adaptI].texture; a.uK.value = 1 - Math.exp(-dt * 2.2);
+      this.adaptI ^= 1; this._pass(this.adaptMat, this.adaptRT[this.adaptI]); this.finalMat.uniforms.tAdapt.value = this.adaptRT[this.adaptI].texture;
+    }
     if (this.bloom.strength > 0) this.bloom.render(r, null, this.compRT, 0, false);
     this.finalMat.uniforms.uTime.value = time;
     this._pass(this.finalMat, null);

@@ -1,7 +1,7 @@
 // Interiors are playable: node tools/tests/interior_test.mjs [tiles...]
 // Independent of the placer's own walk test. For real buildings from the map, every furnished level is checked for:
 //   - every item inside its room (footprint inside the room's cells, clear of the wall faces)
-//   - no two items overlapping (carpets excepted), nothing on stair cells
+//   - no two items overlapping (carpets excepted), nothing on stair cells (carpets neither), basement flights land on floor
 //   - every doorway of every room reachable from every other doorway with a 0.6 m body (0.1 m grid)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -27,6 +27,11 @@ function check(bp, label) {
     const roomOf = (x, z) => { const i = Math.floor(x / CELL), j = Math.floor(z / CELL); return i >= 0 && j >= 0 && i < nx && j < bp.nz ? rm.id[i + j * nx] : -1; };
     const stairCells = new Set(); for (const [S, sh] of [[L.stairs || [], L.h], [k ? LVA[k - 1].stairs || [] : [], k ? LVA[k - 1].h : 3]]) for (const [si, sj, dir, n] of S) for (let d = 0; d < (n || flightLen(sh)); d++) stairCells.add((si + (dir === 0 ? d : dir === 2 ? -d : 0)) + ',' + (sj + (dir === 1 ? d : dir === 3 ? -d : 0)));
     const boxes = list.filter((f) => !/carpet/.test(f.n)).map(fp);
+    // 0. carpets never lie over a stair opening or under a flight; a basement flight has a landing at its foot (not the end wall)
+    for (const f of list) { if (!/carpet/.test(f.n)) continue; const [x0, z0, x1, z1] = fp(f);
+      for (let i = Math.floor(x0 / CELL); i <= Math.floor((x1 - 1e-6) / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor((z1 - 1e-6) / CELL); j++) assert.ok(!stairCells.has(i + ',' + j), `${label} L${k} ${f.n}: carpet over a stair`); }
+    if (L.basement) for (const [si, sj, dir] of L.stairs || []) { const i = si - (dir === 0 ? 1 : dir === 2 ? -1 : 0), j = sj - (dir === 1 ? 1 : dir === 3 ? -1 : 0);
+      assert.ok(i >= 0 && j >= 0 && i < nx && j < bp.nz && L.floor[i + j * nx], `${label} basement flight ends at a wall (no landing at its foot)`); }
     // 1. inside one room, clear of wall faces (sample the footprint)
     for (const f of list) { if (/carpet/.test(f.n)) continue; const [x0, z0, x1, z1] = fp(f); const r = roomOf(f.x, f.z);
       for (let x = x0 + 0.01; x <= x1; x += Math.max(0.05, (x1 - x0 - 0.02) / 4)) for (let z = z0 + 0.01; z <= z1; z += Math.max(0.05, (z1 - z0 - 0.02) / 4)) {

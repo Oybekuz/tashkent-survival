@@ -262,10 +262,13 @@ func (s *Sim) Accept(p *Player, x, y, z float64, inCar bool) (ok bool, cx, cy, c
 				// climbing over a wall no higher than ~2.4 m above the feet (yard walls, fences): one short hop, at most once a
 				// second (the client takes about a second to get over)
 				top := math.Max(h.Seg.Y0, h.Seg.Y1)
-				if h.Seg.Type != SegWall || top > p.lastY+2.45 || d > 1.8 || s.clock-p.lastOver < 0.8 {
+				if (h.Seg.Type == SegWall || h.Seg.Type == SegWindow) && d <= 1.8 && s.windowPass(h.X, h.Z, p.lastY) {
+					// climbing through an open, broken or cleared window (the client's scripted climb)
+				} else if h.Seg.Type != SegWall || top > p.lastY+2.45 || d > 1.8 || s.clock-p.lastOver < 0.8 {
 					return reject()
+				} else {
+					p.lastOver = s.clock
 				}
-				p.lastOver = s.clock
 			}
 		}
 	}
@@ -382,6 +385,26 @@ func (s *Sim) SetWindow(w *Window, state int) {
 	s.emit(WinEvent(w))
 }
 
+// windowPass: is (hx, hz), where a move meets a wall, inside the opening of a window that is open, broken or cleared, with no
+// planks across it, at a height a body with feet at y can climb through? (The window's point is on the wall's outer face,
+// the wall's segment runs along its middle: both count as the window's plane.)
+func (s *Sim) windowPass(hx, hz, y float64) bool {
+	t := s.Map.TileAt(hx, hz)
+	if t == nil {
+		return false
+	}
+	for _, w := range t.Wins {
+		if w.State == 0 || w.Bars > 0 || w.Grille || math.Abs(w.X-hx) > 2 || math.Abs(w.Z-hz) > 2 {
+			continue
+		}
+		across, along := (hx-w.X)*w.NX+(hz-w.Z)*w.NZ, (hx-w.X)*w.NZ-(hz-w.Z)*w.NX
+		if math.Abs(across) < 0.45 && math.Abs(along) < w.W/2+0.3 && y <= w.Y1 && y+2.0 >= w.Y0 {
+			return true
+		}
+	}
+	return false
+}
+
 // DoorEvent / WinEvent: the full state of a door / window, for clients.
 func DoorEvent(d *Door) Event {
 	return Event{T: "door", X: d.CX, Y: d.Y, Z: d.CZ, Tile: d.Tile.Key, I: d.Idx, S: d.ID, D: []float64{b2f(d.Open), b2f(d.Locked), math.Round(d.HP), float64(d.Bars), b2f(d.Broken)}}
@@ -391,7 +414,7 @@ func WinEvent(w *Window) Event {
 }
 
 func (s *Sim) BreakWindow(w *Window) {
-	if w.State == 2 {
+	if w.State >= 2 {
 		return
 	}
 	s.SetWindow(w, 2)

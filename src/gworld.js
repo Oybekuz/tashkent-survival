@@ -162,7 +162,7 @@ export class GameWorld {
     for (const d of D.doors) this.showDoor(gt, d);
     // windows the player broke earlier: make the new kit draw them broken
     let rebuild = false;
-    for (const w of D.wins) if (w.state === 2 && !w.rec.broken) { const [bid, ...rest] = w.id.split(':'), st = this.city.tileState(key); (st.windows[bid] || (st.windows[bid] = {}))[rest.join(':')] = { broken: true }; rebuild = true; }
+    for (const w of D.wins) if (w.state >= 2 && !w.rec.broken) { const [bid, ...rest] = w.id.split(':'), st = this.city.tileState(key); (st.windows[bid] || (st.windows[bid] = {}))[rest.join(':')] = { broken: true, cleared: w.state === 3 }; rebuild = true; }
     this.gtiles.set(key, gt); this.nearTiles.push(gt); this.loadedBase++; this.planksDirty = true;
     if (rebuild) this.city.rebuildTile(key);
     if (!ct.gameSeen) { ct.gameSeen = true; g.onTileNear(gt); }
@@ -226,7 +226,8 @@ export class GameWorld {
   }
   applyWinState(t, i, s) {
     const w = t.nd.wins[i], [state, bars] = s;
-    if (w.state !== state) { if (state === 2) this.setWindow(t, i, 2, true); else { w.state = state; this.persistWin(t, i); } }
+    if (w.state !== state) { if (state >= 2) this.setWindow(t, i, state, true); else { w.state = state; this.persistWin(t, i); } }
+    if (this.game.onWinState) this.game.onWinState(t, i);                // a pending try to open it learns the server's answer
     if (w.bars !== bars) { w.bars = bars; w.barHp = bars * 70; if (t.winSeg[i]) t.winSeg[i].block = 1 | (bars >= 2 ? 2 : 0); this.planksDirty = true; this.persistWin(t, i); }
   }
   applyTileState(t, st) {
@@ -240,9 +241,10 @@ export class GameWorld {
     this.showDoor(t, d); this.persistDoor(t, i); this.planksDirty = true;
   }
   setWindow(t, i, state, fromServer) {
-    const w = t.nd.wins[i]; if (w.state === 2 && state === 2) return; w.state = state; this.persistWin(t, i);
+    // states: 0 closed, 1 open, 2 broken (shards in the frame), 3 broken with the glass cleared out
+    const w = t.nd.wins[i]; if (w.state === state || (w.state === 3 && state === 2)) return; w.state = state; this.persistWin(t, i);
     if (this.game.mp && !fromServer) this.game.mp.win(t, i, state);
-    if (state === 2) { const [bid, ...rest] = w.id.split(':'), st = this.city.tileState(t.key); (st.windows[bid] || (st.windows[bid] = {}))[rest.join(':')] = { broken: true }; this.city.rebuildTile(t.key); }
+    if (state >= 2) { const [bid, ...rest] = w.id.split(':'), st = this.city.tileState(t.key); (st.windows[bid] || (st.windows[bid] = {}))[rest.join(':')] = { broken: true, cleared: state === 3 }; this.city.rebuildTile(t.key); }
   }
   setBars(t, kind, i, bars) {
     const o = kind === 'door' ? t.nd.doors[i] : t.nd.wins[i]; if (this.game.mp && o.bars !== bars) this.game.mp.bars(t, kind, i, bars); o.bars = bars; o.barHp = bars * 70;

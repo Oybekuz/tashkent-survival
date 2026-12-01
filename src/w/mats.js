@@ -44,7 +44,7 @@ export class Mats {
       if (base === 'glass') { m.transparent = true; m.opacity = 0.22; m.depthWrite = false; m.roughness = 0.04; m.metalness = 0.9; m.envMapIntensity = 1.4; } }
     if (d.alpha) { m.alphaTest = 0.4; m.alphaToCoverage = true; }
     if (d.noCast) m.userData.noCast = true;
-    if (d.emissive) { m.emissive = new THREE.Color(d.emissiveColor ?? (d.emissive === 'lamps' ? 0xffb060 : d.emissive === 'fixtures' ? 0xffd9a8 : 0xffffff)); m.emissiveIntensity = 0; m.userData.emissive = d.emissive; m.userData.tag = tag; if (d.emissiveCanvas) m.emissiveMap = this.canvas(d.emissiveCanvas); }
+    if (d.emissive) { m.emissive = new THREE.Color(d.emissiveColor ?? (d.emissive === 'lamps' ? 0xffb060 : d.emissive === 'fixtures' ? 0xffbd7a : 0xffffff)); m.emissiveIntensity = 0; m.userData.emissive = d.emissive; m.userData.tag = tag; if (d.emissiveCanvas) m.emissiveMap = this.canvas(d.emissiveCanvas); }
     if (d.foliage) this.foliage(m);
     m.name = name; this.occ(m); this.kit[name] = m; if (m.userData.emissive) this.glow(m); return m;
   }
@@ -97,7 +97,7 @@ export class Mats {
   glow(m) {
     const e = this.emis || [0, 0], kind = m.userData.emissive, tag = m.userData.tag;
     const p = tag === undefined || !this.supply ? 1 : this.supply(tag);
-    m.emissiveIntensity = p * (kind === 'lamps' ? e[1] * 40 : kind === 'fixtures' ? 2.2 : e[0]);
+    m.emissiveIntensity = p * (kind === 'lamps' ? e[1] * 22 : kind === 'fixtures' ? 1.3 : e[0]);
   }
   glowAll() { for (const k in this.kit) if (this.kit[k].userData.emissive) this.glow(this.kit[k]); }
   // Street surfaces. Flat tops do not cast shadows (nothing lies under them); kerbs, walls and bridge concrete do.

@@ -35,6 +35,7 @@ export class UI {
     $('p-help').onclick = () => { this.back = 'pause'; this.showMenu('help'); };
     $('p-settings').onclick = () => { this.back = 'pause'; this.showMenu('settings'); };
     $('p-quit').onclick = () => g.quitToMenu();
+    $('p-debug').onclick = () => g.copyDebug($('p-debug'));
     $('d-menu').onclick = () => g.quitToMenu();
     $('takeall').onclick = () => this.takeAll();
     $('note').onclick = () => { $('note').classList.add('hidden'); if (!this.win) this.relock(); };

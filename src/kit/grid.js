@@ -105,7 +105,7 @@ export function glaze(g, lod, c, u0, u1, v0, v1, o = {}) {
 // ------------------------------------------------------------------------------------------------ core pieces
 const WIN = (c) => { const w = c.style.window; return [CELL / 2 - w.w / 2, CELL / 2 + w.w / 2, w.sill, Math.min(c.h - 0.35, w.sill + w.h)]; };
 defPiece('wall', { cells: 1 }, (g, lod, c) => wallSlab(g, lod, c));
-defPiece('win', { open: 'window' }, (g, lod, c) => { const h = WIN(c); wallSlab(g, lod, c, [h]); glaze(g, lod, c, ...h, {}); if (c.outside && c.ground && !lod && c.R.chance(c.style.grilles ?? 0.7)) grille(g, c.R, h[0], h[1], h[2], h[3], WT / 2 + 0.03); });
+defPiece('win', { open: 'window' }, (g, lod, c) => { const h = WIN(c); wallSlab(g, lod, c, [h]); glaze(g, lod, c, ...h, {}); if (c.outside && c.ground && c.R.chance(c.style.grilles ?? 0.7)) { c.grille = true; if (!lod) grille(g, c.R, h[0], h[1], h[2], h[3], WT / 2 + 0.03); } });   // c.grille: nobody climbs through (window record)
 defPiece('win_hole', { open: 'window', hole: true }, (g, lod, c) => wallSlab(g, lod, c, [WIN(c)]));   // bare opening of an unfinished building (a window with no glass: counts as broken)
 defPiece('win_small', { open: 'window' }, (g, lod, c) => { const h = [CELL / 2 - 0.4, CELL / 2 + 0.4, Math.max(1.2, c.h - 1.6), c.h - 0.5]; wallSlab(g, lod, c, [h]); glaze(g, lod, c, ...h, { plain: true }); });
 defPiece('win_tall', { open: 'window' }, (g, lod, c) => { const h = [0.25, CELL - 0.25, 0.5, c.h - 0.35]; wallSlab(g, lod, c, [h]); glaze(g, lod, c, ...h, {}); });
@@ -421,7 +421,8 @@ function assembleLevels(g, bp, lod, part) {
       if (face === 0 ? I : E) {
         if (face !== 0) { const r = roomBehind(rm, nx, nz, i, j, axis, face); GLASS.lit = !!(r && r.on); }
         const remap0 = g.remap;
-        if (ws === 'broken' || (ws && ws.broken)) g.remap = { ...(remap0 || {}), glass: 'glass_broken', glass_curtain: 'glass_broken', glass_lit: 'glass_broken' };
+        if (ws && ws.cleared) g.remap = { ...(remap0 || {}), glass: null, glass_curtain: null, glass_lit: null, glass_broken: null };       // glass knocked out of the frame
+        else if (ws === 'broken' || (ws && ws.broken)) g.remap = { ...(remap0 || {}), glass: 'glass_broken', glass_curtain: 'glass_broken', glass_lit: 'glass_broken' };
         const tag0 = g.tag; if (g.tagPrefix !== undefined) g.tag = g.tagPrefix + 'w' + k + ':' + i + ':' + j + ':' + axis;    // piece id (tilebuild sets the building prefix)
         g.push(em); if (lod < 2 || P.type !== 'att') P.build(g, Math.min(lod, P.lods - 1), c);
         // the shared door frame around every swinging leaf, so all doors match
@@ -437,7 +438,7 @@ function assembleLevels(g, bp, lod, part) {
       }
       if (P.open === 'window' && face !== 0 && HOLES.length && lod < 2) {
         const [u0, u1, v0, v1] = HOLES[0]; const m = M.mul(g.m, em); const st0 = typeof ws === 'object' ? ws : { broken: ws === 'broken' };
-        windows.push({ key: wkey, p: mat3(m, (u0 + u1) / 2, (v0 + v1) / 2, WT / 2), yaw: yawOf(m), w: u1 - u0, h: v1 - v0, broken: !!st0.broken || !!P.hole, boards: st0.boards || 0 });
+        windows.push({ key: wkey, p: mat3(m, (u0 + u1) / 2, (v0 + v1) / 2, WT / 2), yaw: yawOf(m), w: u1 - u0, h: v1 - v0, broken: !!st0.broken || !!P.hole, boards: st0.boards || 0, grille: !!c.grille });
       }
       if ((P.open === 'door' || P.open === 'opening') && lod === 0) {
         const [cp, cm] = sideCells(i, j, axis, face, nx, nz); const u1 = P.door ? P.door[1] : 1.3, xs = u1 + 0.16 <= n * CELL - 0.04 ? u1 + 0.16 : (P.door ? P.door[0] : 0.2) - 0.16;

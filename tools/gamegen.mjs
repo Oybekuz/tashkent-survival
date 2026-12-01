@@ -47,7 +47,7 @@ export function pack(D, tx, tz, seed) {
     segPids: D.segs.map((s) => s.pid || ''),                          // wall piece of each segment ('' = not a piece)
     surfs: D.surfs.flatMap((s) => [s.cx, s.cz, s.ux, s.uz, s.hx, s.hz, s.y, s.gx, s.gz].map(q)),
     doors: D.doors.map((d) => [d.id, q(d.x), q(d.z), q(d.ex), q(d.ez), q(d.y), q(d.w), d.kind, q(d.nx), q(d.nz), d.outside ? 1 : 0, d.locked, d.hp]),
-    wins: D.wins.map((w) => [w.id, q(w.x), q(w.z), q(w.y0), q(w.y1), q(w.w), q(w.nx), q(w.nz), w.broken ? 1 : 0]),
+    wins: D.wins.map((w) => [w.id, q(w.x), q(w.z), q(w.y0), q(w.y1), q(w.w), q(w.nx), q(w.nz), w.broken ? 1 : 0, w.lock, w.grille ? 1 : 0]),
     furn: D.furn.map((f) => [f.id, f.t, q(f.x), q(f.z), q(f.y), q(f.a), f.b, f.n]),
     switches: D.switches.map((s) => [s.id, q(s.x), q(s.y), q(s.z)]),
     zout: D.zout.map(q), zin: D.zin.map(q), cars: D.cars.map(q), pop: D.pop,

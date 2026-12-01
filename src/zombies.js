@@ -437,7 +437,7 @@ export class Zombies {
     };
     const zy = z.y || 0;
     for (const i of b.doors || []) { const o = nd.doors[i]; if (o.outside !== false && Math.abs(o.y - zy) < 1.7) consider('door', i, o, o.cx, o.cz); }
-    for (const i of b.wins || []) { const o = nd.wins[i]; if (o.y0 === undefined || (o.y0 - zy < 1.6 && o.y0 - zy > -0.5)) consider('win', i, o, o.x, o.z); }
+    for (const i of b.wins || []) { const o = nd.wins[i]; if (!o.grille && (o.y0 === undefined || (o.y0 - zy < 1.6 && o.y0 - zy > -0.5))) consider('win', i, o, o.x, o.z); }   // never through a grille
     if (!best) return;
     const o = best.o, inside = !!z.bld;
     const sgn = inside ? -1 : 1;

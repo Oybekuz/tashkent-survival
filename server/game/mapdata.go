@@ -52,7 +52,9 @@ type Door struct {
 type Window struct {
 	ID                      string
 	X, Z, Y0, Y1, W, NX, NZ float64
-	State                   int // 0 closed, 1 open, 2 broken
+	State                   int  // 0 closed, 1 open, 2 broken, 3 broken with the glass cleared out
+	Lock                    int  // 0 opens easily, 1 stiff (each try may fail), 2 shut fast (never opens)
+	Grille                  bool // iron bars outside the glass: opens, breaks, but nobody climbs through
 	Bars                    int
 	BarHP                   float64
 	Seg                     *Seg
@@ -317,6 +319,12 @@ func (m *Map) Load(f *TileFile, terr *Terrain, st *TileState) *Tile {
 		w := &Window{ID: rawStr(r[0]), X: rawNum(r[1]), Z: rawNum(r[2]), Y0: rawNum(r[3]), Y1: rawNum(r[4]), W: rawNum(r[5]), NX: rawNum(r[6]), NZ: rawNum(r[7]), Tile: t, Idx: i}
 		if rawNum(r[8]) != 0 {
 			w.State = 2
+		}
+		if len(r) > 9 {
+			w.Lock = int(rawNum(r[9]))
+		}
+		if len(r) > 10 {
+			w.Grille = rawNum(r[10]) != 0
 		}
 		if sv, ok := st.W[w.ID]; ok {
 			w.State, w.Bars = int(sv[0]), int(sv[1])

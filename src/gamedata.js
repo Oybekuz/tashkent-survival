@@ -78,7 +78,11 @@ export function deriveGame(G, parts, tx, tz, heights, seed) {
   for (const r of parts.windows) {
     const c = Math.cos(r.yaw), s = Math.sin(r.yaw), x = r.p[0] + ox, z = r.p[2] + oz;
     let bi = bAt(x - s * 0.5, z - c * 0.5); if (bi < 0) bi = bAt(x + s * 0.5, z + c * 0.5); if (bi >= 0) B[bi].wins.push(wins.length);
-    wins.push({ id: r.id, x, z, y0: r.p[1] - r.h / 2, y1: r.p[1] + r.h / 2, w: r.w, nx: s, nz: c, broken: !!r.broken, rec: r });
+    // lock: how the window opens. 0 easily, 1 stiff (each try may fail), 2 shut fast (painted, screwed or locked: smash it).
+    // A building whose outside doors are locked has most of its windows shut too.
+    const shutB = bi >= 0 && B[bi].doors.some((di) => doors[di].locked), roll = hash2(Math.round(x * 10) + 7919, Math.round(z * 10), seed || 1) % 100;
+    const lock = shutB ? (roll < 80 ? 2 : roll < 92 ? 1 : 0) : (roll < 15 ? 2 : roll < 45 ? 1 : 0);
+    wins.push({ id: r.id, x, z, y0: r.p[1] - r.h / 2, y1: r.p[1] + r.h / 2, w: r.w, nx: s, nz: c, broken: !!r.broken, lock, grille: !!r.grille, rec: r });
   }
   // containers + furniture collision
   const furn = [];
@@ -116,7 +120,7 @@ export function fingerprint(D) {
   return {
     buildings: D.buildings.map((b) => `${b.id}:${r(b.cx)},${r(b.cz)}:${b.doors.length}/${b.wins.length}/${b.stairs.length}`).sort(),
     doors: D.doors.map((d) => `${d.id}:${r(d.x)},${r(d.z)},${r(d.y)}:${d.kind}${d.locked}${d.outside ? 'o' : ''}`).sort(),
-    wins: D.wins.map((w) => `${w.id}:${r(w.x)},${r(w.z)},${r(w.y0)}`).sort(),
+    wins: D.wins.map((w) => `${w.id}:${r(w.x)},${r(w.z)},${r(w.y0)}:${w.lock ?? ''}${w.grille ? 'g' : ''}`).sort(),
     furn: D.furn.map((f) => `${f.id}:${f.t}`).sort(),
     segs: D.segs.length, surfs: D.surfs.length,
     segSum: D.segs.reduce((a, s) => a + r(s.x0) + r(s.z1) * 3 + r(s.y0 > -1e8 ? s.y0 : 0) * 7, 0) % 1e9,

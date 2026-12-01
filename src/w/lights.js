@@ -5,8 +5,9 @@ import * as THREE from 'three';
 import { TILE } from './tilebuild.js';
 
 //   kind 2: red aviation warning lamp (after dusk)       kind 3: floodlight (after dusk)
-const ROOM = { color: 0xffd2a0, cd: 30, range: 7.5 }, STREET = { color: 0xffa64d, cd: 220, range: 22 };
-const RED = { color: 0xff2a18, cd: 60, range: 16 }, FLOOD = { color: 0xffc27a, cd: 900, range: 45 }, KINDS = [ROOM, STREET, RED, FLOOD];
+// colours are warm incandescent / sodium; a room lamp is about a 60 W bulb (2700 K)
+const ROOM = { color: 0xffb26b, cd: 20, range: 7 }, STREET = { color: 0xff9c45, cd: 200, range: 22 };
+const RED = { color: 0xff2a18, cd: 60, range: 16 }, FLOOD = { color: 0xffb870, cd: 800, range: 45 }, KINDS = [ROOM, STREET, RED, FLOOD];
 const PICK_EVERY = 0.25;                       // seconds between re-picks (intensities update every frame)
 
 export class LightPool {

@@ -155,6 +155,7 @@ export function addBasement(bp, R, kind = 'podval') {
     const [bx, bz] = DIRS[c.d]; const cells = []; for (let t = 0; t < len; t++) cells.push([c.top[0] - bx * t, c.top[1] - bz * t]);   // flight runs from bottom (last) up to top
     if (!inF(...c.land) || busy.has(c.land.join(','))) continue;
     if (cells.some(([i, j]) => !inF(i, j) || busy.has(i + ',' + j) || hasExtDoor(i, j))) continue;
+    const bot = cells[len - 1]; if (!inF(bot[0] - bx, bot[1] - bz)) continue;       // a landing at the foot too, under the house (not the end wall)
     pick = { ...c, cells }; break;
   }
   if (!pick) return false;
@@ -175,7 +176,15 @@ export function addBasement(bp, R, kind = 'podval') {
   const bottom = pick.cells[pick.cells.length - 1]; B.stairs.push([bottom[0], bottom[1], pick.d, len]);
   for (const [i, j] of pick.cells) L0.floor[i + j * nx] = 0;
   L0.walls = L0.walls.filter((w) => w[3] !== 0 || !(w[2] === 0 ? pick.cells.some(([i, j]) => w[0] === i && (w[1] === j || w[1] === j + 1)) : pick.cells.some(([i, j]) => w[1] === j && (w[0] === i || w[0] === i + 1))));
-  bp.basement = B; bp.basementHole = pick.cells;
+  // the terrain is cut over the flight, one cell either side and the landing at its foot (as far as the basement and the
+  // ground floor reach): from the upper steps the eye is at floor level and looks under the ground floor, where the
+  // ground surface would otherwise run through the room at street level
+  const [bx, bz] = DIRS[pick.d], sx = Math.abs(bz), sz = Math.abs(bx), bot = pick.cells[pick.cells.length - 1];
+  const under = (i, j) => inF(i, j) && mask[i + j * nx];
+  const cut = [...pick.cells, [bot[0] - bx, bot[1] - bz]];
+  const run = cut.slice();
+  for (const side of [1, -1]) { const row = run.map(([i, j]) => [i + sx * side, j + sz * side]); if (row.every(([i, j]) => under(i, j))) cut.push(...row); }
+  bp.basement = B; bp.basementHole = under(bot[0] - bx, bot[1] - bz) ? cut : pick.cells;
   return true;
 }
 // Which buildings get a basement (deterministic per building): apartment blocks of 3+ storeys mostly have a podval,

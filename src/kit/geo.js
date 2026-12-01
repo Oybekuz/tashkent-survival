@@ -42,7 +42,8 @@ export class G {
   _det() { const m = this.m; this.det = m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8]) + m[2] * (m[4] * m[9] - m[5] * m[8]); }
   // remap: optional { material: 'material#tag' } applied to every piece drawn while it is set (the world tags lit materials
   // with the building's power district, e.g. glass_lit -> glass_lit#5); the base name before '#' must exist in MATERIALS
-  _buf(k) { if (this.remap && this.remap[k]) k = this.remap[k]; let o = this.b.get(k); if (!o) { const base = k.split('#')[0]; if (!MATERIALS[base]) throw new Error('unknown material "' + k + '"'); o = { p: [], n: [], uv: [], c: [], i: [], tile: MATERIALS[base].tile || [1, 1], runs: null, lt: null }; this.b.set(k, o); }
+  _buf(k) { if (this.remap && this.remap[k] === null) return { p: [], n: [], uv: [], c: [], i: [], tile: [1, 1], runs: null, lt: null };   // remapped to nothing: not drawn
+    if (this.remap && this.remap[k]) k = this.remap[k]; let o = this.b.get(k); if (!o) { const base = k.split('#')[0]; if (!MATERIALS[base]) throw new Error('unknown material "' + k + '"'); o = { p: [], n: [], uv: [], c: [], i: [], tile: MATERIALS[base].tile || [1, 1], runs: null, lt: null }; this.b.set(k, o); }
     if (o.lt !== this.tag) { o.lt = this.tag; (o.runs || (o.runs = [])).push(o.p.length / 3, this.tag === null ? -1 : this._tagId(this.tag)); }
     return o; }
   _v(o, x, y, z, nx, ny, nz, u, v, col) {

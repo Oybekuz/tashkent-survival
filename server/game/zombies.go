@@ -1053,7 +1053,7 @@ func (s *Sim) routeVia(z *Zombie, b *Building) {
 	}
 	for _, i := range b.Wins {
 		w := t.Wins[i]
-		if w.Y0-z.Y < 1.6 && w.Y0-z.Y > -0.5 {
+		if !w.Grille && w.Y0-z.Y < 1.6 && w.Y0-z.Y > -0.5 { // never through a grille
 			consider("win", i, w.X, w.Z, w.NX, w.NZ, w.State != 0 && w.Bars == 0, w.Bars)
 		}
 	}

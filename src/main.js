@@ -18,6 +18,7 @@ import { ViewModel } from './viewmodel.js';
 import { UI, putInto } from './ui.js';
 import { Landmarks } from './landmarks.js';
 import { Build } from './build.js';
+import { debugInfo, copyText } from './debuginfo.js';
 import { Links } from './links.js';
 import { ITEMS, rollLoot, makeItem, setUid, getUid, KIND_LOOT_MULT } from './items.js';
 
@@ -44,6 +45,7 @@ class Input {
       if (e.repeat) { if (e.code === 'Tab') e.preventDefault(); return; }
       game.audio.init();
       if (game.chat && game.chat.onKey(e)) return;              // Enter / T: say something (src/chat.js)
+      if (e.code === 'F8' && game.running) { e.preventDefault(); game.copyDebug(); return; }   // copy debug info without pausing
       if (game.sleeping && !game.ui.menu) { game.wake('You force yourself awake.'); return; }
       if (game.build && game.build.onKey(e)) return;          // build mode: N menu, R rotate, Esc cancel (src/build.js)
       if (game.ui.onKey(e)) return;
@@ -78,7 +80,7 @@ class Game {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(this.opts.fov, innerWidth / innerHeight, 0.08, 9000);
     this.scene.add(this.camera);
-    this.torch = new THREE.SpotLight(0xfff1d6, 0, 46, 0.5, 0.65, 1.25);
+    this.torch = new THREE.SpotLight(0xffd9a8, 0, 46, 0.5, 0.65, 1.25);
     this.torch.position.set(0.22, -0.18, 0.1); this.torchT = new THREE.Object3D(); this.torchT.position.set(0, -0.05, -1);
     this.camera.add(this.torch, this.torchT); this.torch.target = this.torchT;
     this.candle = new THREE.PointLight(0xffb060, 0, 10, 1.4); this.candle.position.set(0.2, -0.2, -0.3); this.camera.add(this.candle);
@@ -254,6 +256,13 @@ class Game {
   // ------------------------------------------------------------------ helpers
   gameHours(dt) { return dt * 24 / this.opts.dayLen * (this.sleeping && !this.mp ? 60 : 1); }   // multiplayer: sleeping does not speed up the shared clock
   msg(text, cls) { this.ui.log(text, cls); }
+  // "Copy debug info" (pause menu, F8): position, view, screen, graphics, errors -> clipboard (src/debuginfo.js)
+  async copyDebug(btn) {
+    let text; try { text = await debugInfo(this); } catch (e) { text = 'debug info failed: ' + (e.stack || e.message); }
+    const ok = await copyText(text); console.log(text);
+    if (btn) { const t = btn.textContent; btn.textContent = ok ? 'Copied' : 'Copy failed (see console, F12)'; setTimeout(() => { btn.textContent = t; }, 1800); }
+    else this.msg(ok ? 'Debug info copied: paste it where you report the problem.' : 'Could not copy: the debug info is in the browser console (F12).', ok ? 'good' : 'warn');
+  }
   hitStop(t) { this.hitStopT = Math.max(this.hitStopT, t); }
   powerOn(x, z) {                                                     // V2: the district under the player (or x, z) still has power
     const td = this.time.day + this.time.hour / 24;
@@ -282,7 +291,7 @@ class Game {
   // ------------------------------------------------------------------ doors / windows
   breakWindow(t, i) {
     const w = t.nd.wins[i];
-    if (w.state === 2) return;
+    if (w.state >= 2) return;
     if (this.mp) { this.world.setWindow(t, i, 2); this.fx.shards(w.x, (w.y0 + w.y1) / 2, w.z, w.nx, w.nz); return; }   // the server sounds it
     this.world.setWindow(t, i, 2);
     this.audio.play('glass', w.x, w.z);
@@ -448,15 +457,19 @@ class Game {
       } else A.push([d.locked ? 'Unlock and open' : 'Open door', () => { d.locked = 0; W.setDoorOpen(t, i, true); this.audio.play('doorOpen', d.cx, d.cz); this.noise(d.cx, d.cz, 6, 'door'); }]);
       if (!d.open && d.bars < 4 && this.canBarricade()) A.push(['Barricade with a plank', () => this.bar(t, 'door', i)]);
     } else if (tg.type === 'window') {
-      const w = tg.o, t = tg.t, i = tg.i, out = this.outside(w);
+      // tap E: the first entry; hold E: climb through (windowHold). States: 0 closed, 1 open, 2 broken, 3 glass cleared out
+      const w = tg.o, t = tg.t, i = tg.i;
       if (w.bars > 0) A.push(['Remove a plank', () => this.unbar(t, 'win', i)]);
       else if (w.state === 0) {
-        if (!out) A.push(['Open window', () => { W.setWindow(t, i, 1); this.audio.play('doorOpen', w.x, w.z, 0.6); }]);
-        else A.push(['Smash window', () => { this.breakWindow(t, i); if (!P.weapon && Math.random() < 0.5 && Math.random() > P.protection('hands', false)) { P.injure('cut', 'hands'); P.hurt(3, 'broken glass'); } }]);
-      } else {
-        A.push(['Climb through', () => this.climb(w)]);
-        if (w.state === 1) A.push(['Close window', () => { W.setWindow(t, i, 0); this.audio.play('doorClose', w.x, w.z, 0.5); }]);
-      }
+        A.push(['Open window', () => this.tryOpenWindow(t, i)]);
+        A.push(['Smash window', () => { this.breakWindow(t, i); if (!P.weapon && Math.random() < 0.5 && Math.random() > P.protection('hands', false)) { P.injure('cut', 'hands'); P.hurt(3, 'broken glass'); } }]);
+      } else if (w.state === 1) {
+        A.push(['Close window', () => { W.setWindow(t, i, 0); this.audio.play('doorClose', w.x, w.z, 0.5); }]);
+        if (!w.grille) A.push(['Climb through', () => this.climb(w)]);
+      } else if (w.state === 2) {
+        A.push(['Clear the glass', () => this.clearGlass(t, i)]);
+        if (!w.grille) A.push(['Climb through the glass', () => this.climb(w)]);
+      } else if (!w.grille) A.push(['Climb through', () => this.climb(w)]);
       if (w.bars < 4 && this.canBarricade()) A.push(['Barricade with a plank', () => this.bar(t, 'win', i)]);
     } else if (tg.type === 'furn') {
       const f = tg.o;
@@ -523,11 +536,46 @@ class Game {
 
   climb(w) {
     const P = this.player, out = this.outside(w), sgn = out ? -1 : 1;
+    if (w.state === 0 || w.bars > 0 || w.grille) return;
     const x1 = w.x + w.nx * 0.75 * sgn, z1 = w.z + w.nz * 0.75 * sgn;
     if (!this.world.col.free(x1, z1, 0.28)) { this.msg('Something is in the way on the other side.', 'warn'); return; }
-    P.climb = { t: 0, dur: 0.85, x0: P.pos.x, z0: P.pos.z, x1, z1 };
+    P.climb = { t: 0, dur: w.state === 2 ? 1.1 : 0.85, x0: P.pos.x, z0: P.pos.z, x1, z1 };
     this.audio.play('climb', P.pos.x, P.pos.z); this.noise(P.pos.x, P.pos.z, 6, 'step');
-    if (w.state === 2 && Math.random() < 0.22) { const zone = Math.random() < 0.5 ? 'hands' : 'legs'; if (Math.random() > P.protection(zone, false)) { P.injure('cut', zone); P.hurt(4, 'broken glass'); this.msg('The broken glass cut you.', 'bad'); } }
+    // through the shards left in the frame: hands, legs or the body may be cut (clothing helps); clearing the glass first is safe
+    if (w.state === 2 && Math.random() < 0.6) {
+      const zone = ['hands', 'hands', 'legs', 'torso'][Math.floor(Math.random() * 4)];
+      if (Math.random() > P.protection(zone, false)) { const deep = Math.random() < 0.2; P.injure(deep ? 'laceration' : 'cut', zone); P.hurt(deep ? 8 : 4, 'broken glass'); this.msg(deep ? 'The glass sliced you open climbing through.' : 'The broken glass cut you.', 'bad'); }
+    }
+  }
+  // try to open a closed window (E). Easy ones open at once; stiff ones take effort and may not give (the server rolls each
+  // try); shut ones never open. then: what to do once it is open (climbing through, when E was held)
+  tryOpenWindow(t, i, then) {
+    const P = this.player, W = this.world, w = t.nd.wins[i], lock = w.lock || 0;
+    if (w.state !== 0) { if (then) then(); return; }
+    const done = () => { this.audio.play('doorOpen', w.x, w.z, 0.6); this.noise(w.x, w.z, 4, 'door'); if (then) then(); };
+    P.startAction('Opening the window', lock === 0 ? 0.5 : Math.max(0.9, 1.6 - P.lv('strength') * 0.08), () => {
+      if (w.state !== 0) { if (then) then(); return; }
+      if (lock >= 2) { w.triedShut = true; this.audio.play('locked', w.x, w.z, 0.6); this.noise(w.x, w.z, 4, 'door'); this.msg('It will not open: shut fast. Smash it or find another way in.', 'warn'); return; }
+      if (!this.mp) { if (lock === 1 && Math.random() < 0.45) { this.msg('It is stuck. Try again.', 'warn'); return; } W.setWindow(t, i, 1); done(); return; }
+      if (lock === 0) { W.setWindow(t, i, 1); done(); return; }
+      this.winTry = { id: w.id, t, i, done, until: this.clock + 2 }; this.mp.win(t, i, 1);       // stiff: the server decides
+    }, lock ? { sound: 'locked', loop: 0.8 } : {});
+  }
+  // the server answered a try (its window event): open, or still closed = stuck this time
+  onWinState(t, i) {
+    const q = this.winTry, w = t.nd.wins[i]; if (!q || q.id !== w.id) return; this.winTry = null;
+    if (w.state === 1) { this.player.addXp('strength', 2); q.done(); } else this.msg('It is stuck. Try again.', 'warn');
+  }
+  clearGlass(t, i) {
+    const P = this.player, w = t.nd.wins[i];
+    P.startAction('Clearing the glass', P.weapon ? 1.4 : 2.2, () => { if (w.state === 2) { this.world.setWindow(t, i, 3); this.audio.play('glass', w.x, w.z, 0.35); this.noise(w.x, w.z, 10, 'glass'); } }, { sound: 'scrape', loop: 0.6 });
+  }
+  // hold E at a window: climb through it, opening it first when it is closed
+  windowHold(t, i) {
+    const w = t.nd.wins[i];
+    if (w.bars > 0) { this.msg('It is boarded up: take the planks off first.', 'warn'); return; }
+    if (w.grille) { this.msg('There are iron bars over this window.', 'warn'); return; }
+    if (w.state === 0) this.tryOpenWindow(t, i, () => this.climb(t.nd.wins[i])); else this.climb(w);
   }
 
   trySleep(q) {
@@ -558,6 +606,7 @@ class Game {
       if (inp.pressed.has('KeyE')) this.vehicles.exit();
       return;
     }
+    if (this.winTry && this.clock > this.winTry.until) { this.winTry = null; this.msg('It is stuck. Try again.', 'warn'); }
     if (P.action || P.climb) { this.promptHtml = ''; return; }
     const tg = this.world.pick(this.camera.position, P.fwd, 2.7, (test) => {
       for (const c of this.vehicles.list) {
@@ -581,11 +630,21 @@ class Game {
     if (!A.length) { this.promptHtml = ''; return; }
     let extra = '';
     if (tg.type === 'door' && tg.o.locked && !tg.o.open && this.outside(tg.o)) extra = '<small>locked</small>';
+    const win = tg.type === 'window' && !tg.build && !tg.o.bars;
+    if (win) extra = (tg.o.grille || /^Climb/.test(A[0][0]) ? '' : ' &nbsp; hold <kbd>E</kbd>climb through') + (tg.o.grille ? '<small>barred</small>' : tg.o.state === 0 && tg.o.triedShut ? '<small>shut fast</small>' : tg.o.state === 2 ? '<small>broken glass</small>' : '');
     if (tg.type === 'car') extra = `<small>${tg.o.wreck ? 'burnt-out wreck' : tg.o.locked ? 'locked' : `fuel ${tg.o.fuel.toFixed(0)} L · engine ${tg.o.hp.toFixed(0)}%`}</small>`;
     if (tg.type === 'furn' && tg.o.b >= 0 && tg.t.nd) { const b = tg.t.nd.buildings[tg.o.b]; void b; }
     this.promptHtml = `<kbd>E</kbd>${A[0][0]}${A.length > 1 ? ' &nbsp; <kbd>G</kbd>more' : ''}${extra}`;
-    if (inp.pressed.has('KeyE')) A[0][1]();
-    else if (inp.pressed.has('KeyG')) ui.worldMenu(this.targetTitle(tg), A);
+    // windows: a tap runs the first action, holding E (0.35 s) climbs through; anything else acts on the key press
+    if (win) {
+      if (inp.pressed.has('KeyE')) this.eHold = { id: tg.o.id, t0: performance.now() };
+      const h = this.eHold;
+      if (h && h.id === tg.o.id) {
+        if (!inp.keys.KeyE) { this.eHold = null; A[0][1](); }
+        else if (performance.now() - h.t0 >= 350) { this.eHold = null; this.windowHold(tg.t, tg.i); }
+      }
+    } else { this.eHold = null; if (inp.pressed.has('KeyE')) A[0][1](); }
+    if (inp.pressed.has('KeyG')) ui.worldMenu(this.targetTitle(tg), A);
     if (inp.pressed.has('KeyQ')) this.shout();
   }
 

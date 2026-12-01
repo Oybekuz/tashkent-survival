@@ -301,18 +301,26 @@ func (w *World) onGameMsg(c *client, m msg) {
 		t := w.tileOf(m)
 		i, _ := num(m, "i")
 		s, _ := num(m, "state")
-		if t == nil || int(i) < 0 || int(i) >= len(t.Wins) || s < 0 || s > 2 {
+		if t == nil || int(i) < 0 || int(i) >= len(t.Wins) || s < 0 || s > 3 {
 			return
 		}
 		wi := t.Wins[int(i)]
-		if !near(p, wi.X, wi.Y0, wi.Z, 3.2) || wi.State == 2 {
-			w.send(c, msg{"t": "ev", "e": []game.Event{game.WinEvent(wi)}})
+		back := func() { w.send(c, msg{"t": "ev", "e": []game.Event{game.WinEvent(wi)}}) } // refused: the real state
+		if !near(p, wi.X, wi.Y0, wi.Z, 3.2) {
+			back()
 			return
 		}
-		if s == 2 {
+		switch {
+		case s == 2 && wi.State < 2:
 			w.sim.BreakWindow(wi)
-		} else if wi.Bars == 0 {
-			w.sim.SetWindow(wi, int(s))
+		case s == 3 && wi.State == 2: // the shards knocked out of the frame
+			w.sim.SetWindow(wi, 3)
+		case s == 1 && wi.State == 0 && wi.Bars == 0 && wi.Lock < 2 && (wi.Lock == 0 || crng.Float64() < 0.55): // a stiff one gives about every other try
+			w.sim.SetWindow(wi, 1)
+		case s == 0 && wi.State == 1 && wi.Bars == 0:
+			w.sim.SetWindow(wi, 0)
+		default:
+			back()
 		}
 	case "bars":
 		t := w.tileOf(m)

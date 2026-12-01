@@ -40,7 +40,7 @@ No git? Download the ZIP from the green **Code** button on GitHub, unpack it, op
 | Move / sprint / sneak | `W A S D` / `Shift` / `C` or `Ctrl` |
 | Attack / aim / reload | left mouse / right mouse / `R` |
 | Shove, or stomp when looking down | `Space` |
-| Interact / more actions | `E` / `G` |
+| Interact / more actions | `E` / `G` (at a window: hold `E` to climb through) |
 | Switch weapon / light | mouse wheel / `F` |
 | Inventory, health, crafting, map | `Tab`, `H`, `B`, `M` |
 | Build menu | `N` |

@@ -3,7 +3,9 @@ package game
 import (
 	"bufio"
 	"compress/gzip"
+	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -28,7 +30,7 @@ type TileFile struct {
 	SegPids   []string            `json:"segPids"` // wall piece of each segment ('' = none)
 	Surfs     []float64           `json:"surfs"`   // 9 per surface: cx cz ux uz hx hz y gx gz
 	Doors     [][]json.RawMessage `json:"doors"`   // id x z ex ez y w kind nx nz outside locked hp
-	Wins      [][]json.RawMessage `json:"wins"`    // id x z y0 y1 w nx nz broken
+	Wins      [][]json.RawMessage `json:"wins"`    // id x z y0 y1 w nx nz broken lock grille
 	Furn      [][]json.RawMessage `json:"furn"`    // id type x z y yaw building piece
 	Switches  [][]json.RawMessage `json:"switches"`
 	Zout      []float64           `json:"zout"`
@@ -150,11 +152,36 @@ func cacheName(root string, seed int64) string {
 			name += "-" + src[:12]
 		}
 	}
+	if c := genCodeHash(root); c != "" {
+		name += "-" + c
+	}
 	return name
 }
 
-// dropOldCaches removes the cache folders of the same seed made for an earlier city (only folders named s<seed> or
-// s<seed>-<12 hex>, only inside the cache folder).
+// genCodeHash: 8 hex digits over the code that turns the city into gameplay data (the kit, the tile builder, gamedata.js,
+// gamegen.mjs). A change there (a stair moved, a new window field) must not leave the server with tiles the clients no
+// longer build the same way.
+func genCodeHash(root string) string {
+	h := sha256.New()
+	n := 0
+	for _, pat := range []string{"src/kit/*.js", "src/w/*.js", "src/gamedata.js", "src/util.js", "tools/gamegen.mjs"} {
+		files, _ := filepath.Glob(filepath.Join(root, pat))
+		for _, f := range files { // Glob returns them sorted
+			if b, err := os.ReadFile(f); err == nil {
+				h.Write([]byte(filepath.Base(f)))
+				h.Write(b)
+				n++
+			}
+		}
+	}
+	if n == 0 {
+		return ""
+	}
+	return hex.EncodeToString(h.Sum(nil))[:8]
+}
+
+// dropOldCaches removes the cache folders of the same seed made for an earlier city or generator code (only folders named
+// s<seed>, s<seed>-<12 hex> or s<seed>-<12 hex>-<8 hex>, only inside the cache folder).
 func dropOldCaches(cacheDir string, seed int64, keep string) {
 	ents, err := os.ReadDir(cacheDir)
 	if err != nil {
@@ -163,7 +190,7 @@ func dropOldCaches(cacheDir string, seed int64, keep string) {
 	base := fmt.Sprintf("s%d", seed)
 	for _, e := range ents {
 		n := e.Name()
-		if !e.IsDir() || n == keep || !(n == base || (strings.HasPrefix(n, base+"-") && len(n) == len(base)+13)) {
+		if !e.IsDir() || n == keep || !(n == base || (strings.HasPrefix(n, base+"-") && (len(n) == len(base)+13 || len(n) == len(base)+22))) {
 			continue
 		}
 		os.RemoveAll(filepath.Join(cacheDir, n))

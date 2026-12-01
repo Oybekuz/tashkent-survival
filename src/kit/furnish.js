@@ -245,7 +245,9 @@ export function furnishLevel(bp, k, y, rm, PIECES, stairCells = () => 3) {
     const tryFloor = (name) => {                                                                       // carpets: under everything, never block walking
       const [w, d] = FURN[name]; let cx = 0, cz = 0; for (const c of room.cells) { cx += (c % nx + 0.5) * CELL; cz += (Math.floor(c / nx) + 0.5) * CELL; } cx /= room.cells.length; cz /= room.cells.length;
       for (const yaw of [0, Math.PI / 2]) { const rot = yaw > 0, hw = (rot ? d : w) / 2, hd = (rot ? w : d) / 2; const cs = rectCells(G, cx - hw, cz - hd, cx + hw, cz + hd);
-        if (cs.length && cs.every((s) => G.occ[s] !== 0) && cs.length >= (hw * 2 / G.r) * (hd * 2 / G.r) * 0.95) { out.push({ n: name, x: cx, y: y + 0.002, z: cz, yaw }); return true; } }
+        let onStair = false;                                                                           // never over a stair opening or under a flight
+        for (let i = Math.floor((cx - hw) / CELL); i <= Math.floor((cx + hw - 1e-6) / CELL) && !onStair; i++) for (let j = Math.floor((cz - hd) / CELL); j <= Math.floor((cz + hd - 1e-6) / CELL); j++) if (stairSet.has(i + ',' + j)) { onStair = true; break; }
+        if (!onStair && cs.length && cs.every((s) => G.occ[s] !== 0) && cs.length >= (hw * 2 / G.r) * (hd * 2 / G.r) * 0.95) { out.push({ n: name, x: cx, y: y + 0.002, z: cz, yaw }); return true; } }
       return false;
     };
     // rows of free items with aisles; 'class' rows face the blackboard
