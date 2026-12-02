@@ -7,7 +7,7 @@ import (
 )
 
 // The server's map: tiles near players are loaded (gameplay data + terrain) into one collision world and one surface
-// index, the same way src/gworld.js does it in the browser. Everything here runs on the simulation goroutine.
+// index, the same way public/src/gworld.js does it in the browser. Everything here runs on the simulation goroutine.
 
 const stepUp = 0.55 // highest step a body walks up without climbing
 

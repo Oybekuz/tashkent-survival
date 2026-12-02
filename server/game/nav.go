@@ -2,7 +2,7 @@ package game
 
 import "math"
 
-// Paths inside a building over its 1.5 m cells on one floor (port of GameWorld.navPath in src/gworld.js). Walls block a cell
+// Paths inside a building over its 1.5 m cells on one floor (port of GameWorld.navPath in public/src/gworld.js). Walls block a cell
 // edge when they cover most of it (door stubs do not, so doorways stay open; zombies thump closed doors on the way).
 
 type navGrid struct {

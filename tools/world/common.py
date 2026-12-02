@@ -9,7 +9,8 @@ import numpy as np
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 CACHE = os.path.join(ROOT, 'tools', 'cache')
 BUILD = os.path.join(ROOT, 'world', 'build')
-OUT = os.path.join(ROOT, 'world')
+OUT = os.path.join(ROOT, 'public', 'world')            # what the browser and the server load (tiles, meta.json, metro)
+os.makedirs(OUT, exist_ok=True)
 LAT0, LON0 = 41.31115, 69.27970
 KX, KZ = 111320.0 * math.cos(math.radians(LAT0)), 110540.0
 T = 256.0

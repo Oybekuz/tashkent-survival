@@ -1,6 +1,6 @@
 package game
 
-// Parked cars as the server knows them: what each car started with (rollCar in src/cartypes.js, same random numbers) and
+// Parked cars as the server knows them: what each car started with (rollCar in public/src/cartypes.js, same random numbers) and
 // what players changed (door and boot locks, the key in the ignition). Cars still move in the browser only.
 
 import (
@@ -24,7 +24,7 @@ type CarType struct {
 
 var CarTypes []*CarType
 
-const carColorWeights = 58 + 12 + 9 + 5 + 4 + 4 + 2 + 3 + 3 // CAR_COLORS in src/cartypes.js (only one random number is drawn)
+const carColorWeights = 58 + 12 + 9 + 5 + 4 + 4 + 2 + 3 + 3 // CAR_COLORS in public/src/cartypes.js (only one random number is drawn)
 
 func init() {
 	var raw struct {
@@ -36,7 +36,7 @@ func init() {
 	CarTypes = raw.Cars
 }
 
-// HashStr: FNV-1a, as hashStr in src/util.js.
+// HashStr: FNV-1a, as hashStr in public/src/util.js.
 func HashStr(s string) uint32 {
 	h := uint32(2166136261)
 	for i := 0; i < len(s); i++ {

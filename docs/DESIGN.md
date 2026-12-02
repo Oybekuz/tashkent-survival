@@ -12,16 +12,31 @@ rule seems wrong for your change, open an issue and ask first.
 - **Modest everyday clothing** for every person in the game, infected or not: no revealing clothes, no mini skirts (skirts
   and dresses at knee length or longer), no swimwear or beachwear; women also wear no shorts, sleeveless or crop tops, low
   necklines or very tight outfits. Men wear shorts only with a sports kit.
-- **No real brand names, logos or mascots.** Real chains may be researched for the kind of place they are (layout, materials,
-  colour scheme, sign shape); in the game they appear under invented names. Signs use the generic words in `SIGNS`
-  (`src/kit/`).
+- **Chains (owner, 2026-12-02):** a well-known chain appears under its real name or under a name that plays on it, in its
+  colours and style (KFC is KEFSI, Safia is Sapi, Korzinka is Savatcha, Uzum Market is Mayiz Market, Havas stays Havas); the
+  owner picks the name per chain (`design/wip/STATUS.md`). Signs are our own lettering and shapes, not copied logo files.
+  ATMs and fuel stations stay unnamed (the generic BANKOMAT, BENZIN / METAN signs), whoever runs them.
+  Where they stand (owner, 2026-12-02): a place mapped in an apartment block is a tenant of its ground floor, the flats stay.
+  Safia, Korzinka and Uzum are always on the ground floor. Safia takes the unit nearest its map point and glazes its outside
+  edges in its colours (black, gold lettering); Korzinka takes the next units (its small "mahalla" format joins neighbouring
+  units into one hall) and moves along when Safia has the nearest; Uzum's pickup point sits up a flight of steps (the block's
+  ground floor is raised). The shop side of a building with a chain faces the biggest road near it. In a mall Korzinka is the
+  biggest ground-floor unit and KFC a food-court counter. Code: `tools/world/classify.py` (`chain_of`, `is_tenant`),
+  `public/src/kit/fam_retail.js` (`tenantsOf`, looks `sapi`, `savatcha`, `kefsi`, `mayiz`), `fam_market.js` (`mallTenants`).
+- **Schools stay schools** (owner, 2026-12-02): a school (also a clinic, police or fire station) is built as what it is; a shop,
+  café or copy shop mapped in it does not give it shop units. Shops or kitchens inside are small, limited places. Block-shaped
+  schools use the school generators (fam_school.js), not apartment ones.
+- **Pickup points** (owner, 2026-12-02): simple places, a worker's desk and a store of parcel shelves holding ordinary things
+  people order online.
+  Ordinary shops (pharmacies, small groceries, local shops) use generic words or invented names (`SIGNS`, `RETAIL_SIGNS` in
+  `public/src/w/kitcanvas.js`). Cars stay invented models (no real makes or badges).
 - Real public places (streets, squares, metro stations, the TV tower, stadiums) keep their real names; they come from the map.
 
 ## 2. Look: concepts c01 and c02
 
 The art direction is fixed by two concepts: **c01 "Chinor soyasi"** and **c02 "Saraton"** (`design/concepts/c01`, `c02`,
-open their `index.html` or the `shot_*.jpg` renders). c02's light and post-processing stack is the base of `src/w/env.js` and
-`src/w/post.js`.
+open their `index.html` or the `shot_*.jpg` renders). c02's light and post-processing stack is the base of `public/src/w/env.js` and
+`public/src/w/post.js`.
 
 - Warmth comes from textures: ochre brick, loess plaster, bleached lime, sun-bleached concrete.
 - Tints stay near white and low in saturation. Turquoise and strong colours only as accents (doors, tiles, shop fascias).
@@ -54,7 +69,7 @@ Every building, in the city and built by players, is assembled from grid pieces 
 - Stairs follow `stairCells(h)` and the switchback cores of `addStairs`; a flight never ends at a wall or a slab.
 - Nothing floats: every built piece needs support beneath it, and unsupported pieces fall (`server/game/support.go`).
 - Everything exports to glTF 2.0 (`node tools/kit_build.mjs` must not add errors): the game may move to another engine.
-- Triangle budgets and the kit API: `src/kit/README.md`.
+- Triangle budgets and the kit API: `public/src/kit/README.md`.
 
 ## 5. Gameplay
 
@@ -71,14 +86,14 @@ Every building, in the city and built by players, is assembled from grid pieces 
 
 ## 6. Interface and sound
 
-- The HUD is plain DOM over the canvas (`index.html`, `style.css`, `src/ui.js`). Text is short, in plain English, no jokes
+- The HUD is plain DOM over the canvas (`public/index.html`, `public/style.css`, `public/src/ui.js`). Text is short, in plain English, no jokes
   in system messages.
-- All sound is synthesised at runtime (`src/audio.js`); do not add recorded audio without asking.
+- All sound is synthesised at runtime (`public/src/audio.js`); do not add recorded audio without asking.
 
 ## 7. Performance
 
 - 60 fps target on a mid-range desktop GPU (RTX 3060 class) at the default view distance, with 100+ zombies.
-- Respect the kit budgets (`src/kit/README.md`). Measure before and after with the screenshot tool (`window.__stats`) and put
+- Respect the kit budgets (`public/src/kit/README.md`). Measure before and after with the screenshot tool (`window.__stats`) and put
   the numbers in the PR.
 - The server must keep its tick under budget with many players; avoid work proportional to the whole map.
 

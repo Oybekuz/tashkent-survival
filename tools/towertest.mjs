@@ -1,4 +1,4 @@
-// The TV tower in the game (server/gametower.go, src/links.js, src/kit/fam_tvtower.js):
+// The TV tower in the game (server/gametower.go, public/src/links.js, public/src/kit/fam_tvtower.js):
 //   tools/testserver.sh --build --fresh; node tools/towertest.mjs [base=http://localhost:8090] [shotdir=design/progress/tvtower_game]
 // A player at the foot of lift 1 rides it to the 216.5 m stop (the server moves them; their moves are ignored meanwhile), walks
 // round the lobby ring and up the stair well to the open antenna deck at 224 m, through the mast door, climbs the first mast
@@ -6,8 +6,8 @@
 // plus screenshots on the way. Containers of the tower are searchable.
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
-await import('../src/kit/all.js');
-const { TOWER } = await import('../src/kit/fam_tvtower.js');
+await import('../public/src/kit/all.js');
+const { TOWER } = await import('../public/src/kit/fam_tvtower.js');
 const base = process.argv[2] || 'http://localhost:8090', out = process.argv[3] || new URL('../design/progress/tvtower_game', import.meta.url).pathname;
 fs.mkdirSync(out, { recursive: true });
 const [AX, AZ] = TOWER.anchor.world; let AY = 16.95; const W = (p) => [AX + p[0], AY + p[1], AZ + p[2]], RAD = Math.PI / 180;

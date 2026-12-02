@@ -6,7 +6,7 @@ import (
 	"math"
 )
 
-// Items and loot, server side. Definitions come from src/items.js (tools/export_items.mjs -> items.json, embedded); the roll
+// Items and loot, server side. Definitions come from public/src/items.js (tools/export_items.mjs -> items.json, embedded); the roll
 // is rollLoot from items.js with the same random generator, so a seed gives the same items in both.
 
 //go:embed items.json
@@ -60,7 +60,7 @@ func (d *ItemDef) DmgRange() (float64, float64) {
 // Stackable: plain counted items (not tools with uses or condition, not guns) merge into one stack.
 func (d *ItemDef) Stackable() bool { return d.Uses == nil && d.Dur == 0 && d.T != "gun" }
 
-// Recipe, Occupation: as RECIPES and OCCUPATIONS in src/items.js.
+// Recipe, Occupation: as RECIPES and OCCUPATIONS in public/src/items.js.
 type Recipe struct {
 	ID    string              `json:"id"`
 	N     string              `json:"n"`
@@ -128,7 +128,7 @@ func init() {
 	Occupations, SkillNames, XPLevels = raw.Occ, raw.Skills, raw.XPLevels
 }
 
-// mulberry32, as in src/util.js
+// mulberry32, as in public/src/util.js
 func mulberry32(seed uint32) func() float64 {
 	a := seed
 	return func() float64 {
@@ -190,7 +190,7 @@ type LootOpts struct {
 	Mult     float64
 }
 
-// RollLoot: rollLoot(type, kind, seed, day, opts) from src/items.js.
+// RollLoot: rollLoot(type, kind, seed, day, opts) from public/src/items.js.
 func RollLoot(typ string, kind int, seed uint32, day int, o LootOpts) []*Item {
 	tab, rnd := lootTable(typ, kind), mulberry32(seed)
 	var out []*Item

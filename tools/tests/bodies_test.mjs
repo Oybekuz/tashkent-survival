@@ -1,10 +1,10 @@
-// Bodies (src/bodies.js): geometry sanity and triangle budgets per detail level.
+// Bodies (public/src/bodies.js): geometry sanity and triangle budgets per detail level.
 //   node tools/tests/bodies_test.mjs [--list]
 // Builds the Bodies renderer into a bare scene, checks every segment mesh (no NaN, indices in range, region ids known),
 // prints triangles per segment and per body for each detail level, and checks the budgets below. Also poses a crowd of
 // zombie and player looks to make sure the per-frame path runs without errors.
 import * as THREE from 'three';
-import { Bodies, makeLook, newPose, walk, crouch, playerLook, playerPose, F_LONG, F_DRESS, F_POLICE, F_BALD } from '../../src/bodies.js';
+import { Bodies, makeLook, newPose, walk, crouch, playerLook, playerPose, F_LONG, F_DRESS, F_POLICE, F_BALD } from '../../public/src/bodies.js';
 
 // budgets: triangles of a typical body (trousers, short hair, no hat), counting hidden clothing layers
 const BUDGET = { hi: 36000, mid: 4000, lo: 1300 };

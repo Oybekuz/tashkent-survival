@@ -1,9 +1,9 @@
-// Parity fixtures for the Go tests (run after changing src/items.js or src/cartypes.js):
+// Parity fixtures for the Go tests (run after changing public/src/items.js or public/src/cartypes.js):
 //   node tools/export_fixtures.mjs
 import { writeFileSync } from 'node:fs';
-import { rollLoot } from '../src/items.js';
-import { rollCar } from '../src/cartypes.js';
-import { Power } from '../src/w/power.js';
+import { rollLoot } from '../public/src/items.js';
+import { rollCar } from '../public/src/cartypes.js';
+import { Power } from '../public/src/w/power.js';
 import { readFileSync } from 'node:fs';
 const r4 = (v) => Math.round(v * 1e4) / 1e4;
 const loot = [];
@@ -19,7 +19,7 @@ for (let i = 0; i < 300; i++) {
   cars.push([id, c.type.id, c.wreck, c.key, c.locked, c.alarm, r4(c.fuel), r4(c.hp)]);
 }
 // the power grid: levels per district over the first weeks for two configurations
-const names = JSON.parse(readFileSync(new URL('../world/meta.json', import.meta.url))).districts;
+const names = JSON.parse(readFileSync(new URL('../public/world/meta.json', import.meta.url))).districts;
 const power = [];
 for (const [seed, o] of [[987654321, { first: 3, last: 21 }], [12345, { first: 1, last: 9, over: { Chilonzor: 'on' } }]]) {
   const P = new Power(names, seed, o), lv = [];

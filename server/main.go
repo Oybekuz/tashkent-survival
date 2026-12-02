@@ -25,7 +25,7 @@ import (
 
 func main() {
 	addr := flag.String("addr", ":8080", "listen address")
-	root := flag.String("root", "..", "game folder to serve (index.html, world.html, src/, world/, assets/ ...)")
+	root := flag.String("root", "..", "the project folder: the browser gets only its public/ folder (pages, src/, vendor/, assets/, world/)")
 	dbPath := flag.String("db", "../data/server.db", "SQLite database file (accounts, world state)")
 	dayMin := flag.Float64("day", 60, "real minutes per game day")
 	genProcs := flag.Int("gen", 6, "tile generator processes (node tools/gamegen.mjs) for the game simulation; 0 = no game simulation")
@@ -37,8 +37,8 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(abs, "world.html")); err != nil {
-		log.Fatalf("root %s does not look like the game folder (no world.html)", abs)
+	if _, err := os.Stat(filepath.Join(abs, "public", "index.html")); err != nil {
+		log.Fatalf("root %s does not look like the project folder (no public/index.html)", abs)
 	}
 	if err := os.MkdirAll(filepath.Dir(*dbPath), 0o755); err != nil {
 		log.Fatal(err)
@@ -65,10 +65,10 @@ func main() {
 	mux.HandleFunc("/api/login", w.auth.login)
 	mux.HandleFunc("/api/status", w.status)
 	mux.HandleFunc("/ws", w.serveWS)
-	mux.Handle("/", staticHandler(abs))
+	mux.Handle("/", staticHandler(filepath.Join(abs, "public")))
 
 	srv := &http.Server{Addr: *addr, Handler: logRequests(mux), ReadHeaderTimeout: 10 * time.Second}
-	log.Printf("Tashkent server: http://localhost%s/world.html  (root %s, db %s, %.0f min per game day)", *addr, abs, *dbPath, *dayMin)
+	log.Printf("Tashkent server: http://localhost%s/  (root %s, db %s, %.0f min per game day)", *addr, abs, *dbPath, *dayMin)
 	// Ctrl+C / kill: save the world first (otherwise up to 30 s of changes would be lost)
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)

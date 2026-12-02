@@ -82,11 +82,11 @@ const (
 	terrNA   = 131
 )
 
-// Terrain heights of one tile (world/tiles/<tx>_<tz>.bin.gz: int16 centimetre deltas with an apron), as decodeBin in tilebuild.js.
+// Terrain heights of one tile (public/world/tiles/<tx>_<tz>.bin.gz: int16 centimetre deltas with an apron), as decodeBin in tilebuild.js.
 type Terrain struct{ H []float32 }
 
 func LoadTerrain(root string, tx, tz int) (*Terrain, error) {
-	b, err := readGz(filepath.Join(root, "world", "tiles", fmt.Sprintf("%d_%d.bin.gz", tx, tz)))
+	b, err := readGz(filepath.Join(root, "public", "world", "tiles", fmt.Sprintf("%d_%d.bin.gz", tx, tz)))
 	if err != nil {
 		return nil, err
 	}
@@ -164,7 +164,7 @@ func cacheName(root string, seed int64) string {
 func genCodeHash(root string) string {
 	h := sha256.New()
 	n := 0
-	for _, pat := range []string{"src/kit/*.js", "src/w/*.js", "src/gamedata.js", "src/util.js", "tools/gamegen.mjs"} {
+	for _, pat := range []string{"public/src/kit/*.js", "public/src/w/*.js", "public/src/gamedata.js", "public/src/util.js", "tools/gamegen.mjs"} {
 		files, _ := filepath.Glob(filepath.Join(root, pat))
 		for _, f := range files { // Glob returns them sorted
 			if b, err := os.ReadFile(f); err == nil {
@@ -203,7 +203,7 @@ func (g *Gen) Path(tx, tz int) string {
 
 // Exists: is the tile in the map at all?
 func (g *Gen) Exists(tx, tz int) bool {
-	_, err := os.Stat(filepath.Join(g.root, "world", "tiles", fmt.Sprintf("%d_%d.bin.gz", tx, tz)))
+	_, err := os.Stat(filepath.Join(g.root, "public", "world", "tiles", fmt.Sprintf("%d_%d.bin.gz", tx, tz)))
 	return err == nil
 }
 

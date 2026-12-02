@@ -1,11 +1,11 @@
-// Places of worship (src/kit/fam_religious.js): pieces, generators on many footprints, walkability, stairs, budgets, and the real
-// RELIGIOUS footprints of the map (read from world/tiles when present).   node tools/tests/religious_test.mjs
+// Places of worship (public/src/kit/fam_religious.js): pieces, generators on many footprints, walkability, stairs, budgets, and the real
+// RELIGIOUS footprints of the map (read from public/world/tiles when present).   node tools/tests/religious_test.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { loadAll, GENERATORS, PIECES, STYLES, assemble, pickGenerator } from '../../src/kit/load.js';
-import { G, RNG } from '../../src/kit/geo.js';
-import { stairCells, allLevels } from '../../src/kit/grid.js';
+import { loadAll, GENERATORS, PIECES, STYLES, assemble, pickGenerator } from '../../public/src/kit/load.js';
+import { G, RNG } from '../../public/src/kit/geo.js';
+import { stairCells, allLevels } from '../../public/src/kit/grid.js';
 
 const failed = await loadAll((m) => console.error('LOAD:', m));
 assert.equal(failed.length, 0, 'All kit files should load cleanly');
@@ -158,7 +158,7 @@ const a2 = JSON.stringify(GENERATORS.relig_mahalla.gen({ nx: 16, nz: 13, mask: m
 assert.equal(a1, a2, 'generation must be deterministic');
 
 // ---------------------------------------------------------------------------------------------- the map's RELIGIOUS buildings
-const tdir = new URL('../../world/tiles/', import.meta.url).pathname;
+const tdir = new URL('../../public/world/tiles/', import.meta.url).pathname;
 if (fs.existsSync(tdir + '../meta.json')) {
   console.log('\n--- the map: every RELIGIOUS footprint through pickGenerator ---');
   const meta = JSON.parse(fs.readFileSync(tdir + '../meta.json', 'utf8')), KR = meta.kinds.indexOf('RELIGIOUS');

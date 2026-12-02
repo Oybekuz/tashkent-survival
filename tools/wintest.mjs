@@ -1,4 +1,4 @@
-// Windows in the game (src/main.js window actions, server/gamenet.go "win", sim.go windowPass):
+// Windows in the game (public/src/main.js window actions, server/gamenet.go "win", sim.go windowPass):
 //   tools/testserver.sh --build --fresh; node tools/wintest.mjs [base=http://localhost:8090] [shotdir=data/test/out/win]
 // From outside a house: tap E opens an easy window, holding E climbs in (the server keeps the player inside); a window of the
 // same house that is shut fast does not open; smash it, tap E clears the glass, hold E climbs in.
@@ -26,11 +26,12 @@ const pick = await page.evaluate(() => {
     const ox = w.x + w.nx * 0.9, oz = w.z + w.nz * 0.9, ix = w.x - w.nx * 0.9, iz = w.z - w.nz * 0.9, gy = W.lastGround ?? 0;
     if (!W.col.free(ox, oz, 0.3) || !W.col.free(ix, iz, 0.3)) continue;
     const fl = W.floorAt ? W.floorAt(ix, iz, w.y0) : null; if (fl == null || w.y0 - fl > 1.6 || w.y0 - fl < 0.3) continue;      // a ground-floor sill
+    const og = W.floorAt(ox, oz, w.y0 + 2); if (og == null || w.y0 - og > 1.6 || w.y0 - og < 0.3) continue;                               // reachable from the street, not a basement light well
     all.push({ key: t.key, i, id: w.id, lock: w.lock, b: w.id.split(':')[0], ox, oz, ix, iz, d: Math.hypot(w.x - P.pos.x, w.z - P.pos.z), gy });
   }
   all.sort((a, b) => a.d - b.d);
   const easy = all.find((a) => a.lock === 0 && all.some((s) => s.b === a.b && s.lock === 2));
-  return easy ? { easy, shut: all.find((s) => s.b === easy.b && s.lock === 2), locks: [0, 1, 2].map((k) => all.filter((a) => a.lock === k).length) } : { none: true, n: all.length, locks: [0, 1, 2].map((k) => all.filter((a) => a.lock === k).length) };
+  return easy ? { easy, shuts: all.filter((s) => s.b === easy.b && s.lock === 2).slice(0, 6), locks: [0, 1, 2].map((k) => all.filter((a) => a.lock === k).length) } : { none: true, n: all.length, locks: [0, 1, 2].map((k) => all.filter((a) => a.lock === k).length) };
 });
 check('windows have easy, stiff and shut ones', !pick.none && pick.locks.every((n) => n > 0), pick.locks);
 if (pick.none) { await browser.close(); process.exit(1); }
@@ -64,9 +65,8 @@ s = await state(pick.easy.id);
 check('hold E climbs in and the server keeps the player inside', !s.outside && s.fixes === f0, s);
 await page.screenshot({ path: `${out}/climbed_in.jpg`, type: 'jpeg', quality: 84 });
 // 2. outside the shut window of the same house: it does not open; smash it, tap E clears the glass, hold E climbs in
-const sh = pick.shut;
-await enter(sh.ox.toFixed(2), sh.oz.toFixed(2));
-a = await aim(sh.id);
+let sh = null;                                                    // the nearest one not hidden behind a downpipe or a porch post
+for (const c of pick.shuts) { sh = c; await enter(sh.ox.toFixed(2), sh.oz.toFixed(2)); a = await aim(sh.id); if (a.target) break; }
 if (a.target) {
   await press(60); await wait(2500);
   s = await state(sh.id);

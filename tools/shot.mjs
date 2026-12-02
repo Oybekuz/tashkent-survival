@@ -18,11 +18,11 @@ page.on('requestfailed', (r) => { if (!/tiles\//.test(r.url())) logs.push('[reqf
 await page.goto(`http://127.0.0.1:${PORT}/${urlPath}`, { waitUntil: 'load', timeout: 60000 });
 const t0 = Date.now();
 try {
-  await page.waitForFunction('(window.__dev && window.__dev.ready()) || (window.__game && window.__game.testReady && window.__game.testReady())', { timeout: 90000, polling: 250 });
+  await page.waitForFunction('window.__ready === true || (window.__game && window.__game.testReady && window.__game.testReady())', { timeout: 90000, polling: 250 });
 } catch (e) { logs.push('[shot] ready timeout'); }
 if (evalJs) { try { const r = await page.evaluate(evalJs); if (r !== undefined) logs.push('[eval] ' + JSON.stringify(r)); } catch (e) { logs.push('[eval error] ' + e.message); } }
 await new Promise((r) => setTimeout(r, 600 + Number(waitMs)));
-const info = await page.evaluate(() => { const g = window.__dev || window.__game; if (!g || !g.renderer) return null; const gl = g.renderer.getContext(); const ext = gl.getExtension('WEBGL_debug_renderer_info'); return { gpu: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : '?', calls: g.renderer.info.render.calls, tris: g.renderer.info.render.triangles, geos: g.renderer.info.memory.geometries, tex: g.renderer.info.memory.textures }; });
+const info = await page.evaluate(() => { const g = window.__view || window.__game; if (!g || !g.renderer) return null; const gl = g.renderer.getContext(); const ext = gl.getExtension('WEBGL_debug_renderer_info'); return { gpu: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : '?', calls: g.renderer.info.render.calls, tris: g.renderer.info.render.triangles, geos: g.renderer.info.memory.geometries, tex: g.renderer.info.memory.textures }; });
 await page.screenshot({ path: out });
 console.log('ready in', Date.now() - t0, 'ms', JSON.stringify(info));
 for (const l of logs.slice(0, 40)) console.log(l);

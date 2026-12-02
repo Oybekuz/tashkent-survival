@@ -5,14 +5,14 @@
 //   - every doorway of every room reachable from every other doorway with a 0.6 m body (0.1 m grid)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { loadAll, pickGenerator, GENERATORS } from '../../src/kit/load.js';
-import { levelRooms, PIECES, CELL, WT, stairCells as flightLen } from '../../src/kit/grid.js';
-import { furnishLevel } from '../../src/kit/furnish.js';
-import { maybeBasement } from '../../src/kit/grid_base.js';
-import { allLevels } from '../../src/kit/grid.js';
-import { FURN } from '../../src/kit/furniture.js';
+import { loadAll, pickGenerator, GENERATORS } from '../../public/src/kit/load.js';
+import { levelRooms, PIECES, CELL, WT, stairCells as flightLen } from '../../public/src/kit/grid.js';
+import { furnishLevel } from '../../public/src/kit/furnish.js';
+import { maybeBasement } from '../../public/src/kit/grid_base.js';
+import { allLevels } from '../../public/src/kit/grid.js';
+import { FURN } from '../../public/src/kit/furniture.js';
 await loadAll();
-const meta = JSON.parse(fs.readFileSync(new URL('../../world/meta.json', import.meta.url)));
+const meta = JSON.parse(fs.readFileSync(new URL('../../public/world/meta.json', import.meta.url)));
 const tiles = process.argv.slice(2).length ? process.argv.slice(2).map((s) => s.split(',').map(Number)) : [[2, -5], [-32, 20], [10, 7], [-16, -10], [1, 6]];
 const STEP = 0.1, BODY = 0.3;
 let buildings = 0, levels = 0, items = 0, rooms = 0, basements = 0;
@@ -91,7 +91,7 @@ function check(bp, label) {
   }
 }
 for (const [tx, tz] of tiles) {
-  const j = JSON.parse(fs.readFileSync(new URL(`../../world/tiles/${tx}_${tz}.json`, import.meta.url)));
+  const j = JSON.parse(fs.readFileSync(new URL(`../../public/world/tiles/${tx}_${tz}.json`, import.meta.url)));
   (j.b || []).forEach((r, bi) => {
     const [x, z, y, a, nx, nz, lv, seed, flags, kind, struct, runs] = r; const mask = new Uint8Array(nx * nz); let o = 0, v = 0; for (const n of runs) { if (v) mask.fill(1, o, o + n); o += n; v ^= 1; }
     const spec = { nx, nz, mask, levels: lv, kind: meta.kinds[kind], struct: meta.structs[struct], seed, shop: !!(flags & 1) };

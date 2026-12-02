@@ -1,15 +1,15 @@
-// Retail family (src/kit/fam_retail.js): every generator on many footprints, storeys and seeds.
+// Retail family (public/src/kit/fam_retail.js): every generator on many footprints, storeys and seeds.
 // Checks: loads cleanly, no NaN, stairs land on floors with open slabs above, no solid wall across a flight, every floor cell
 // reachable from a street door (stairs included), counters with a flap, rooms get programmes and furniture, loot types exist,
 // triangle budgets (lod 0 / lod 1), the shop-room hook for apartment ground floors. Run: node tools/tests/retail_test.mjs
 import assert from 'node:assert/strict';
-import { loadAll, GENERATORS, PIECES } from '../../src/kit/load.js';
-import { G } from '../../src/kit/geo.js';
-import { assemble, stairCells, pickGenerator, levelRooms } from '../../src/kit/grid.js';
-import { FURN, FURN_LOOT } from '../../src/kit/furniture.js';
-import { FURNISH_HOOKS } from '../../src/kit/furnish.js';
-import { containerType } from '../../src/gamedata.js';
-import { T as LOOT } from '../../src/items.js';
+import { loadAll, GENERATORS, PIECES } from '../../public/src/kit/load.js';
+import { G } from '../../public/src/kit/geo.js';
+import { assemble, stairCells, pickGenerator, levelRooms } from '../../public/src/kit/grid.js';
+import { FURN, FURN_LOOT } from '../../public/src/kit/furniture.js';
+import { FURNISH_HOOKS } from '../../public/src/kit/furnish.js';
+import { containerType } from '../../public/src/gamedata.js';
+import { T as LOOT } from '../../public/src/items.js';
 
 const failed = await loadAll((m) => { if (/fam_retail/.test(m)) console.error('LOAD:', m); });
 assert.ok(!failed.some((f) => /fam_retail/.test(f)), 'fam_retail.js loads');

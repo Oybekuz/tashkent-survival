@@ -1,0 +1,778 @@
+{
+ "patches": [
+  {
+   "id": "x-havas-4128399-6929343",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.29343,
+     41.283988
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4128813-6928386",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.283862,
+     41.288129
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4129418-6928315",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.283148,
+     41.29418
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4130780-6927052",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.270524,
+     41.307804
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4130052-6927002",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.270017,
+     41.300516
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4131705-6930386",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.303858,
+     41.317046
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4134309-6933101",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.331011,
+     41.343087
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4126888-6924828",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.248282,
+     41.268881
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4128673-6933857",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.33857,
+     41.286734
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4137196-6929376",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.293756,
+     41.371955
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4133007-6924830",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.2483,
+     41.330071
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4134486-6928896",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.288957,
+     41.344859
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4122081-6925948",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.259484,
+     41.220812
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4134005-6921982",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.219818,
+     41.340051
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4124500-6931338",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.313377,
+     41.244997
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4129005-6924175",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.24175,
+     41.290048
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4136196-6919688",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.196877,
+     41.361965
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4133732-6921720",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.217197,
+     41.337317
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4121843-6919107",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.191071,
+     41.218432
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4136951-6920176",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.201761,
+     41.369507
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4129904-6934686",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.346865,
+     41.299043
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4127724-6926338",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.263375,
+     41.277245
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4128504-6923343",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.233428,
+     41.285043
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4130478-6924840",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.248403,
+     41.304775
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4133781-6919554",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.195536,
+     41.337812
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4131514-6916122",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.161215,
+     41.315142
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4124730-6932370",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.323704,
+     41.247301
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4123687-6920541",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.205409,
+     41.236866
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4129477-6933494",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.334937,
+     41.294767
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4137413-6930736",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.307357,
+     41.37413
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4135588-6923643",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.236428,
+     41.355883
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4138168-6929794",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.29794,
+     41.381683
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4138016-6921959",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.219594,
+     41.380157
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4139905-6926059",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.260586,
+     41.39905
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4129620-6934047",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.340472,
+     41.296202
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4136100-6928222",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.282217,
+     41.361003
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4121496-6920178",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.20178,
+     41.214962
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4127968-6934670",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.346697,
+     41.279682
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4135268-6934068",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.340683,
+     41.352684
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4122930-6921095",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.210947,
+     41.229303
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4135802-6936604",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.366039,
+     41.358016
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4127247-6918339",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.18339,
+     41.272468
+    ]
+   }
+  },
+  {
+   "id": "x-havas-4125447-6915544",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Havas",
+    "name": "Havas"
+   },
+   "why": "A Havas branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.155443,
+     41.254469
+    ]
+   }
+  }
+ ]
+}

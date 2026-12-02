@@ -2,13 +2,13 @@
 // half sizes), and the tunnel records' samples within 12 m.   node tools/roadtunnel_probe.mjs <tile> <x> <z>   (world metres)
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { fileURLToPath } from 'node:url';
 const ROOT = process.env.ROOT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); const warn = console.warn; console.warn = () => {};
-const TB = await import(path.join(ROOT, 'src/w/tilebuild.js')); await TB.kitReady; console.warn = warn;
-const { deriveGame } = await import(path.join(ROOT, 'src/gamedata.js'));
-const META = JSON.parse(fs.readFileSync(path.join(ROOT, 'world/meta.json')));
+const TB = await import(path.join(ROOT, 'public/src/w/tilebuild.js')); await TB.kitReady; console.warn = warn;
+const { deriveGame } = await import(path.join(ROOT, 'public/src/gamedata.js'));
+const META = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/world/meta.json')));
 const [k, x0, z0] = process.argv.slice(2); const [tx, tz] = k.split('_').map(Number); const X = +x0, Z = +z0;
-const raw = zlib.gunzipSync(fs.readFileSync(path.join(ROOT, `world/tiles/${k}.bin.gz`))); const b = TB.decodeBin(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
-let j = JSON.parse(fs.readFileSync(path.join(ROOT, `world/tiles/${k}.json`)));
-const mf = path.join(ROOT, `world/metro/${k}.json`); if (fs.existsSync(mf)) j = { ...j, mt: JSON.parse(fs.readFileSync(mf)) };
+const raw = zlib.gunzipSync(fs.readFileSync(path.join(ROOT, `public/world/tiles/${k}.bin.gz`))); const b = TB.decodeBin(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
+let j = JSON.parse(fs.readFileSync(path.join(ROOT, `public/world/tiles/${k}.json`)));
+const mf = path.join(ROOT, `public/world/metro/${k}.json`); if (fs.existsSync(mf)) j = { ...j, mt: JSON.parse(fs.readFileSync(mf)) };
 const t = TB.buildTile(b, j, tx, tz, { kinds: META.kinds, structs: META.structs, archetypes: META.archetypes, physics: true, state: {}, gens: [] }, 0);
 const D = deriveGame(t.game, t.parts, tx, tz, b.h, 1);
 console.log('terrain', TB.heightAt(b.h, X - tx * 256, Z - tz * 256).toFixed(2));

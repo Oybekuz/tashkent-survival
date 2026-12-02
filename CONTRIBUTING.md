@@ -41,9 +41,9 @@ and patches in git.
 
 ## What is not accepted
 
-- Breaking a rule in [docs/DESIGN.md](docs/DESIGN.md): real brands or logos, ancient or stereotyped content, single-player
+- Breaking a rule in [docs/DESIGN.md](docs/DESIGN.md): chain names other than the agreed ones, copied logo files, ancient or stereotyped content, single-player
   code paths, trusting the client, non-deterministic generation, 2D stand-ins for 3D.
-- Large files in git. Nothing over 1 MB without asking (textures and models in `assets/` excepted). `map/data/` is written
+- Large files in git. Nothing over 1 MB without asking (textures and models in `public/assets/` excepted). `map/data/` is written
   only by `tools/world/mapdata.py`, never by hand.
 - New dependencies (npm, Go or Python) without agreement in an issue. The client has no build step and must stay that way.
 - Content you do not have the right to give: photos, street panoramas or screenshots of map services, textures or models

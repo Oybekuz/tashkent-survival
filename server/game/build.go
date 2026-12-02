@@ -7,11 +7,11 @@ import (
 	"strings"
 )
 
-// Player building (Project Zomboid style) on the construction grid of src/kit/grid.js: 1.5 m cells, 3.0 m storeys, walls on
+// Player building (Project Zomboid style) on the construction grid of public/src/kit/grid.js: 1.5 m cells, 3.0 m storeys, walls on
 // cell edges, floors on cells, stairs three cells long. A piece snaps to the grid of the building it touches (that building's
 // own rotated grid) or, in the open, to the world grid (axis-aligned, origin 0, 0). The server computes every piece's geometry
 // from (grid, cell / edge, height), checks the place (reach, nothing in the way, supported) and keeps it in the tile state
-// (`b`, by stable id); collision and surfaces follow from the record, exactly as src/build.js derives them in the browser.
+// (`b`, by stable id); collision and surfaces follow from the record, exactly as public/src/build.js derives them in the browser.
 // City wall pieces (`bid:wLevel:i:j:axis`) can be knocked down with a sledgehammer (tile state `p`, RemovePiece).
 
 const (
@@ -47,7 +47,7 @@ type BuiltRT struct {
 	leaf  *Seg // doors: the leaf (blocks when closed)
 }
 
-// PieceDef: what a piece costs and needs (src/build.js has the same table for the menu).
+// PieceDef: what a piece costs and needs (public/src/build.js has the same table for the menu).
 type PieceDef struct {
 	Name    string
 	Planks  int

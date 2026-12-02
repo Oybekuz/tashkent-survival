@@ -35,7 +35,7 @@ const until = async (f, ms = 8000) => { for (let t = 0; t < ms; t += 100) { if (
 const sess = await acct();
 let S = await connect(sess.token);
 check('a new account has no character', S.welcome.char == null);
-const sp = (() => { const s = JSON.parse(fsMeta.readFileSync(new URL('../world/meta.json', import.meta.url))).spawns.find((q) => q.name === 'City Centre'); return { x: s.x, y: s.y, z: s.z }; })();   // City Centre spawn (world/meta.json: follows the terrain)
+const sp = (() => { const s = JSON.parse(fsMeta.readFileSync(new URL('../public/world/meta.json', import.meta.url))).spawns.find((q) => q.name === 'City Centre'); return { x: s.x, y: s.y, z: s.z }; })();   // City Centre spawn (public/world/meta.json: follows the terrain)
 S.send({ t: 'spawn', ...sp, occ: 'builder' });
 await until(() => S.char);
 check('builder kit from the server', S.char && has(S, 'hammer').length === 1 && has(S, 'nails')[0]?.q === 12 && has(S, 'water').length === 1, S.char && S.char.inv.map((i) => i.id));

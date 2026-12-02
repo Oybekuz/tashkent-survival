@@ -1,12 +1,12 @@
-// Industrial family (src/kit/fam_industrial.js): pieces, every generator on many footprint shapes / sizes / seeds, real map footprints.
+// Industrial family (public/src/kit/fam_industrial.js): pieces, every generator on many footprint shapes / sizes / seeds, real map footprints.
 // Checks: no NaN, lod budgets, stairs land on floors and nothing crosses a flight, a ground-floor entrance on the street side when the
 // footprint has one, every room of every level reachable from outside (doors, openings, stairs), furniture placed, use rules pick ind_*.
 //   node tools/tests/industrial_test.mjs [--quick]
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { loadAll, GENERATORS, PIECES, STYLES, assemble, pickGenerator, CELL } from '../../src/kit/load.js';
-import { G, RNG } from '../../src/kit/geo.js';
-import { stairCells, levelRooms, allLevels } from '../../src/kit/grid.js';
+import { loadAll, GENERATORS, PIECES, STYLES, assemble, pickGenerator, CELL } from '../../public/src/kit/load.js';
+import { G, RNG } from '../../public/src/kit/geo.js';
+import { stairCells, levelRooms, allLevels } from '../../public/src/kit/grid.js';
 
 const QUICK = process.argv.includes('--quick');
 const failed = await loadAll((m) => console.error('LOAD:', m));
@@ -153,8 +153,8 @@ console.log('  ', JSON.stringify(picks));
 
 // ---------------------------------------------------------------------------------------------------------------- real map footprints
 console.log('\n--- real map footprints ---');
-const meta = JSON.parse(fs.readFileSync(new URL('../../world/meta.json', import.meta.url)));
-const dir = new URL('../../world/tiles/', import.meta.url), files = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort();
+const meta = JSON.parse(fs.readFileSync(new URL('../../public/world/meta.json', import.meta.url)));
+const dir = new URL('../../public/world/tiles/', import.meta.url), files = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort();
 const want = QUICK ? 120 : 500, served = {}; let seen = 0, t0 = Date.now();
 for (let fi = 0; fi < files.length && seen < want; fi += 7) {
   const j = JSON.parse(fs.readFileSync(new URL(files[fi], dir)));

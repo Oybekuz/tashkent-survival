@@ -1,5 +1,6 @@
 # --- built locally (node tools/build_world.mjs) or downloaded on request (tools/setup.mjs --inputs) ---
 /world/
+/public/world/
 tools/osm_raw/
 tools/dem/
 
@@ -19,7 +20,6 @@ __pycache__/
 # --- server data: accounts, sessions, world state, logs, caches (never publish) ---
 /data/*
 !/data/meta.json
-!/data/overview.json
 
 # --- research material (photos, panoramas, survey notes used while building places) and screenshots: never published ---
 /design/research/

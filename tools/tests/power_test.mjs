@@ -1,12 +1,12 @@
 // Power grid and room lights: node tools/tests/power_test.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { Power, districtAt } from '../../src/w/power.js';
-import { loadAll, GENERATORS, assemble } from '../../src/kit/load.js';
-import { levelRooms, roomLights } from '../../src/kit/grid.js';
-import { G } from '../../src/kit/geo.js';
+import { Power, districtAt } from '../../public/src/w/power.js';
+import { loadAll, GENERATORS, assemble } from '../../public/src/kit/load.js';
+import { levelRooms, roomLights } from '../../public/src/kit/grid.js';
+import { G } from '../../public/src/kit/geo.js';
 
-const meta = JSON.parse(fs.readFileSync(new URL('../../world/meta.json', import.meta.url)));
+const meta = JSON.parse(fs.readFileSync(new URL('../../public/world/meta.json', import.meta.url)));
 const names = meta.districts; assert.ok(names.length === 13, 'meta.districts has the outskirts + 12 city districts');
 
 for (const seed of [1, 2, 3, 7, 99]) {
@@ -33,7 +33,7 @@ for (const seed of [1, 2, 3, 7, 99]) {
 
 // district raster decode
 assert.equal(districtAt([3, 256], 100, 100), 3); assert.equal(districtAt([1, 16, 2, 240], 5, 5), 1); assert.equal(districtAt([1, 16, 2, 240], 5, 20), 2); assert.equal(districtAt(null, 1, 1), 0);
-const t00 = JSON.parse(fs.readFileSync(new URL('../../world/tiles/0_0.json', import.meta.url)));
+const t00 = JSON.parse(fs.readFileSync(new URL('../../public/world/tiles/0_0.json', import.meta.url)));
 assert.ok(t00.dz && t00.dz.reduce((s, v, i) => s + (i % 2 ? v : 0), 0) === 256, 'tile dz covers 256 cells');
 
 // rooms, lamps and windows: lit glass appears only on rooms whose light is on

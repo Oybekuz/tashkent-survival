@@ -1,9 +1,9 @@
-// Builds the city (world/tiles, world/meta.json, world/metro) from the map data in git: map/data/ (the parts of the frozen
+// Builds the city (public/world/tiles, public/world/meta.json, public/world/metro) and the map screen (public/overview.json) from the map data in git: map/data/ (the parts of the frozen
 // OpenStreetMap extract and the SRTM relief the generator reads) + map/patches/ (corrections). See docs/WORLD.md.
 //   node tools/build_world.mjs                  the whole world, every stage (minutes; the same world on every machine)
 //   node tools/build_world.mjs --if-needed      only when the world is missing or was built from other data / generator code
 //   node tools/build_world.mjs --from roads     only from a stage down, for quick work on one stage (after a whole build):
-//                                               relief water roads plots green buildings pads bake pack metro
+//                                               relief water roads plots green buildings pads bake pack metro overview
 //   node tools/build_world.mjs --extract        first write map/data again from the raw extract (node tools/setup.mjs --inputs),
 //                                               only on purpose: a newer extract is a new world
 //   add --verify to compare the result with tools/world.sha256
@@ -20,7 +20,7 @@ process.chdir(ROOT);
 const WIN = process.platform === 'win32';
 const args = process.argv.slice(2);
 const opt = (n) => args.includes(n);
-const STAGES = ['relief', 'water', 'roads', 'plots', 'green', 'buildings', 'pads', 'bake', 'pack', 'metro'];
+const STAGES = ['relief', 'water', 'roads', 'plots', 'green', 'buildings', 'pads', 'bake', 'pack', 'metro', 'overview'];
 let FROM = 'relief';
 if (opt('--from')) FROM = args[args.indexOf('--from') + 1];
 if (!STAGES.includes(FROM)) { console.log(`unknown stage ${FROM} (one of: ${STAGES.join(' ')})`); process.exit(1); }
@@ -59,6 +59,11 @@ function run(cmd) {
 
 // ---- the raw extract -> map/data (on purpose only)
 fs.mkdirSync('world/build', { recursive: true }); fs.mkdirSync('tools/cache', { recursive: true });
+// a world built before the browser's files moved to public/ (2026-12-02): world/tiles, world/meta.json and world/metro move to
+// public/world/ instead of being built again (world/build and world/source.sha256 stay where they are)
+for (const f of ['tiles', 'meta.json', 'metro']) if (fs.existsSync(path.join('world', f)) && !fs.existsSync(path.join('public', 'world', f))) {
+  fs.mkdirSync(path.join('public', 'world'), { recursive: true }); fs.renameSync(path.join('world', f), path.join('public', 'world', f)); console.log(`moved world/${f} -> public/world/${f}`);
+}
 if (opt('--extract')) {
   if (!fs.existsSync('tools/osm_raw/uzbekistan.osm.pbf') || !fs.existsSync('tools/dem/N41E069.hgt')) stop('the raw inputs are missing: node tools/setup.mjs --inputs');
   console.log('== extract: raw OSM extract -> map/data (a new world if the extract changed)');
@@ -83,7 +88,7 @@ for (const f of [...files('tools/world', /\.(py|mjs|json)$/), 'tools/requirement
 const SOURCE = h.digest('hex');
 if (opt('--if-needed')) {
   const have = fs.existsSync('world/source.sha256') && fs.readFileSync('world/source.sha256', 'utf8').trim();
-  if (have === SOURCE && fs.existsSync('world/meta.json') && fs.existsSync('world/tiles')) { console.log('The city is up to date with the map data.'); process.exit(0); }
+  if (have === SOURCE && fs.existsSync('public/world/meta.json') && fs.existsSync('public/world/tiles')) { console.log('The city is up to date with the map data.'); process.exit(0); }
   console.log(have ? 'The map data or the generator changed since the city was built: building it again.' : 'Building the city from the map data (once; a few minutes).');
 }
 if (FROM !== 'relief') {
@@ -119,6 +124,7 @@ if (sha('world/build/metro_exclude.json') !== EX0) {
   for (const s of ['s8_buildings.py', 'bake_terrain.py', 'pack_tiles.py']) run(py('tools/world/' + s));
   run(py('tools/world/s9_metro.py', '--install'));
 }
+step('overview', py('tools/world/s10_overview.py'));               // the map screen (public/overview.json, in git)
 if (FROM === 'relief') { fs.writeFileSync('world/build/mapdata.sha256', DATA + '\n'); fs.writeFileSync('world/source.sha256', SOURCE + '\n'); }
 else fs.rmSync('world/source.sha256', { force: true });          // a partial build: the next --if-needed builds everything again
 console.log(`\nCity built in ${Math.round((Date.now() - t0) / 60000)} min. A running game server keeps its tile cache: delete data/gamedata/ before starting it on the new city.`);

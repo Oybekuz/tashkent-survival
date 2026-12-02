@@ -1,4 +1,4 @@
-// Build mode over the network (server/gamebuild.go, server/game/build.go, src/build.js).
+// Build mode over the network (server/gamebuild.go, server/game/build.go, public/src/build.js).
 //   GAME_TEST_GIVE=1 on the server (the test hands itself materials); then
 //   node tools/buildtest.mjs [base=http://localhost:8080] [outdir]        protocol checks, then a browser pass with screenshots
 //   RESTART="<shell command that restarts the server>" also checks that built pieces survive a server restart.
@@ -39,7 +39,7 @@ async function answer(S, m) { S.res.length = 0; S.send(m); await until(() => S.r
 function keep(S, p) { S.at = p; S.timer = setInterval(() => S.send({ t: 'pos', x: S.at.x, y: S.at.y, z: S.at.z, yaw: 0, pitch: 0, cr: false, lt: '', car: false }), 100); }
 async function walk(S, x, z) { const p = S.at; for (;;) { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d < 0.01) break; const k = Math.min(1, 0.45 / d); S.at = { ...p, x: p.x + dx * k, z: p.z + dz * k }; Object.assign(p, S.at); await wait(110); } }
 
-const sp = (() => { const s = JSON.parse(fsMeta.readFileSync(new URL('../world/meta.json', import.meta.url))).spawns.find((q) => q.name === 'City Centre'); return { x: s.x, y: s.y, z: s.z }; })();   // City Centre spawn (world/meta.json: follows the terrain)
+const sp = (() => { const s = JSON.parse(fsMeta.readFileSync(new URL('../public/world/meta.json', import.meta.url))).spawns.find((q) => q.name === 'City Centre'); return { x: s.x, y: s.y, z: s.z }; })();   // City Centre spawn (public/world/meta.json: follows the terrain)
 const tag = Date.now().toString(36).slice(-5);
 const sa = await acct('bld_a' + tag), sb = await acct('bld_b' + tag);
 let A = await connect(sa.token); const B = await connect(sb.token);

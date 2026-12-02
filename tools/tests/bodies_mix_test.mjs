@@ -1,10 +1,10 @@
-// Looks of a zombie population dressed as src/zombies.js paint() does it: about half women, dresses and headscarves only
+// Looks of a zombie population dressed as public/src/zombies.js paint() does it: about half women, dresses and headscarves only
 // on women's bodies, dresses on a minority.   node tools/tests/bodies_mix_test.mjs
-import { makeLook, hemHeight, KNEE_Y, SHORTS, F_LONG, F_DRESS, F_BALD } from '../../src/bodies.js';
-import { LAY } from '../../src/bodyparts.js';
+import { makeLook, hemHeight, KNEE_Y, SHORTS, F_LONG, F_DRESS, F_BALD } from '../../public/src/bodies.js';
+import { LAY } from '../../public/src/bodyparts.js';
 const SLEEVES = (1 << (LAY.short - 1)) | (1 << (LAY.long - 1)) | (1 << (LAY.jacket - 1));
 let immodest = 0; const why = new Set();
-import { mulberry32 } from '../../src/util.js';
+import { mulberry32 } from '../../public/src/util.js';
 const rnd = mulberry32(7); let n = 4000, fem = 0, dress = 0, femDress = 0, maleDress = 0, maleScarf = 0; const out = {};
 for (let i = 0; i < n; i++) {
   const seed = Math.floor(rnd() * 1e9), hr = rnd(), hat = hr < 0.03 ? 1 : hr < 0.12 ? 2 : hr < 0.3 ? 3 : 0, h = (k) => (Math.imul(seed + Math.imul(k, 0x9e3779b9), 2654435761) >>> 24) / 255;

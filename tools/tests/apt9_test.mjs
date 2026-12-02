@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { loadAll, GENERATORS, PIECES, STYLES, assemble, CELL } from '../../src/kit/load.js';
-import { getPart } from '../../src/kit/index.js';
-import { G, RNG } from '../../src/kit/geo.js';
-import { stairCells } from '../../src/kit/grid.js';
+import { loadAll, GENERATORS, PIECES, STYLES, assemble, CELL } from '../../public/src/kit/load.js';
+import { getPart } from '../../public/src/kit/index.js';
+import { G, RNG } from '../../public/src/kit/geo.js';
+import { stairCells } from '../../public/src/kit/grid.js';
 
 const failed = await loadAll((m) => console.error('LOAD:', m));
 assert.equal(failed.length, 0, 'All kit files should load cleanly');

@@ -35,7 +35,7 @@ type migrator struct {
 
 func (w *World) initMigration(root string) {
 	m := &migrator{pop: map[string]int{}, last: map[string]float64{}, outside: map[string]bool{}, rnd: rand.New(rand.NewSource(7)), start: w.now()}
-	if ents, err := os.ReadDir(filepath.Join(root, "world", "tiles")); err == nil {
+	if ents, err := os.ReadDir(filepath.Join(root, "public", "world", "tiles")); err == nil {
 		for _, e := range ents {
 			if n := e.Name(); strings.HasSuffix(n, ".json") && tileRe.MatchString(strings.TrimSuffix(n, ".json")) {
 				m.tiles = append(m.tiles, strings.TrimSuffix(n, ".json"))

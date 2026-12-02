@@ -12,7 +12,7 @@ file is for whoever continues development.
 
 The project is the git repository `github.com/Oybekuz/tashkent-survival`. Large files are not in git: they are release
 files listed with their checksums in `tools/release.json` (only the raw map sources, on request; textures and models are in
-`assets/` in git). The city is built
+`public/assets/` in git). The city is built
 locally from `map/data/` + `map/patches/` (docs/WORLD.md).
 
 ```
@@ -36,10 +36,10 @@ demand), logs.
 
 | Path | Size | Needed for | If missing |
 |---|---|---|---|
-| `src/`, `vendor/`, `*.html`, `style.css`, `server.js` | 3 MB | everything | — |
-| `assets/` | 119 MB | textures, HDRI, models (Poly Haven, CC0) | in git |
-| `data/meta.json`, `data/overview.json` | 0.5 MB | map anchors, overview map (in git) | `npm run build-map` |
-| `world/tiles/`, `world/meta.json`, `world/metro/` | 150 MB | the city | world release, or `tools/build_world.sh` |
+| `public/src/`, `public/vendor/`, `*.html`, `style.css`, `server.js` | 3 MB | everything | — |
+| `public/assets/` | 119 MB | textures, HDRI, models (Poly Haven, CC0) | in git |
+| `data/meta.json`, `public/overview.json` | 0.5 MB | map anchors (pipeline input, frozen), overview map for the map screen (both in git) | meta: frozen output of the first pipeline; overview: `node tools/build_world.mjs --from overview` |
+| `public/world/tiles/`, `public/world/meta.json`, `public/world/metro/` | 150 MB | the city | world release, or `tools/build_world.sh` |
 | `world/build/` | 373 MB | intermediate pipeline stages | pipeline, section 13 |
 | `kit/` | 266 MB | glTF export of the building kit (for Unity/Unreal) | `node tools/kit_build.mjs` |
 | `export/` | 41 MB | exported city tiles as glTF | `node tools/export_area.mjs` |
@@ -52,7 +52,7 @@ demand), logs.
 
 **Keep the pbf if you care about reproducibility.** It is the Geofabrik extract
 `uzbekistan-261112` (12 November 2026), sha256 starting `fcda173ed86df5f3`. Landmarks
-are matched by OSM object id (table `LANDMARKS` in `tools/build_tiles.py`); a newer
+were matched by OSM object id (table `LANDMARKS` in the first pipeline's `build_tiles.py`, removed 2026-12-02); a newer
 extract may renumber or reshape those objects, and each landmark then silently falls
 back to its hard-coded lat/lon without a footprint. The build log prints `matched` or
 `FALLBACK` per landmark - check it after any rebuild from fresh data.
@@ -69,8 +69,7 @@ node tools/kit_build.mjs       # regenerate kit/ (known errors from unfinished s
 Screenshots: `node tools/cshot.mjs out.jpg "world.html?x=..&z=..&h=1.7&yaw=..&pitch=..&rings=2&hud=0" 9000` (also works for
 `kit.html?...`). It launches Chrome from `/usr/bin/google-chrome` (`CHROME=/path` to override) with Vulkan; on a machine
 without a GPU set `SOFTGL=1` (SwiftShader, ~30 s per frame). At most `RENDER_SLOTS` (default 2) renders run at once; the
-rest wait for a slot. The older tools (`play.mjs`, `shot.mjs`) still hard-code Vulkan: swap in
-`--enable-unsafe-swiftshader` there if needed. Screenshots from `play.mjs` go to `tools/shots/` (`SHOTS=dir`).
+rest wait for a slot. `shot.mjs` still hard-codes Vulkan: swap in `--enable-unsafe-swiftshader` there if needed.
 
 ## 2. State of the project
 
@@ -78,8 +77,8 @@ rest wait for a slot. The older tools (`play.mjs`, `shot.mjs`) still hard-code V
 (`server/`, section 13f) runs the authoritative simulation (section 13h: zombies, doors, windows, barricades, containers, loot,
 movement checks); the browser draws and proposes. What is next, in order: `design/wip/STATUS.md` (end of file). The paragraphs
 below describe the original single-player game on the old flat map (`classic.html`, retired) and are kept for its history.
-Its code was deleted on 2026-12-01 (STATUS step 7): the flat-map world (`src/world.js`, `src/tileworker.js`, `src/textures.js`,
-`src/sky.js`, `data/tiles/`), the landmark models (`src/lmbuild.js`, `src/lmstyle.js`), the browser zombie AI and spawning,
+Its code was deleted on 2026-12-01 (STATUS step 7): the flat-map world (`public/src/world.js`, `public/src/tileworker.js`, `public/src/textures.js`,
+`public/src/sky.js`, `data/tiles/`), the landmark models (`public/src/lmbuild.js`, `public/src/lmstyle.js`), the browser zombie AI and spawning,
 local loot rolling, the local character / world saves and every single-player branch; sections 3–12 still name some of it.
 
 Working and exercised by scripted tests: map streaming, enterable buildings, loot,
@@ -96,15 +95,26 @@ Never checked by a human: audio (all synthesised), mouse feel, balance.
 
 ## 3. Layout
 
+The browser gets the `public/` folder and nothing else: the Go game server and `server.js` both serve only it (2026-12-02,
+owner: "a public/ directory for actual public files"). The database, logs, tile cache (`data/`), tools, server code, design
+notes and research, docs, map data and the world build's intermediate files (`world/build/`) stay outside it and are never served
+(`server/static_test.go` checks it). Paths in the docs are from the project folder: `public/src/main.js` is `/src/main.js` in
+the browser.
+
 ```
-index.html, style.css      HUD, windows and menus (DOM overlay)
-server.js                  static server, gzip for .json/.js
-vendor/                    three.module.js (r170), earcut.js (copied from three/src/extras)
+public/                    everything the browser loads
+  index.html, style.css    the game: HUD, windows and menus (DOM overlay); world.html, kit.html, metro.html, body.html, cars.html: viewers
+  vendor/                  three.module.js (r170), earcut.js (copied from three/src/extras)
+  assets/                  textures, HDRI, models (in git)
+  overview.json            simplified roads/water/parks/labels for the in-game map (in git)
+  world/                   the built city: tiles/, meta.json, metro/ (node tools/build_world.mjs; not in git)
+server.js                  static server for public/ (tools and viewers), gzip for .json/.js
+world/build/               intermediate files of the world build (not served, not in git)
+kit/, export/              glTF exports for other engines (not served, not in git)
 data/meta.json             boundary, tile index, spawns, landmark anchors (input of tools/world/: common.py, pack_tiles.py)
-data/overview.json         simplified roads/water/parks/labels for the in-game map
-src/
-  util.js        shared constants: TILE, K (building kinds), S (structure classes), L (texture layers), RNG, geometry helpers
-  geo.js         Geo: vertex accumulator used by the worker and the landmark builders
+data/                      otherwise the server's: database, log, config, tile cache (not served, not in git)
+public/src/
+  util.js        shared constants: TILE, K (building kinds), S (structure classes), RNG, geometry helpers
   collide.js     2D capsule-segment collision in a spatial hash
   player.js      controller, inventory model, combat, timed actions (needs and injuries: the server's, 13h)
   zombies.js     puppets of the server's zombies, instanced animated rendering, corpses
@@ -113,14 +123,11 @@ src/
   viewmodel.js   first-person hands/weapons and car cockpit (separate scene pass)
   items.js       ITEMS, loot tables, RECIPES, OCCUPATIONS, SKILLS, LORE
   ui.js          HUD, inventory/character/craft/map windows, menus
-  landmarks.js   which landmark the player is in, quarantine wall
+  landmarks.js   which landmark the player is in; the quarantine line (kit parts placed per game tile on its terrain)
   audio.js       WebAudio synthesis for every sound
   main.js        Game: boot, loop, interaction, events, the browser's notes per account (home, landmarks seen)
 tools/
   extract.py       pbf -> tools/cache/features.pkl (nodes, lines, areas in a generous bbox)
-  build_tiles.py   pickle -> data/ (boundary, classification, tiling, landmarks, spawns, overview)
-  play.mjs         scripted playtest driver:         node tools/play.mjs tools/scn/<name>.mjs [query]
-  scn/*.mjs        scenarios: basic, combat, world, siege, drive, perf, menu
   shot.mjs         one screenshot of any URL:        node tools/shot.mjs out.png "world.html?x=..&z=.."
 ```
 
@@ -141,10 +148,8 @@ map for `three` in the HTML.
   - boxes in `Geo.box(..., ang)`: local x maps to `(cos ang, sin ang)`
 - **Polygons** are normalised to positive shoelace area in (x, z); for edge direction
   `(dx, dz)` the outward normal is `(dz, -dx)`.
-- **Colours** passed to `Geo` are sRGB 0..255. The world materials apply `pow(color, 2.2)`
-  in the vertex shader (three treats vertex colours as linear).
-- **Workers do not inherit the import map.** `tileworker.js` and everything it imports
-  (`geo.js`, `util.js`, `lmstyle.js`, `vendor/earcut.js`) must use relative imports and
+- **Workers do not inherit the import map.** `public/src/w/tilework.js` and everything it imports
+  (`tilebuild.js`, the kit, `util.js`, `public/vendor/earcut.js`) must use relative imports and
   must not import `three`.
 
 ## 5. Map pipeline
@@ -153,7 +158,10 @@ map for `three` in the HTML.
 bbox lon 69.05-69.50, lat 41.13-41.47. Result: 38,995 tagged nodes, 105,752 lines,
 383,602 areas.
 
-`build_tiles.py` (about 15 s):
+`build_tiles.py` (the first pipeline's tiler, about 15 s; deleted 2026-12-02 with the single-player game it fed). Its
+outputs that are still used are kept in git as frozen data: `data/meta.json` (boundary, kind/struct tables, landmarks,
+spawns; read by `tools/world/common.py` and `pack_tiles.py`). The map screen's `public/overview.json` is now written by the
+world build's last stage, `tools/world/s10_overview.py`, from map/data with its patches (same rules). What it did:
 
 1. **Boundary** = convex hull of all trunk/motorway/primary ways with `ref == 'D001'`
    (the ring is named differently along its length, so match on ref, not name),
@@ -164,6 +172,11 @@ bbox lon 69.05-69.50, lat 41.13-41.47. Result: 38,995 tagged nodes, 105,752 line
    footprint (priority list `PRIORITY`), then enclosing land-use/institution zones,
    then shape heuristics for the 340k untagged `building=yes`. Levels from
    `building:levels`, else `height / 3.3`, else a default by struct.
+   A shop, café, pharmacy or bank in an apartment block is a tenant (`is_tenant`): the block
+   keeps its kind, gets shop units (`tn`) and each place (`pp`: tag, name, chain, grid cell) takes
+   the unit nearest it (fam_retail.js `tenantsOf`, run by `GEN_HOOKS.after` in grid.js
+   `pickGenerator`; malls: fam_market.js `mallTenants`). Chains glaze their unit in their look. A pickup point (`shop=outpost`) just outside a house makes the
+   house a pickup point. Chain branches from lists: `tools/chain_patches.py` (map patches).
 3. **Roads** densified to 40 m segments and cut per tile; rails; waterway lines buffered
    into polygons; area features clipped per tile with `shapely.clip_by_rect`.
 4. **Landmarks**: `LANDMARKS` table (key, names, OSM id, fallback lat/lon, radius).
@@ -341,52 +354,24 @@ full list (`actionsFor` in `main.js`).
 
 ## 10. Landmarks
 
-A landmark has up to four parts:
+Landmarks are named places in `public/world/meta.json` (`landmarks`: key, name, position, radius), from the frozen
+`data/meta.json`. In the game they give the "Discovered" banner and the map marker (`public/src/landmarks.js`,
+`Game.checkLandmark`). The old bespoke landmark models (`lmbuild.js` / `lmstyle.js` on the flat map) were deleted with the
+single-player code on 2026-12-01; in the new city only the TV tower has a model (its own kit family, `fam_tvtower.js`).
+Models for the others are open work (STATUS plan step 6).
 
-1. an entry in `LANDMARKS` in `tools/build_tiles.py` (needs a map rebuild);
-2. optionally `LM_STYLE[key]` in `lmstyle.js` to restyle the tagged OSM building:
-   `win`/`plain` layers, `tint`, `levels`, `h0`, `kind`, `roof: 'none'` (builder supplies
-   the roof), `hidden: true` (skip the OSM building entirely), `open: true` (doorless);
-3. optionally `BUILDERS[key](ctx)` in `lmbuild.js`, where `ctx = { g, lm, col, signs }`:
-   draw with `g` (a `Geo`), add colliders with `col(x0, z0, x1, z1, r)` (r = 0 wall,
-   r > 0 round or fat capsule), push `{ x, y, z, nx, nz, text, w, h, bg, fg, big }` to `signs`;
-4. `INFO[key]` in `landmarks.js` for zombie density (`boost`) and loot multiplier, a
-   clear zone in `Landmarks.init`, and one-off loot in `specialLoot`.
-
-Helpers in `lmbuild.js`: `frame(obb)` (local-to-world), `tube`, `minaret`, `domeOnDrum`,
-`pishtaq`, `colonnade`, `stadium`, `airliner`, `train`. Building heights follow
-`H = h0 + (levels - 1) * 3`.
-
-Models are built when the player is within 2.7 km and dropped beyond 4.2 km.
-
-Authoring loop that worked well:
-
-```
-node tools/shot.mjs out.png "world.html?x=-900&z=5560&h=14&pitch=4&yaw=40&time=17" 1800   # (the old dev.html / lmsheet.mjs were removed)
-```
-
-Bespoke models exist for: amir_timur, hotel_uz, forums, chimes, timurid_museum, chorsu,
-kukeldash, hazrati_imam, minor, tv_tower, independence, navoi, nest_one, hilton,
-magic_city, station, south_station, airport, bunyodkor, pakhtakor, humo, circus,
-courage, dustlik, senate, romanov, japanese_garden. The rest (malls, parks, zoo,
-Broadway, Alay Bazaar) are banner + map marker + boosts only.
-
-Guesses worth checking against photos: which side the portals of Kukeldash, Hazrati
-Imam and Minor face; the direction the Amir Timur statue faces (currently -x, west);
-the globe monument's position relative to the arch; the Magic City castle and wheel
-position (placed at the grounds' pole of inaccessibility).
+The quarantine line follows the `boundary` ring: kit parts `street_quarantine_wall` (precast concrete T-wall, 3 m, razor
+wire) and `street_quarantine_mast` (floodlight mast every 54 m, inside the line) in `public/src/kit/fam_street.js`. Where they
+stand is worked out per game tile by `quarantineLine` in `public/src/gamedata.js` (on that tile's terrain), so `deriveGame` gives
+the same collision on the browser and the server: one solid segment per 3 m slab (up to the razor wire; blocks walking, sight
+and shots) and a post per mast. `Landmarks.showWall` draws the tile's slabs and masts when it loads; they go when it unloads.
+Test: `tools/qwalltest.mjs` (full stage) walks into it at two spots.
 
 ## 11. Testing
 
-```
-node tools/play.mjs tools/scn/basic.mjs                               # default query: auto=1&spawn=0&occ=builder
-node tools/play.mjs tools/scn/drive.mjs "auto=1&spawn=1&occ=driver"
-node tools/play.mjs tools/scn/menu.mjs ""                             # real menu; prints a harmless "ready timeout"
-```
-
-A scenario exports `async ({ page, ev, shot, wait, key, log })`. `ev` evaluates in the
-page (`__game` is the Game instance), `key(code, ms)` holds a key via `game.input`.
-The tools start their own server on port 8123.
+`node tools/test.mjs light|full [--only a,b]` runs the test suites (see `tools/test.mjs`; logs in `data/test/runs/`). The game
+needs a game server: test tools start their own with `tools/testserver.sh` and log in as a throwaway account
+(`tools/gametest.mjs` is the smallest example). `world.html` / `kit.html` only need the static server (`node server.js 8123`).
 
 URL parameters for `index.html`: `auto` (skip menu, no pointer lock needed), `spawn`,
 `occ`, `x`, `z`, `time`, `yaw`, `pitch`, `weather`, `rb`, `nz` (no zombies),
@@ -417,7 +402,7 @@ distance (settings menu).
 ## 13. World v2 (in progress, 2026-11-17): terrain, water, streets, grid buildings
 
 The world is being rebuilt in a new pipeline next to the old one (the old game still runs from `data/`). Viewer: `world.html`
-(`?x=&z=&h=1.7&yaw=&pitch=&time=&weather=&rings=`, WASD + drag, G toggles walk/fly). Part viewer: `kit.html` (see `src/kit/README.md`).
+(`?x=&z=&h=1.7&yaw=&pitch=&time=&weather=&rings=`, WASD + drag, G toggles walk/fly). Part viewer: `kit.html` (see `public/src/kit/README.md`).
 Status of all work in progress: `design/wip/STATUS.md`.
 
 Build order (all from the project root; Python stages use `tools/.venv/bin/python -I`):
@@ -429,18 +414,18 @@ Build order (all from the project root; Python stages use `tools/.venv/bin/pytho
 | 5 cover, trees, furniture | `tools/world/s5_green.py` | `areas.pkl`, `s5_street_tiles.pkl` (1.1 M trees, 89 k street objects) |
 | 7 house plots | `tools/world/s7_plots.py` | `plots.pkl` (177 k walled plots with archetypes: pass 1 along lanes, pass 2 every house inside detected mahalla areas) |
 | 8 buildings | `tools/world/s8_buildings.py` | footprints as 1.5 m cell masks per tile, building pads |
-| bake | `tools/world/bake_terrain.py` | `world/tiles/<tx>_<tz>.bin.gz` (2 m heights + ground cover, parallel) |
-| pack | `tools/world/pack_tiles.py` | `world/tiles/<tx>_<tz>.json`, `world/meta.json` |
+| bake | `tools/world/bake_terrain.py` | `public/world/tiles/<tx>_<tz>.bin.gz` (2 m heights + ground cover, parallel) |
+| pack | `tools/world/pack_tiles.py` | `public/world/tiles/<tx>_<tz>.json`, `public/world/meta.json` |
 Re-run from the changed stage down; `bake_terrain.py` and `pack_tiles.py` always last (stage 8, the bake and the pack take
 about 30 s each on a 16-core machine; the earlier stages were not timed recently). Census of map objects: `tools/world/census.py`. Stage 8 also writes the
 stage-7 house plots into the tiles (`hp` records) and their level pads; without it no mahalla house is drawn.
 
-Detail levels: whole tiles switch between detail 0 / 1 / 2 by distance (`NEAR_IN`, `FAR_IN` in `src/w/world.js`); inside a
+Detail levels: whole tiles switch between detail 0 / 1 / 2 by distance (`NEAR_IN`, `FAR_IN` in `public/src/w/world.js`); inside a
 detail-0 tile, each 128 m block switches between its full-detail exterior, its interiors and its middle-distance version every frame
 (`EXT_IN/OUT`, `INT_IN/OUT`; mesh names `k:<material>|<block><set>`, sets '0', 'i', '1'). `assemble(g, bp, lod, part)` takes
 `part = 'all' | 'ext' | 'int'`; collision records are always complete.
 
-Runtime: `src/w/` (env, post stack and sky from the chosen art direction; tile worker; instanced trees/furniture), `src/kit/`
+Runtime: `public/src/w/` (env, post stack and sky from the chosen art direction; tile worker; instanced trees/furniture), `public/src/kit/`
 (construction grid `grid.js`, base styles + generic generator `grid_base.js`, one `fam_*.js` per building type).
 Export: `node tools/kit_build.mjs` (every part and grid piece in every style → `kit/*.gltf`), `node tools/export_area.mjs tx tz [tx1 tz1]`
 (built city tiles → `export/`, about 40 MB per tile at full detail). Research behind the kit: `design/research/*/NOTES.md`.
@@ -450,9 +435,9 @@ Tile records added by the new pipeline (tile-local decimetres, heights in cm): `
 outside/inside run lengths); `hp` house plots `[arch, x, z, y, ang_mrad, W, D, seed, flags, verge]` (arch indexes
 `meta.archetypes`; flags 1 left, 2 right, 4 rear neighbour, 8 narrow, bits 4–5 gas-pipe mode); `t` trees
 `[category, x, z, seed]` flat (0 big plane … 7 fruit, 8 shrub; runtime adds 9 = grape trellis from plot yards);
-`f` street furniture `[type, x, z, yaw]` flat. Part names for tree/furniture categories: `src/w/instmap.js`.
+`f` street furniture `[type, x, z, yaw]` flat. Part names for tree/furniture categories: `public/src/w/instmap.js`.
 
-Kit and generators: `src/kit/README.md`. Viewers: `kit.html?gen=<generator>&nx=&nz=&levels=&seeds=1,2,3` and
+Kit and generators: `public/src/kit/README.md`. Viewers: `kit.html?gen=<generator>&nx=&nz=&levels=&seeds=1,2,3` and
 `kit.html?fam=<family>` / `?part=<name>`. Tests: `node tools/tests/house_test.mjs` (house plots).
 
 ## 13b. Power grid and electric lighting (2026-11-20)
@@ -462,20 +447,20 @@ Project Zomboid-style electricity, district by district (owner's choice).
   `design/research/power/`, tool `tools/ymap.mjs`) + index 0 "Outskirts" (play area outside the city limits).
   `world/build/districts.pkl`; `pack_tiles.py` writes a 16 m district raster per tile (`dz`, run-length coded) and
   `meta.districts`.
-- **Schedule** (`src/w/power.js`, pure logic, shared with the game): full power for the first day and a half, then rolling
+- **Schedule** (`public/src/w/power.js`, pure logic, shared with the game): full power for the first day and a half, then rolling
   outages of 2–9 h per district, then a brownout (dips, drops, flicker), then blackout for good. Outskirts first (~day 3),
   Mirobod / Yakkasaroy / Shayxontohur last (~day 17–21), the rest in seeded random order. `power.level(di, t)`,
   `state()`, `events(t0, t1)` (for notices), `flicker()`, generators (`addGenerator(x, z, r, fuel)`, `run(dtDays)`,
   `at(di, x, z, t)`). A save needs only `{ seed, generators }`.
-- **Rooms and lamps** (`src/kit/grid.js`): `levelRooms(bp, k)` splits each level into rooms (cells joined where no wall
+- **Rooms and lamps** (`public/src/kit/grid.js`): `levelRooms(bp, k)` splits each level into rooms (cells joined where no wall
   stands); every room of 2+ cells gets a ceiling lamp (`lamp_room` / `lamp_room_lit`, interior set) and is "left on" with
-  ~11 % chance (stairwells 30 %). While a wall is built, `GLASS.lit` (`src/kit/bld.js`) tells `pickGlass` whether the room
+  ~11 % chance (stairwells 30 %). While a wall is built, `GLASS.lit` (`public/src/kit/bld.js`) tells `pickGlass` whether the room
   behind is lit, so lit windows always belong to lit rooms in every family. `roomLights(bp)` lists the lamps that are on.
 - **District materials:** the tile worker tags lit materials per building (`glass_lit#5`, `lamp_lens#5`,
   `lamp_room_lit#5`, or `#g` under a generator) through `G.remap`; street lamps are instanced as `street_lamp_arm#5`.
   `mats.setPower(tag => supply)` scales every lit material each frame, so a district's windows and lamps dim, flicker and
   die together without rebuilding anything. Placing a generator rebuilds the tiles in its radius (`world.rebuildNear`).
-- **Real lights** (`src/w/lights.js`): the nearest 8 (`?lights=`) powered fixtures — room lamps, and street lamps after
+- **Real lights** (`public/src/w/lights.js`): the nearest 8 (`?lights=`) powered fixtures — room lamps, and street lamps after
   dusk — get point lights, re-picked 4x a second; fixed pool size so shaders never recompile.
 - **Game hooks:** `world.lightsNear(x, z, r, supply)` (light draws the infected), `world.districtAt(x, z)`,
   `power.events()` for messages. Not yet wired into the game (the game still runs on the old map).
@@ -485,9 +470,9 @@ Project Zomboid-style electricity, district by district (owner's choice).
 
 ## 13b-2. Look: shadows, light and post (2026-11-24)
 
-Light and atmosphere only; material colours (`src/kit/palette.js`, concepts c01/c02) are unchanged.
-- **Quality presets:** `GFX` in `src/w/env.js` (`low` / `medium` / `high`, default `high`). The game sets `renderer.gfx` where
-  the renderer is created (`src/main.js`: `?gfx=` query, else `opts.gfx`); `Env`, `Post` and `Mats` read it. Changing it needs
+Light and atmosphere only; material colours (`public/src/kit/palette.js`, concepts c01/c02) are unchanged.
+- **Quality presets:** `GFX` in `public/src/w/env.js` (`low` / `medium` / `high`, default `high`). The game sets `renderer.gfx` where
+  the renderer is created (`public/src/main.js`: `?gfx=` query, else `opts.gfx`); `Env`, `Post` and `Mats` read it. Changing it needs
   a reload (shaders are built for it). There is no menu entry yet (would go in `ui.js` next to the shadow size).
   | preset | sun shadow | AO samples | sky occlusion | shafts |
   |---|---|---|---|---|
@@ -500,12 +485,15 @@ Light and atmosphere only; material colours (`src/kit/palette.js`, concepts c01/
   weights (no noise, nothing crawls), receiver-plane depth bias from screen derivatives, fade over the last 5 % of the map.
   The light's `shadow.radius` carries the map width in metres (radius < 20 falls back to three's filter). Map centre still
   texel-snapped in `Env.update`; bias / normal bias unchanged (they guard the interior light leaks of section 7).
+- **Environment map** (`Env.apply`): refreshed when the hour changes by 0.1 or the weather changes. The sky probe is rendered into
+  one cube target (`cubeCam`) and filtered by `pmrem.fromCubemap` into one reused target. Do not go back to `pmrem.fromScene`: it
+  makes and disposes a material on every call, so each refresh compiled a shader (a 25-40 ms hitch, the old "dusk freeze").
 - **Sky occlusion** (`SkyOcc` in env.js, lookup injected by `Mats.occ` into every world material): a 1024² half-float height
   map of the 160 m around the viewer, drawn top-down with the solid shadow casters only (no trees, instanced objects, glass,
   flat ground), redrawn after 10 m of movement or 4 s (~140 draw calls, ~1.5 ms CPU). Under a roof, slab, bridge or car the
   sky / hemisphere / IBL light drops to 24 % (about 7 % while the viewer is in a basement), so rooms are lit by their openings, sun patches and lamps. Materials outside
   `Mats` (cars, characters, planks) are not affected.
-- **Post** (`src/w/post.js`): AO rewritten (samples at depth-texel centres, which removed the old stripe pattern; 4x4 rotated
+- **Post** (`public/src/w/post.js`): AO rewritten (samples at depth-texel centres, which removed the old stripe pattern; 4x4 rotated
   pattern + 4x4 bilateral box; weaker on sunlit pixels); weak light shafts by day; dusk has a warmer, denser forward-scatter
   haze and a slightly stronger warm key. Tone curve, grade, vignette, bloom as before. Debug views: `?look=ao`, `look=aoraw`,
   `look=depth`.
@@ -519,7 +507,7 @@ Light and atmosphere only; material colours (`src/kit/palette.js`, concepts c01/
 
 ## 13c. Doors, light switches, windows, stairs (2026-11-20)
 
-- **Doors** (`src/kit/doors.js`): door leaves are separate instanced parts, hinged at the opening edge, in five looks shared by
+- **Doors** (`public/src/kit/doors.js`): door leaves are separate instanced parts, hinged at the opening edge, in five looks shared by
   every building: `wood` (painted panel, interiors), `metal` (steel entrance), `glass` (aluminium shop door), `house` (wood with
   glazed top), `pvc` (balcony). Part names `door_<look>_<w cm>_<h cm>_<colour>`, registered on demand (`ensureDoorPart`).
   `LEAF` in `grid.js` maps door pieces to looks (door, door_glass, balcony_door, house_door, apt9_entry (double),
@@ -542,12 +530,12 @@ Light and atmosphere only; material colours (`src/kit/palette.js`, concepts c01/
 
 ## 13d. Interiors (2026-11-20)
 
-- **Furniture** (`src/kit/furniture.js`): ~30 instanced parts with real sizes, colours written as sRGB: homes (sofa, armchair,
+- **Furniture** (`public/src/kit/furniture.js`): ~30 instanced parts with real sizes, colours written as sRGB: homes (sofa, armchair,
   beds, wardrobe, chest, TV stand, dining set, kitchen run, fridge, bath, toilet, basin, bookshelf), Uzbek rooms (floor carpet,
   wall carpet, `sufa` = xontaxta + kurpacha mattresses, vitrine), shops (wall shelf, gondola, counter), offices (desk + chair,
   filing cabinet), schools (blackboard, two-seat desks), hospitals (ward bed), industry (pallet rack, pallet, workbench).
   `FURN[name] = [w, d, h, flags]`; parts are `furn_<name>`, drawn within 60 m only (`maxDist`).
-- **Placer** (`src/kit/furnish.js`, called by `assemble()` per level, exterior pass, lod 0): rooms get a type from the building's
+- **Placer** (`public/src/kit/furnish.js`, called by `assemble()` per level, exterior pass, lod 0): rooms get a type from the building's
   use (`bp.use = { kind, struct, shop }`) and size / windows / doors (living, mehmonxona, bedroom, kitchen, bath, hall, shop,
   office, class, ward, store, workshop, storage); programmes in `PROG`. Wall items back onto wall faces (tall ones never under a
   window), free items in rows with aisles, carpets under everything. Random per building and room (seeded), so the same
@@ -562,7 +550,7 @@ Light and atmosphere only; material colours (`src/kit/palette.js`, concepts c01/
 
 ## 13e. Basements, guest rooms, yard gaps (2026-11-20)
 
-- **Basements** (`addBasement` / `maybeBasement` in `src/kit/grid_base.js`): `bp.basement` is a level under the ground floor that
+- **Basements** (`addBasement` / `maybeBasement` in `public/src/kit/grid_base.js`): `bp.basement` is a level under the ground floor that
   family code never sees (`bp.levels`, `bp.base` unchanged). `allLevels(bp)`, `groundIndex(bp)`, `baseY(bp)` in `grid.js` give the
   full list; the assembler, rooms, room lights and furniture use it. Kinds: `podval` (blocks of 3+ storeys 85 %, public 2+ storeys
   40 %; whole footprint, 2.5 m, store rooms, pipes) and `cellar` (houses 45 %; small room, 2.3 m, shelves with preserves). The
@@ -580,7 +568,7 @@ Light and atmosphere only; material colours (`src/kit/palette.js`, concepts c01/
 
 `server/` (see `server/README.md`): one Go binary serves the game and runs a single shared world. Accounts (bcrypt, SQLite via
 modernc.org/sqlite, pure Go), WebSocket (gorilla/websocket). Shared: positions, clock, doors, switches, windows, generators, chat.
-Client: `src/w/net.js`; `world.html` detects the server (`/api/status`) and shows a login; `?offline=1` forces single-player.
+Client: `public/src/w/net.js`; `world.html` detects the server (`/api/status`) and shows a login; `?offline=1` forces single-player.
 Keys online: Enter = chat, Shift+L = log out; time keys are disabled (the server owns the clock). Test: `node tools/mptest.mjs`.
 The Node `server.js` stays for development: a static server for pages and tools that need no game server (`world.html`,
 `kit.html`, the parity tests and render tools that open `index.html?offline`, where nothing can be played).
@@ -589,7 +577,7 @@ The Node `server.js` stays for development: a static server for pages and tools 
 
 `index.html` (`<body data-world="2">`) runs the full game (player, zombies, loot, inventory, crafting, cars, sleep, saving, UI) in
 the new city (the old flat-map pages `classic.html` / `game.html` and, on 2026-12-01, their code were removed).
-- **`src/gworld.js`** — `GameWorld` gives the game systems the old world interface on top of the new city (`src/w/world.js`):
+- **`public/src/gworld.js`** — `GameWorld` gives the game systems the old world interface on top of the new city (`public/src/w/world.js`):
   `col` (collision), `nearTiles` (`nd.doors`, `nd.wins`, `nd.buildings`, `nd.zout`, `nd.zin`, `nd.cars`, `nd.streets`,
   `nd.switches`, `furn`, `base.pop/water`), `pick`, `buildingAt`, `inWater`, `streetAt`, `insideBoundary`, door / window /
   barricade calls, plus **`floorAt(x, z, y)`** (walkable height: floors, stair flights, entrance steps, terrain; step-up 0.55 m)
@@ -604,8 +592,7 @@ the new city (the old flat-map pages `classic.html` / `game.html` and, on 2026-1
   the same floor. Save files store `y`.
 - **Performance**: game logic ~1 ms per frame; rendering dominates. View distance setting 5 = 2 tile rings (~500 m); cars beyond
   260 m hidden. ~3,000 draw calls at street level: merging materials per block is the next optimisation.
-- **Tests**: `node tools/gametest.mjs <out.jpg> "<query>" [js]` (start + state + screenshot), `node tools/playtest2.mjs <dir>`
-  (walk, door, container, stairs).
+- **Tests**: `node tools/gametest.mjs <out.jpg> "<query>" [js]` (start + state + screenshot).
 - **Zombies indoors**: each building carries its stair flights (`b.stairs`: foot / head points), door and window indices.
   `GameWorld.navPath(b, y, x0, z0, x1, z1)` finds a path over the building's 1.5 m cells on one floor (walls block an edge when
   they cover most of it, so doorways stay open; grids cached per building and floor). Zombies (since 13h the server's port in
@@ -614,26 +601,26 @@ the new city (the old flat-map pages `classic.html` / `game.html` and, on 2026-1
   the way are thumped as before. `floorAt` ignores the terrain inside a building, so basements can be walked into.
 - **Stairs are walkable by construction**: `fixStairs` (grid.js, run with `fixEntrances`) removes interior walls across a flight
   (own level and the level above), opens an interior wall closing the foot (unless a side is free) or the head.
-  Test: `node tools/tests/stair_test.mjs`. Zombie test: `node tools/zstairs.mjs [query] [down]` (8 buildings, 25 s each).
+  Test: `node tools/tests/stair_test.mjs`. Zombies on stairs: `server/game/sim_test.go`.
 - **Not yet**: landmark models in the new city; light switches in multiplayer; (since done: the game is multiplayer, 13h).
 
 ## 13h. Multiplayer game, server-authoritative (2026-11-20)
 
 The game is multiplayer only (owner's decision): `index.html` connects to the Go server, which owns the world. The old flat-map pages were removed.
 - **Server simulation** (`server/game/`, Go): `tiledata.go` (tile files + terrain + generator pool), `collide.go` (port of
-  src/collide.js), `mapdata.go` (tiles, buildings, doors, windows, containers, floorAt), `nav.go` (paths in buildings),
+  public/src/collide.js), `mapdata.go` (tiles, buildings, doors, windows, containers, floorAt), `nav.go` (paths in buildings),
   `zombies.go` (port of the zombie AI; each zombie picks its target among all players), `sim.go` (tiles active within one tile
-  of a player, movement checks, door / window / barricade rules, persistence), `loot.go` (items.json from src/items.js via
+  of a player, movement checks, door / window / barricade rules, persistence), `loot.go` (items.json from public/src/items.js via
   `node tools/export_items.mjs > server/game/items.json`; same random generator as the browser).
-- **Tile data for the server**: `tools/gamegen.mjs` runs the browser's own tile builder + `src/gamedata.js` (deriveGame) in Node;
+- **Tile data for the server**: `tools/gamegen.mjs` runs the browser's own tile builder + `public/src/gamedata.js` (deriveGame) in Node;
   the server keeps `-gen N` of them running and caches results in `data/gamedata/s<seed>/` (1-3 s per tile, ~350 KB gz).
 - **Protocol**: `server/gamenet.go` (header lists every message). The client moves smoothly; the server accepts a position only
   if it is reachable (speed, no wall crossed, not floating) and otherwise sends `fix`. Hits, shoves, noises, door / window /
   barricade actions are proposals the server checks (distance, floor, line of sight, damage caps, rate limits) and applies.
   Containers: rolled and stored by the server, locked while one player searches.
-- **Client**: `src/mp.js` (zombie puppets from 10 Hz snapshots, events, container requests, position reports), hooks in
+- **Client**: `public/src/mp.js` (zombie puppets from 10 Hz snapshots, events, container requests, position reports), hooks in
   main.js / zombies.js / gworld.js.
-- **The character is the server's** (2026-11-24): `server/game/char.go` (a port of the rules in src/player.js: inventory, worn
+- **The character is the server's** (2026-11-24): `server/game/char.go` (a port of the rules in public/src/player.js: inventory, worn
   clothes, weapon, health, wounds, infection, hunger / thirst / fatigue, sickness, drink, painkillers, skills and XP, kills,
   flashlight battery) is stored per account in `game_players` and ticked with the world clock. `server/gamechar.go` has the
   actions (take / put / take all / drop, use, equip, wear, unload, reload, fire, treat, craft, fill, spend, sleep, hurt, xp,
@@ -645,14 +632,14 @@ The game is multiplayer only (owner's decision): `index.html` connects to the Go
   opens from outside only with a crowbar. Containers move item by item: furniture, bodies (`z:<zombie id>`, rolled from the
   corpse tables), ground piles (`g:..`, in the tile state, drawn for everyone near) and car boots / gloveboxes
   (`car:<car id>:trunk|glove`). Item ids are unique across restarts (`uid` in the world table).
-  The browser predicts each action for a quick response (src/player.js, ui.js, main.js, vehicles.js call `mp.op` / `mp.take`
+  The browser predicts each action for a quick response (public/src/player.js, ui.js, main.js, vehicles.js call `mp.op` / `mp.take`
   / `mp.put`) and takes the server's answer as the truth (`Multi.applyChar`). Stamina, panic, calm and wetness stay local.
   Still trusted from the browser: canal water, mechanics XP (rate-limited), harm the browser reports (falls, glass; skipping
   them only helps the cheater survive). Heat for cooking, tap water, car fuel / repairs and crash injuries are the server's
   since 2026-11-25 (below).
-- **Cars** (2026-11-24): `src/cartypes.js` (8 types incl. the open-bed mini truck; `rollCar(id)` = what a parked car starts
+- **Cars** (2026-11-24): `public/src/cartypes.js` (8 types incl. the open-bed mini truck; `rollCar(id)` = what a parked car starts
   with, seeded from its id; the server repeats it in `server/game/cars.go`, parity test `TestCarParity` against
-  `server/game/testdata/cars.json`). `src/vehicles.js`: extruded bodies with wheel arches, tinted glass, seats, dashboard and a
+  `server/game/testdata/cars.json`). `public/src/vehicles.js`: extruded bodies with wheel arches, tinted glass, seats, dashboard and a
   steering wheel (look-dev page `cars.html`); instanced wheels that roll and steer; a grip model with sliding and a handbrake
   (Space), five gears driving the engine sound (`audio.js`: rpm and load, tyre skid loop, horn, lock chirp, boot, gear
   change, scrape); suspension that pitches and rolls the body; seat view with the head pushed by acceleration, and a chase
@@ -690,7 +677,7 @@ The game is multiplayer only (owner's decision): `index.html` connects to the Go
 - **Power, water, weather: the server's and configurable** (`server/gameworld.go`, `server/game/power.go`): config file
   `-config` (default `../data/game.json`, written with defaults, re-read within 3 s when it changes): `power.mode` schedule | on |
   off, `first` / `last` day of the final blackouts, `over` {district: on | off}; `water.mode` schedule | on | off and `offDay`;
-  `weather.mode` random | fixed. Sent to clients as `env` (welcome and on change); the browser's `Power` (src/w/power.js) uses
+  `weather.mode` random | fixed. Sent to clients as `env` (welcome and on change); the browser's `Power` (public/src/w/power.js) uses
   the same numbers (integer hash now; parity `TestPowerParity` against `testdata/power.json`, written by
   `node tools/export_fixtures.mjs`). Fridges spoil from the district's last day with power; stoves heat only with power.
   Test: `node tools/envtest.mjs` (edits the config and puts it back).
@@ -729,10 +716,10 @@ The game is multiplayer only (owner's decision): `index.html` connects to the Go
   Migration details: the pull toward the centre acts only on zombies outside the city (inside they just wander, so they spread
   through the streets instead of piling up); a tile takes in at most MaxPerTile x density migrants, crowded tiles turn newcomers
   aside (`tileCap`).
-- **Chat and dropped connections** (2026-11-25; owner: "work on chat box and smooth reconnecting"): `src/chat.js` — Enter or T
+- **Chat and dropped connections** (2026-11-25; owner: "work on chat box and smooth reconnecting"): `public/src/chat.js` — Enter or T
   opens a line, Enter sends to everyone, Esc closes; lines fade, joins and leaves show; text only (no HTML); the server strips
   control characters, cuts at 200 characters and allows 3 lines at once then one every 1.5 s ("Slow down" note).
-  Reconnecting (`src/w/net.js`, `Multi.onStatus` / `rejoin`): six seconds without a message from the game server is a dead
+  Reconnecting (`public/src/w/net.js`, `Multi.onStatus` / `rejoin`): six seconds without a message from the game server is a dead
   connection (silence during a frozen page does not count), the old socket is dropped and a new one opens (backoff 1.1 s .. 8 s);
   meanwhile "Connection lost — reconnecting…" shows, walking stops and a car brakes. On the new welcome the character, fires
   and containers come from the server again, zombie puppets are rebuilt, a car seat is taken again and a running engine
@@ -760,13 +747,13 @@ The game is multiplayer only (owner's decision): `index.html` connects to the Go
   regenerates it (the world is generated once). After changing anything that affects gameplay data (walls, doors, windows,
   floors, containers), delete that folder and restart the server, or the server and the browser disagree. Before release this
   needs a generator version in the cache path and a migration rule for live worlds.
-- **Bodies (zombies and other players)**: `src/bodies.js`. Every body is a chain of shaped segments (pelvis, torso with neck
+- **Bodies (zombies and other players)**: `public/src/bodies.js`. Every body is a chain of shaped segments (pelvis, torso with neck
   and collar, head with nose/ears/eyes/teeth, upper arm, forearm, hand with fingers, thigh, shin, shoe; hats: doppi, headscarf,
   cap, police cap; long clothing; backpack) bent at waist, neck, shoulders, elbows, wrists, hips, knees and ankles. One instanced
   mesh per segment type, two detail levels (about 8.6k triangles within 30 m, at most 32 bodies; about 1.9k beyond). Colours
   are per body; blood, grime, bruises, doppi embroidery and atlas silk are drawn in the shader, no textures.
   Zombie poses: `Zombies.posture()` (shamble with limps and a dangling arm per zombie, reaching when aware, attack, thump,
-  climb, lying corpses). Other players: `Multi.drawPlayers()` in `src/mp.js` (walk/run from their speed, crouch, torch arm,
+  climb, lying corpses). Other players: `Multi.drawPlayers()` in `public/src/mp.js` (walk/run from their speed, crouch, torch arm,
   dead; hidden while driving or loading). The server sends a 7th value per player in `players`: flags 1 crouch, 2 torch,
   4 driving, 8 dead, 16 loading (`client.flags` in server/world.go). Clothes per player come from the account id.
   Look-dev: `body.html?view=near|line|head&i=..&pose=..` (on-screen buttons for zombies / players, pose, detail level; `who=players` uses the game's own `playerLook` / `playerPose` from bodies.js) (shots with `SOFTGL=1 node tools/cshot.mjs`; the GPU path in headless
@@ -809,7 +796,7 @@ unlocked, with the item's condition; the browser shows the leaf again (`gworld.s
 
 
 Project Zomboid style building over the network; the server decides everything. Files: `server/game/build.go` (rules, geometry,
-checks), `server/gamebuild.go` (protocol), `src/build.js` (drawing, collision mirror, preview, menu, actions).
+checks), `server/gamebuild.go` (protocol), `public/src/build.js` (drawing, collision mirror, preview, menu, actions).
 - **Grid**: a piece snaps to the 1.5 m grid of the building under the crosshair (its own rotated grid; grid id
   `"<tile>/<building id>"`, building ids are per tile) or, in the open, to the world grid (`""`, axis-aligned, origin 0, 0).
   The client sends only (kind, grid, i, j, axis / direction, floor height y); the server computes the geometry
@@ -844,7 +831,7 @@ checks), `server/gamebuild.go` (protocol), `src/build.js` (drawing, collision mi
   - roof `bid:roof` (sledgehammer or crowbar, 25 s, from the top floor looking up): the whole roof of that building (roofs are
     drawn per building); the top floor stops counting as covered.
   - furniture `bid:name@x,y,z` (hammer, crowbar or sledgehammer, 6 s): its collision segment now carries the id as `pid`
-    (`src/gamedata.js`); containers must be empty (rolled now if nobody looked yet). 2 planks, 2 nails.
+    (`public/src/gamedata.js`); containers must be empty (rolled now if nobody looked yet). 2 planks, 2 nails.
   - Drawing: the tile state passed to the tile worker carries `gone` (`city.tileState(k).gone`); `tilebuild.js` gives each
     building `bp.gone` and leaves dismantled furniture out; `grid.js` `floorMask` / `stairGone` / `roofGone` skip them in
     `assemble` and `blueprintPhysics` (the blueprint and so the furniture placement are never changed: nothing regenerates).
@@ -879,7 +866,7 @@ These were given during development; keep following them.
   anywhere else; Uzbek specifics only where they reflect everyday life today (plov, the very common white mid-size sedan,
   marshrutka minibuses). No ancient or stereotype-heavy content.
 - **Art direction:** the chosen looks are **c01 "Chinor soyasi"** and **c02 "Saraton"** (`design/concepts/c01`, `c02`; c02's
-  lighting/post stack is the base of `src/w/env.js` and `post.js`). New content must match their colours: warmth from textures
+  lighting/post stack is the base of `public/src/w/env.js` and `post.js`). New content must match their colours: warmth from textures
   (ochre brick, loess plaster, bleached lime), near-white low-saturation tints, hard warm sun against cool shade, lots of trees;
   turquoise only as an accent. Check renders against the concept shots.
 - **Everything 3D is real 3D:** looks are shown as real three.js renders, never 2D mock-ups.
@@ -892,9 +879,9 @@ These were given during development; keep following them.
   maps (`tools/pano.mjs`, `tools/sat.py`, `design/research/mahalla/`). Next step chosen by the owner: detect mahalla areas
   from OSM and generate yard walls for every house in them (see STATUS.md).
 - **TV tower:** highly detailed, outer ladders functional, perimeter secured; the player can enter, clear it and survive there
-  (`design/research/tv_tower/NOTES.md`, `design/wip/tvtower/PLAN.md`, `src/kit/fam_tvtower.js`).
-- **Deliverables:** pages for the owner are local `.html` files in `design/`. Original work only: no
-  real brand names or logos. No tool-attribution lines ("generated with …", co-author tags) in code comments, docs, commit
+  (`design/research/tv_tower/NOTES.md`, `design/wip/tvtower/PLAN.md`, `public/src/kit/fam_tvtower.js`).
+- **Deliverables:** pages for the owner are local `.html` files in `design/`. Original work only: no copied
+  logo files; chain names only as agreed in docs/DESIGN.md. No tool-attribution lines ("generated with …", co-author tags) in code comments, docs, commit
   messages or changelogs.
 - **Contributions:** every change is reviewed before it is merged; see `CONTRIBUTING.md`.
 - **Privacy:** API keys and other secrets never go into the project, notes or messages.
@@ -906,5 +893,5 @@ These were given during development; keep following them.
   objects with stable ids; a player's edit (break a wall, place a door) changes only that piece, its collision, paths and light.
   Furniture and loot never regenerate. Saves are changes against the seed, keyed by id, never by list position.
 - **Never copy the server database** (`data/server.db`: accounts, sessions) between machines or into archives.
-- **Map data is frozen:** rebuilding `world/tiles` from a newer OSM extract changes buildings and ids and breaks every saved
+- **Map data is frozen:** rebuilding `public/world/tiles` from a newer OSM extract changes buildings and ids and breaks every saved
   world state; do it only on purpose, with a fresh server database.

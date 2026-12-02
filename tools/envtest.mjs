@@ -30,7 +30,7 @@ function connect(token) {
 const until = async (f, ms = 8000) => { for (let t = 0; t < ms; t += 100) { if (f()) return true; await wait(100); } return false; };
 const has = (S, id) => (S.char ? S.char.inv.filter((i) => i.id === id) : []);
 
-const sp = (() => { const s = JSON.parse(fsMeta.readFileSync(new URL('../world/meta.json', import.meta.url))).spawns.find((q) => q.name === 'City Centre'); return { x: s.x, y: s.y, z: s.z }; })();   // City Centre spawn (world/meta.json: follows the terrain)
+const sp = (() => { const s = JSON.parse(fsMeta.readFileSync(new URL('../public/world/meta.json', import.meta.url))).spawns.find((q) => q.name === 'City Centre'); return { x: s.x, y: s.y, z: s.z }; })();   // City Centre spawn (public/world/meta.json: follows the terrain)
 const s1 = await acct('env_' + Date.now().toString(36).slice(-6)), s2 = await acct('env2_' + Date.now().toString(36).slice(-6));
 const A = await connect(s1.token), B = await connect(s2.token);
 check('the welcome carries the world settings', A.env && A.env.power && A.env.water && typeof A.env.weather === 'string', A.env);

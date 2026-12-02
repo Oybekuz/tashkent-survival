@@ -1,7 +1,7 @@
-"""Pack — gathers the vector output of every stage into one JSON per tile plus world/meta.json.
+"""Pack — gathers the vector output of every stage into one JSON per tile plus public/world/meta.json.
 Usage: tools/.venv/bin/python -I tools/world/pack_tiles.py
 
-Tile JSON (world/tiles/<tx>_<tz>.json); horizontal coordinates are integer decimetres from the tile's north-west corner,
+Tile JSON (public/world/tiles/<tx>_<tz>.json); horizontal coordinates are integer decimetres from the tile's north-west corner,
 heights are integer centimetres above y = 0:
   w   water:   [kind, cls, [x, z, y, ...] outer ring, [hole], ...]    kind 0 flowing, 1 lake, 2 pond, 3 basin, 4 pool, 5 fountain
   (further keys are added by later stages; each stage documents its own records in tools/world/FORMAT.md)

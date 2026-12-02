@@ -1,10 +1,10 @@
 // Package game is the server-side simulation of the shared world: tile data, collision, floors, paths, zombies, players.
-// Collision is a port of src/collide.js with the same rules, so the server agrees with what players see.
+// Collision is a port of public/src/collide.js with the same rules, so the server agrees with what players see.
 package game
 
 import "math"
 
-// Segment types and block flags (src/collide.js).
+// Segment types and block flags (public/src/collide.js).
 const (
 	SegWall = iota
 	SegDoor

@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// The server rolls each parked car as src/cartypes.js does (testdata/cars.json written by node).
+// The server rolls each parked car as public/src/cartypes.js does (testdata/cars.json written by node).
 func TestCarParity(t *testing.T) {
 	b, err := os.ReadFile("testdata/cars.json")
 	if err != nil {

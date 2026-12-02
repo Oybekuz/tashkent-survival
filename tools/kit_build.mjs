@@ -1,20 +1,20 @@
 // Exports the kit to glTF 2.0 for use in other engines (Unity, Unreal, Blender, Godot all import it).
 //   node tools/kit_build.mjs            ->  kit/<family>.gltf + kit/<family>.bin + kit/kit.json
 // One file per family; one node per part and detail level ("name", "name_LOD1", ...). Y is up, units are metres.
-// Materials reference the shared scanned textures in assets/tex and the painted ones in kit/tex (node tools/kit_textures.mjs).
+// Materials reference the shared scanned textures in public/assets/tex and the painted ones in kit/tex (node tools/kit_textures.mjs).
 // Vertex colours (COLOR_0) are per-part tints; values above 1 are clamped here and the exact tint is kept in the node extras.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PARTS, FAMILIES, getPart, MATERIALS, loadAll } from '../src/kit/load.js';
+import { PARTS, FAMILIES, getPart, MATERIALS, loadAll } from '../public/src/kit/load.js';
 const failed = await loadAll((m) => console.error('ERROR ' + m));
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'kit'); fs.mkdirSync(out, { recursive: true });
 // Grid pieces: every wall / attachment piece in every style becomes a part "grid_<style>__<piece>" (file grid_<style>.gltf), outside facing +Z,
 // drawn as a single edge at 3.0 m storey height: x 0..1.5, wall centred on z = 0. Posts ("grid_<style>__post") join them at corners.
-const { PIECES, STYLES, CELL, STOREY } = await import('../src/kit/grid.js');
-const { RNG } = await import('../src/kit/geo.js');
+const { PIECES, STYLES, CELL, STOREY } = await import('../public/src/kit/grid.js');
+const { RNG } = await import('../public/src/kit/geo.js');
 for (const st of Object.keys(STYLES)) {
   for (const [pn, P] of Object.entries(PIECES)) {
     if (P.player === false) continue;
@@ -43,7 +43,7 @@ for (const [fam, names] of Object.entries(fams)) {
     if (matIndex[name] !== undefined) return matIndex[name];
     const d = MATERIALS[name]; const c = d.color || [1, 1, 1]; const pbr = { baseColorFactor: [Math.min(1, c[0]), Math.min(1, c[1]), Math.min(1, c[2]), 1] };
     const m = { name, pbrMetallicRoughness: pbr, extras: { tint: c, tile: d.tile } };
-    if (d.tex) { pbr.baseColorTexture = tex(`../assets/tex/${d.tex}_d.jpg`); pbr.metallicRoughnessTexture = tex(`../assets/tex/${d.tex}_arm.jpg`); m.normalTexture = tex(`../assets/tex/${d.tex}_n.jpg`); m.occlusionTexture = tex(`../assets/tex/${d.tex}_arm.jpg`); pbr.roughnessFactor = 1; pbr.metallicFactor = 1; }
+    if (d.tex) { pbr.baseColorTexture = tex(`../public/assets/tex/${d.tex}_d.jpg`); pbr.metallicRoughnessTexture = tex(`../public/assets/tex/${d.tex}_arm.jpg`); m.normalTexture = tex(`../public/assets/tex/${d.tex}_n.jpg`); m.occlusionTexture = tex(`../public/assets/tex/${d.tex}_arm.jpg`); pbr.roughnessFactor = 1; pbr.metallicFactor = 1; }
     else { pbr.roughnessFactor = d.rough ?? 0.7; pbr.metallicFactor = d.metal ?? 0; }
     if (d.canvas) pbr.baseColorTexture = tex(`tex/${d.canvas}.png`);
     if (d.emissive) { m.emissiveFactor = [0, 0, 0]; m.extras.emissive = d.emissive; if (d.emissiveCanvas) m.emissiveTexture = tex(`tex/${d.emissiveCanvas}.png`); }

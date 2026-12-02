@@ -1,4 +1,4 @@
-// Movement feel and feedback in the game (src/player.js, src/viewmodel.js, src/ui.js; server/game/sim.go speed check):
+// Movement feel and feedback in the game (public/src/player.js, public/src/viewmodel.js, public/src/ui.js; server/game/sim.go speed check):
 //   tools/testserver.sh --build --fresh; node tools/movetest.mjs [base=http://localhost:8090] [shotdir=design/progress/movement]
 // Sprint speed against the server (no corrections), a vault over a low wall when one is near, the melee swing phases and the
 // health status with its hint (screenshots).

@@ -3,8 +3,7 @@
   "version": "1.0.0",
   "description": "First-person zombie survival in a 1:1 OpenStreetMap model of Tashkent",
   "scripts": {
-    "start": "node server.js",
-    "build-map": "tools/.venv/bin/python -I tools/build_tiles.py tools/cache/features.pkl data"
+    "start": "node server.js"
   },
   "type": "module",
   "private": true,

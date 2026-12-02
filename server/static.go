@@ -29,7 +29,9 @@ type gzWriter struct {
 
 func (g gzWriter) Write(b []byte) (int, error) { return g.gz.Write(b) }
 
-// staticHandler serves the game folder. Hidden files, the server folder and tools are not served.
+// staticHandler serves the public/ folder of the project: the pages, src/, vendor/, assets/ and the built world. Everything
+// else (the database, logs, tile cache, tools, server code, design notes and research) lives outside it and is never served.
+// Hidden files are refused too.
 func staticHandler(root string) http.Handler {
 	fs := http.FileServer(http.Dir(root))
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
@@ -41,12 +43,8 @@ func staticHandler(root string) http.Handler {
 			}
 		}
 		top := strings.SplitN(strings.TrimPrefix(p, "/"), "/", 2)[0]
-		if top == "server" || top == "tools" || top == "node_modules" || top == "data" { // data: the database and server-side tile data
-			http.NotFound(rw, r)
-			return
-		}
 		switch top {
-		case "assets", "vendor", "world", "kit":
+		case "assets", "vendor", "world":
 			rw.Header().Set("Cache-Control", "public, max-age=86400")
 		default:
 			rw.Header().Set("Cache-Control", "no-cache")

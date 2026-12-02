@@ -40,8 +40,8 @@ else (Chrome for tests, npm packages) is needed just to play.
 2. [design/wip/STATUS.md](design/wip/STATUS.md): what is done, in progress and next. Do not start what someone else owns.
 3. [HANDOFF.md](HANDOFF.md): the technical reference. Section 4 (coordinates and conventions) before touching geometry;
    section 13 (the world pipeline) and 13f–13i (server, game, build mode) for the systems; section 14 (owner's decisions).
-4. For building work: [src/kit/README.md](src/kit/README.md) (construction grid, kit API, budgets), then one finished family
-   as an example (`src/kit/fam_apt9.js`, `src/kit/fam_house.js`).
+4. For building work: [public/src/kit/README.md](public/src/kit/README.md) (construction grid, kit API, budgets), then one finished family
+   as an example (`public/src/kit/fam_apt9.js`, `public/src/kit/fam_house.js`).
 
 Notes and comments sometimes point to `design/research/` or `design/ref/`: that is the owner's private research (photos,
 street panoramas, surveys used to build the places). It is not in the repository and is never published; do not ask for it
@@ -60,18 +60,18 @@ for screenshots (slow).
 
 ## How the project fits together
 
-- **Client** (`index.html`, `src/`): three.js, ES modules, no bundler. `src/main.js` starts the game, `src/gworld.js` gives the
-  game systems the world, `src/w/` streams and draws tiles, `src/kit/` builds every building from grid pieces. Tiles are built
-  in web workers (`src/w/tilework.js` → `src/w/tilebuild.js`).
+- **Client** (`public/index.html`, `public/src/`): three.js, ES modules, no bundler. `public/src/main.js` starts the game, `public/src/gworld.js` gives the
+  game systems the world, `public/src/w/` streams and draws tiles, `public/src/kit/` builds every building from grid pieces. Tiles are built
+  in web workers (`public/src/w/tilework.js` → `public/src/w/tilebuild.js`).
 - **Server** (`server/`): Go, authoritative. `server/game/` is the simulation (zombies, loot, building, support, collisions),
   `server/game*.go` the network layer and persistence. It generates each tile's gameplay data by running
-  `node tools/gamegen.mjs`, which uses **the same** `src/w/tilebuild.js` code as the browser, so client and server agree.
-- **World data** (`world/`, from the release): terrain, streets, buildings, metro per 256 m tile. Built by `tools/world/`
+  `node tools/gamegen.mjs`, which uses **the same** `public/src/w/tilebuild.js` code as the browser, so client and server agree.
+- **World data** (`public/world/`, built locally by `node tools/build_world.mjs`; intermediate files in `world/build/`): terrain, streets, buildings, metro per 256 m tile. Built by `tools/world/`
   from the frozen OSM extract. `data/gamedata/` is the server's cache of generated tiles (delete it after changing generators).
 
 ## Rules that are easy to break
 
-- **Determinism.** Generators take a seed and use `RNG(seed)` from `src/kit/geo.js`. Never `Math.random()`, `Date`, object
+- **Determinism.** Generators take a seed and use `RNG(seed)` from `public/src/kit/geo.js`. Never `Math.random()`, `Date`, object
   key order of unordered sources, or anything that depends on what was loaded before. `tools/tests/gamedata_test.mjs` checks
   that the browser and the server build identical tiles.
 - **Stable ids.** Buildings, furniture, containers and doors are identified by their position in generation. Adding,
@@ -81,10 +81,12 @@ for screenshots (slow).
   answers; the client only shows the result. Do not add client-side state that the server does not know about.
 - **One code path.** No single-player branches: the game needs the server (`index.html?offline` is for render tools only:
   nothing can be played). `world.html` (the world viewer) is legacy: do not extend it.
-- **Shared files.** `src/kit/grid.js`, `grid_base.js`, `geo.js`, `materials.js`, `furnish.js`, `furniture.js`, `src/w/*.js` are
+- **Shared files.** `public/src/kit/grid.js`, `grid_base.js`, `geo.js`, `materials.js`, `furnish.js`, `furniture.js`, `public/src/w/*.js` are
   used by everything: keep edits small and additive; never reformat them.
-- **Budgets.** Triangle budgets per piece and building are in `src/kit/README.md`; check them in tests.
-- **No large or foreign files.** Nothing over 1 MB in git (except textures and models in `assets/`); no photos, panoramas or screenshots of map services, no
+- **Budgets.** Triangle budgets per piece and building are in `public/src/kit/README.md`; check them in tests.
+- **Public files.** The browser gets `public/` and nothing else (the game server and `server.js` serve only it). Put a file
+  there only when the browser must load it; never data, logs, notes, research, tools or anything private.
+- **No large or foreign files.** Nothing over 1 MB in git (except textures and models in `public/assets/`); no photos, panoramas or screenshots of map services, no
   textures or models from the web. Research material stays on your machine (`design/research/` is git-ignored).
 - **No attribution.** Do not mention AI systems, assistants or agents in code, comments, docs or commit messages, and do not
   add "generated with" lines or co-author trailers.
@@ -108,7 +110,7 @@ do not fail the run. Single tests (below) are for working on one part.
 | Go server | `cd server && gofmt -l . && go vet ./... && go test ./...` |
 | a building family / the kit | `node tools/tests/<family>_test.mjs` (apt9, aptpanel, house, industrial, market, newbuild, religious, retail, tvtower, metroentry), then `node tools/kit_build.mjs` (no new errors) |
 | stairs, interiors, furniture | `node tools/tests/stair_test.mjs`, `node tools/tests/interior_test.mjs` |
-| tile building (`src/w/tilebuild.js`, `src/gamedata.js`) | `node tools/tests/gamedata_test.mjs` (browser and server agree), `node tools/tests/power_test.mjs` |
+| tile building (`public/src/w/tilebuild.js`, `public/src/gamedata.js`) | `node tools/tests/gamedata_test.mjs` (browser and server agree), `node tools/tests/power_test.mjs` |
 | gameplay over the network | start a throwaway server: `tools/testserver.sh --build --fresh` (port 8090, its own data in `data/test/`), then e.g. `node tools/chartest.mjs http://localhost:8090`, `node tools/buildtest.mjs http://localhost:8090`, `node tools/supporttest.mjs`, `node tools/towertest.mjs` |
 | windows: open, stuck, shut, clear the glass, climb through (server accepts) | `node tools/wintest.mjs http://localhost:8090` |
 | movement, health hints, melee feel | `node tools/movetest.mjs http://localhost:8090` (sprint speed vs the server, climbing a yard wall, the health hint, swing screenshots) |
@@ -131,5 +133,5 @@ or `kit.html?part=<name>` served by `node server.js 8123`, captured with
 
 - Branch from `main`, one topic per PR, small commits with plain imperative messages.
 - Fill in `.github/pull_request_template.md`: what and why, tests run (with output), screenshots, budgets, saved-world impact.
-- Do not commit generated output (`world/`, `kit/`, `export/`, `data/`, `dist/`), lockfile churn or formatting-only changes.
+- Do not commit generated output (`world/`, `public/world/`, `kit/`, `export/`, `data/`, `dist/`), lockfile churn or formatting-only changes.
 - Do not merge, force-push `main`, create releases, or edit `tools/release.json`; the owner does that.

@@ -34,6 +34,7 @@ const SERVER = {
   chartest: (L) => ['tools/chartest.mjs', L.base],
   movetest: (L) => ['tools/movetest.mjs', L.base, O('move')],
   wintest: (L) => ['tools/wintest.mjs', L.base, O('win')],
+  qwalltest: (L) => ['tools/qwalltest.mjs', L.base, O('qwall')],
   buildtest: (L) => ['tools/buildtest.mjs', L.base, O('build')],
   supporttest: (L) => ['tools/supporttest.mjs', L.base, O('support')],
   towertest: (L) => ['tools/towertest.mjs', L.base, O('tower')],
@@ -49,7 +50,7 @@ const serverTest = (n, L) => ({ name: n, cmd: [process.execPath, ...SERVER[n](L)
 // lanes for the full stage: each its own test server, balanced by duration (support ~270 s, tower ~190, build ~115, pvp ~100 ...)
 const LANES = [
   { port: 8090, dir: 'data/test', tests: ['smoke', 'chartest', 'buildtest', 'synctest', 'pvptest'] },
-  { port: 8091, dir: 'data/test2', tests: ['towertest', 'olmazortest', 'movetest', 'mptest', 'wintest'] },
+  { port: 8091, dir: 'data/test2', tests: ['towertest', 'olmazortest', 'movetest', 'mptest', 'wintest', 'qwalltest'] },
   { port: 8092, dir: 'data/test3', tests: ['supporttest', 'nettest', 'spawntest', 'loadtest', 'envtest'] },
 ];
 

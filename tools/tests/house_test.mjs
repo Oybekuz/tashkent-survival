@@ -1,7 +1,7 @@
-import { loadAll, GENERATORS, assemble } from '../../src/kit/load.js';
-import { G, RNG } from '../../src/kit/geo.js';
-import { CELL } from '../../src/kit/grid.js';
-import { ARCHETYPES, planPlot, plotBlueprint, plotTreeSpots, plot } from '../../src/kit/fam_house.js';
+import { loadAll, GENERATORS, assemble } from '../../public/src/kit/load.js';
+import { G, RNG } from '../../public/src/kit/geo.js';
+import { CELL } from '../../public/src/kit/grid.js';
+import { ARCHETYPES, planPlot, plotBlueprint, plotTreeSpots, plot } from '../../public/src/kit/fam_house.js';
 
 await loadAll((m) => { throw new Error('loadAll failed: ' + m); });
 

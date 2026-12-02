@@ -1,9 +1,9 @@
 """Stage 9 — the metro: alignments, vertical profiles, stations, vestibules, portals, viaducts, depots, parked trains.
 Usage: tools/.venv/bin/python -I tools/world/s9_metro.py [--install]
   -> world/build/metro.json            whole network (alignments, stations, vestibule openings, portals; for tests and tools)
-     world/build/metro_tiles/<k>.json  per-tile records (key `mt` of the tile; read by src/kit/fam_metro.js)
-  --install copies the per-tile records to world/metro/<k>.json, where the tile loaders (src/w/tilework.js, tools/gamegen.mjs)
-  pick them up. Run after the terrain bake (heights are read from world/tiles/*.bin.gz).
+     world/build/metro_tiles/<k>.json  per-tile records (key `mt` of the tile; read by public/src/kit/fam_metro.js)
+  --install copies the per-tile records to public/world/metro/<k>.json, where the tile loaders (public/src/w/tilework.js, tools/gamegen.mjs)
+  pick them up. Run after the terrain bake (heights are read from public/world/tiles/*.bin.gz).
 
 Model (see design/wip/metro/NOTES.md):
 - OSM running tracks (railway=subway, no service tag) are chained, paired with the parallel track and averaged into one
@@ -36,7 +36,7 @@ RAILDEPTH_MIN = 7.0         # least depth of the rail under the ground where the
 MOUTH_DEPTH = 5.6           # rail depth at a tunnel mouth (box top flush with the ground)
 OUTDIR = os.path.join(BUILD, 'metro_tiles')
 
-# ------------------------------------------------------------------------------------------ baked terrain (world/tiles/*.bin.gz)
+# ------------------------------------------------------------------------------------------ baked terrain (public/world/tiles/*.bin.gz)
 NA, FCELL_ = 131, 2.0
 _tiles = {}
 def tile_h(tx, tz):
@@ -323,7 +323,7 @@ for pi, p in enumerate(pieces):
 log('pieces', [(round(p['s'][-1]), collections.Counter(p['K'].tolist())) for p in pieces])
 
 # ------------------------------------------------------------------------------------------ station kinds and sizes
-STYLE_FILE = os.path.join(ROOT, 'src', 'kit', 'metro_styles.js')
+STYLE_FILE = os.path.join(ROOT, 'public', 'src', 'kit', 'metro_styles.js')
 _sty = open(STYLE_FILE).read(); STYLES = json.loads(_sty[_sty.index('/*JSON*/') + 8:_sty.index('/*END*/')])
 def style_of(name, kind):
     d = dict(STYLES['default']);
@@ -565,11 +565,12 @@ for oid, lon, lat, t in NODES:
         x, z = proj(lon, lat); ENTR.append({'osm': oid, 'x': x, 'z': z, 'name': t.get('name') or '', 'ref': t.get('ref') or ''})
 # where each entrance's stair ends underground (the street-entrance work's survey: walk-down bearing at the stair head);
 # the opening is put on the side of the vestibule that faces the stair foot, not the stair head
-try:
-    import subprocess
-    _ent = json.loads(subprocess.run(['node', '-e', "import('./src/kit/metroentry_data.js').then((m) => process.stdout.write(JSON.stringify(m.ENTRANCES.map((e) => [e.id, e.b, e.t, e.lon, e.lat]))))"],
-                                     cwd=ROOT, capture_output=True, text=True, timeout=60).stdout or '[]')
-except Exception: _ent = []
+# (a missing survey changes where the openings go without any other sign, so it stops the build)
+import subprocess
+_r = subprocess.run(['node', '-e', "import('./public/src/kit/metroentry_data.js').then((m) => process.stdout.write(JSON.stringify(m.ENTRANCES.map((e) => [e.id, e.b, e.t, e.lon, e.lat]))))"],
+                    cwd=ROOT, capture_output=True, text=True, timeout=60)
+_ent = json.loads(_r.stdout) if _r.returncode == 0 and _r.stdout else []
+if not _ent: sys.exit('metro: could not read the entrance survey public/src/kit/metroentry_data.js: ' + (_r.stderr or 'empty')[-400:])
 BEAR = {r[0]: (r[1], r[2]) for r in _ent}
 HEAD = {r[0]: proj(r[3], r[4]) for r in _ent if r[3] is not None}
 for e in ENTR:

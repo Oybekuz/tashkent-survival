@@ -1,6 +1,6 @@
 package game
 
-// The city power grid, decided by the server: the same schedule as src/w/power.js (the browser draws lights from the same
+// The city power grid, decided by the server: the same schedule as public/src/w/power.js (the browser draws lights from the same
 // numbers, so both must agree: TestPowerParity). Every district runs through normal -> rolling outages -> brownout -> blackout;
 // the outskirts fail first, the government centre last. The server's config can switch the whole grid on or off, move the
 // days, or force single districts on or off (PowerConf).
@@ -200,7 +200,7 @@ func (p *Power) FailDay(di int) float64 {
 }
 
 // ---------------------------------------------------------------------------------------------------- districts
-// District rasters per tile (16 m cells, run-length coded) from world/tiles/<tx>_<tz>.json "dz", read on demand.
+// District rasters per tile (16 m cells, run-length coded) from public/world/tiles/<tx>_<tz>.json "dz", read on demand.
 type Districts struct {
 	root  string
 	mu    sync.Mutex
@@ -219,7 +219,7 @@ func (d *Districts) At(x, z float64) int {
 		var f struct {
 			Dz []int `json:"dz"`
 		}
-		if b, err := os.ReadFile(filepath.Join(d.root, "world", "tiles", k+".json")); err == nil {
+		if b, err := os.ReadFile(filepath.Join(d.root, "public", "world", "tiles", k+".json")); err == nil {
 			_ = json.Unmarshal(b, &f)
 		}
 		dz = f.Dz

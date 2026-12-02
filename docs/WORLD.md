@@ -6,7 +6,7 @@ The city is **built on your machine** from data in this repository; no built wor
 |---|---|---|
 | Map data | `map/data/` (in git, ~65 MB) | the parts of one frozen OpenStreetMap extract (Geofabrik `uzbekistan-261112`, 2026-11-12) that the generator reads: outlines and tags of buildings, roads, water, land use, parks, points of interest, metro; the SRTM relief of the city; the 12 power districts |
 | Map patches | `map/patches/` (in git) | reviewed corrections and additions on top of the frozen data: see [map/README.md](../map/README.md) |
-| Generator | `tools/world/` (+ `src/kit/`, `src/w/` in the game) | fixed rules that turn the map into terrain, streets, buildings, trees, metro |
+| Generator | `tools/world/` (+ `public/src/kit/`, `public/src/w/` in the game) | fixed rules that turn the map into terrain, streets, buildings, trees, metro |
 
 The same data, patches and generator give the same city on every machine (every random choice is seeded by the map object
 it belongs to, every list is in a fixed order). The extract stays frozen: a newer one would move and renumber buildings and
@@ -26,7 +26,7 @@ node tools/build_world.mjs --verify         # and compare the result with tools/
 ```
 
 It needs Python 3.11–3.13 and creates `tools/.venv` with the pinned packages of `tools/requirements.txt` on the first run
-(`tools/build_world.sh` does the same on Linux / macOS). Outputs: `world/tiles/`, `world/meta.json`, `world/metro/` (the city),
+(`tools/build_world.sh` does the same on Linux / macOS). Outputs: `public/world/tiles/`, `public/world/meta.json`, `public/world/metro/` (the city),
 `world/build/` (intermediate files of the stages), `world/source.sha256` (what the city was built from). The game server
 keeps a cache of generated tile data per city version in `data/gamedata/`; a new city gets a new cache by itself.
 
@@ -41,9 +41,10 @@ The stages, in order (names for `--from`):
 | green | `tools/world/s5_green.py` | ground cover, 1.1 million trees, street furniture |
 | buildings | `tools/world/s8_buildings.py` | building footprints as 1.5 m cell masks, building pads, stable ids |
 | pads | `tools/world/tvtower_pads.mjs` | extra level pads (the TV tower site) |
-| bake | `tools/world/bake_terrain.py` | `world/tiles/*.bin.gz`: 2 m heights and ground cover |
-| pack | `tools/world/pack_tiles.py` | `world/tiles/*.json`, `world/meta.json` |
-| metro | `tools/world/s9_metro.py --install` | `world/metro/*.json`: tunnels, stations, viaducts |
+| bake | `tools/world/bake_terrain.py` | `public/world/tiles/*.bin.gz`: 2 m heights and ground cover |
+| pack | `tools/world/pack_tiles.py` | `public/world/tiles/*.json`, `public/world/meta.json` |
+| metro | `tools/world/s9_metro.py --install` | `public/world/metro/*.json`: tunnels, stations, viaducts |
+| overview | `tools/world/s10_overview.py` | `public/overview.json` (in git): the map screen's roads, rails, water, parks, place / street / metro labels |
 
 All stages read the map through `tools/world/mapdata.py` (`load()`: map data + patches, `relief()`, `districts()`). Details of
 each stage: `HANDOFF.md` sections 5 and 13, and `design/wip/*/NOTES.md`.

@@ -7,7 +7,7 @@ import (
 )
 
 // Taking the city apart (Project Zomboid style "clear an area"). Every removable thing has a stable id; removing it is a diff
-// in the tile state (`p`: id -> 0) applied again whenever the tile loads, here and in every browser (src/build.js):
+// in the tile state (`p`: id -> 0) applied again whenever the tile loads, here and in every browser (public/src/build.js):
 //   wall piece      "bid:wK:i:j:axis"   (its door breaks and its window goes with it)
 //   floor cell      "bid:fK:i:j"        level K of the building (K = index of the level, basement first), cell (i, j)
 //   stair flight    "bid:sK:i:j"        the flight starting on cell (i, j) of level K
@@ -116,7 +116,7 @@ func (t *Tile) floorSurf(x, z, y float64) *Surf {
 }
 
 // cutFloor removes a 1.5 m cell from the floor surface under its centre: the rest of the rectangle stays as up to four
-// rectangles (the outer edges keep the city's 0.13 m margin; the hole's edges are exact). Same in src/build.js.
+// rectangles (the outer edges keep the city's 0.13 m margin; the hole's edges are exact). Same in public/src/build.js.
 func (m *Map) cutFloor(t *Tile, x, z, y float64) bool {
 	s := t.floorSurf(x, z, y)
 	if s == nil {
@@ -442,7 +442,7 @@ func (s *Sim) RepairBuilt(rt *BuiltRT) bool {
 	return true
 }
 
-var doorMaxHP = []float64{90, 45, 240, 0} // src/gamedata.js DOOR_HP by door kind
+var doorMaxHP = []float64{90, 45, 240, 0} // public/src/gamedata.js DOOR_HP by door kind
 
 // DoorMaxHP: a sound door of this kind.
 func DoorMaxHP(kind int) float64 {

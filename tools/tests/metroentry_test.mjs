@@ -1,4 +1,4 @@
-// Metro street entrances (src/kit/fam_metroentry.js + metroentry_data.js): every mapped entrance gets a part of a surveyed
+// Metro street entrances (public/src/kit/fam_metroentry.js + metroentry_data.js): every mapped entrance gets a part of a surveyed
 // type and bearing; parts build at every detail level without NaN and within budget; stairs follow the riser / going rules,
 // keep headroom and fit their terrain cut; placement yields a walkable chain of floors and flights from the pavement to the
 // corridor, once per entrance. Strict for the underpasses: every shared opening gets a valid network, no corridor is
@@ -6,15 +6,15 @@
 // height, and every collision wall is drawn toward each side where there is floor beside it.
 //   node tools/tests/metroentry_test.mjs
 import assert from 'node:assert/strict';
-import { loadAll, PARTS, getPart } from '../../src/kit/load.js';      // loadAll: one broken family file does not stop this test
-import * as ME from '../../src/kit/fam_metroentry.js';
-import { ENTRANCES, STATIONS, TYPES, OPENINGS } from '../../src/kit/metroentry_data.js';
-// terrain heights of world/tiles (same decoding as src/w/tilebuild.js decodeBin / heightAt, kept here so the test does not load every kit family)
+import { loadAll, PARTS, getPart } from '../../public/src/kit/load.js';      // loadAll: one broken family file does not stop this test
+import * as ME from '../../public/src/kit/fam_metroentry.js';
+import { ENTRANCES, STATIONS, TYPES, OPENINGS } from '../../public/src/kit/metroentry_data.js';
+// terrain heights of public/world/tiles (same decoding as public/src/w/tilebuild.js decodeBin / heightAt, kept here so the test does not load every kit family)
 const NS = 129, NA = 131, GCELL = 2;
 function decodeBin(buf) { const d = new Int16Array(buf, 0, NA * NA), h = new Float32Array(NA * NA); for (let j = 0; j < NA; j++) { let q = j === 0 ? d[0] : Math.round(h[(j - 1) * NA] * 100) + d[j * NA]; h[j * NA] = q / 100; for (let i = 1; i < NA; i++) { q += d[j * NA + i]; h[j * NA + i] = q / 100; } } return { h }; }
 function hAt(h, x, z) { const fx = Math.min(Math.max(x / GCELL, 0), NS - 1.0001) + 1, fz = Math.min(Math.max(z / GCELL, 0), NS - 1.0001) + 1, i = Math.floor(fx), j = Math.floor(fz), a = fx - i, b = fz - j, o = j * NA + i; return (h[o] * (1 - a) + h[o + 1] * a) * (1 - b) + (h[o + NA] * (1 - a) + h[o + NA + 1] * a) * b; }
 import fs from 'node:fs'; import zlib from 'node:zlib';
-const terrain = (tx, tz) => { const f = new URL(`../../world/tiles/${tx}_${tz}.bin.gz`, import.meta.url); if (!fs.existsSync(f)) return null; const raw = zlib.gunzipSync(fs.readFileSync(f)); const bin = decodeBin(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)); return (x, z) => hAt(bin.h, x, z); };
+const terrain = (tx, tz) => { const f = new URL(`../../public/world/tiles/${tx}_${tz}.bin.gz`, import.meta.url); if (!fs.existsSync(f)) return null; const raw = zlib.gunzipSync(fs.readFileSync(f)); const bin = decodeBin(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)); return (x, z) => hAt(bin.h, x, z); };
 
 const failed = await loadAll(() => {});
 assert.ok(!failed.includes('fam_metroentry.js'), 'fam_metroentry.js loads');

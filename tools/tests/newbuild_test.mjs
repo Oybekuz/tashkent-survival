@@ -1,10 +1,10 @@
-// Tall housing (src/kit/fam_newbuild.js): generators tower / newbuild / highrise over many footprints, storeys and seeds.
+// Tall housing (public/src/kit/fam_newbuild.js): generators tower / newbuild / highrise over many footprints, storeys and seeds.
 // Checks: no NaN, stairs start and land on floors with open slabs above, no wall across a flight, an exterior entrance on the
 // ground floor, every floor cell reachable on every level (lift shafts excepted), lod 1 / lod 2 budgets, per-piece lod ratio.
 import assert from 'node:assert/strict';
-import { loadAll, GENERATORS, PIECES, STYLES, assemble, CELL } from '../../src/kit/load.js';
-import { G, RNG } from '../../src/kit/geo.js';
-import { stairCells } from '../../src/kit/grid.js';
+import { loadAll, GENERATORS, PIECES, STYLES, assemble, CELL } from '../../public/src/kit/load.js';
+import { G, RNG } from '../../public/src/kit/geo.js';
+import { stairCells } from '../../public/src/kit/grid.js';
 
 const failed = await loadAll((m) => console.error('LOAD:', m));
 assert.ok(!failed.some((f) => /newbuild/.test(String(f))), 'fam_newbuild.js must load');

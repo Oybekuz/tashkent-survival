@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// The server's power schedule gives the same levels as src/w/power.js (testdata/power.json written by node).
+// The server's power schedule gives the same levels as public/src/w/power.js (testdata/power.json written by node).
 func TestPowerParity(t *testing.T) {
 	b, err := os.ReadFile("testdata/power.json")
 	if err != nil {

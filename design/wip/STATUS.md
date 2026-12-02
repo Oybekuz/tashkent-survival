@@ -5,7 +5,7 @@ Everything needed to continue is in the repository. Worker plans that were not y
 
 ## Decisions (from the user)
 - Every building, in the city and built by the player, is made of construction-grid pieces like Project Zomboid: 1.5 m cells,
-  3.0 m storeys (4.5 m shop / hall floors), walls on edges, floors on cells, stairs, roofs, attachments, in styles (`src/kit/grid.js`).
+  3.0 m storeys (4.5 m shop / hall floors), walls on edges, floors on cells, stairs, roofs, attachments, in styles (`public/src/kit/grid.js`).
 - The player can build with every ordinary piece. Landmarks (TV tower, domes, minarets, stadiums ...) may use custom elements marked
   `player: false`.
 - Assets must stay exportable (glTF) for a possible move to Unity or Unreal.
@@ -17,21 +17,21 @@ Everything needed to continue is in the repository. Worker plans that were not y
 ## Kit families: state when paused
 | File | State | Plan / extra files |
 |---|---|---|
-| `src/kit/fam_street.js` | **done** — 62 street objects, exported | — |
-| `src/kit/fam_tree.js` | nearly done — 40 trees/shrubs; left: lod brightness check per species, night check, trim pine lod 1 and rose_a, kit_build | wants needle/scale, grass-blade and small-leaf cells in the leaf atlas; transparent texels show black |
-| `src/kit/fam_apt4.js` | old section version (reference look); being re-done on the grid by the aptpanel work | — |
-| `src/kit/fam_aptpanel.js` | old section parts; **worker "aptpanel" started 2026-11-17** (walk-ups incl. apt4 looks + stalinka) | `wip/aptpanel/PLAN.md`, old copy, helper draft |
-| `src/kit/fam_apt9.js` | **done and merged** (worker "apt9", 96 min): 4 generators (band, lattice, orn, white) for 6–10 storeys, 19 pieces, 8 attachments, 15 styles; graded with `src/kit/palette.js`. Test `node tools/tests/apt9_test.mjs`. 12/16-storey towers not covered (newbuild) | old version `wip/apt9/fam_apt9_sections_old.js` |
-| `src/kit/fam_newbuild.js` | old section parts, never rendered; grid version planned (towers 11–18, new-builds 6–40) | `wip/newbuild/PLAN.md` |
-| `src/kit/fam_school.js` | **grid version written** (4 generators), not rendered; over budget on large plans (H 64.6k, institute O 125k) | — |
-| `src/kit/fam_public.js` | **grid version written** (10 generators, 37 pieces, 27 styles), not run or rendered | uses an empty filler on wide pieces — remove, `grid.js` now supports `meta.cells` |
-| `src/kit/fam_retail.js` | old parts; grid version planned (10 generators incl. bazaar, fuel) | `wip/retail/PLAN.md` |
-| `src/kit/fam_industrial.js` | grid pieces + 23 styles written, generators not yet | old version in `wip/industrial/`; drop filler workaround (`meta.cells` supported) |
-| `src/kit/fam_religious.js` | grid version, merged 2026-11-25 | `wip/religious/NOTES.md` |
-| `src/kit/fam_house.js` | **done and merged** (worker "house"): `plot` generator, 19 archetypes, 65 styles; colour-graded to the concepts | `wip/mahalla/PLAN.md` |
-| `src/kit/fam_tvtower.js` | ~620 lines: dimensions, full climb route data, lower-half builders; not registered or rendered | `wip/tvtower/PLAN.md` |
+| `public/src/kit/fam_street.js` | **done** — 62 street objects, exported | — |
+| `public/src/kit/fam_tree.js` | nearly done — 40 trees/shrubs; left: lod brightness check per species, night check, trim pine lod 1 and rose_a, kit_build | wants needle/scale, grass-blade and small-leaf cells in the leaf atlas; transparent texels show black |
+| `public/src/kit/fam_apt4.js` | old section version (reference look); being re-done on the grid by the aptpanel work | — |
+| `public/src/kit/fam_aptpanel.js` | old section parts; **worker "aptpanel" started 2026-11-17** (walk-ups incl. apt4 looks + stalinka) | `wip/aptpanel/PLAN.md`, old copy, helper draft |
+| `public/src/kit/fam_apt9.js` | **done and merged** (worker "apt9", 96 min): 4 generators (band, lattice, orn, white) for 6–10 storeys, 19 pieces, 8 attachments, 15 styles; graded with `public/src/kit/palette.js`. Test `node tools/tests/apt9_test.mjs`. 12/16-storey towers not covered (newbuild) | old version `wip/apt9/fam_apt9_sections_old.js` |
+| `public/src/kit/fam_newbuild.js` | old section parts, never rendered; grid version planned (towers 11–18, new-builds 6–40) | `wip/newbuild/PLAN.md` |
+| `public/src/kit/fam_school.js` | **grid version written** (4 generators), not rendered; over budget on large plans (H 64.6k, institute O 125k) | — |
+| `public/src/kit/fam_public.js` | **grid version written** (10 generators, 37 pieces, 27 styles), not run or rendered | uses an empty filler on wide pieces — remove, `grid.js` now supports `meta.cells` |
+| `public/src/kit/fam_retail.js` | old parts; grid version planned (10 generators incl. bazaar, fuel) | `wip/retail/PLAN.md` |
+| `public/src/kit/fam_industrial.js` | grid pieces + 23 styles written, generators not yet | old version in `wip/industrial/`; drop filler workaround (`meta.cells` supported) |
+| `public/src/kit/fam_religious.js` | grid version, merged 2026-11-25 | `wip/religious/NOTES.md` |
+| `public/src/kit/fam_house.js` | **done and merged** (worker "house"): `plot` generator, 19 archetypes, 65 styles; colour-graded to the concepts | `wip/mahalla/PLAN.md` |
+| `public/src/kit/fam_tvtower.js` | ~620 lines: dimensions, full climb route data, lower-half builders; not registered or rendered | `wip/tvtower/PLAN.md` |
 
-To resume a family, give a worker: `src/kit/README.md` (section "Construction grid"), its PLAN.md, its research notes
+To resume a family, give a worker: `public/src/kit/README.md` (section "Construction grid"), its PLAN.md, its research notes
 (`design/research/typologies|mahalla|tv_tower/NOTES.md`) and the rules above.
 
 ## Shared code (mine): known to-dos
@@ -42,13 +42,13 @@ To resume a family, give a worker: `src/kit/README.md` (section "Construction gr
 - Kit viewer: explicit camera position / look-at for eye-level shots inside big parts (TV tower asked for it).
 - Lamp glow at night: confirmed with a night render (2026-11-17, design/progress/25_night.jpg).
 - Terrain cut for metro / underpass stairs (`meta.pit` of street parts); see-through glass for shelters and kiosks.
-- Placement of street furniture uses name patterns in `src/w/instmap.js`; fences, gas pipes and courtyard kit are not placed yet.
+- Placement of street furniture uses name patterns in `public/src/w/instmap.js`; fences, gas pipes and courtyard kit are not placed yet.
 - Landmarks are not yet placed in the new world (the TV tower family will place its own site).
 - Player build mode (placing pieces in the game) is not started.
 - Triangle load near apartment districts is high (5 M at street level); needs per-piece budgets enforced and merging of interiors.
 
 ## 2026-11-17: house plots merged (worker "house", 81 min)
-- `src/kit/fam_house.js` from the worker: generator `plot`, 19 archetypes, 65 styles, 27 pieces. Test: `node tools/tests/house_test.mjs`
+- `public/src/kit/fam_house.js` from the worker: generator `plot`, 19 archetypes, 65 styles, 27 pieces. Test: `node tools/tests/house_test.mjs`
   (190 plots pass; lod0 avg 4.1 k tris, lod1 714, lod2 70). Review fix: `house_block` texture tile 3.6 → 1.6 (blocks were 2× life size).
 - Pipeline bug fixed: stage 7 plots were never written to tiles. `s8_buildings.py` now emits `hp` records and plot level pads;
   re-baked terrain and repacked tiles (167,077 plots in the world).
@@ -59,7 +59,7 @@ To resume a family, give a worker: `src/kit/README.md` (section "Construction gr
 ## 2026-11-17: mahalla colour pass (user: "Their colors are not compatible with initial concepts")
 - fam_house.js: tints pass through `grade()` (pull toward warm loess, less saturation, -6 %), material calibration K 0.78 → 0.62,
   lilac/blue walls and blue/teal roofs muted, gas pipe kept bright yellow. Extra 1–3 fruit trees per yard (own RNG).
-- Bug fixed in `src/w/instmap.js`: tree categories 2 (courtyard) and 7 (fruit) matched no part names (`tree_yard_*`), so about
+- Bug fixed in `public/src/w/instmap.js`: tree categories 2 (courtyard) and 7 (fruit) matched no part names (`tree_yard_*`), so about
   450 k trees city-wide were never drawn. Category 9 = grape trellis (`tree_vine_top`). Plot yard trees come from `plotTreeSpots`.
 - `buildKit` now centres plots with the blueprint's own nx/nz (clamped plots were shifted).
 - Colour rule for all workers added to the worker rules (now `docs/DESIGN.md` §2).
@@ -85,7 +85,7 @@ To resume a family, give a worker: `src/kit/README.md` (section "Construction gr
    needed: merge materials per block, or impostor facades. Export tools pass `meta.split = false`.
 8. apt9 worker's shared-file requests: `wallSlab` skip reveals at lod ≥ 1, foundation block pushed out by WT/2, pass `ytop` to
    `bp.draw`, open loggias walkable (collision), wing-depth limit for L/U masks.
-- All families: use `src/kit/palette.js` (`grade`, `gradeRGB`) for tints so colours stay with the concepts.
+- All families: use `public/src/kit/palette.js` (`grade`, `gradeRGB`) for tints so colours stay with the concepts.
 
 ## 2026-11-20: electricity like Project Zomboid, failing district by district (owner: "districts failing one by one ... other ideas too")
 - Done: districts from OSM (+ Yandex check), schedule with rolling outages / brownout / blackout, rooms + ceiling lamps in every
@@ -136,26 +136,63 @@ To resume a family, give a worker: `src/kit/README.md` (section "Construction gr
 - Zombies: skullcap 3 %, headscarf 9 %, dresses on some women only, the silk pattern on a quarter of dresses. Menu music in
   a plain minor scale. Sedans (the common white mid-size one) ~42 % of parked cars. Plov stays.
 - Not changed: the baked world (yard platforms and clay ovens in private-house courtyards, real landmarks).
-- Fixtures: `node tools/export_fixtures.mjs` after changing src/items.js or src/cartypes.js.
+- Fixtures: `node tools/export_fixtures.mjs` after changing public/src/items.js or public/src/cartypes.js.
 
-## OPEN NOW (2026-12-01, do these first, one heavy job at a time: three parallel workers froze the PC)
-1. **One clean full test run** of the combined state (`node tools/test.mjs full`). Each change passed alone; together not yet.
-   Under heavy load nettest (car reversed after stopping) and towertest (connection dropped) failed once and passed alone.
-2. **The map screen is almost empty** (no roads, rails, water, parks, street names, metro markers, district labels) and the HUD
-   area name above the street name is missing: `src/ui.js` reads `data/overview.json`, which the Go server never serves
-   (`server/static.go` blocks `data/`), and which only the old pipeline (`tools/build_tiles.py`) writes, so a new machine
-   has none. Fix: make `tools/build_world.mjs` write it from map/data (e.g. `world/overview.json`) and load it from there.
-3. **0.8 s freezes during a fast dusk sweep** (PerformanceObserver longtask, two of ~0.8 s). Ruled out: env/lighting functions,
-   post, renderer.render/compile (all < 40 ms wrapped), no new shader programs. Next: a DevTools performance trace of the sweep
-   (puppeteer page.tracing) on a test server with a short day (`-day`); the client no longer has a day-length setting, the
-   server owns the clock, so a client-side hour jump may itself be the cause. Probes: `data/test/light/hitch*.js`, `frametimes.js`.
-4. **See-through parts on some trees** (owner, 2026-12-01). Not located yet: ask for a world.html view link or an F8 dump. Maybe
-   related: the tree family's open note "transparent texels show black", pine lod 1 and rose_a not checked.
-5. **Quarantine wall** draws as plain white boxes at height 0 (uses `W.matWorld`, which the new world does not have).
-6. Look at the -16_-6 car-park fork in the game (road tunnel fix of 2026-12-01 was checked by probes only, not rendered).
-7. Old tools that opened the single-player game and now get the "no server" screen: `tools/zstairs.mjs`, `playtest2.mjs`,
-   `walltest.mjs`, `play.mjs`; also `tools/build_tiles.py` (old pipeline) after item 2. Delete when confirmed unused.
-8. Then plan step 5 below: load test with simulated players, draw-call reduction.
+## OPEN NOW (updated 2026-12-02; one heavy job at a time: three parallel workers froze the PC on 2026-12-01)
+Done 2026-12-02:
+- One clean full test run of the 2026-12-01 state (35 of 35, parity needs `node server.js 8123` running).
+- **`public/` folder** (owner): the browser gets only `public/` (pages, src, vendor, assets, overview.json, the built world);
+  before, the game server served almost the whole project (design research and panoramas, docs, dist, world/build). Both
+  servers serve only `public/` (`server/static_test.go`); `tools/build_world.mjs` moves a world built in the old layout.
+  A full rebuild into `public/world` matches `tools/world.sha256` (the metro stage's entrance-survey path was fixed and now stops
+  the build if the survey cannot be read; it used to fall back silently and move 40 metro openings). This also fixed the empty
+  map screen and the missing area name (data/overview.json was never served); the smoke test checks the map data now.
+- **Quarantine wall**: kit parts (T-walls with razor wire, floodlight masts) placed by `quarantineLine` (gamedata.js), with
+  collision on both sides (blocks walking, sight, shots); `tools/qwalltest.mjs` in the full stage.
+- **See-through trees** (owner's view at -7967, 5403): plane and yard trees with a separate lime coat had a 3 cm open band
+  between the coat and the bark (`wood()` in fam_tree.js); the bark now starts inside the coat, in the same ring frame.
+- **Dusk freeze**: the 0.3-0.8 s stalls came from the probes (a client-side hour jump fought by the server clock; the trace
+  start). The real cost was the environment map: `pmrem.fromScene` made and disposed a material every refresh (every 0.1 game
+  hour), so a shader was compiled each time (~25-40 ms). It now renders the sky into one cube target and filters it into one
+  reused target (`env.js`). A dusk-to-dawn sweep on a 2-minute server day: worst frame 33 ms, no long tasks (before: 67 ms, 3).
+  Probes: `data/test/freeze/` (freeze.mjs, envprobe.mjs, tracesum.mjs).
+- Old single-player tools deleted (zstairs, playtest2, walltest, play.mjs with tools/scn, build_tiles.py; its output
+  data/meta.json stays as frozen data).
+- **Map screen data** from map/data: the world build's last stage `tools/world/s10_overview.py` writes public/overview.json
+  (byte-identical to the frozen file today; it now follows map patches).
+- **-16_-6 car-park fork looked at** (`design/progress/roadtunnel/fork_16_6_*.png`): drivable and walkable, with cosmetic
+  flaws left: a gap where the two trench walls meet at the fork (a dark recess, trees show through its top), a dashed seam
+  where two walls overlap, a visible seam across the road surface, a kerb end over a dark hole (`fam_roadtunnel.js`).
+- **Chain branches** from the owner's lists (`locations/*_coordinates.json`) added as map patches by `tools/chain_patches.py`
+  (`map/patches/chain_*.json`, 591 points: Uzum 478, Korzinka 44, Havas 43, KFC 10, Safia 8, Look 8; points within 60 m of a
+  branch the map already has are skipped, 113 outside the city). Map branches missing from the lists (possibly closed) are in
+  `data/test/chains/patch_report.json`, kept (the lists were collected by a community and may have gaps).
+- **Pickup points** (`shop=outpost`, owner): a simple place with the worker's desk (`retail_pickup_desk`, loot `parcel_desk`), a
+  try-on booth, and parcel shelves (`retail_parcel_shelf`, loot `parcels`: ordinary things people order online, 11 new
+  everyday items in items.js). Own building: generator `retail_pickup`; in an apartment block: unit programme
+  `retail_unit_pickup`; a pickup point just outside a private house turns the house into one. Generic sign BUYURTMA for now.
+- **Tenants** (classify.py `is_tenant`): a shop, café, pharmacy or bank in an apartment block no longer turns the whole block
+  into a shop (825 blocks were whole shops or pharmacies); the block keeps its flats and gets shop units (flag `tn`), and the
+  mapped places take the unit nearest their map point (fam_retail.js `tenantsOf`, docs/DESIGN.md "Chains" for the rules).
+- **Chains built** (looks, signs, units): Sapi (Safia), Savatcha (Korzinka; mahalla units, own supermarkets, mall anchor),
+  KEFSI (KFC; units, mall food-court counter), Mayiz (Uzum pickup points). Renders: `design/progress/chains/tenants/`.
+  Not yet: Havas, Loot here (Look), other fast food in food courts by name, the KEFSI own-building look checked in the game, a
+  pickup desk in very narrow units (it does not fit; the shelves do).
+- **Checked against street panoramas** (2026-12-02, views in `design/progress/chains/pano/`, cameras in
+  data/test/chains/pano_views.py): Korzinka Sodiq Azimov, Muqimiy 1A (store + Sapi), Uzum Sug'alli Ota 11 match in place.
+  Open: the real Sug'alli Ota 11 ground floor is about a storey up a long staircase (ours: a short flight); Rustaveli 37's real
+  building is an ornate yellow 1930s house with a terrace (ours: a plain walk-up with the Sapi corner).
+  Fixed on the way: half the buildings faced away from their street (s8 if/elif, since the tenant change); 4-5 storey mapped
+  supermarkets were flats; windows/doors of a building over a tile edge could not be used from the next tile (client pick,
+  server windowPass).
+  Next (owner 2026-12-02: buildings need not copy the panoramas; take ideas for the generators, starting 2026-12-03):
+  ground floors of newer towers raised a storey with a long staircase and railing (Sug'alli Ota 11); glass curtain-wall
+  commercial buildings with signs above shops (Muqimiy 1A); café terraces with parasols in front of Safia; Korzinka car parks
+  in front of the block (Sodiq Azimov).
+  Next: the tenant model (a chain in its own building, on an apartment block's ground floor, or in a mall), then Savatcha,
+  Sapi, KEFSI, Mayiz Market (Uzum style, pickup points), Loot here, Havas (docs/DESIGN.md "Chains").
+1. The -16_-6 fork's wall and kerb seams above (cosmetic).
+2. Then plan step 5 below: load test with simulated players, draw-call reduction.
 
 ## NEXT STEPS, in order (2026-11-20, agreed with the owner: everything server side, multiplayer only)
 1. ~~**Character on the server**~~ **done 2026-11-24** (HANDOFF 13h, "The character is the server's"): inventory, clothing,

@@ -1,10 +1,10 @@
-// Downloads the CC0 texture sets, sky maps and props listed below from Poly Haven into assets/.
+// Downloads the CC0 texture sets, sky maps and props listed below from Poly Haven into public/assets/.
 // Usage: node tools/fetch_assets.mjs            (skips files that already exist)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets');
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'assets');
 const UA = { 'User-Agent': 'asset-fetch/1.0' };
 
 const TEXTURES = [

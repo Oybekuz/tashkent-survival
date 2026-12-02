@@ -1,4 +1,4 @@
-// Tile gameplay data for the server: the same tile builder and deriveGame (src/gamedata.js) the browser runs, so walls, floors,
+// Tile gameplay data for the server: the same tile builder and deriveGame (public/src/gamedata.js) the browser runs, so walls, floors,
 // stairs, doors, windows and containers (with their ids) are identical on both sides.
 //
 //   node tools/gamegen.mjs                       line protocol on stdin/stdout (used by the Go server's generator pool):
@@ -23,19 +23,19 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const warn = console.warn; console.warn = () => {}; console.log = (...a) => process.stderr.write(a.join(' ') + '\n');   // stdout is the protocol
-const TB = await import(pathToFileURL(path.join(ROOT, 'src/w/tilebuild.js')).href); await TB.kitReady; console.warn = warn;
-const { deriveGame } = await import(pathToFileURL(path.join(ROOT, 'src/gamedata.js')).href);
-const META = JSON.parse(fs.readFileSync(path.join(ROOT, 'world/meta.json')));
+const TB = await import(pathToFileURL(path.join(ROOT, 'public/src/w/tilebuild.js')).href); await TB.kitReady; console.warn = warn;
+const { deriveGame } = await import(pathToFileURL(path.join(ROOT, 'public/src/gamedata.js')).href);
+const META = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/world/meta.json')));
 const q = (v) => (Math.abs(v) >= 1e8 ? Math.sign(v) * 1e9 : Math.round(v * 1000) / 1000);
 
 export function generate(tx, tz, seed) {
-  const k = tx + '_' + tz, f = path.join(ROOT, `world/tiles/${k}.bin.gz`);
+  const k = tx + '_' + tz, f = path.join(ROOT, `public/world/tiles/${k}.bin.gz`);
   if (!fs.existsSync(f)) return null;
-  const json = fs.existsSync(path.join(ROOT, `world/tiles/${k}.json`)) ? JSON.parse(fs.readFileSync(path.join(ROOT, `world/tiles/${k}.json`))) : {};
-  const mf = path.join(ROOT, process.env.METRO_DIR || 'world/metro', `${k}.json`); if (fs.existsSync(mf)) json.mt = JSON.parse(fs.readFileSync(mf));   // metro (s9_metro.py)
+  const json = fs.existsSync(path.join(ROOT, `public/world/tiles/${k}.json`)) ? JSON.parse(fs.readFileSync(path.join(ROOT, `public/world/tiles/${k}.json`))) : {};
+  const mf = path.join(ROOT, process.env.METRO_DIR || 'public/world/metro', `${k}.json`); if (fs.existsSync(mf)) json.mt = JSON.parse(fs.readFileSync(mf));   // metro (s9_metro.py)
   const raw = zlib.gunzipSync(fs.readFileSync(f)), bin = TB.decodeBin(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
   const t = TB.buildTile(bin, json, tx, tz, { kinds: META.kinds, structs: META.structs, archetypes: META.archetypes, physics: true, state: {}, gens: [] }, 0);
-  return deriveGame(t.game, t.parts, tx, tz, bin.h, seed);
+  return deriveGame(t.game, t.parts, tx, tz, bin.h, seed, META.boundary);
 }
 export function pack(D, tx, tz, seed) {
   return {

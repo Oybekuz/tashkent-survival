@@ -1,8 +1,8 @@
 // Metro test: alignment data, tile ownership, seams between tiles, geometry budgets, walkable floors and connected stairs.
 //   node tools/tests/metro_test.mjs [--all] [--dir world/build/metro_tiles]
 // Reads world/build/metro.json (tools/world/s9_metro.py) and the per-tile records (staging folder by default; after the
-// rebuild use --dir world/metro). Builds metro-only tiles with the browser's tile builder and derives the gameplay data with
-// src/gamedata.js (what the Go server uses), then walks: tunnel beds and walkways, platforms, platform -> stairs ->
+// rebuild use --dir public/world/metro). Builds metro-only tiles with the browser's tile builder and derives the gameplay data with
+// public/src/gamedata.js (what the Go server uses), then walks: tunnel beds and walkways, platforms, platform -> stairs ->
 // vestibule -> turnstiles -> every opening, elevated platform -> stairs -> street, into parked trains.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,10 +13,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
 const DIR = path.join(ROOT, opt('--dir', 'world/build/metro_tiles')), ALL = args.includes('--all');
 const warn = console.warn; console.warn = () => {};
-const TB = await import(path.join(ROOT, 'src/w/tilebuild.js')); await TB.kitReady; console.warn = warn;
-const { deriveGame } = await import(path.join(ROOT, 'src/gamedata.js'));
-const { stationStyle } = await import(path.join(ROOT, 'src/kit/metro_styles.js'));
-const META = JSON.parse(fs.readFileSync(path.join(ROOT, 'world/meta.json')));
+const TB = await import(path.join(ROOT, 'public/src/w/tilebuild.js')); await TB.kitReady; console.warn = warn;
+const { deriveGame } = await import(path.join(ROOT, 'public/src/gamedata.js'));
+const { stationStyle } = await import(path.join(ROOT, 'public/src/kit/metro_styles.js'));
+const META = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/world/meta.json')));
 const NET = JSON.parse(fs.readFileSync(path.join(ROOT, 'world/build/metro.json')));
 const D = NET.D;
 let fails = 0, checks = 0; const errs = {};
@@ -63,7 +63,7 @@ for (let pi = 0; pi < owner.length; pi++) ok(owner[pi].every((o) => o !== null),
 
 // ------------------------------------------------------------------------------------------ 3. build tiles (metro only), seams, budgets
 const meta = { kinds: META.kinds, structs: META.structs, archetypes: META.archetypes, physics: true, state: {}, gens: [] };
-function bin(k) { const f = path.join(ROOT, `world/tiles/${k}.bin.gz`); if (!fs.existsSync(f)) return null; const raw = zlib.gunzipSync(fs.readFileSync(f)); return TB.decodeBin(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)); }
+function bin(k) { const f = path.join(ROOT, `public/world/tiles/${k}.bin.gz`); if (!fs.existsSync(f)) return null; const raw = zlib.gunzipSync(fs.readFileSync(f)); return TB.decodeBin(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)); }
 const built = new Map();
 function build(k, det = 0) {
   const key = k + '/' + det; if (built.has(key)) return built.get(key);
@@ -116,18 +116,18 @@ for (let pi = 0; pi < owner.length; pi++) {
   }
 }
 
-// openings sealed by the entrances' grilles (src/kit/fam_metroentry.js): the walk stops inside them
+// openings sealed by the entrances' grilles (public/src/kit/fam_metroentry.js): the walk stops inside them
 const sealCache = new Map();
 async function sealedAt(o) {
   const tx = Math.floor(o.x / 256), tz = Math.floor(o.z / 256), k = tx + '_' + tz;
-  if (!sealCache.has(k)) { let ids = []; try { const { mentryTile } = await import('../../src/kit/fam_metroentry.js'); ids = mentryTile(tx, tz, () => 0).seals; } catch (e) { /* no entrance kit */ } sealCache.set(k, new Set(ids)); }
+  if (!sealCache.has(k)) { let ids = []; try { const { mentryTile } = await import('../../public/src/kit/fam_metroentry.js'); ids = mentryTile(tx, tz, () => 0).seals; } catch (e) { /* no entrance kit */ } sealCache.set(k, new Set(ids)); }
   return sealCache.get(k).has(o.id);
 }
 // ------------------------------------------------------------------------------------------ 3b. nothing of the city reaches into a bore
 // (terrain skirts, road-bridge abutments and piers, street geometry): build the full tile and test every non-metro vertex
 let intrusions = 0;
 for (const k of pick) {
-  const [tx, tz] = k.split('_').map(Number), b = bin(k), f = path.join(ROOT, `world/tiles/${k}.json`); if (!b || !fs.existsSync(f)) continue;
+  const [tx, tz] = k.split('_').map(Number), b = bin(k), f = path.join(ROOT, `public/world/tiles/${k}.json`); if (!b || !fs.existsSync(f)) continue;
   const mt = TILES.get(k); if (!mt.a.some((r) => r.typ.includes(0))) continue;
   const json = JSON.parse(fs.readFileSync(f)); json.mt = mt;
   const t = TB.buildTile(b, json, tx, tz, { ...meta, physics: false }, 2);

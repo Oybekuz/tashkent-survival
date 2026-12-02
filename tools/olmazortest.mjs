@@ -1,4 +1,4 @@
-// Olmazor underpass in the game (src/kit/fam_metroentry.js networks, design/wip/olmazor_underpass/NOTES.md):
+// Olmazor underpass in the game (public/src/kit/fam_metroentry.js networks, design/wip/olmazor_underpass/NOTES.md):
 //   tools/testserver.sh --build --fresh; node tools/olmazortest.mjs [base=http://localhost:8090] [shotdir=design/progress/olmazor_underpass]
 // A player walks from the street at the bus-station entrance (1777846030) down its stair, along the underpass, into the
 // sunken plaza, across it and on to the station vestibule doorway. The server checks every move: the walk must end where it

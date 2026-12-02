@@ -1,4 +1,5 @@
-// Checksums of the built world (world/tiles, world/metro, world/meta.json), so a rebuild can be compared with the released one.
+// Checksums of the built world (public/world/tiles, public/world/metro, public/world/meta.json), so a rebuild can be compared with an
+// earlier one. Files are named as the browser asks for them (relative to public/: world/meta.json, world/tiles/...).
 //   node tools/world_hash.mjs            write tools/world.sha256 (one line per file, sorted) — only when the world changes on purpose
 //   node tools/world_hash.mjs --check    compare the current world with tools/world.sha256; exit 1 and list differences if any
 import fs from 'node:fs';
@@ -8,10 +9,11 @@ import crypto from 'node:crypto';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LIST = path.join(ROOT, 'tools/world.sha256');
+const PUB = path.join(ROOT, 'public');
 const files = ['world/meta.json'];
-for (const d of ['world/tiles', 'world/metro']) for (const f of fs.readdirSync(path.join(ROOT, d)).sort()) files.push(`${d}/${f}`);
+for (const d of ['world/tiles', 'world/metro']) for (const f of fs.readdirSync(path.join(PUB, d)).sort()) files.push(`${d}/${f}`);
 files.sort();
-const lines = files.map((f) => crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, f))).digest('hex').slice(0, 16) + '  ' + f);   // 64 bits per file is plenty to spot a change
+const lines = files.map((f) => crypto.createHash('sha256').update(fs.readFileSync(path.join(PUB, f))).digest('hex').slice(0, 16) + '  ' + f);   // 64 bits per file is plenty to spot a change
 if (!process.argv.includes('--check')) {
   fs.writeFileSync(LIST, lines.join('\n') + '\n');
   console.log(`wrote ${path.relative(ROOT, LIST)}: ${lines.length} files`);

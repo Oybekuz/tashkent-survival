@@ -16,7 +16,7 @@
 
 ## Checklist
 
-- [ ] Follows docs/DESIGN.md (modern Tashkent, no real brands, grid pieces, server decides, deterministic generation)
+- [ ] Follows docs/DESIGN.md (modern Tashkent, agreed chain names only, grid pieces, server decides, deterministic generation)
 - [ ] Generated content and ids of existing tiles are unchanged — or the change is explained above
 - [ ] No files over 1 MB, no generated output, no content I lack the rights to, no secrets
 - [ ] No new dependencies (or agreed in the linked issue)

@@ -7,10 +7,10 @@ Tile records:
   b   buildings on the construction grid: [x_dm, z_dm, y_cm, angle_mrad, nx, nz, levels, seed, flags, kind, struct, runs, landmark?]
       (x, z) = centre of the cell grid; angle = direction of the grid's +x axis (atan2(dz, dx)); its +z (the street side) looks toward
       (-sin a, cos a); nx * nz cells of 1.5 m; runs = footprint mask, row by row (i fastest), as alternating run lengths starting
-      with 'outside'; flags: 1 shops on the ground floor. kind / struct are indices into world/meta.json "kinds" / "structs".
+      with 'outside'; flags: 1 shops on the ground floor. kind / struct are indices into public/world/meta.json "kinds" / "structs".
       landmark = landmark key or 0. Optional 14th field: finer map tags as indices into the tile's string table `bs` (bs[0] = ''):
-      [name, tag, brand, cuisine, sub, poiTag, poiName, poiTag, poiName, ...] (trailing zeros dropped; POI pairs only for BLOCK
-      buildings with shops). tag = the amenity / shop value that set the kind; sub = supermarket | mall | market | buildmat |
+      [name, tag, brand, cuisine, sub, poiTag, poiName, poiChain, "i,j", ...] (trailing zeros dropped; places in BLOCK buildings
+      with shops and in malls: tag, name, chain key (classify.chain_of) and the grid cell they stand in or next to). tag = the amenity / shop value that set the kind; sub = supermarket | mall | market | buildmat |
       carparts | fuel | cng | cinema. The tile builder hands them to the generators as spec.name / tag / brand / cuisine / sub / pois.
   Skipped: the map buildings listed in world/build/metro_exclude.json (stage 9: elevated-station platforms, sheds over open cuts;
   also the house plot made from such a building) and buildings standing in the open cut of a road tunnel ramp (world/build/roadcuts.pkl from stage 3b).
@@ -35,7 +35,9 @@ def h32(*a): return int(hashlib.md5('|'.join(str(x) for x in a).encode()).hexdig
 
 # roads, for facing
 R = pickle.load(open(os.path.join(BUILD, 'roads.pkl'), 'rb'))
-road_lines = [LineString(w['D']) for w in R['ways'] if w['cls'] in (0, 1, 2, 3, 4, 13) and not w['bridge']]
+_rw = [w for w in R['ways'] if w['cls'] in (0, 1, 2, 3, 4, 13) and not w['bridge']]
+road_lines = [LineString(w['D']) for w in _rw]; road_cls = [w['cls'] for w in _rw]
+BIG = {0: 45, 1: 35, 2: 25, 3: 12}       # metres a bigger road may be farther than the nearest street and still be the front
 yard_lines = [LineString(w['D']) for w in R['ways'] if w['cls'] in (5, 11) and not w['bridge']]
 rtree, ytree = STRtree(road_lines), STRtree(yard_lines)
 
@@ -116,11 +118,16 @@ for bi, b in enumerate(C.B):
         if i is not None:
             q = nearest_points(P, lines[i])[1]; dd = P.distance(q) + bonus
             if best is None or dd < best[0]: best = (dd, q, bonus == 0)
+    if b.get('ch'):        # a chain is a tenant: its shopfront (the building's front) looks at the biggest road near it (owner, 2026-12-02)
+        cand = [(P.distance(road_lines[i]) - BIG.get(road_cls[i], 0), i) for i in rtree.query(P.buffer(D / 2 + 60))]
+        if cand:
+            i = min(cand)[1]; q = nearest_points(P, road_lines[i])[1]; best = (P.distance(q), q, True)
     shop = 0
     if best is not None and best[0] < 90:
         if (best[1].x - cx) * nx_ + (best[1].y - cz) * nz_ < 0: ang += math.pi
         if best[2] and best[0] - D / 2 < 25 and b['s'] in (C.S_BLOCK,) and (seed >> 8) % 100 < 75: shop = 1
     elif seed & 1: ang += math.pi
+    if b.get('tn'): shop = 1                       # a block with a shop, café, pharmacy or bank mapped in it has shop units
     ang = math.atan2(math.sin(ang), math.cos(ang))
     # rasterise the footprint into 1.5 m cells in the building's own frame
     gx, gz = max(1, int(round(L / CELLM))), max(1, int(round(D / CELLM)))
@@ -145,8 +152,11 @@ for bi, b in enumerate(C.B):
     runs.append(n)
     rec = [int(round((cx - k[0] * T) * 10)), int(round((cz - k[1] * T) * 10)), int(round(y * 100)), int(round(ang * 1000)), gx, gz, b['l'], seed, shop, b['k'], b['s'], runs]
     info = [S(k, b['n']), S(k, b.get('tag')), S(k, b.get('brand')), S(k, b.get('cuisine')), S(k, b.get('sub'))]
-    if shop and b['s'] == C.S_BLOCK:
-        for t_, n_ in b.get('pp', []): info += [S(k, t_), S(k, n_)]
+    if (shop and b['s'] == C.S_BLOCK) or b['k'] == C.K_MALL:
+        # places mapped in the building: tag, name, chain, and the cell "i,j" of the building's grid they stand in (or next to)
+        for t_, n_, ch_, px, pz in b.get('pp', []):
+            lx = (px - cx) * ca + (pz - cz) * sa; lz = -(px - cx) * sa + (pz - cz) * ca
+            info += [S(k, t_), S(k, n_), S(k, ch_), S(k, '%d,%d' % (math.floor((lx + gx * CELLM / 2) / CELLM), math.floor((lz + gz * CELLM / 2) / CELLM)))]
     while info and info[-1] == 0: info.pop()
     if 'lm' in b or info: rec.append(b.get('lm', 0))
     if info: rec.append(info); stats['tagged'] += 1

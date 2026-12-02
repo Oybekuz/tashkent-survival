@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// The Go roll gives the same items as rollLoot in src/items.js (testdata/loot.json written by node).
+// The Go roll gives the same items as rollLoot in public/src/items.js (testdata/loot.json written by node).
 func TestLootParity(t *testing.T) {
 	b, err := os.ReadFile("testdata/loot.json")
 	if err != nil {

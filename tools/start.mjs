@@ -66,7 +66,7 @@ const free = os.freemem() / 1073741824, disk = (() => { try { const s = fs.statf
 if (disk < 2) fail(`only ${disk.toFixed(1)} GB of disk space is free here (about 2 GB is needed).`, ['Free some disk space, or clone the project onto another drive.']);
 ok(`disk space ${disk.toFixed(0)} GB free, memory ${free.toFixed(1)} GB free`);
 
-if (!fs.existsSync(path.join(ROOT, 'assets', 'tex'))) fail('the folder assets/ (textures and models) is missing.', ['It is part of the repository: clone it again with git (a downloaded ZIP of the code works too).']);
+if (!fs.existsSync(path.join(ROOT, 'public', 'assets', 'tex'))) fail('the folder public/assets/ (textures and models) is missing.', ['It is part of the repository: clone it again with git (a downloaded ZIP of the code works too).']);
 ok('textures and models are in place');
 if (CHECK) { console.log('\nEverything needed is installed. Run the start script without --check to play.'); process.exit(0); }
 

@@ -12,7 +12,7 @@ Open `http://<host>:8080/` (redirects to `world.html`). Each player logs in or c
 | Flag | Default | Meaning |
 |---|---|---|
 | `-addr` | `:8080` | listen address |
-| `-root` | `..` | the game folder (must contain `world.html`) |
+| `-root` | `..` | the project folder (must contain `public/index.html`); the browser gets only its `public/` folder |
 | `-db` | `../data/server.db` | SQLite file: accounts, sessions, world state, last player positions |
 | `-day` | `60` | real minutes per game day |
 | `-config` | `../data/game.json` | power grid, tap water and weather (written with the defaults if missing; edit it while the server runs, it is re-read within 3 s) — see `gameworld.go` |
@@ -26,7 +26,7 @@ address; every message from a client is validated (tile keys, paths, value types
 `tools/`, `node_modules/` or hidden files. Put it behind HTTPS (a reverse proxy) for a public server.
 
 **Files:** `main.go` (flags, routes), `static.go` (static files, gzip, caching), `auth.go` (accounts), `store.go` (SQLite),
-`world.go` (the shared world: one goroutine owns all state; message list at the top). Client side: `src/w/net.js` + `src/w/view.js`.
+`world.go` (the shared world: one goroutine owns all state; message list at the top). Client side: `public/src/w/net.js` + `public/src/w/view.js`.
 Test: `node tools/mptest.mjs <outdir>` (two browsers, two accounts, checks positions, doors, switches).
 
 **The game** (`index.html`, `mode=game`): the server also simulates zombies, doors, windows, barricades, containers and ground

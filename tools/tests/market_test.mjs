@@ -1,14 +1,14 @@
-// Large retail (src/kit/fam_market.js): supermarkets, hypermarkets, malls, bazaars, unit markets, fuel stations.
+// Large retail (public/src/kit/fam_market.js): supermarkets, hypermarkets, malls, bazaars, unit markets, fuel stations.
 //   node tools/tests/market_test.mjs [--quick]
 // Checks over several footprints, storeys and seeds, with and without the map's finer use tag (spec.sub): the generator serves the
 // building, no NaN, stairs land on floors with nothing across the flights, every floor cell is reachable (ground floor from the
 // street, upper floors from the stairs), interiors are furnished with containers that map to loot tables, the city's generator
 // choice picks the market generators for their buildings, triangle budgets, piece lod ratios.
 import assert from 'node:assert/strict';
-import { loadAll, GENERATORS, PIECES, STYLES, assemble, pickGenerator, CELL } from '../../src/kit/load.js';
-import { G, RNG } from '../../src/kit/geo.js';
-import { stairCells, allLevels, fixEntrances } from '../../src/kit/grid.js';
-import { containerType } from '../../src/gamedata.js';
+import { loadAll, GENERATORS, PIECES, STYLES, assemble, pickGenerator, CELL } from '../../public/src/kit/load.js';
+import { G, RNG } from '../../public/src/kit/geo.js';
+import { stairCells, allLevels, fixEntrances } from '../../public/src/kit/grid.js';
+import { containerType } from '../../public/src/gamedata.js';
 
 const failed = await loadAll((m) => console.error('LOAD:', m));
 assert.equal(failed.length, 0, 'all kit files load');

@@ -4,11 +4,11 @@
 //   node tools/tests/tvtower_test.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { loadAll, PARTS, getPart, pickGenerator } from '../../src/kit/load.js';
+import { loadAll, PARTS, getPart, pickGenerator } from '../../public/src/kit/load.js';
 
 const failed = await loadAll(() => {});
 assert.ok(!failed.includes('fam_tvtower.js'), 'fam_tvtower.js loads');
-const { TOWER } = await import('../../src/kit/fam_tvtower.js');
+const { TOWER } = await import('../../public/src/kit/fam_tvtower.js');
 let checks = 0; const ok = (c, msg) => { assert.ok(c, msg); checks++; };
 
 // ---- parts: no NaN, budgets
@@ -93,11 +93,11 @@ for (const f of TOWER.furniture) ok(decksAt(f.p, 0.2).length || f.p[1] < 3, `${f
 for (const b of TOWER.buildings) ok(b.doors.length > 0, `${b.id} has a door`);
 
 // ---- placement: the map record picks the tower generator; neighbouring records do not
-const meta = JSON.parse(fs.readFileSync(new URL('../../world/meta.json', import.meta.url)));
+const meta = JSON.parse(fs.readFileSync(new URL('../../public/world/meta.json', import.meta.url)));
 const spec = (r) => { const mask = new Uint8Array(r[4] * r[5]); let o = 0, v = 0; for (const n of r[11]) { if (v) mask.fill(1, o, o + n); o += n; v ^= 1; } return { nx: r[4], nz: r[5], mask, levels: r[6], kind: meta.kinds[r[9]], struct: meta.structs[r[10]], seed: r[7], shop: !!(r[8] & 1), landmark: r[12] }; };
-const tile = JSON.parse(fs.readFileSync(new URL('../../world/tiles/1_-15.json', import.meta.url)));
+const tile = JSON.parse(fs.readFileSync(new URL('../../public/world/tiles/1_-15.json', import.meta.url)));
 const rec = tile.b.find((r) => r[12] === 'tv_tower'); ok(rec, 'tile 1_-15 carries the tv_tower record');
 ok(pickGenerator(spec(rec)).gen === 'tvtower', 'tv_tower record -> generator tvtower');
-for (const k of ['1_-16', '2_-15', '2_-16', '0_-15']) for (const r of JSON.parse(fs.readFileSync(new URL(`../../world/tiles/${k}.json`, import.meta.url))).b || []) { const bp = pickGenerator(spec(r)); ok(!bp || bp.gen !== 'tvtower', `${k}: other buildings keep their generator`); }
+for (const k of ['1_-16', '2_-15', '2_-16', '0_-15']) for (const r of JSON.parse(fs.readFileSync(new URL(`../../public/world/tiles/${k}.json`, import.meta.url))).b || []) { const bp = pickGenerator(spec(r)); ok(!bp || bp.gen !== 'tvtower', `${k}: other buildings keep their generator`); }
 
 console.log(`tvtower: ${checks} checks pass; tris lod0/1/2 = ${total.join(' / ')}; ${TOWER.decks.length} decks, ${TOWER.links.length} links, ${TOWER.furniture.length} furniture, physics ${P.floors.length / 7} floors / ${P.ramps.length / 9} ramps / ${P.segs.length / 7} segs`);

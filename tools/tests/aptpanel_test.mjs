@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { loadAll, GENERATORS, PIECES, STYLES, assemble, CELL, STOREY } from '../../src/kit/load.js';
-import { stairCells } from '../../src/kit/grid.js';
-import { G, RNG } from '../../src/kit/geo.js';
+import { loadAll, GENERATORS, PIECES, STYLES, assemble, CELL, STOREY } from '../../public/src/kit/load.js';
+import { stairCells } from '../../public/src/kit/grid.js';
+import { G, RNG } from '../../public/src/kit/geo.js';
 
 await loadAll((m) => console.error('loadAll:', m));
 

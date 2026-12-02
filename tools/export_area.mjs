@@ -2,7 +2,7 @@
 //   node tools/export_area.mjs <tx0> <tz0> [tx1 tz1] [--lod 0|1] [--out export]
 // One .gltf + .bin per tile, in world metres with +Y up and the tile's north-west corner at the origin; the node "tile" carries the
 // tile offset (x = tx*256, z = tz*256) as its translation, so tiles line up when several are imported. Trees, lamps and other
-// instanced objects are separate nodes that share one mesh per kit part. Materials reference ../assets/tex and ../kit/tex.
+// instanced objects are separate nodes that share one mesh per kit part. Materials reference ../public/assets/tex and ../kit/tex.
 // The construction-grid structure of each building (walls, doors, floors) is written to <tile>.structure.json for gameplay ports.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,23 +10,23 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document = { createElement: () => ({ getContext: () => null }) };       // kit textures are painted only in the browser
-const TB = await import('../src/w/tilebuild.js'); await TB.kitReady;
-const { MATERIALS } = await import('../src/kit/materials.js');
-const { getPart } = await import('../src/kit/index.js');
+const TB = await import('../public/src/w/tilebuild.js'); await TB.kitReady;
+const { MATERIALS } = await import('../public/src/kit/materials.js');
+const { getPart } = await import('../public/src/kit/index.js');
 
 const args = process.argv.slice(2); const flag = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args.splice(i, 2)[1] : d; };
 const lod = +flag('--lod', 0), outDir = path.join(root, flag('--out', 'export')); const [a0, b0, a1 = a0, b1 = b0] = args.map(Number);
 if (isNaN(a0)) { console.log('usage: node tools/export_area.mjs tx0 tz0 [tx1 tz1] [--lod 0|1] [--out dir]'); process.exit(1); }
 fs.mkdirSync(outDir, { recursive: true });
-const meta = JSON.parse(fs.readFileSync(path.join(root, 'world/meta.json'), 'utf8'));
+const meta = JSON.parse(fs.readFileSync(path.join(root, 'public/world/meta.json'), 'utf8'));
 // world surface materials -> scanned texture sets (tile metres)
 const WORLD = { terrain: ['gravel_floor', 2.6], water: [null, 1, [0.03, 0.06, 0.05], 0.05], pool: [null, 1, [0.05, 0.3, 0.35], 0.05], asphalt: ['asphalt_02', 4.2], asphalt2: ['asphalt_02', 3.4],
   dirtroad: ['dry_ground_01', 3.0], paver: ['concrete_pavers', 1.3], verge: ['gravel_floor', 2.6], kerbtop: ['concrete_wall_008', 2.0], concrete: ['concrete_wall_008', 2.6], ariq: ['cracked_concrete', 1.6], kerb: ['concrete_wall_008', 2.0] };
 
 for (let tx = a0; tx <= a1; tx++) for (let tz = b0; tz <= b1; tz++) {
-  const k = `${tx}_${tz}`; const fb = path.join(root, 'world/tiles', k + '.bin.gz'); if (!fs.existsSync(fb)) continue;
+  const k = `${tx}_${tz}`; const fb = path.join(root, 'public/world/tiles', k + '.bin.gz'); if (!fs.existsSync(fb)) continue;
   const raw = zlib.gunzipSync(fs.readFileSync(fb)); const bin = TB.decodeBin(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
-  const json = JSON.parse(fs.readFileSync(path.join(root, 'world/tiles', k + '.json'), 'utf8'));
+  const json = JSON.parse(fs.readFileSync(path.join(root, 'public/world/tiles', k + '.json'), 'utf8'));
   const t = TB.buildTile(bin, json, tx, tz, { kinds: meta.kinds, structs: meta.structs, archetypes: meta.archetypes, split: false }, lod);
   const g = { asset: { version: '2.0', generator: 'toshkent world export' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ name: 'tile ' + k, translation: [tx * 256, 0, tz * 256], children: [] }],
     meshes: [], materials: [], textures: [], images: [], samplers: [{ magFilter: 9729, minFilter: 9987, wrapS: 10497, wrapT: 10497 }], accessors: [], bufferViews: [], buffers: [] };
@@ -39,7 +39,7 @@ for (let tx = a0; tx <= a1; tx++) for (let tz = b0; tz <= b1; tz++) {
     let m; const kitName = name.startsWith('k:') ? name.slice(2).split('#')[0] : null;   // 'k:glass_lit#5' = lit glass of power district 5 (kept as its own material) const d = kitName ? MATERIALS[kitName] : null; const w = WORLD[name];
     const set = d ? d.tex : w ? w[0] : null; const col = d ? d.color || [1, 1, 1] : w && w[2] ? w[2] : [1, 1, 1];
     m = { name, pbrMetallicRoughness: { baseColorFactor: [...col.map((v) => Math.min(1, v)), 1], roughnessFactor: d ? d.rough ?? 1 : w && w[3] != null ? w[3] : 1, metallicFactor: d ? d.metal ?? (set ? 1 : 0) : set ? 1 : 0 }, extras: { tileMetres: d ? d.tile : w ? [w[1], w[1]] : [1, 1] } };
-    if (set) { m.pbrMetallicRoughness.baseColorTexture = tex(`../assets/tex/${set}_d.jpg`); m.pbrMetallicRoughness.metallicRoughnessTexture = tex(`../assets/tex/${set}_arm.jpg`); m.normalTexture = tex(`../assets/tex/${set}_n.jpg`); m.occlusionTexture = tex(`../assets/tex/${set}_arm.jpg`); }
+    if (set) { m.pbrMetallicRoughness.baseColorTexture = tex(`../public/assets/tex/${set}_d.jpg`); m.pbrMetallicRoughness.metallicRoughnessTexture = tex(`../public/assets/tex/${set}_arm.jpg`); m.normalTexture = tex(`../public/assets/tex/${set}_n.jpg`); m.occlusionTexture = tex(`../public/assets/tex/${set}_arm.jpg`); }
     if (d && d.canvas) m.pbrMetallicRoughness.baseColorTexture = tex(`../kit/tex/${d.canvas}.png`);
     if (d && d.alpha) { m.alphaMode = 'MASK'; m.alphaCutoff = 0.4; } if (d && d.double) m.doubleSided = true; if (name === 'water' || name === 'pool') { m.alphaMode = 'BLEND'; m.pbrMetallicRoughness.baseColorFactor[3] = 0.85; }
     g.materials.push(m); return (matIdx[name] = g.materials.length - 1);

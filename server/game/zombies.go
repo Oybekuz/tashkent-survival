@@ -5,7 +5,7 @@ import (
 	"math/rand"
 )
 
-// The infected, server side: a port of the AI in src/zombies.js (senses, steering, routes through doors, windows, stairs and
+// The infected, server side: a port of the AI in public/src/zombies.js (senses, steering, routes through doors, windows, stairs and
 // rooms, thumping, attacks). The browser only draws what the server sends. Differences from the single-player code: every
 // zombie picks its target among all players, and heights follow GameWorld.floorAt here instead of in the renderer.
 

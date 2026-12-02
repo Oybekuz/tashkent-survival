@@ -9,8 +9,8 @@ The city is built from OpenStreetMap data, © OpenStreetMap contributors, availa
 
 Files that contain or are derived from the map data are themselves under the ODbL:
 - `tashkent-map-inputs-*.tar.gz` in the releases (the Geofabrik extract `uzbekistan-261112` of 2026-11-12);
-- `tashkent-world-*.tar.gz` in the releases (`world/tiles`, `world/meta.json`, `world/metro`);
-- `data/meta.json`, `data/overview.json`, `src/kit/metroentry_data.js`.
+- `tashkent-world-*.tar.gz` in the releases (`public/world/tiles`, `public/world/meta.json`, `public/world/metro`);
+- `data/meta.json`, `data/overview.json`, `public/src/kit/metroentry_data.js`.
 
 The game shows "Map data © OpenStreetMap contributors" on its start screen (`index.html`). Screenshots and videos of the game are produced works under the
 ODbL and need the same attribution.
@@ -22,15 +22,15 @@ public domain.
 
 ## Textures, sky maps and props: Poly Haven (CC0)
 
-Everything in `assets/` (the assets release) comes from [Poly Haven](https://polyhaven.com) under CC0 1.0 (public domain).
+Everything in `public/assets/` (the assets release) comes from [Poly Haven](https://polyhaven.com) under CC0 1.0 (public domain).
 `tools/fetch_assets.mjs` lists each one.
 
 ## Software
 
 | Component | Licence | Where |
 |---|---|---|
-| three.js r170 and its addons | MIT, © 2010-2024 three.js authors | `vendor/` (copied as published) |
-| earcut | ISC, © Mapbox | `vendor/earcut.js` |
+| three.js r170 and its addons | MIT, © 2010-2024 three.js authors | `public/vendor/` (copied as published) |
+| earcut | ISC, © Mapbox | `public/vendor/earcut.js` |
 | gorilla/websocket | BSD-2-Clause | Go module (server) |
 | golang.org/x/crypto, golang.org/x/sys | BSD-3-Clause | Go module (server) |
 | modernc.org/sqlite and its dependencies | BSD-3-Clause | Go module (server) |

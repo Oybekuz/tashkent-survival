@@ -160,7 +160,7 @@ lift_e = e
 TUNP = {'main': (5.0, 0.8, 1.2, 0.06), 'minor': (4.2, 0.6, 1.0, 0.08), 'service': (3.4, 0.5, 0.8, 0.12)}
 # a tunnel mapped at layer -2 or lower runs under something at layer -1: in this map always the pedestrian underpasses of a
 # metro station (Abdulla Qodiriy, the Small Ring Road by the O'zbekiston line). Their corridor floors lie about 4.8 m under
-# the street (src/kit/fam_metroentry.js; vestibule floors 4.5 m down): the tunnel's roof top goes 5.4 m down, under them.
+# the street (public/src/kit/fam_metroentry.js; vestibule floors 4.5 m down): the tunnel's roof top goes 5.4 m down, under them.
 UNDER_LEVEL = 4.2
 GORD = {'service': 0, 'minor': 1, 'main': 2}
 def tgroup(cls):

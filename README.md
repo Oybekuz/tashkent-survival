@@ -62,7 +62,7 @@ No git? Download the ZIP from the green **Code** button on GitHub, unpack it, op
 
 | Path | What |
 |---|---|
-| `index.html`, `style.css`, `src/` | the browser client (three.js); `src/w/` world rendering, `src/kit/` the building kit |
+| `public/` | everything the browser loads, and nothing else is served: `index.html`, `style.css`, `src/` (the client, three.js; `src/w/` world rendering, `src/kit/` the building kit), `vendor/`, `assets/`, the built `world/` |
 | `server/` | the Go game server: accounts, the shared simulation, persistence (SQLite) |
 | `map/patches/` | corrections on top of the frozen OpenStreetMap data ([how](map/README.md)) |
 | `tools/` | setup, the tile generator the server calls, tests, the map pipeline (`tools/world/`) |

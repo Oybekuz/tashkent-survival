@@ -388,18 +388,25 @@ func (s *Sim) SetWindow(w *Window, state int) {
 // windowPass: is (hx, hz), where a move meets a wall, inside the opening of a window that is open, broken or cleared, with no
 // planks across it, at a height a body with feet at y can climb through? (The window's point is on the wall's outer face,
 // the wall's segment runs along its middle: both count as the window's plane.)
+// A building's windows are kept with the tile it stands in, and a building can reach over the tile's edge: look in the tiles
+// around the point too.
 func (s *Sim) windowPass(hx, hz, y float64) bool {
-	t := s.Map.TileAt(hx, hz)
-	if t == nil {
-		return false
-	}
-	for _, w := range t.Wins {
-		if w.State == 0 || w.Bars > 0 || w.Grille || math.Abs(w.X-hx) > 2 || math.Abs(w.Z-hz) > 2 {
-			continue
-		}
-		across, along := (hx-w.X)*w.NX+(hz-w.Z)*w.NZ, (hx-w.X)*w.NZ-(hz-w.Z)*w.NX
-		if math.Abs(across) < 0.45 && math.Abs(along) < w.W/2+0.3 && y <= w.Y1 && y+2.0 >= w.Y0 {
-			return true
+	tx, tz := int(math.Floor(hx/TileSize)), int(math.Floor(hz/TileSize))
+	for dz := -1; dz <= 1; dz++ {
+		for dx := -1; dx <= 1; dx++ {
+			t := s.Map.Tiles[TileKey(tx+dx, tz+dz)]
+			if t == nil {
+				continue
+			}
+			for _, w := range t.Wins {
+				if w.State == 0 || w.Bars > 0 || w.Grille || math.Abs(w.X-hx) > 2 || math.Abs(w.Z-hz) > 2 {
+					continue
+				}
+				across, along := (hx-w.X)*w.NX+(hz-w.Z)*w.NZ, (hx-w.X)*w.NZ-(hz-w.Z)*w.NX
+				if math.Abs(across) < 0.45 && math.Abs(along) < w.W/2+0.3 && y <= w.Y1 && y+2.0 >= w.Y0 {
+					return true
+				}
+			}
 		}
 	}
 	return false

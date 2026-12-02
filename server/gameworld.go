@@ -97,13 +97,13 @@ type env struct {
 	power    *game.Power
 	dist     *game.Districts
 	names    []string
-	centre   [2]float64 // where migrating zombies drift toward (the "City Centre" spawn of world/meta.json)
+	centre   [2]float64 // where migrating zombies drift toward (the "City Centre" spawn of public/world/meta.json)
 	weather  string
 	weatherT float64 // real seconds until the next change
 	checkT   float64
 }
 
-// loadEnv reads the config (writing the defaults if there is none) and the district names from world/meta.json.
+// loadEnv reads the config (writing the defaults if there is none) and the district names from public/world/meta.json.
 func (w *World) loadEnv(path, root string) {
 	e := &env{path: path, dist: game.NewDistricts(root), weather: "clear", weatherT: 120}
 	var meta struct {
@@ -114,7 +114,7 @@ func (w *World) loadEnv(path, root string) {
 			Z    float64 `json:"z"`
 		} `json:"spawns"`
 	}
-	if b, err := os.ReadFile(filepath.Join(root, "world", "meta.json")); err == nil {
+	if b, err := os.ReadFile(filepath.Join(root, "public", "world", "meta.json")); err == nil {
 		_ = json.Unmarshal(b, &meta)
 	}
 	e.names = meta.Districts

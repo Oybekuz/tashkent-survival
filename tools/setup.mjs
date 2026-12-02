@@ -1,5 +1,5 @@
 // Gets a fresh clone ready for development: installs the Node packages, builds the Go server and, on request, downloads the
-// raw map sources listed in tools/release.json (checked by sha256). Textures and models (assets/) and the map data are in
+// raw map sources listed in tools/release.json (checked by sha256). Textures and models (public/assets/) and the map data are in
 // git; the city is built from the map data (node tools/build_world.mjs; ./start.sh does it on the first run).
 //
 //   node tools/setup.mjs                 the server (./start.sh does this too)

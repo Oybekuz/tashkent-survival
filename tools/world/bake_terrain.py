@@ -1,7 +1,7 @@
 """Terrain bake — combines every stage that shapes the ground into the per-tile height and cover rasters.
 Usage: tools/.venv/bin/python -I tools/world/bake_terrain.py [tx0 tz0 tx1 tz1]     (default: every tile)
 
-Per tile: world/tiles/<tx>_<tz>.bin.gz =
+Per tile: public/world/tiles/<tx>_<tz>.bin.gz =
     int16 LE [131*131]  height in cm above y=0, row-major (z then x), delta-coded along x (first column along z)
     uint8    [131*131]  ground cover class (COVER below)
 Sample spacing is 2 m. The raster carries a one-sample apron: sample (i, j) sits at x = tx*256 + (i-1)*2, z = tz*256 + (j-1)*2,

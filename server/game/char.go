@@ -1,7 +1,7 @@
 package game
 
 // The survivor's character, kept by the server: inventory, clothing, weapon, health, injuries, infection, needs, skills.
-// A port of the rules in src/player.js; the browser proposes actions (eat, craft, take ...) and the server applies them here.
+// A port of the rules in public/src/player.js; the browser proposes actions (eat, craft, take ...) and the server applies them here.
 // Short-lived feel (stamina, panic, calm, wetness) stays in the browser.
 
 import (

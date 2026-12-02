@@ -61,7 +61,7 @@ func spot(s *Sim, x0, z0, y float64, ax, az, away float64) (float64, float64, fl
 	return 0, 0, 0, false
 }
 
-// Zombies follow a player up and down stairs (the browser's tools/zstairs.mjs, on the server simulation).
+// Zombies follow a player up and down stairs (on the server simulation; replaces the deleted browser test zstairs.mjs).
 func TestZombieStairs(t *testing.T) {
 	s := fixtureSim(t)
 	type c struct {

@@ -8,7 +8,7 @@ PY=tools/.venv/bin/python; [ -x $PY ] || node tools/build_world.mjs --if-needed
 rm -rf data/test/pw data/test/patches; mkdir -p data/test/pw
 $PY -I tools/tests/patchlocal/make_patches.py
 MAP_PATCHES=data/test/patches node tools/build_world.mjs > data/test/pw/patched.log 2>&1 || { echo "patched build failed: data/test/pw/patched.log"; exit 1; }
-cp -r world/tiles data/test/pw/patched_tiles
+cp -r public/world/tiles data/test/pw/patched_tiles
 node tools/build_world.mjs > data/test/pw/base.log 2>&1 || { echo "base build failed: data/test/pw/base.log"; exit 1; }
-cp -r world/tiles data/test/pw/base_tiles
+cp -r public/world/tiles data/test/pw/base_tiles
 python3 tools/tests/patchlocal/compare.py

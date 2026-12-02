@@ -4,11 +4,11 @@
 //   - no wall of the level above across its head, and a floor cell to step onto at the head
 //   - every flight cell inside the building
 import fs from 'node:fs';
-import { loadAll, pickGenerator, GENERATORS } from '../../src/kit/load.js';
-import { PIECES, stairCells, allLevels, fixEntrances } from '../../src/kit/grid.js';
-import { maybeBasement } from '../../src/kit/grid_base.js';
+import { loadAll, pickGenerator, GENERATORS } from '../../public/src/kit/load.js';
+import { PIECES, stairCells, allLevels, fixEntrances } from '../../public/src/kit/grid.js';
+import { maybeBasement } from '../../public/src/kit/grid_base.js';
 await loadAll();
-const meta = JSON.parse(fs.readFileSync(new URL('../../world/meta.json', import.meta.url)));
+const meta = JSON.parse(fs.readFileSync(new URL('../../public/world/meta.json', import.meta.url)));
 const tiles = process.argv.slice(2).length ? process.argv.slice(2).map((s) => s.split(',').map(Number)) : [[2, -5], [-32, 20], [10, 7], [-16, -10], [1, 6], [1, 2]];
 const fails = {}; let flights = 0, buildings = 0;
 const solid = (piece) => { const P = PIECES[piece]; return P && P.open !== 'opening' && P.name !== 'arch' && P.open !== 'door'; };
@@ -47,7 +47,7 @@ function check(bp, label) {
   }
 }
 for (const [tx, tz] of tiles) {
-  const j = JSON.parse(fs.readFileSync(new URL(`../../world/tiles/${tx}_${tz}.json`, import.meta.url)));
+  const j = JSON.parse(fs.readFileSync(new URL(`../../public/world/tiles/${tx}_${tz}.json`, import.meta.url)));
   (j.b || []).forEach((r, bi) => {
     const [x, z, y, a, nx, nz, lv, seed, flags, kind, struct, runs] = r; const mask = new Uint8Array(nx * nz); let o = 0, v = 0; for (const n of runs) { if (v) mask.fill(1, o, o + n); o += n; v ^= 1; }
     const spec = { nx, nz, mask, levels: lv, kind: meta.kinds[kind], struct: meta.structs[struct], seed, shop: !!(flags & 1) };

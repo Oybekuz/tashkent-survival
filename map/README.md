@@ -53,7 +53,10 @@ so a patch changes only the objects it names.
   `KEYS` in `tools/world/mapdata.py`); other tags are kept in the patch but have no effect.
 - One entry per object. `source` and `by` are optional.
 - Do not add photos or screenshots of map services to the repository; describe the source instead.
-- Match today's Tashkent and [docs/DESIGN.md](../docs/DESIGN.md): no madrasas, no invented landmarks, no real shop brands.
+- Match today's Tashkent and [docs/DESIGN.md](../docs/DESIGN.md): no madrasas, no invented landmarks. Chain shops are tagged with
+  their real `brand` / `name`; the game shows the name agreed for the chain (docs/DESIGN.md, "Chains").
+- Chain branches in bulk: `tools/chain_patches.py` turns `locations/<chain>_coordinates.json` lists into
+  `map/patches/chain_<chain>.json` (only branches the map does not have yet).
 
 4. **Check it** (needs Python 3.11–3.13, the same as building the city):
 

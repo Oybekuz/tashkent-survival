@@ -1,8 +1,9 @@
-"""Building classification shared by the world-build stages (taken from the first map pipeline, tools/build_tiles.py).
+"""Building classification shared by the world-build stages (taken from the first map pipeline, build_tiles.py, deleted 2026-12-02).
 Importing this module loads the OSM feature cache and produces:
   B      list of dicts: p (shapely footprint), t (OSM tags), id, a (area), k (kind), s (struct), l (levels), n (name), lm (landmark key, optional),
          tag (amenity / shop value that set the kind, or ''), brand, cuisine, sub (finer use for the market generators, or ''),
-         pp (POIs inside / within 6 m of a BLOCK footprint: [(tag, name)], at most 8)
+         pp (POIs inside / within 6 m of a BLOCK or MALL footprint: [(tag, name, chain, x, z)], chains first, at most 12);
+         tn: 1 when one of them is a shop unit; ch: 1 when one of them is a chain (chain_of)
   BOUND  playable-area polygon;  AREAS, LINES, NODES  raw features;  K_* / S_* constants;  LANDMARKS, lm_geo
 """
 import sys, os, json, math, pickle, time, hashlib, re, shutil
@@ -117,6 +118,22 @@ def use_kind(t):
     l = t.get('leisure')
     if l in ('sports_centre', 'stadium', 'fitness_centre', 'sauna', 'sports_hall'): return K_CULTURE
     return None
+
+# chains the game shows in their own style (docs/DESIGN.md "Chains"): key -> brand / name pattern
+CHAINS = [('safia', re.compile(r'safia|сафия', re.I)), ('korzinka', re.compile(r'korzinka|корзинка', re.I)),
+          ('uzum', re.compile(r'uzum', re.I)), ('kfc', re.compile(r'\bkfc\b|кфс', re.I)), ('havas', re.compile(r'havas|хавас', re.I)),
+          ('look', re.compile(r'^look\b', re.I))]
+def chain_of(t):
+    s = ' '.join(t.get(k, '') for k in ('brand', 'brand:en', 'name', 'name:en', 'name:ru', 'name:uz'))
+    return next((k for k, rx in CHAINS if rx.search(s)), '')
+
+def is_tenant(k, t):
+    """A use that takes one ground-floor unit of an apartment block rather than the whole building."""
+    if k in (K_GROCERY, K_RETAIL, K_FOOD, K_HARDWARE): return True
+    t = t or {}
+    if k == K_MED: return t.get('amenity') == 'pharmacy' or t.get('shop') in ('chemist', 'optician', 'medical_supply')
+    if k == K_OFFICE: return t.get('amenity') in ('bank', 'bureau_de_change')
+    return False
 
 def h32(*a):
     return int(hashlib.md5(('|'.join(str(x) for x in a)).encode()).hexdigest()[:8], 16)
@@ -249,7 +266,7 @@ for nid, lon, lat, t in NODES:
     k = use_kind(t)
     if k is None: continue
     x, z = proj(lon, lat)
-    poi_pts.append((x, z)); poi_tags.append((k, nm(t), t))
+    poi_pts.append((x, z)); poi_tags.append((k, nm(t), t, x, z))
 poi_geo = shapely.points(poi_pts)
 pi = qsorted(tree, poi_geo, predicate='within')
 b_poi = defaultdict(list)
@@ -348,6 +365,15 @@ for bi, b in enumerate(B):
                 uk = zone[0]
                 if struct == S_HOUSE and zone[0] in (K_SCHOOL, K_MED, K_POLICE, K_FIRE, K_TRANSPORT): struct = S_PUBLIC
                 if not name and zone[1] and zone[0] in (K_SCHOOL, K_MED, K_POLICE, K_FIRE): name = zone[1]
+    # a shop, café, pharmacy or bank in an apartment block is a tenant of its ground floor (owner, 2026-12-02): the block stays a
+    # block and the place goes to its shop units (pp below); offices, hotels, clinics and the like still decide the building
+    if uk is not None and kind == K_APT and struct == S_BLOCK and is_tenant(uk, src) and (bt in ('apartments', 'residential', 'dormitory') or (lv or 0) >= 5):
+        uk = None; src = t if tag_of(t) else None
+        if name and pois and name == pois[0][1]: name = nm(t)
+    # a parcel pickup point mapped just outside a private house is the house's street room: the house becomes the pickup point
+    if uk is None and struct == S_HOUSE and bi in b_near:
+        op = next((p for p in b_near[bi] if p[2].get('shop') == 'outpost'), None)
+        if op: uk, src = K_RETAIL, op[2]
     if uk is not None and kind not in (K_CANOPY, K_CONSTRUCTION):
         kind = uk
     if kind == K_FUEL and struct == S_CANOPY: kind = K_CANOPY
@@ -364,8 +390,11 @@ for bi, b in enumerate(B):
     if sub is None and struct == S_CANOPY and bi in b_zone and b_zone[bi][0] == K_FUEL: sub = sub_of(b_zone[bi][3])
     if kind == K_MALL and pois and any(p[2].get('amenity') == 'cinema' for p in pois): sub = 'cinema'
     b['sub'] = sub or ''
-    if struct == S_BLOCK and bi in b_near:
-        b['pp'] = [(tag_of(p[2])[:40], p[1][:60]) for p in sorted(b_near[bi], key=lambda p: PRI.get(p[0], 99)) if tag_of(p[2])][:8]
+    if (struct == S_BLOCK or kind == K_MALL) and bi in b_near:
+        near = sorted(b_near[bi], key=lambda p: (0 if chain_of(p[2]) else 1, PRI.get(p[0], 99)))
+        b['pp'] = [(tag_of(p[2])[:40], p[1][:60], chain_of(p[2]), p[3], p[4]) for p in near if tag_of(p[2])][:12]
+        if kind not in (K_SCHOOL, K_MED, K_POLICE, K_FIRE, K_RELIGIOUS) and any(is_tenant(p[0], p[2]) for p in b_near[bi]): b['tn'] = 1   # a school (clinic...) stays a school: no shop units (owner 2026-12-02)
+        if any(p[2] for p in b['pp']): b['ch'] = 1
     kind_count[kind] += 1
     if b['id'] in LM_BY_ID:
         key = LM_BY_ID[b['id']][0]

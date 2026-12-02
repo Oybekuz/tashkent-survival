@@ -1,31 +1,31 @@
-// Road tunnels and their open-cut ramps (tools/world/s3_roads.py, s3b_streets.py, bake_terrain.py; src/kit/fam_roadtunnel.js).
+// Road tunnels and their open-cut ramps (tools/world/s3_roads.py, s3b_streets.py, bake_terrain.py; public/src/kit/fam_roadtunnel.js).
 //   node tools/tests/roadtunnel_test.mjs [--all]
 // 1. Data, every tile: covered parts lie under the terrain (roof top below the ground), open cuts are carved under the deck
 //    (both not inside a portal's terrain hole: the ground is carved up to the portal line, the 2 m raster blends the two),
 //    no street polygon is drawn over an open cut (over a covered tunnel the streets that cross it at grade are drawn as
 //    usual), no NaN.
 // 2. Tiles with a portal (all tiles with tunnel records with --all): built with the browser's tile builder + deriveGame, then a
-//    body walks every depressed piece with the server's floorAt rule (src/gworld.js, server/game/mapdata.go): it stays on the
+//    body walks every depressed piece with the server's floorAt rule (public/src/gworld.js, server/game/mapdata.go): it stays on the
 //    deck, no wall crosses the way, a body standing on the ground over a covered tunnel does not drop into it (it may stand on a
 //    building floor or a pavement slab up to a step above the terrain), and the portal's
 //    terrain hole is among the 16 the terrain draws.
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const warn = console.warn; console.warn = () => {};
-const TB = await import(path.join(ROOT, 'src/w/tilebuild.js')); await TB.kitReady; console.warn = warn;
-const { deriveGame } = await import(path.join(ROOT, 'src/gamedata.js'));
-const META = JSON.parse(fs.readFileSync(path.join(ROOT, 'world/meta.json')));
+const TB = await import(path.join(ROOT, 'public/src/w/tilebuild.js')); await TB.kitReady; console.warn = warn;
+const { deriveGame } = await import(path.join(ROOT, 'public/src/gamedata.js'));
+const META = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/world/meta.json')));
 const ALL = process.argv.includes('--all');
 let checks = 0; const fails = new Map();
 const ok = (c, name, info) => { checks++; if (!c) { const f = fails.get(name) || { n: 0, ex: [] }; f.n++; if (f.ex.length < 3) f.ex.push(info); fails.set(name, f); } };
-const bin = (k) => { const raw = zlib.gunzipSync(fs.readFileSync(path.join(ROOT, `world/tiles/${k}.bin.gz`))); return TB.decodeBin(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)); };
+const bin = (k) => { const raw = zlib.gunzipSync(fs.readFileSync(path.join(ROOT, `public/world/tiles/${k}.bin.gz`))); return TB.decodeBin(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)); };
 const inRing = (r, x, z) => { let c = false; const n = r.length / 2; for (let i = 0, j = n - 1; i < n; j = i++) { const xi = r[i * 2] / 10, zi = r[i * 2 + 1] / 10, xj = r[j * 2] / 10, zj = r[j * 2 + 1] / 10; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
 const inPoly = (p, x, z) => inRing(p[0], x, z) && !p.slice(1).some((h) => inRing(h, x, z));
 
 // ------------------------------------------------------------------------------------------ 1. data
 const tiles = []; let npts = 0;
-for (const f of fs.readdirSync(path.join(ROOT, 'world/tiles'))) {
-  if (!f.endsWith('.json')) continue; const k = f.slice(0, -5); const j = JSON.parse(fs.readFileSync(path.join(ROOT, 'world/tiles', f)));
+for (const f of fs.readdirSync(path.join(ROOT, 'public/world/tiles'))) {
+  if (!f.endsWith('.json')) continue; const k = f.slice(0, -5); const j = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/world/tiles', f)));
   if (!j.rt && !j.rh) continue; tiles.push([k, j]);
   const b = bin(k);
   for (const r of j.rt || []) {
@@ -48,14 +48,14 @@ console.log(`road tunnel data: ${tiles.length} tiles, ${npts} points`);
 // ------------------------------------------------------------------------------------------ 2. build + walk
 const STEP_UP = 0.55;
 function world(k, j) {
-  const [tx, tz] = k.split('_').map(Number), b = bin(k), mf = path.join(ROOT, `world/metro/${k}.json`);
+  const [tx, tz] = k.split('_').map(Number), b = bin(k), mf = path.join(ROOT, `public/world/metro/${k}.json`);
   if (fs.existsSync(mf)) j = { ...j, mt: JSON.parse(fs.readFileSync(mf)) };
   const t = TB.buildTile(b, j, tx, tz, { kinds: META.kinds, structs: META.structs, archetypes: META.archetypes, physics: true, state: {}, gens: [] }, 0);
   const D = deriveGame(t.game, t.parts, tx, tz, b.h, 1);
   return { tx, tz, b, t, D };
 }
 const cache = new Map();
-const W = (k) => { if (!cache.has(k)) { const e = tiles.find((q) => q[0] === k); const p = path.join(ROOT, `world/tiles/${k}.json`); if (!fs.existsSync(p)) return null; cache.set(k, world(k, e ? e[1] : JSON.parse(fs.readFileSync(p)))); if (cache.size > 12) cache.delete(cache.keys().next().value); } return cache.get(k); };
+const W = (k) => { if (!cache.has(k)) { const e = tiles.find((q) => q[0] === k); const p = path.join(ROOT, `public/world/tiles/${k}.json`); if (!fs.existsSync(p)) return null; cache.set(k, world(k, e ? e[1] : JSON.parse(fs.readFileSync(p)))); if (cache.size > 12) cache.delete(cache.keys().next().value); } return cache.get(k); };
 function near(x, z) {      // own tile, plus a neighbour only within 12 m of its edge (nothing of a tile reaches further over)
   const tx = Math.floor(x / 256), tz = Math.floor(z / 256), fx = x - tx * 256, fz = z - tz * 256, M = 12, out = [];
   for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { if ((dx < 0 && fx > M) || (dx > 0 && fx < 256 - M) || (dz < 0 && fz > M) || (dz > 0 && fz < 256 - M)) continue; const w = W(`${tx + dx}_${tz + dz}`); if (w) out.push(w); }

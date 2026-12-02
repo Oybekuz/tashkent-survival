@@ -1,0 +1,194 @@
+{
+ "patches": [
+  {
+   "id": "x-kfc-4133741-6927418",
+   "op": "add",
+   "tags": {
+    "amenity": "fast_food",
+    "cuisine": "chicken",
+    "brand": "KFC",
+    "name": "KFC"
+   },
+   "why": "A KFC branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.274183,
+     41.337414
+    ]
+   }
+  },
+  {
+   "id": "x-kfc-4128305-6923991",
+   "op": "add",
+   "tags": {
+    "amenity": "fast_food",
+    "cuisine": "chicken",
+    "brand": "KFC",
+    "name": "KFC"
+   },
+   "why": "A KFC branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.239914,
+     41.283049
+    ]
+   }
+  },
+  {
+   "id": "x-kfc-4134944-6917806",
+   "op": "add",
+   "tags": {
+    "amenity": "fast_food",
+    "cuisine": "chicken",
+    "brand": "KFC",
+    "name": "KFC"
+   },
+   "why": "A KFC branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.178057,
+     41.349444
+    ]
+   }
+  },
+  {
+   "id": "x-kfc-4131596-6923146",
+   "op": "add",
+   "tags": {
+    "amenity": "fast_food",
+    "cuisine": "chicken",
+    "brand": "KFC",
+    "name": "KFC"
+   },
+   "why": "A KFC branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.23146,
+     41.315958
+    ]
+   }
+  },
+  {
+   "id": "x-kfc-4128939-6929536",
+   "op": "add",
+   "tags": {
+    "amenity": "fast_food",
+    "cuisine": "chicken",
+    "brand": "KFC",
+    "name": "KFC"
+   },
+   "why": "A KFC branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.295364,
+     41.289394
+    ]
+   }
+  },
+  {
+   "id": "x-kfc-4131167-6927570",
+   "op": "add",
+   "tags": {
+    "amenity": "fast_food",
+    "cuisine": "chicken",
+    "brand": "KFC",
+    "name": "KFC"
+   },
+   "why": "A KFC branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.275697,
+     41.31167
+    ]
+   }
+  },
+  {
+   "id": "x-kfc-4124369-6926011",
+   "op": "add",
+   "tags": {
+    "amenity": "fast_food",
+    "cuisine": "chicken",
+    "brand": "KFC",
+    "name": "KFC"
+   },
+   "why": "A KFC branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.260111,
+     41.243688
+    ]
+   }
+  },
+  {
+   "id": "x-kfc-4137045-6927614",
+   "op": "add",
+   "tags": {
+    "amenity": "fast_food",
+    "cuisine": "chicken",
+    "brand": "KFC",
+    "name": "KFC"
+   },
+   "why": "A KFC branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.276139,
+     41.370448
+    ]
+   }
+  },
+  {
+   "id": "x-kfc-4129875-6924643",
+   "op": "add",
+   "tags": {
+    "amenity": "fast_food",
+    "cuisine": "chicken",
+    "brand": "KFC",
+    "name": "KFC"
+   },
+   "why": "A KFC branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.246428,
+     41.298748
+    ]
+   }
+  },
+  {
+   "id": "x-kfc-4131606-6925165",
+   "op": "add",
+   "tags": {
+    "amenity": "fast_food",
+    "cuisine": "chicken",
+    "brand": "KFC",
+    "name": "KFC"
+   },
+   "why": "A KFC branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.251649,
+     41.316061
+    ]
+   }
+  }
+ ]
+}
