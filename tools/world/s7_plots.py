@@ -4,7 +4,10 @@ between neighbours, the depth runs back to the midline between lanes, and an arc
 (design/research/mahalla/NOTES.md §7.3). The kit's plot generator then builds a walled compound for every plot.
 Usage: tools/.venv/bin/python -I tools/world/s7_plots.py   ->  world/build/plots.pkl
 
-plots.pkl: { 'plots': [dict(x, z, y, ang, W, D, arch, seed, flags, verge, poly, bid)], 'handled': set of building indices (classify.B) }
+Pass 3 takes in the houses still without a yard: into the plot they stand under or beside (grown in whole cells), or into a
+new shared plot for a small group of touching houses with its gate toward the nearest lane.
+
+plots.pkl: { 'plots': [dict(x, z, y, ang, W, D, arch, seed, flags, verge, poly, bid, id, pass, grown?)], 'handled': set of building indices (classify.B) }
 Tile record written by s8:  hp  [archetype index, x_dm, z_dm, y_cm, angle_mrad, W_dm, D_dm, seed, flags, verge_dm]
    angle = direction of the plot's +x axis; its front (+z) looks toward (-sin a, cos a), i.e. at the lane.
    flags: 1 neighbour on the left (-x), 2 neighbour on the right (+x), 4 neighbour behind, 8 lane too narrow for cars, 16/32 gas pipe colour (0 none, 1 yellow, 2 cream, 3 rust)
@@ -218,7 +221,7 @@ for i in order:
     nl, nr = (c['nl'], c['nr']) if lx > 0 else (c['nr'], c['nl'])
     flags = (1 if nl else 0) | (2 if nr else 0) | (4 if D >= depth[i] - 0.7 and depth[i] < MAXD[ty] - 1 else 0) | (8 if c['narrow'] else 0) | (gas << 4)
     plots.append({'x': ccx, 'z': ccz, 'y': float(ground(ccx, ccz)), 'ang': ang, 'W': W, 'D': D, 'arch': ARCH.index(arch), 'seed': int(h01(H[h][1]['id'], 'seed') * 2e9),
-                  'flags': flags, 'verge': c['verge'], 'poly': p, 'bid': H[h][0], 'ty': ty})
+                  'flags': flags, 'verge': c['verge'], 'poly': p, 'bid': H[h][0], 'ty': ty, 'pass': 1})
     handled.add(H[h][0])
 # every house whose centre lies inside an accepted plot is part of that compound
 ptree = STRtree([p['poly'] for p in plots])
@@ -310,7 +313,7 @@ for h in left:
     ang = math.atan2(nxi, -nzi)
     gh = h01('gas2', H[h][1]['id']); gas = 0 if ty == 'rebuilt' else (1 if gh < 0.58 else 2 if gh < 0.91 else 3)
     plots.append({'x': ccx, 'z': ccz, 'y': float(ground(ccx, ccz)), 'ang': ang, 'W': W, 'D': D, 'arch': ARCH.index(arch),
-                  'seed': int(h01(H[h][1]['id'], 'seed') * 2e9), 'flags': gas << 4, 'verge': 0.25, 'poly': p, 'bid': H[h][0], 'ty': ty})
+                  'seed': int(h01(H[h][1]['id'], 'seed') * 2e9), 'flags': gas << 4, 'verge': 0.25, 'poly': p, 'bid': H[h][0], 'ty': ty, 'pass': 2})
     handled.add(H[h][0]); n2 += 1
 # neighbour flags for pass-2 plots: a side counts as shared when another plot touches it
 ptree2 = STRtree([p['poly'] for p in plots])
@@ -325,10 +328,10 @@ for pi in range(npass1, len(plots)):
 # ---------------------------------------------------------------- close slivers between neighbouring yards
 # A gap under GAPMAX between two plots is a dead-end slot nobody uses (and a trap for the player): the plot grows sideways or
 # backwards to meet its neighbour, and that side becomes a shared party wall.
-GAPMAX = 1.4
 def rect_of(P):
     a = P['ang']; ux_, uz_ = math.cos(a), math.sin(a); fx_, fz_ = -math.sin(a), math.cos(a); hw, hd = P['W'] / 2, P['D'] / 2
     return Polygon([(P['x'] + ux_ * sx * hw + fx_ * sz * hd, P['z'] + uz_ * sx * hw + fz_ * sz * hd) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+GAPMAX = 1.4
 grown = 0
 for it in range(2):
     ptree3 = STRtree([p['poly'] for p in plots]); others_poly = [p['poly'] for p in plots]
@@ -352,13 +355,264 @@ for it in range(2):
             grow = best + 0.02; Q = dict(P); Q[side] = P[side] + grow; Q['x'] = P['x'] + dx * grow / 2; Q['z'] = P['z'] + dz * grow / 2
             r = rect_of(Q)
             if any(r.intersection(obst[k]).area > 0.03 * r.area for k in qsorted(otree, r, predicate='intersects')): continue
+            if any(H[k][0] not in handled and r.intersection(polys[k]).area > 0.5 for k in qsorted(house_tree, r, predicate='intersects')): continue
             P.update({'W': Q['W'], 'D': Q['D'], 'x': Q['x'], 'z': Q['z'], 'poly': r, 'flags': P['flags'] | bit}); others_poly[pi] = r; grown += 1
             P['y'] = float(ground(P['x'], P['z']))
 log('slivers closed', grown)
 ptree = STRtree([p['poly'] for p in plots])
 qi, pj = qsorted(ptree, cents, predicate='within')
 for q in qi: handled.add(H[q][0])
+# ---------------------------------------------------------------- pass 3: houses still without a yard
+# Very tight clusters (mostly the old city) where no own yard fits. In order: a house mostly under a drawn plot belongs to it; a
+# house beside a plot is taken in by growing that plot sideways or backwards (one compound with several houses, like an old-city
+# courtyard); a small group of touching houses gets one shared plot with its gate toward the nearest lane. These plots are sized
+# in whole 1.5 m cells, so the walls stand where they were checked. Houses that fit none of these stay open.
+CELLM = 1.5
+TOL = 0.3                      # m2 of overlap with a building, street, water or another plot that still counts as clear
+TAKE = 0.4                     # share of a house's footprint inside a plot that makes it part of that compound
+def ncell(v, lo, hi): return min(hi, max(lo, int(math.floor(v / CELLM + 0.5))))
+def drawn(P):
+    """The rectangle the plot generator really draws: whole cells, clamped to its limits, centred on the plot."""
+    Q = dict(P); Q['W'] = ncell(P['W'], 4, 17) * CELLM; Q['D'] = ncell(P['D'], 7, 33) * CELLM
+    return rect_of(Q)
+def frame_rect(ox, oz, ux_, uz_, nx_, nz_, a0, a1, d0, d1):
+    """Rectangle a0..a1 along u, d0..d1 along n from the origin."""
+    return Polygon([(ox + ux_ * a + nx_ * d, oz + uz_ * a + nz_ * d) for a, d in ((a0, d0), (a1, d0), (a1, d1), (a0, d1))])
+def cell_mask(poly):
+    """A building as stage 8 draws it: the 1.5 m cells of its oriented box whose centres lie within 0.35 m of the footprint."""
+    mrr = poly.minimum_rotated_rectangle; xs, ys = mrr.exterior.coords.xy
+    e1 = (xs[1] - xs[0], ys[1] - ys[0]); e2 = (xs[2] - xs[1], ys[2] - ys[1]); l1, l2 = math.hypot(*e1), math.hypot(*e2)
+    bx, bz = (xs[0] + xs[2]) / 2, (ys[0] + ys[2]) / 2
+    L_, D_, a = (l1, l2, math.atan2(e1[1], e1[0])) if l1 >= l2 else (l2, l1, math.atan2(e2[1], e2[0]))
+    gx, gz = max(1, int(round(L_ / CELLM))), max(1, int(round(D_ / CELLM)))
+    if gx * gz > 40000: gx, gz = min(gx, 200), min(gz, 200)
+    ca, sa = math.cos(a), math.sin(a)
+    ii, jj = np.meshgrid(np.arange(gx), np.arange(gz))
+    lx = (ii + 0.5) * CELLM - gx * CELLM / 2; lz = (jj + 0.5) * CELLM - gz * CELLM / 2
+    inside = shapely.contains_xy(poly.buffer(0.35), (bx + lx * ca - lz * sa).ravel(), (bz + lx * sa + lz * ca).ravel())
+    if not inside.any(): inside[(gz // 2) * gx + gx // 2] = True
+    h_ = CELLM / 2
+    sq = [Polygon([(bx + (x0 + p) * ca - (z0 + q) * sa, bz + (x0 + p) * sa + (z0 + q) * ca) for p, q in ((-h_, -h_), (h_, -h_), (h_, h_), (-h_, h_))])
+          for x0, z0 in zip(lx.ravel()[inside], lz.ravel()[inside])]
+    return shapely.union_all(sq).buffer(0.01)
+_fp = {}
+def drawn_fp(kind, j):
+    if (kind, j) not in _fp: _fp[(kind, j)] = cell_mask(others[j] if kind == 'b' else polys[j])
+    return _fp[(kind, j)]
+others_tree = STRtree(others)
+# streets as stage 3b draws them (round ends, footpaths and steps too), and water
+street3 = [LineString(w['D']).buffer((w['w'] / 2 + 0.2) if w['cls'] in (6, 7, 12) else max(side_half(w, 'R'), side_half(w, 'L')) + 0.1, quad_segs=4)
+           for w in R['ways'] if (w['cls'] in VEH or w['cls'] in (6, 7, 12)) and not w['bridge'] and len(w['D']) >= 2]
+WATER3 = [r['g'] for r in pickle.load(open(os.path.join(BUILD, 'water.pkl'), 'rb'))['water'] if r.get('kind') in ('flow', 'lake', 'pond', 'basin')]
+hard = np.array(street3 + WATER3); hard_tree = STRtree(hard)                # walls never cross these
+water_tree = STRtree(WATER3) if WATER3 else None
+GROW = 1.2                     # a drawn building reaches at most this far past its map footprint
+DR = [drawn(P) for P in plots]
+pgrid = defaultdict(list)
+for k_, r_ in enumerate(DR):
+    for cell in cells(r_): pgrid[cell].append(k_)
+def plots_near(g, skip=-1):
+    out = set()
+    for cell in cells(g): out.update(pgrid[cell])
+    out.discard(skip); return sorted(out)
+def is_open(h): return H[h][0] not in handled
+def clear(full, part=None, own=-1):
+    """None if the plot `full` (only its new `part`, when growing) crosses a street, path, water, a building or another plot;
+    else the open houses it takes in."""
+    part = full if part is None else part
+    for j in qsorted(hard_tree, part, predicate='intersects'):
+        if part.intersection(hard[j]).area > TOL: return None
+    for j in plots_near(part, own):
+        if part.intersects(DR[j]) and part.intersection(DR[j]).area > TOL: return None
+    pb = part.buffer(GROW)
+    for j in qsorted(others_tree, pb, predicate='intersects'):
+        if part.intersection(drawn_fp('b', int(j))).area > TOL: return None
+    take = []
+    for j in qsorted(house_tree, full.buffer(GROW), predicate='intersects'):
+        j = int(j)
+        if not is_open(j): continue
+        if full.intersection(polys[j]).area >= TAKE * area[j]: take.append(j)
+        elif part.intersects(polys[j].buffer(GROW)) and part.intersection(drawn_fp('h', j)).area > TOL: return None
+    return take
+def blocked(g, take):
+    """Area of g covered by buildings (as drawn), water, plots and open houses (other than the ones being taken in)."""
+    gb = g.buffer(GROW)
+    s_ = sum(g.intersection(drawn_fp('b', int(j))).area for j in qsorted(others_tree, gb, predicate='intersects'))
+    if water_tree is not None: s_ += sum(g.intersection(WATER3[j]).area for j in qsorted(water_tree, g, predicate='intersects'))
+    s_ += sum(g.intersection(DR[j]).area for j in plots_near(g) if g.intersects(DR[j]))
+    s_ += sum(g.intersection(drawn_fp('h', int(j))).area for j in qsorted(house_tree, gb, predicate='intersects') if is_open(int(j)) and int(j) not in take)
+    return s_
+def add_plot_cells(k_):
+    for cell in cells(DR[k_]): pgrid[cell].append(k_)
+
+near_plot = np.zeros(len(H), bool)
+for h in range(len(H)):
+    if is_open(h):
+        g = polys[h].buffer(6.0)
+        near_plot[h] = any(g.intersects(DR[j]) for j in plots_near(g))
+elig = [h for h in range(len(H)) if is_open(h) and (in_mahalla(cx[h], cz[h]) or near_plot[h])]
+log('pass 3: open houses', sum(1 for h in range(len(H)) if is_open(h)), '| in mahallas or beside a plot', len(elig))
+
+# 3a: mostly under a drawn plot already -> part of it
+n3a = 0
+for h in elig:
+    if not is_open(h): continue
+    for j in plots_near(polys[h]):
+        if DR[j].intersects(polys[h]) and DR[j].intersection(polys[h]).area >= 0.3 * area[h]:
+            handled.add(H[h][0]); n3a += 1; break
+# 3b: grow a neighbouring plot over the house (sideways or backwards; the front with its gate stays on the lane)
+n3b = n3b_h = 0
+for h in elig:
+    if not is_open(h): continue
+    hp_ = np.asarray(polys[h].exterior.coords)
+    best = None
+    for j in plots_near(polys[h].buffer(2.5)):
+        if DR[j].distance(polys[h]) > 2.5: continue
+        P = plots[j]; a = P['ang']; u = (math.cos(a), math.sin(a)); fdir = (-math.sin(a), math.cos(a))
+        cw, cd = ncell(P['W'], 4, 17), ncell(P['D'], 7, 33)
+        pu = (hp_[:, 0] - P['x']) * u[0] + (hp_[:, 1] - P['z']) * u[1]
+        pf = (hp_[:, 0] - P['x']) * fdir[0] + (hp_[:, 1] - P['z']) * fdir[1]
+        for side, need in (('-x', -pu.min() - cw * CELLM / 2), ('+x', pu.max() - cw * CELLM / 2), ('rear', -pf.min() - cd * CELLM / 2)):
+            if need <= 0.2: continue
+            g = int(math.ceil((need - 0.2) / CELLM))
+            if g > 6: continue
+            nw, nd = (cw + g, cd) if side != 'rear' else (cw, cd + g)
+            if nw > 17 or nd > 33: continue
+            dx, dz = {'-x': (-u[0], -u[1]), '+x': u, 'rear': (-fdir[0], -fdir[1])}[side]
+            Q = dict(P); Q['W'], Q['D'] = nw * CELLM, nd * CELLM; Q['x'] = P['x'] + dx * g * CELLM / 2; Q['z'] = P['z'] + dz * g * CELLM / 2
+            full = rect_of(Q)
+            if full.intersection(polys[h]).area < 0.5 * area[h]: continue
+            part = full.difference(DR[j])
+            if best is not None and part.area >= best[0]: continue
+            take = clear(full, part, own=j)
+            if take is None or h not in take: continue
+            if side != 'rear':                       # the front grows too: the gate may end up there
+                e0, e1 = (-nw * CELLM / 2, (g - nw / 2) * CELLM) if side == '-x' else ((nw / 2 - g) * CELLM, nw * CELLM / 2)
+                fs = frame_rect(Q['x'], Q['z'], u[0], u[1], fdir[0], fdir[1], e0, e1, nd * CELLM / 2, nd * CELLM / 2 + 2.0)
+                if blocked(fs, take) > 0.3 * fs.area: continue
+            best = (part.area, j, Q, full, take)
+    if best is None: continue
+    _, j, Q, full, take = best
+    P = plots[j]
+    P.update({'W': Q['W'], 'D': Q['D'], 'x': Q['x'], 'z': Q['z'], 'poly': full, 'grown': 1})
+    P['y'] = float(ground(P['x'], P['z']))
+    DR[j] = full; add_plot_cells(j)
+    for t_ in take: handled.add(H[t_][0])
+    n3b += 1; n3b_h += len(take)
+log('pass 3: houses under a plot', n3a, '| plots grown', n3b, 'taking in', n3b_h, 'houses')
+
+# 3c: a new shared plot for a group of touching open houses (or for one house), its front toward the nearest lane
+left3 = [h for h in elig if is_open(h)]
+lidx = {h: k_ for k_, h in enumerate(left3)}
+par = list(range(len(left3)))
+def find(a_):
+    while par[a_] != a_: par[a_] = par[par[a_]]; a_ = par[a_]
+    return a_
+if left3:
+    t3 = STRtree(polys[left3])
+    for k_, h in enumerate(left3):
+        for m in qsorted(t3, polys[h].buffer(1.5), predicate='intersects'):
+            m = int(m)
+            if m != k_: ra, rb = find(k_), find(m); par[max(ra, rb)] = min(ra, rb)
+clusters = defaultdict(list)
+for k_, h in enumerate(left3): clusters[find(k_)].append(h)
+def try_unit(unit):
+    """A plot for these houses: the first clear rectangle (in order of preference) that takes in the biggest of them and has a
+    gate side that is open toward a lane."""
+    U = shapely.union_all(polys[unit]); c_ = U.centroid
+    seed = max(unit, key=lambda q: (area[q], -q))
+    li_, _ = qnearest(ltree, c_, max_distance=80.0, return_distance=True, all_matches=False)
+    if not len(li_): return None
+    w = lanes[int(li_[0])]; L = lane_geom[int(li_[0])]; p0 = L.interpolate(L.project(c_))
+    ddx, ddz = c_.x - p0.x, c_.y - p0.y; dl_ = math.hypot(ddx, ddz)
+    if dl_ < 0.5: return None
+    nx0, nz0 = ddx / dl_, ddz / dl_
+    half = (w['w'] / 2 + 0.2) if w['cls'] in FOOT else max(side_half(w, 'R'), side_half(w, 'L')) + 0.1
+    frames = [(p0.x, p0.y, nx0, nz0, half)]
+    mrr = U.minimum_rotated_rectangle
+    if mrr.geom_type == 'Polygon':
+        xs, ys = mrr.exterior.coords.xy
+        best_ax = None
+        for e in ((xs[1] - xs[0], ys[1] - ys[0]), (xs[2] - xs[1], ys[2] - ys[1])):
+            el = math.hypot(*e) or 1.0; n_ = (-e[1] / el, e[0] / el)
+            dot = n_[0] * nx0 + n_[1] * nz0
+            if dot < 0: n_, dot = (-n_[0], -n_[1]), -dot
+            if best_ax is None or dot > best_ax[0]: best_ax = (dot, n_)
+        if best_ax[0] < 0.996: frames.append((c_.x, c_.y, best_ax[1][0], best_ax[1][1], None))
+    pts = np.concatenate([np.asarray(polys[q].exterior.coords) for q in unit])
+    for ox, oz, nx_, nz_, hf in frames:
+        ux_, uz_ = nz_, -nx_
+        a_ = (pts[:, 0] - ox) * ux_ + (pts[:, 1] - oz) * uz_; d_ = (pts[:, 0] - ox) * nx_ + (pts[:, 1] - oz) * nz_
+        amin, amax, dmin, dmax = float(a_.min()), float(a_.max()), float(d_.min()), float(d_.max())
+        if amax - amin > 17 * CELLM + 3: continue
+        base = ncell(amax - amin + 1.0, 4, 17)
+        fronts = [dmin - 0.3, dmin - 1.5, dmin + 1.5]
+        if hf is not None: fronts = [max(hf, f_) for f_ in fronts] + [hf]
+        fronts = sorted(set(round(f_, 2) for f_ in fronts), key=lambda f_: abs(f_ - (dmin - 0.3)))
+        for f_ in fronts:
+            dd = dmax - f_
+            for nd in sorted(set(min(33, max(7, ncell(dd + e_, 7, 33))) for e_ in (4.5, 1.5, 0.0, -3.0)), key=lambda v: -v):
+                for nw in sorted(set(min(17, max(4, base + e_)) for e_ in (0, -1, 1, -2)), key=lambda v: abs(v - base)):
+                    for sh in (0.0, -1.5, 1.5):
+                        mid = (amax + amin) / 2 + sh; W_, D_ = nw * CELLM, nd * CELLM
+                        r_ = frame_rect(ox, oz, ux_, uz_, nx_, nz_, mid - W_ / 2, mid + W_ / 2, f_, f_ + D_)
+                        if r_.intersection(polys[seed]).area < TAKE * area[seed]: continue
+                        take = clear(r_)
+                        if take is None or seed not in take: continue
+                        # the gate side: open ground in front, and a straight way from there to the lane
+                        fs = frame_rect(ox, oz, ux_, uz_, nx_, nz_, mid - W_ / 2, mid + W_ / 2, f_ - 2.0, f_)
+                        if blocked(fs, take) > 0.1 * fs.area: continue
+                        fm = Point(ox + ux_ * mid + nx_ * (f_ - 0.3), oz + uz_ * mid + nz_ * (f_ - 0.3))
+                        lj, ld = qnearest(ltree, fm, max_distance=40.0, return_distance=True, all_matches=False)
+                        if not len(lj): continue
+                        q_ = lane_geom[int(lj[0])].interpolate(lane_geom[int(lj[0])].project(fm))
+                        if ld[0] > 0.3:
+                            way = LineString([(fm.x, fm.y), (q_.x, q_.y)])
+                            wb = way.buffer(0.6, cap_style='flat')
+                            if blocked(wb, take) > 0.05 * wb.area + 0.1: continue
+                        return (r_, take, seed, w, ox + ux_ * mid + nx_ * f_, oz + uz_ * mid + nz_ * f_, nx_, nz_, W_, D_)
+    return None
+n3c = n3c_h = 0
+for root in sorted(clusters, key=lambda r_: clusters[r_][0]):
+    unit = clusters[root]
+    tries = ([unit] if len(unit) > 1 else []) + [[h] for h in unit]
+    for un in tries:
+        un = [h for h in un if is_open(h)]
+        if not un or (len(un) > 1 and len(un) < len(unit)): continue
+        res = try_unit(un)
+        if res is None: continue
+        r_, take, seed, w, ox, oz, nxi, nzi, W, D = res
+        ty = ttype.get(tile_of(cx[seed], cz[seed]), 'grid'); rnd = h01(H[seed][1]['id'], 'arch')
+        if ty == 'old': arch = pick(rnd, [('O1', 30), ('O2', 38), ('O3', 14), ('O4', 12), ('O6', 6)]) if W * D >= 130 else 'O5'
+        elif ty == 'rebuilt': arch = 'W4' if W < 11 else pick(rnd, [('W1', 40), ('W2', 25), ('W5', 10), ('G1', 15), ('G2', 10)])
+        else: arch = 'G4' if W < 9.5 else pick(rnd, [('G1', 40), ('G2', 20), ('G5', 14), ('G7', 10), ('G8', 6), ('W1', 6), ('W5', 4)])
+        ccx, ccz = ox + nxi * D / 2, oz + nzi * D / 2
+        gh = h01('gas2', H[seed][1]['id']); gas = 0 if ty == 'rebuilt' else (1 if gh < 0.58 else 2 if gh < 0.91 else 3)
+        narrow = w['cls'] in FOOT or w['w'] < 3.2
+        plots.append({'x': ccx, 'z': ccz, 'y': float(ground(ccx, ccz)), 'ang': math.atan2(nxi, -nzi), 'W': W, 'D': D, 'arch': ARCH.index(arch),
+                      'seed': int(h01(H[seed][1]['id'], 'seed') * 2e9), 'flags': (8 if narrow else 0) | (gas << 4), 'verge': 0.25, 'poly': r_,
+                      'bid': H[seed][0], 'ty': ty, 'pass': 3})
+        DR.append(r_); add_plot_cells(len(plots) - 1)
+        for t_ in take: handled.add(H[t_][0])
+        n3c += 1; n3c_h += len(take)
+log('pass 3: new shared plots', n3c, 'taking in', n3c_h, 'houses | still open', sum(1 for h in range(len(H)) if is_open(h)),
+    '(in mahallas or beside a plot', sum(1 for h in elig if is_open(h)), ')')
+# neighbour flags for pass-3 plots and grown ones: a side counts as shared when another plot touches it
+ptree4 = STRtree([p['poly'] for p in plots])
+for pi in range(len(plots)):
+    if plots[pi]['pass'] != 3 and not plots[pi].get('grown'): continue
+    P = plots[pi]; a = P['ang']; ux_, uz_ = math.cos(a), math.sin(a); fx_, fz_ = -math.sin(a), math.cos(a)
+    fl = P['flags']
+    for bit, (dx, dz) in ((1, (-ux_, -uz_)), (2, (ux_, uz_)), (4, (-fx_, -fz_))):
+        ext = P['W'] / 2 if bit in (1, 2) else P['D'] / 2
+        probe = Point(P['x'] + dx * (ext + 0.8), P['z'] + dz * (ext + 0.8))
+        if any(j != pi for j in qsorted(ptree4, probe, predicate='within')): fl |= bit
+    P['flags'] = fl
+ptree = STRtree([p['poly'] for p in plots])
+qi, pj = qsorted(ptree, cents, predicate='within')
+for q in qi: handled.add(H[q][0])
 log('pass 2: plots', n2, '| dropped', n2drop)
+for P in plots: P['id'] = 'h' + C.B[P['bid']]['sid']                       # the plot's stable id in the tiles (s8: hi)
 pickle.dump({'plots': plots, 'handled': handled, 'arch': ARCH}, open(os.path.join(BUILD, 'plots.pkl'), 'wb'))
 log('plots', len(plots), '| shrunk', nshrunk, 'dropped', ndrop, '| houses absorbed', len(handled), 'of', len(H))
 log('archetypes', dict(sorted(Counter(ARCH[p['arch']] for p in plots).items())))
