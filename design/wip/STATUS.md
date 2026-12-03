@@ -354,3 +354,12 @@ Done 2026-12-02:
 - Open (seen 2026-12-03 in the wicket renders): a gate set in the house's street wall (fam_house `gate.house`, archetypes W1/W2/W4
   and O4) opens straight into an ordinary room (a bedroom at -4091,-2412). A real one leads through a covered gate passage
   (darvozaxona) to the yard: the cells behind the gate should be a passage open to the yard, not a room. Not changed yet.
+- 2026-12-03 (night): house plots cleaned up (`tools/world/s7_plots.py`). Pass 3: houses still open join the plot they stand
+  under or beside (that plot grows in whole cells; 661 grown) or a small group of touching houses gets one shared plot with its
+  gate toward the nearest lane (3,524). Clean-up of every plot: sized in whole 1.5 m cells as the generator draws it, then cut
+  back / moved a cell at a time until no wall crosses a street (round ends), footpath, water, drawn building or house, or an
+  earlier plot (53,618 cut, 983 dropped). Gate pass (0.5 m flood fill per tile): the front must open onto ground that reaches
+  a street, else another side becomes the front (2,142 turned) or the plot is dropped (260). 179,511 plots; 12,195 houses stay
+  open (owner: fine). Check: `tools/.venv/bin/python -I data/test/plots/plots_check.py [--area tx0 tz0 tx1 tz1] [--plots
+  world/build/plots.pkl]` (~2 min city-wide) -> walls x building 2, x street / path / water 0, overlaps 19, no gate access 11.
+  Left: a few fronts face a canal (stage 7 water and the tile water differ there); the 19 overlaps are not looked at yet.

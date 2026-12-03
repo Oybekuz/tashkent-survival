@@ -6,8 +6,10 @@ Usage: tools/.venv/bin/python -I tools/world/s7_plots.py   ->  world/build/plots
 
 Pass 3 takes in the houses still without a yard: into the plot they stand under or beside (grown in whole cells), or into a
 new shared plot for a small group of touching houses with its gate toward the nearest lane.
+Last, every plot is sized in whole cells as the generator draws it and cut back (or moved, turned, dropped) until its walls
+cross no street, path, water, drawn building or other plot and its gate side opens onto ground that leads to a street.
 
-plots.pkl: { 'plots': [dict(x, z, y, ang, W, D, arch, seed, flags, verge, poly, bid, id, pass, grown?)], 'handled': set of building indices (classify.B) }
+plots.pkl: { 'plots': [dict(x, z, y, ang, W, D, arch, seed, flags, verge, poly, bid, id, pass, grown?, cut?, turned?)], 'handled': set of building indices (classify.B) }
 Tile record written by s8:  hp  [archetype index, x_dm, z_dm, y_cm, angle_mrad, W_dm, D_dm, seed, flags, verge_dm]
    angle = direction of the plot's +x axis; its front (+z) looks toward (-sin a, cos a), i.e. at the lane.
    flags: 1 neighbour on the left (-x), 2 neighbour on the right (+x), 4 neighbour behind, 8 lane too narrow for cars, 16/32 gas pipe colour (0 none, 1 yellow, 2 cream, 3 rust)
@@ -391,10 +393,16 @@ def cell_mask(poly):
     lx = (ii + 0.5) * CELLM - gx * CELLM / 2; lz = (jj + 0.5) * CELLM - gz * CELLM / 2
     inside = shapely.contains_xy(poly.buffer(0.35), (bx + lx * ca - lz * sa).ravel(), (bz + lx * sa + lz * ca).ravel())
     if not inside.any(): inside[(gz // 2) * gx + gx // 2] = True
-    h_ = CELLM / 2
-    sq = [Polygon([(bx + (x0 + p) * ca - (z0 + q) * sa, bz + (x0 + p) * sa + (z0 + q) * ca) for p, q in ((-h_, -h_), (h_, -h_), (h_, h_), (-h_, h_))])
-          for x0, z0 in zip(lx.ravel()[inside], lz.ravel()[inside])]
-    return shapely.union_all(sq).buffer(0.01)
+    inside = inside.reshape(gz, gx); rects = []
+    for j in range(gz):                                    # one rectangle per run of cells in a row
+        i = 0
+        while i < gx:
+            if not inside[j, i]: i += 1; continue
+            i0 = i
+            while i < gx and inside[j, i]: i += 1
+            x0_, x1_, z0_, z1_ = i0 * CELLM - gx * CELLM / 2, i * CELLM - gx * CELLM / 2, j * CELLM - gz * CELLM / 2, (j + 1) * CELLM - gz * CELLM / 2
+            rects.append(Polygon([(bx + p * ca - q * sa, bz + p * sa + q * ca) for p, q in ((x0_, z0_), (x1_, z0_), (x1_, z1_), (x0_, z1_))]))
+    return shapely.union_all(rects).buffer(0.01)
 _fp = {}
 def drawn_fp(kind, j):
     if (kind, j) not in _fp: _fp[(kind, j)] = cell_mask(others[j] if kind == 'b' else polys[j])
@@ -598,21 +606,217 @@ for root in sorted(clusters, key=lambda r_: clusters[r_][0]):
 log('pass 3: new shared plots', n3c, 'taking in', n3c_h, 'houses | still open', sum(1 for h in range(len(H)) if is_open(h)),
     '(in mahallas or beside a plot', sum(1 for h in elig if is_open(h)), ')')
 # neighbour flags for pass-3 plots and grown ones: a side counts as shared when another plot touches it
-ptree4 = STRtree([p['poly'] for p in plots])
-for pi in range(len(plots)):
-    if plots[pi]['pass'] != 3 and not plots[pi].get('grown'): continue
-    P = plots[pi]; a = P['ang']; ux_, uz_ = math.cos(a), math.sin(a); fx_, fz_ = -math.sin(a), math.cos(a)
-    fl = P['flags']
+# ---------------------------------------------------------------- clean-up: every plot as it is drawn
+# The plot generator draws whole 1.5 m cells centred on the plot. Every plot (all passes, in list order) is sized to that, then
+# cut back a whole cell at a time on the side where its wall would run through a street, path, water, a building, a house that
+# is still drawn or an earlier plot. A plot that cannot be cleaned that way is dropped (its houses are drawn again, without a
+# yard). Then the gate: the plot's front must open onto ground that leads to a street; otherwise another side becomes the
+# front, or the plot is dropped. Ids stay: a plot keeps its house's id, dropped plots simply leave the list.
+from PIL import Image, ImageDraw
+NP = len(plots)
+for P in plots:
+    P['W'] = ncell(P['W'], 4, 17) * CELLM; P['D'] = ncell(P['D'], 7, 33) * CELLM
+DR = [rect_of(P) for P in plots]
+pgrid = defaultdict(list)
+for k_, r_ in enumerate(DR):
+    for cell in cells(r_): pgrid[cell].append(k_)
+alive = [True] * NP
+hidx = {H[h][0]: h for h in range(len(H))}
+bid_of = {}
+for k_, P in enumerate(plots): bid_of.setdefault(hidx.get(P['bid'], -1), k_)
+street_tree = STRtree(street3)
+_er = {}
+def eroded(kind, j):
+    if (kind, j) not in _er: _er[(kind, j)] = (hard[j] if kind == 's' else drawn_fp(kind, j)).buffer(-0.15, quad_segs=2)
+    return _er[(kind, j)]
+def deep(rect, line, g, ge):
+    """The part of g inside the plot when the wall runs through g (over 0.15 m inside it) or g reaches well into the yard."""
+    if not rect.intersects(g): return None
+    piece = rect.intersection(g)
+    if piece.area < 0.02: return None
+    if (not ge.is_empty and line.intersection(ge).length > 0.3) or piece.buffer(-0.15, quad_segs=2).area > 0.05: return piece
+    return None
+def held(j, k=-1, rect=None):
+    """House j is not drawn: it is an alive plot's own house, or its centre or TAKE of it lies in one."""
+    o = bid_of.get(j)
+    if o is not None and alive[o]: return True
+    for m in plots_near(polys[j]):
+        if not alive[m]: continue
+        r_ = rect if m == k else DR[m]
+        if r_.contains(cents[j]) or r_.intersection(polys[j]).area >= TAKE * area[j]: return True
+    return False
+def violations(k, rect):
+    line = rect.exterior; out = []; rb = rect.buffer(GROW)
+    for j in qsorted(hard_tree, rect, predicate='intersects'):
+        p_ = deep(rect, line, hard[j], eroded('s', int(j)))
+        if p_ is not None: out.append(p_)
+    for j in qsorted(others_tree, rb, predicate='intersects'):
+        p_ = deep(rect, line, drawn_fp('b', int(j)), eroded('b', int(j)))
+        if p_ is not None: out.append(p_)
+    for j in qsorted(house_tree, rb, predicate='intersects'):
+        j = int(j)
+        if held(j, k, rect): continue
+        p_ = deep(rect, line, drawn_fp('h', j), eroded('h', j))
+        if p_ is not None: out.append(p_)
+    for m in plots_near(rect, k):
+        if m > k or not alive[m] or not rect.intersects(DR[m]): continue
+        piece = rect.intersection(DR[m])
+        if piece.buffer(-0.25, quad_segs=2).area > 0.05: out.append(piece)
+    return out
+OPP = {'-x': '+x', '+x': '-x', 'rear': 'front', 'front': 'rear'}
+def shrink(k):
+    """Cut plot k back a cell at a time (the cheapest side that frees one offending piece) until it is clean. Where the plot is
+    already as small as the generator draws, it moves away from that side instead (each way once, so it cannot swing back)."""
+    P = plots[k]; moved = set()
+    for it in range(12):
+        V = violations(k, rect_of(P))
+        if not V: return True
+        a = P['ang']; u = (math.cos(a), math.sin(a)); fv = (-math.sin(a), math.cos(a)); W, D = P['W'], P['D']
+        best = None
+        for piece in V:
+            xy = shapely.get_coordinates(piece)
+            if not len(xy): continue
+            pa = (xy[:, 0] - P['x']) * u[0] + (xy[:, 1] - P['z']) * u[1]
+            pd = (xy[:, 0] - P['x']) * fv[0] + (xy[:, 1] - P['z']) * fv[1]
+            for side, cut in (('-x', pa.max() + W / 2), ('+x', W / 2 - pa.min()), ('rear', pd.max() + D / 2), ('front', D / 2 - pd.min())):
+                n_ = int(math.ceil(cut / CELLM - 1e-6))
+                if n_ <= 0: continue
+                other = D if side in ('-x', '+x') else W
+                if OPP[side] not in moved and n_ <= 4: opts = [(n_ * CELLM * other * 2.0, 'move', side, n_)]
+                else: opts = []
+                if (W if side in ('-x', '+x') else D) - n_ * CELLM >= (4 if side in ('-x', '+x') else 7) * CELLM - 1e-6:
+                    opts.append((n_ * CELLM * other * (1.5 if side == 'front' else 1.0), 'cut', side, n_))     # rather keep the gate side on the lane
+                for o_ in opts:
+                    if best is None or o_[0] < best[0]: best = o_
+        if best is None: return False
+        _, how, side, n_ = best; g = n_ * CELLM
+        if how == 'move':
+            dx_, dz_ = {'-x': u, '+x': (-u[0], -u[1]), 'rear': fv, 'front': (-fv[0], -fv[1])}[side]
+            P['x'] += dx_ * g; P['z'] += dz_ * g; moved.add(side); P['cut'] = 1
+            continue
+        if side in ('-x', '+x'):
+            sg_ = 1 if side == '-x' else -1
+            P['W'] = W - g; P['x'] += u[0] * sg_ * g / 2; P['z'] += u[1] * sg_ * g / 2
+        else:
+            sg_ = 1 if side == 'rear' else -1
+            P['D'] = D - g; P['x'] += fv[0] * sg_ * g / 2; P['z'] += fv[1] * sg_ * g / 2
+        P['cut'] = 1
+    return not violations(k, rect_of(P))
+def held_all():
+    ks = [k_ for k_ in range(NP) if alive[k_]]
+    hs = set(plots[k_]['bid'] for k_ in ks)
+    tr = STRtree([DR[k_] for k_ in ks])
+    q1 = qsorted(tr, cents, predicate='within')
+    hs.update(H[int(q)][0] for q in q1[0])
+    q2 = qsorted(tr, polys, predicate='intersects')
+    if q2.shape[1]:
+        ar = shapely.area(shapely.intersection(polys[q2[0]], np.array([DR[ks[m]] for m in q2[1]], dtype=object)))
+        for h_, a_ in zip(q2[0], ar):
+            if a_ >= TAKE * area[h_]: hs.add(H[int(h_)][0])
+    return hs
+def clean(todo):
+    """Clean the given plots, again while dropped or cut plots let houses be drawn again across other plots' walls."""
+    held0 = held_all(); ncut = ndrop_ = 0; touched = set()
+    for rnd in range(6):
+        for k_ in todo:
+            if not alive[k_]: continue
+            before = (plots[k_]['x'], plots[k_]['z'], plots[k_]['W'], plots[k_]['D'])
+            if not shrink(k_): alive[k_] = False; ndrop_ += 1
+            elif (plots[k_]['x'], plots[k_]['z'], plots[k_]['W'], plots[k_]['D']) != before: ncut += 1; touched.add(k_)
+            DR[k_] = rect_of(plots[k_])
+        held1 = held_all()
+        reopened = [hidx[b] for b in sorted(held0 - held1) if b in hidx]
+        held0 = held1
+        if not reopened: break
+        todo = sorted(set(m for h_ in reopened for m in plots_near(drawn_fp('h', h_)) if alive[m] and DR[m].intersects(drawn_fp('h', h_))))
+        log('clean-up: houses drawn again', len(reopened), '-> plots to check again', len(todo))
+    return ncut, ndrop_, touched, held0
+ncut, ndrop1, touched, heldset = clean(list(range(NP)))
+log('clean-up: plots cut back', ncut, '| dropped', ndrop1)
+
+# gate access: a 0.5 m raster per tile (32 m margin) of what blocks a player (drawn buildings and houses, water, plot walls,
+# grown by one pixel: a gap under ~1 m does not count); open ground that touches a street or leaves the window is reachable
+PX, MG = 0.5, 32.0
+def draw_polys(dr, geoms, x0, z0):
+    for g in geoms:
+        for p in getattr(g, 'geoms', [g]):
+            if p.is_empty or p.geom_type != 'Polygon': continue
+            dr.polygon([((x - x0) / PX, (z - z0) / PX) for x, z in p.exterior.coords], fill=1)
+def gate_pass(ks, heldset):
+    by_tile = defaultdict(list)
+    for k_ in sorted(ks):
+        if alive[k_]: by_tile[(int(math.floor(plots[k_]['x'] / T)), int(math.floor(plots[k_]['z'] / T)))].append(k_)
+    turned = dropped = 0
+    for t in sorted(by_tile):
+        x0, z0 = t[0] * T - MG, t[1] * T - MG; n = int((T + 2 * MG) / PX)
+        win = shapely.box(x0, z0, x0 + T + 2 * MG, z0 + T + 2 * MG)
+        st = Image.new('L', (n, n), 0); draw_polys(ImageDraw.Draw(st), [street3[j] for j in qsorted(street_tree, win, predicate='intersects')], x0, z0)
+        bl = Image.new('L', (n, n), 0); d_ = ImageDraw.Draw(bl)
+        draw_polys(d_, [drawn_fp('b', int(j)) for j in qsorted(others_tree, win, predicate='intersects')], x0, z0)
+        draw_polys(d_, [drawn_fp('h', int(j)) for j in qsorted(house_tree, win, predicate='intersects') if H[int(j)][0] not in heldset], x0, z0)
+        if water_tree is not None: draw_polys(d_, [WATER3[j] for j in qsorted(water_tree, win, predicate='intersects')], x0, z0)
+        draw_polys(d_, [DR[m] for m in plots_near(win) if alive[m]], x0, z0)
+        blk = ndimage.binary_dilation(np.array(bl, bool), np.ones((3, 3), bool)); street = np.array(st, bool)
+        lab, nl = ndimage.label(~blk)
+        good = np.zeros(nl + 1, bool); good[np.unique(lab[street & ~blk])] = True
+        good[np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))] = True; good[0] = False
+        for k_ in by_tile[t]:
+            P = plots[k_]; a = P['ang']; u = (math.cos(a), math.sin(a)); fv = (-math.sin(a), math.cos(a)); hw, hd = P['W'] / 2, P['D'] / 2
+            sides = []                     # (turn, share of the side that is reachable, longest reachable run)
+            for rot, sgn_, along, half in ((0.0, 1, 'u', hw), (math.pi, -1, 'u', hw), (math.pi / 2, -1, 'f', hd), (-math.pi / 2, 1, 'f', hd)):
+                if along == 'u': ox, oz, tx_, tz_, ex, ez = P['x'] + sgn_ * fv[0] * hd, P['z'] + sgn_ * fv[1] * hd, u[0], u[1], sgn_ * fv[0], sgn_ * fv[1]
+                else: ox, oz, tx_, tz_, ex, ez = P['x'] + sgn_ * u[0] * hw, P['z'] + sgn_ * u[1] * hw, fv[0], fv[1], sgn_ * u[0], sgn_ * u[1]
+                if along == 'f' and not (P['D'] <= 17 * CELLM + 1e-6 and P['W'] >= 7 * CELLM - 1e-6): continue   # generator limits after a turn
+                hits = []; s_ = -half + 0.25
+                while s_ < half:
+                    hit = False
+                    for dd in (1.0, 1.5):
+                        ii, jj = int((ox + tx_ * s_ + ex * dd - x0) / PX), int((oz + tz_ * s_ + ez * dd - z0) / PX)
+                        if 0 <= ii < n and 0 <= jj < n and good[lab[jj, ii]]: hit = True; break
+                    hits.append(hit); s_ += PX
+                run = best_run = 0
+                for hit in hits:
+                    run = run + 1 if hit else 0; best_run = max(best_run, run)
+                sides.append((rot, sum(hits) / max(1, len(hits)), best_run * PX))
+            front = sides[0]
+            if front[1] >= 0.8: continue
+            pick_ = max([s_ for s_ in sides if s_[1] >= 0.8], key=lambda s_: s_[1], default=None)
+            if pick_ is None and front[2] >= 3.0: continue
+            if pick_ is None: pick_ = max([s_ for s_ in sides if s_[2] >= 3.0], key=lambda s_: s_[2], default=None)
+            if pick_ is None: alive[k_] = False; dropped += 1; continue
+            na = a + pick_[0]; P['ang'] = math.atan2(math.sin(na), math.cos(na))
+            if abs(abs(pick_[0]) - math.pi / 2) < 1e-6: P['W'], P['D'] = P['D'], P['W']
+            P['turned'] = 1; turned += 1; DR[k_] = rect_of(P)
+    return turned, dropped
+nturn, ngdrop = gate_pass(range(NP), heldset)
+log('gates: plots turned to another side', nturn, '| dropped (no way in)', ngdrop)
+if ngdrop:
+    held_before = heldset; heldset = held_all()
+    reopened = [hidx[b] for b in sorted(held_before - heldset) if b in hidx]
+    todo = sorted(set(m for h_ in reopened for m in plots_near(drawn_fp('h', h_)) if alive[m] and DR[m].intersects(drawn_fp('h', h_))))
+    ncut2, ndrop2, touched2, heldset = clean(todo)
+    nturn2, ngdrop2 = gate_pass(touched2, heldset)
+    log('clean-up after the gates: cut back', ncut2, '| dropped', ndrop2, '| turned', nturn2, '| dropped (no way in)', ngdrop2)
+    if ngdrop2: heldset = held_all()
+handled = heldset
+# neighbour flags of plots made or changed here and in pass 3: a side counts as shared when another plot touches it
+ks = [k_ for k_ in range(NP) if alive[k_]]
+ptree4 = STRtree([DR[k_] for k_ in ks])
+for k_ in ks:
+    P = plots[k_]; P['poly'] = DR[k_]
+    if P.get('cut'): P['y'] = float(ground(P['x'], P['z']))
+    if P['pass'] != 3 and not P.get('grown') and not P.get('cut') and not P.get('turned'): continue
+    a = P['ang']; ux_, uz_ = math.cos(a), math.sin(a); fx_, fz_ = -math.sin(a), math.cos(a)
+    fl = P['flags'] & ~7 if (P.get('cut') or P.get('turned')) else P['flags']
     for bit, (dx, dz) in ((1, (-ux_, -uz_)), (2, (ux_, uz_)), (4, (-fx_, -fz_))):
         ext = P['W'] / 2 if bit in (1, 2) else P['D'] / 2
         probe = Point(P['x'] + dx * (ext + 0.8), P['z'] + dz * (ext + 0.8))
-        if any(j != pi for j in qsorted(ptree4, probe, predicate='within')): fl |= bit
+        if any(ks[j] != k_ for j in qsorted(ptree4, probe, predicate='within')): fl |= bit
     P['flags'] = fl
-ptree = STRtree([p['poly'] for p in plots])
-qi, pj = qsorted(ptree, cents, predicate='within')
-for q in qi: handled.add(H[q][0])
+log('clean-up: plots kept', len(ks), 'of', NP)
 log('pass 2: plots', n2, '| dropped', n2drop)
 for P in plots: P['id'] = 'h' + C.B[P['bid']]['sid']                       # the plot's stable id in the tiles (s8: hi)
+plots = [P for k_, P in enumerate(plots) if alive[k_]]
 pickle.dump({'plots': plots, 'handled': handled, 'arch': ARCH}, open(os.path.join(BUILD, 'plots.pkl'), 'wb'))
 log('plots', len(plots), '| shrunk', nshrunk, 'dropped', ndrop, '| houses absorbed', len(handled), 'of', len(H))
 log('archetypes', dict(sorted(Counter(ARCH[p['arch']] for p in plots).items())))
