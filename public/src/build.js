@@ -485,7 +485,7 @@ export class Build {
     // a broken doorway, when I carry a door to hang in it
     if (P.inv.some((it) => it.id.startsWith('door_'))) for (const t of W.nearTiles) {
       if (W.rectDist(t, P.pos.x, P.pos.z) > 4 + W.spill(t)) continue;
-      t.nd.doors.forEach((dd, i) => { if (dd.broken && Math.abs(dd.cx - P.pos.x) < 3 && Math.abs(dd.cz - P.pos.z) < 3 && Math.abs(dd.y - feet) < 1.2) test(dd.cx, dd.y + 1.1, dd.cz, 0.55, () => ({ type: 'cdoorway', build: true, t, i, o: dd, title: 'Empty doorway' })); });
+      t.nd.doors.forEach((dd, i) => { if (dd.broken && dd.kind < 3 && Math.abs(dd.cx - P.pos.x) < 3 && Math.abs(dd.cz - P.pos.z) < 3 && Math.abs(dd.y - feet) < 1.2) test(dd.cx, dd.y + 1.1, dd.cz, 0.55, () => ({ type: 'cdoorway', build: true, t, i, o: dd, title: 'Empty doorway' })); });
     }
     if (!sledge && !P.has('crowbar')) return;
     // a city wall piece under the crosshair
@@ -553,7 +553,7 @@ export class Build {
     if (tg.type === 'door' && !tg.o.broken && tg.o.kind < 3 && (P.has('screwdriver') || P.has('hammer') || P.has('crowbar'))) A.push(['Take the door off its hinges', () => this.unhinge(tg)]);
     if (tg.type === 'window' && tg.o.bars > 0) A.push(['Repair the barricade', () => this.repair({ tile: tg.t.key, kind: 'win', i: tg.i })]);
     if ((tg.type === 'door' || tg.type === 'window') && P.has('sledgehammer')) {
-      const pid = tg.o.id.replace(/b$/, '').replace(/^([^:]*):/, '$1:w');
+      const pid = tg.o.id.replace(/[bw]$/, '').replace(/^([^:]*):/, '$1:w');
       A.push([tg.type === 'door' ? 'Knock down the doorway' : 'Knock out the window wall', () => this.knock({ type: 'cwall', pid, tile: tg.t.key })]);
     }
     if (tg.type === 'furn' && (P.has('hammer') || P.has('crowbar') || P.has('sledgehammer'))) A.push(['Dismantle (must be empty)', () => this.knock({ type: 'cfurn', pid: tg.o.id, tile: tg.t.key })]);

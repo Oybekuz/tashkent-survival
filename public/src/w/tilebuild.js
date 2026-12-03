@@ -359,7 +359,7 @@ export function buildKit(json, meta, detail, inst = null, out = null) {
   };
   const keep = (bid, st, di) => {                       // interactive records of one building, ids prefixed with the building id
     if (!st || !st.leaves) return;
-    for (const l of st.leaves) leaves.push({ ...l, id: bid + ':' + l.key });
+    for (const l of st.leaves) leaves.push(l.parent ? { ...l, id: bid + ':' + l.key, parent: bid + ':' + l.parent } : { ...l, id: bid + ':' + l.key });   // parent: a wicket's gate leaf
     for (const w of st.switches) switches.push({ ...w, id: bid + ':' + w.key, di });
     for (const w of st.windows) windows.push({ ...w, id: bid + ':' + w.key });
     if (st.furniture) for (const f of st.furniture) { const id = bid + ':' + f.n + '@' + Math.round(f.p[0] * 10) + ',' + Math.round(f.p[1] * 10) + ',' + Math.round(f.p[2] * 10); if (!(S.gone && S.gone[id])) furniture.push({ ...f, id }); }   // stable id; dismantled ones (S.gone) are left out   // stable: building + kind + tile-local decimetres
@@ -527,13 +527,24 @@ export function addFurniture(inst, furniture) {
   for (const k in lists) inst[k] = new Float32Array(lists[k]);
 }
 export function addLeaves(inst, leaves, state = {}) {
-  const lists = {};
+  const lists = {}, byId = new Map();
   for (const l of leaves) {
-    if (!ensureDoorPart(l.name)) continue; const a = (state.doors && state.doors[l.id]) || 0;
+    if (!ensureDoorPart(l.name)) continue; const a = (state.doors && state.doors[l.id]) || 0; l.open = a; byId.set(l.id, l);
     const L = lists[l.name] || (lists[l.name] = inst[l.name] ? Array.from(inst[l.name]) : []);
-    l.idx = L.length / 8; L.push(l.p[0], l.p[1], l.p[2], l.yaw + l.sign * a, 1, 1, 1, 1); l.open = a;
+    const [x, z, yaw] = leafPose(l, l.parent ? byId.get(l.parent) : null);
+    l.idx = L.length / 8; L.push(x, l.p[1], z, yaw, 1, 1, 1, 1);
   }
   for (const k in lists) inst[k] = new Float32Array(lists[k]);
+}
+// Where a leaf's instance stands at its open angle (l.open): [x, z, yaw], tile-local. A wicket (l.parent) turns with its gate leaf
+// (par) about the leaf's hinge, then swings by its own angle; l.p is its hinge with both shut.
+export function leafPose(l, par) {
+  let x = l.p[0], z = l.p[2], yaw = l.yaw + l.sign * (l.open || 0);
+  if (par) {
+    const a = par.sign * (par.open || 0), c = Math.cos(a), s = Math.sin(a), dx = x - par.p[0], dz = z - par.p[2];   // a turn by a: (1, 0) -> (cos a, -sin a)
+    x = par.p[0] + dx * c + dz * s; z = par.p[2] - dx * s + dz * c; yaw += a;
+  }
+  return [x, z, yaw];
 }
 // Instanced objects of a tile (trees `t`, furniture `f`): { partName: Float32Array of [x, y, z, yaw, scale, r, g, b] per instance }, tile-local metres.
 const PLOT_TREE = { big: 2, fruit: 7, thuja: 5, vine: 9, shrub: 8, poplar: 3, young: 6 };

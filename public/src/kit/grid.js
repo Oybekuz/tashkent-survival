@@ -17,7 +17,7 @@
 // When placed in the city the grid is centred on the building and +z (row nz) is the street side.
 import { M, RNG, hex } from './geo.js';
 import { windowUnit, grille, acUnit, balcony as balconyFn, FRAME_COLS, DOOR_COLS, glassTint, pickGlass, GLASS } from './bld.js';
-import { doorPartName, doorFrame, lightSwitch, windowBoards, DOOR_COLOURS } from './doors.js';
+import { doorPartName, doorFrame, lightSwitch, windowBoards, DOOR_COLOURS, WICKET, wicketFits } from './doors.js';
 import { furnishLevel } from './furnish.js';
 
 export const CELL = 1.5, STOREY = 3.0, WT = 0.25, SLAB = 0.22;
@@ -442,8 +442,16 @@ function assembleLevels(g, bp, lod, part) {
       // interactive records (world coordinates of g): swinging leaves, window openings, light switches beside doorways
       if (lf && lod < 2) {
         const w = DS[1] - DS[0], ci = lf.ci != null ? lf.ci : (opt && opt.leafCol != null ? opt.leafCol : bp.seed + i * 3 + j * 5) % (DOOR_COLOURS[lf.look].length), y0 = lf.y0 || 0;   // opt.leafCol: the generator picks the leaf colour
-        const pieceLeaf = (u, ww, mirror, look) => { const m = M.mul(g.m, M.mul(em, M.mul(M.translate(u, y0, lf.z || 0), mirror ? M.rotY(Math.PI) : M.translate(0, 0, 0)))); return { name: doorPartName(look, ww, lf.h, face === 0 && lf.ci == null ? 0 : ci), p: mat3(m, 0, 0, 0), yaw: yawOf(m), sign: mirror ? -1 : 1, w: ww, h: lf.h, out: face !== 0 ? 1 : 0, key: wkey + (mirror ? 'b' : '') }; };
-        if (lf.double && w > 1.15) { leaves.push(pieceLeaf(DS[0], w / 2, false, lf.look)); leaves.push(pieceLeaf(DS[1], w / 2, true, lf.lookB || lf.look)); } else leaves.push(pieceLeaf(DS[0], w, false, lf.look));
+        const lci = face === 0 && lf.ci == null ? 0 : ci;
+        const pieceLeaf = (u, ww, mirror, look) => {
+          const m = M.mul(g.m, M.mul(em, M.mul(M.translate(u, y0, lf.z || 0), mirror ? M.rotY(Math.PI) : M.translate(0, 0, 0))));
+          const r = { name: doorPartName(look, ww, lf.h, lci), p: mat3(m, 0, 0, 0), yaw: yawOf(m), sign: mirror ? -1 : 1, w: ww, h: lf.h, out: face !== 0 ? 1 : 0, key: wkey + (mirror ? 'b' : '') };
+          leaves.push(r);
+          // a gate leaf with a wicket: the wicket is its own leaf (key + 'w'), hinged in the leaf at off = [x, y] of the leaf's frame;
+          // pk: where along the leaf it is picked (past the wicket)
+          if (look === 'gwicket' && wicketFits(ww, lf.h)) { const K = WICKET; r.pk = (K.x1 + ww) / 2; leaves.push({ name: doorPartName('gwdoor', K.x1 - K.x0, K.y1 - K.y0, lci), p: mat3(m, K.x0, K.y0, 0), yaw: r.yaw, sign: r.sign, w: K.x1 - K.x0, h: K.y1 - K.y0, out: r.out, key: wkey + 'w', parent: r.key, off: [K.x0, K.y0] }); }
+        };
+        if (lf.double && w > 1.15) { pieceLeaf(DS[0], w / 2, false, lf.look); pieceLeaf(DS[1], w / 2, true, lf.lookB || lf.look); } else pieceLeaf(DS[0], w, false, lf.look);
       }
       if (P.open === 'window' && face !== 0 && HOLES.length && lod < 2) {
         const [u0, u1, v0, v1] = HOLES[0]; const m = M.mul(g.m, em); const st0 = typeof ws === 'object' ? ws : { broken: ws === 'broken' };

@@ -268,7 +268,7 @@ func (w *World) onGameMsg(c *client, m msg) {
 			return
 		}
 		d := t.Doors[int(i)]
-		if !near(p, d.CX, d.Y, d.CZ, 3.2) {
+		if !near(p, d.CX, d.Y, d.CZ, 3.2) || !game.WicketFree(d) { // a wicket only in a shut, unplanked leaf
 			w.send(c, msg{"t": "ev", "e": []game.Event{game.DoorEvent(d)}}) // out of reach: undo what the client showed
 			return
 		}
@@ -353,7 +353,7 @@ func (w *World) onGameMsg(c *client, m msg) {
 		if kind == "win" && int(i) >= 0 && int(i) < len(t.Wins) && near(p, t.Wins[int(i)].X, t.Wins[int(i)].Y0, t.Wins[int(i)].Z, 3.2) && math.Abs(n-float64(t.Wins[int(i)].Bars)) == 1 {
 			w.sim.SetBars(t, "win", int(i), int(n))
 			done = true
-		} else if kind == "door" && int(i) >= 0 && int(i) < len(t.Doors) && near(p, t.Doors[int(i)].CX, t.Doors[int(i)].Y, t.Doors[int(i)].CZ, 3.2) && math.Abs(n-float64(t.Doors[int(i)].Bars)) == 1 {
+		} else if kind == "door" && int(i) >= 0 && int(i) < len(t.Doors) && near(p, t.Doors[int(i)].CX, t.Doors[int(i)].Y, t.Doors[int(i)].CZ, 3.2) && math.Abs(n-float64(t.Doors[int(i)].Bars)) == 1 && game.WicketFree(t.Doors[int(i)]) {
 			w.sim.SetBars(t, "door", int(i), int(n))
 			done = true
 		}

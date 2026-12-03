@@ -15,7 +15,7 @@ import { Env } from './w/env.js';
 import { Post } from './w/post.js';
 import { Power } from './w/power.js';
 import { LightPool } from './w/lights.js';
-import { deriveGame } from './gamedata.js';
+import { deriveGame, doorBlocks, wicketFree } from './gamedata.js';
 
 const OPEN = 1.62;                       // radians a door leaf swings open
 const STEP_UP = 0.55;                    // highest step a body walks up without climbing
@@ -149,7 +149,7 @@ export class GameWorld {
       d.open = 0; d.sw = 0; d.swing = 1; d.bars = d.bars0 || 0; d.broken = false;   // bars0: a barricaded home's planks (gamedata.js)
       const sv = saved.d && saved.d[d.id]; if (sv) { d.open = sv[0]; d.locked = sv[1]; d.hp = sv[2]; d.bars = sv[3]; d.broken = !!sv[4]; }
       d.sw = d.open ? 1 : 0;
-      gt.doorSeg[i] = addSeg({ x0: d.x, z0: d.z, x1: d.ex, z1: d.ez, y0: d.y, y1: d.y + 2.2, type: SEG.DOOR, ref: i, block: d.open || d.broken ? 0 : 7, r: 0.13 });
+      gt.doorSeg[i] = addSeg({ x0: d.sx, z0: d.sz, x1: d.ex, z1: d.ez, y0: d.y, y1: d.y + 2.2, type: SEG.DOOR, ref: i, block: doorBlocks(d, D.doors) ? 7 : 0, r: 0.13 });   // sx, sz: a gate leaf's segment starts past its wicket
     });
     D.wins.forEach((w, i) => {
       w.state = w.broken ? 2 : 0; w.bars = w.bars0 || 0;
@@ -203,7 +203,8 @@ export class GameWorld {
   showDoor(gt, d) {
     const ct = gt.ct; if (!ct || !ct.inst) return;
     const a = ct.inst[d.leaf.name];
-    if (d.broken) { if (a) { if (a[d.leaf.idx * 8 + 4] > 0.001) d.leafS = a[d.leaf.idx * 8 + 4]; a[d.leaf.idx * 8 + 4] = 0.0001; this.city.inst.refresh(gt.key); } return; }
+    if (d.wk >= 0) this.showDoor(gt, gt.nd.doors[d.wk]);                // the wicket hides / shows with its leaf (the swing carries it)
+    if (d.broken || (d.parent >= 0 && gt.nd.doors[d.parent].broken)) { if (a) { if (a[d.leaf.idx * 8 + 4] > 0.001) d.leafS = a[d.leaf.idx * 8 + 4]; a[d.leaf.idx * 8 + 4] = 0.0001; this.city.inst.refresh(gt.key); } return; }
     if (a && a[d.leaf.idx * 8 + 4] < 0.001) { a[d.leaf.idx * 8 + 4] = d.leafS || 1; this.city.inst.refresh(gt.key); }   // a door hung again
     this.city.swingLeaf(ct, d.leaf, d.sw * OPEN);
   }
@@ -211,9 +212,14 @@ export class GameWorld {
   saveSlot(t) { return this.game.state.tiles[t.key] || (this.game.state.tiles[t.key] = {}); }
   persistDoor(t, i) { const d = t.nd.doors[i], s = this.saveSlot(t); (s.d || (s.d = {}))[d.id] = [d.open ? 1 : 0, d.locked ? 1 : 0, Math.round(d.hp), d.bars, d.broken ? 1 : 0]; }
   persistWin(t, i) { const w = t.nd.wins[i], s = this.saveSlot(t); (s.w || (s.w = {}))[w.id] = [w.state, w.bars]; }
+  // a door's segment and its wicket's follow its state (gamedata.js doorBlocks; the server does the same)
+  doorSegs(t, i) {
+    const D = t.nd.doors, d = D[i];
+    for (const k of [i, d.wk]) if (k >= 0 && t.doorSeg[k]) t.doorSeg[k].block = doorBlocks(D[k], D) ? 7 : 0;
+  }
   setDoorOpen(t, i, open) {
-    const d = t.nd.doors[i]; if (d.broken || d.open === (open ? 1 : 0)) return;
-    d.open = open ? 1 : 0; if (t.doorSeg[i]) t.doorSeg[i].block = open ? 0 : 7;
+    const d = t.nd.doors[i]; if (d.broken || d.open === (open ? 1 : 0) || !wicketFree(d, t.nd.doors)) return;
+    d.open = open ? 1 : 0; this.doorSegs(t, i);
     if (!this.animDoors.some((a) => a.t === t && a.i === i)) this.animDoors.push({ t, i });
     this.persistDoor(t, i);
     this.game.mp.door(t, i, !!open);                                // shown at once, confirmed (or undone) by the server
@@ -222,10 +228,11 @@ export class GameWorld {
   applyDoorState(t, i, s) {
     const d = t.nd.doors[i], [open, locked, hp, bars, broken] = s;
     d.locked = locked; d.hp = hp;
-    if (broken && !d.broken) { d.broken = true; d.open = 1; d.bars = 0; if (t.doorSeg[i]) t.doorSeg[i].block = 0; this.showDoor(t, d); }
-    else if (!broken && d.broken) { d.broken = false; d.open = open; d.sw = open; if (t.doorSeg[i]) t.doorSeg[i].block = open ? 0 : 7; this.showDoor(t, d); }   // a door hung in a broken doorway
-    else if (!broken && (d.open ? 1 : 0) !== open) { d.open = open; if (t.doorSeg[i]) t.doorSeg[i].block = open ? 0 : 7; if (!this.animDoors.some((a) => a.t === t && a.i === i)) this.animDoors.push({ t, i }); }
+    if (broken && !d.broken) { d.broken = true; d.open = 1; d.bars = 0; this.showDoor(t, d); }
+    else if (!broken && d.broken) { d.broken = false; d.open = open; d.sw = open; this.showDoor(t, d); }   // a door hung in a broken doorway
+    else if (!broken && (d.open ? 1 : 0) !== open) { d.open = open; if (!this.animDoors.some((a) => a.t === t && a.i === i)) this.animDoors.push({ t, i }); }
     if (d.bars !== bars) { d.bars = bars; d.barHp = bars * 70; this.planksDirty = true; }
+    this.doorSegs(t, i);
     this.persistDoor(t, i);
   }
   applyWinState(t, i, s) {
@@ -248,7 +255,7 @@ export class GameWorld {
   }
   setBars(t, kind, i, bars) {
     const o = kind === 'door' ? t.nd.doors[i] : t.nd.wins[i]; if (o.bars !== bars) this.game.mp.bars(t, kind, i, bars); o.bars = bars; o.barHp = bars * 70;
-    if (kind === 'win') { if (t.winSeg[i]) t.winSeg[i].block = 1 | (bars >= 2 ? 2 : 0); this.persistWin(t, i); } else this.persistDoor(t, i);
+    if (kind === 'win') { if (t.winSeg[i]) t.winSeg[i].block = 1 | (bars >= 2 ? 2 : 0); this.persistWin(t, i); } else { this.doorSegs(t, i); this.persistDoor(t, i); }
     this.planksDirty = true;
   }
   rebuildPlanks() {
@@ -361,8 +368,10 @@ export class GameWorld {
       if (this.rectDist(t, o.x, o.z) > reach + 1 + this.spill(t)) continue;
       t.nd.doors.forEach((dd, i) => {
         if (dd.broken || Math.abs(dd.cx - o.x) > reach + 1 || Math.abs(dd.cz - o.z) > reach + 1 || Math.abs(dd.y + 1 - o.y) > 2.5) return;
-        let x = dd.cx, z = dd.cz; if (dd.sw > 0.5) { const a0 = dd.leaf.yaw + dd.leaf.sign * dd.sw * OPEN; x = dd.x + Math.cos(a0) * dd.w * 0.5; z = dd.z - Math.sin(a0) * dd.w * 0.5; }
-        test(x, dd.y + 1.15, z, 0.85, () => ({ type: 'door', t, i, o: dd }));
+        if (dd.parent >= 0) { const p = t.nd.doors[dd.parent]; if (p.broken || p.open || p.sw > 0.02) return; }   // a wicket: only in a shut leaf
+        const pk = dd.leaf.pk ?? dd.w * 0.5, a0 = dd.leaf.yaw + dd.leaf.sign * dd.sw * OPEN;           // pk: a gate leaf is picked past its wicket
+        const x = dd.x + Math.cos(a0) * pk, z = dd.z - Math.sin(a0) * pk;
+        test(x, dd.y + (dd.parent >= 0 ? 0.85 : 1.15), z, dd.parent >= 0 ? 0.6 : 0.85, () => ({ type: 'door', t, i, o: dd }));
       });
       t.nd.wins.forEach((w, i) => { if (w.gone || Math.abs(w.x - o.x) > reach + 1 || Math.abs(w.z - o.z) > reach + 1) return; test(w.x, (w.y0 + w.y1) / 2, w.z, 0.8, () => ({ type: 'window', t, i, o: w })); });
       t.furn.forEach((f, i) => { if (f.gone || Math.abs(f.x - o.x) > reach + 1 || Math.abs(f.z - o.z) > reach + 1) return; const y = f.y + (f.t === 'medcab' ? 1.2 : f.t === 'bed' || f.t === 'hbed' ? 0.5 : 0.85); test(f.x, y, f.z, 0.8, () => ({ type: 'furn', t, i, o: f })); });

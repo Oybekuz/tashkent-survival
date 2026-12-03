@@ -47,6 +47,7 @@ type Door struct {
 	Seg                        *Seg
 	Tile                       *Tile
 	Idx                        int
+	Parent, Wicket             *Door // a wicket's gate leaf / a gate leaf's wicket (doors.go)
 }
 
 type Window struct {
@@ -301,6 +302,14 @@ func (m *Map) Load(f *TileFile, terr *Terrain, st *TileState) *Tile {
 	for i := 0; i+8 < len(U); i += 9 {
 		m.addSurf(t, &Surf{Cx: U[i], Cz: U[i+1], Ux: U[i+2], Uz: U[i+3], Hx: U[i+4], Hz: U[i+5], Y: U[i+6], Gx: U[i+7], Gz: U[i+8]})
 	}
+	segFrom := map[int][2]float64{} // a gate leaf's segment starts past its wicket (the wicket's far edge)
+	for _, r := range f.Doors {
+		if len(r) > 14 {
+			if pi := int(rawNum(r[14])); pi >= 0 {
+				segFrom[pi] = [2]float64{rawNum(r[3]), rawNum(r[4])}
+			}
+		}
+	}
 	for i, r := range f.Doors {
 		d := &Door{ID: rawStr(r[0]), X: rawNum(r[1]), Z: rawNum(r[2]), EX: rawNum(r[3]), EZ: rawNum(r[4]), Y: rawNum(r[5]), W: rawNum(r[6]), Kind: int(rawNum(r[7])), NX: rawNum(r[8]), NZ: rawNum(r[9]),
 			Outside: rawNum(r[10]) != 0, Locked: rawNum(r[11]) != 0, HP: rawNum(r[12]), Tile: t, Idx: i}
@@ -311,11 +320,20 @@ func (m *Map) Load(f *TileFile, terr *Terrain, st *TileState) *Tile {
 		if sv, ok := st.D[d.ID]; ok {
 			d.Open, d.Locked, d.HP, d.Bars, d.Broken = sv[0] != 0, sv[1] != 0, sv[2], int(sv[3]), sv[4] != 0
 		}
-		blk := 7
-		if d.Open || d.Broken {
-			blk = 0
+		if len(r) > 14 {
+			if pi := int(rawNum(r[14])); pi >= 0 && pi < len(t.Doors) {
+				d.Parent, t.Doors[pi].Wicket = t.Doors[pi], d
+			}
 		}
-		d.Seg = addSeg(&Seg{X0: d.X, Z0: d.Z, X1: d.EX, Z1: d.EZ, Y0: d.Y, Y1: d.Y + 2.2, Type: SegDoor, Ref: i, Block: blk, R: 0.07, Owner: d})
+		x0, z0 := d.X, d.Z
+		if p, ok := segFrom[i]; ok {
+			x0, z0 = p[0], p[1]
+		}
+		blk := 0
+		if DoorBlocks(d) {
+			blk = 7
+		}
+		d.Seg = addSeg(&Seg{X0: x0, Z0: z0, X1: d.EX, Z1: d.EZ, Y0: d.Y, Y1: d.Y + 2.2, Type: SegDoor, Ref: i, Block: blk, R: 0.07, Owner: d})
 		t.Doors = append(t.Doors, d)
 	}
 	for i, r := range f.Wins {

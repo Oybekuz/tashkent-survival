@@ -265,7 +265,7 @@ func (m *Map) applyGone(t *Tile, id string) {
 		i := strings.Index(id, ":w")
 		key := id[:i] + ":" + id[i+2:]
 		for _, d := range t.Doors {
-			if d.ID == key || d.ID == key+"b" {
+			if d.ID == key || d.ID == key+"b" || d.ID == key+"w" {
 				d.Broken, d.Open, d.Bars, d.Locked = true, true, 0, false
 				d.Seg.Block = 0
 			}
@@ -477,24 +477,24 @@ func DoorMaxHP(kind int) float64 {
 // TakeDoor: the leaf comes off its hinges (the doorway stays open, like a broken door).
 func (s *Sim) TakeDoor(d *Door) {
 	d.Broken, d.Open, d.Locked, d.Bars, d.HP = true, true, false, 0, 0
-	d.Seg.Block = 0
 	s.saveDoor(d)
 	s.emit(DoorEvent(d))
+	s.afterDoor(d)
 	s.emit(Event{T: "sound", S: "doorOpen", X: d.CX, Y: d.Y + 1, Z: d.CZ, V: 0.8})
 }
 
 // HangDoor: a door hung in a broken doorway (closed, unlocked).
 func (s *Sim) HangDoor(d *Door, hp float64) {
 	d.Broken, d.Open, d.Locked, d.Bars, d.HP = false, false, false, 0, math.Round(hp)
-	d.Seg.Block = 7
+	s.afterDoor(d)
 	s.saveDoor(d)
 	s.emit(DoorEvent(d))
 	s.emit(Event{T: "sound", S: "doorClose", X: d.CX, Y: d.Y + 1, Z: d.CZ, V: 1})
 }
 
-// Doorway: is the wall the door hangs in still standing? (door "bid:K:i:j:axis[b]" -> wall piece "bid:wK:i:j:axis")
+// Doorway: is the wall the door hangs in still standing? (door "bid:K:i:j:axis[b|w]" -> wall piece "bid:wK:i:j:axis")
 func (m *Map) Doorway(d *Door) bool {
-	id := strings.TrimSuffix(d.ID, "b")
+	id := strings.TrimSuffix(strings.TrimSuffix(d.ID, "w"), "b")
 	i := strings.IndexByte(id, ':')
 	return i < 0 || !d.Tile.isGone(id[:i]+":w"+id[i+1:])
 }

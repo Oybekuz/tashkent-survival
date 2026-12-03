@@ -42,3 +42,53 @@ func DoorBlow(kind int, tool string, dmg float64) float64 {
 
 // Sledgehammer: a blow on a door is worth this many times its damage before the material (the browser proposes the same).
 const SledgeDoorK = 2.0
+
+// Wickets (owner, 2026-12-03): the small door in the right leaf of a steel yard gate is a door of its own (Parent = the gate leaf,
+// the leaf's Wicket = it; ids key + "w"). The leaf carries it: while the leaf is open or broken the wicket never blocks and cannot be
+// used; planks on the leaf hold the wicket shut too; a broken leaf takes its wicket with it. The leaf's own segment starts past the
+// wicket, the wicket's segment covers the rest. public/src/gamedata.js doorBlocks / wicketFree are the same rules.
+
+// DoorBlocks: does the door's (closed) segment stop walking?
+func DoorBlocks(d *Door) bool {
+	if p := d.Parent; p != nil {
+		if p.Open || p.Broken {
+			return false
+		}
+		if p.Bars > 0 {
+			return true
+		}
+	}
+	return !d.Open && !d.Broken
+}
+
+// WicketFree: can the door be used at all (open, lock, barricade, hit)? Only a wicket in a leaf that is open, broken or planked cannot.
+func WicketFree(d *Door) bool {
+	p := d.Parent
+	return p == nil || (!p.Open && !p.Broken && p.Bars == 0)
+}
+
+func setDoorSeg(d *Door) {
+	if d.Seg == nil {
+		return
+	}
+	if DoorBlocks(d) {
+		d.Seg.Block = 7
+	} else {
+		d.Seg.Block = 0
+	}
+}
+
+// afterDoor: after a change to d, its segment and its wicket's follow; a broken leaf breaks its wicket (saved and sent).
+func (s *Sim) afterDoor(d *Door) {
+	setDoorSeg(d)
+	k := d.Wicket
+	if k == nil {
+		return
+	}
+	if d.Broken && !k.Broken {
+		k.Broken, k.Open, k.Bars, k.Locked = true, true, 0, false
+		s.saveDoor(k)
+		s.emit(DoorEvent(k))
+	}
+	setDoorSeg(k)
+}

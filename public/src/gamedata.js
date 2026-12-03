@@ -6,7 +6,8 @@
 //   buildings: [{ id, cx, cz, ux, uz, nx, nz, mask, y0, base, top, levels, k, kindName, minx, maxx, minz, maxz, pts, doors, wins, stairs }],
 //   segs:  [{ x0, z0, x1, z1, y0, y1, type, ref, block, r, pid }]  walls (pid: piece id 'bid:wLevel:i:j:axis'), furniture, trunks, bins
 //   surfs: [{ cx, cz, ux, uz, hx, hz, y, gx, gz }]                  floors, stair flights, entrance steps
-//   doors: [{ id, x, z, ex, ez, cx, cz, w, h, y, kind, nx, nz, outside, locked, hp, leaf }]
+//   doors: [{ id, x, z, ex, ez, cx, cz, w, h, y, kind, nx, nz, outside, locked, hp, leaf, parent, wk, sx, sz }]
+//          parent / wk: index of a wicket's gate leaf / of a gate leaf's wicket (-1 none); sx, sz: where the leaf's segment starts
 //   wins:  [{ id, x, z, y0, y1, w, nx, nz, broken }]
 //   furn:  [{ id, t, x, z, y, a, b, n }]                            containers (t = loot table type)
 //   zout, zin, cars, water, streets, pop, switches,
@@ -18,11 +19,21 @@ import { heightAt } from './w/tilebuild.js';
 import { FURN, FURN_LOOT } from './kit/furniture.js';
 
 export const K_INDEX = ['HOUSE', 'APT', 'GROCERY', 'FOOD', 'MED', 'POLICE', 'HARDWARE', 'INDUSTRIAL', 'SCHOOL', 'OFFICE', 'RETAIL', 'FUEL', 'RELIGIOUS', 'HOTEL', 'FIRE', 'CULTURE', 'SHED', 'TRANSPORT', 'CANOPY', 'CONSTRUCTION', 'MALL', 'GUNSHOP'];
-export const DOOR_KIND = { wood: 0, house: 0, glass: 1, pvc: 1, metal: 2, gsheet: 4, gplank: 5, gwood: 6, gped: 6, gmetal: 7, gwicket: 7, gforged: 8, gfence: 9 };
+export const DOOR_KIND = { wood: 0, house: 0, glass: 1, pvc: 1, metal: 2, gsheet: 4, gplank: 5, gwood: 6, gped: 6, gmetal: 7, gwicket: 7, gwdoor: 7, gforged: 8, gfence: 9 };
 // hp per kind; 4.. are yard gate leaves (owner, 2026-12-03): sheet metal and planks are weak, timber medium, steel and forged strong
 // (server/game/demolish.go doorMaxHP and server/game/doors.go repeat these). A broken leaf is gone and the opening passable.
 export const DOOR_HP = [90, 45, 240, 0, 70, 60, 160, 320, 450, 50];
 export const GATE_KIND0 = 4;
+// Wickets (owner, 2026-12-03): the small door in a steel gate leaf is a door of its own (parent = the leaf). While the leaf is open or
+// broken the wicket goes with it and never blocks; planks on the leaf hold the wicket shut too; a broken leaf takes its wicket.
+// server/game/doors.go DoorBlocks / WicketFree repeat these.
+export function doorBlocks(d, doors) {
+  const p = d.parent >= 0 ? doors[d.parent] : null;
+  if (p) { if (p.open || p.broken) return false; if (p.bars > 0) return true; }
+  return !d.open && !d.broken;
+}
+// can the wicket be used (opened, locked, barricaded, hit) at all? Other doors always.
+export function wicketFree(d, doors) { const p = d.parent >= 0 ? doors[d.parent] : null; return !p || (!p.open && !p.broken && !(p.bars > 0)); }
 // Barricaded homes (owner, 2026-12-03): this share of mahalla house plots start with planks over the house door and the ground-floor
 // windows and the yard gate locked (half of them planked shut too). Seeded by the world seed and the plot's id: the same here, in
 // the browser and on the server (which reads the planks from tools/gamegen.mjs). The planks are ordinary barricade planks.
@@ -69,11 +80,19 @@ export function deriveGame(G, parts, tx, tz, heights, seed, boundary) {
     if (bi >= 0) B[bi].stairs.push({ bx: s.cx - dx * run, bz: s.cz - dz * run, by: s.y - gl * run, tx: s.cx + dx * run, tz: s.cz + dz * run, ty: s.y + gl * run, dx, dz });
   }
   // doors: the kit's swinging leaves
-  const doors = [];
+  const doors = [], doorIdx = new Map();
   for (const l of parts.leaves) {
     const look = l.name.split('_')[1], kind = DOOR_KIND[look] ?? 0, x = l.p[0] + ox, z = l.p[2] + oz, c = Math.cos(l.yaw), s = Math.sin(l.yaw);
-    const d = { id: l.id, x, z, ex: x + c * l.w, ez: z - s * l.w, w: l.w, h: 2.1, y: l.p[1], kind, nx: s, nz: c, leaf: l, hp: DOOR_HP[kind] };
+    const d = { id: l.id, x, z, ex: x + c * l.w, ez: z - s * l.w, w: l.w, h: 2.1, y: l.p[1], kind, nx: s, nz: c, leaf: l, hp: DOOR_HP[kind], parent: -1, wk: -1, sx: x, sz: z };
     d.cx = (d.x + d.ex) / 2; d.cz = (d.z + d.ez) / 2;
+    const pi = l.parent ? doorIdx.get(l.parent) ?? -1 : -1;
+    if (pi >= 0) {                                                     // a wicket in a gate leaf: locked like the leaf; the leaf's planks cover it
+      const p = doors[pi]; d.parent = pi; p.wk = doors.length; p.sx = d.ex; p.sz = d.ez;   // the leaf's own segment starts past the wicket
+      d.outside = p.outside; d.locked = p.locked; d.bars0 = 0; doorIdx.set(l.id, doors.length);
+      const bi = B.findIndex((b) => b.doors.includes(pi)); if (bi >= 0) B[bi].doors.push(doors.length);
+      doors.push(d); continue;
+    }
+    doorIdx.set(l.id, doors.length);
     const fwd = bAt(d.cx + s * 0.9, d.cz + c * 0.9), back = bAt(d.cx - s * 0.9, d.cz - c * 0.9);
     d.outside = fwd < 0 || back < 0;
     d.locked = d.outside && kind !== 1 && (hash2(Math.round(x * 10), Math.round(z * 10), seed || 1) % 100) < 30 ? 1 : 0;
@@ -170,7 +189,7 @@ export function fingerprint(D) {
   const r = (v) => Math.round(v * 100);
   return {
     buildings: D.buildings.map((b) => `${b.id}:${r(b.cx)},${r(b.cz)}:${b.doors.length}/${b.wins.length}/${b.stairs.length}`).sort(),
-    doors: D.doors.map((d) => `${d.id}:${r(d.x)},${r(d.z)},${r(d.y)}:${d.kind}${d.locked}${d.outside ? 'o' : ''}${d.bars0 ? 'b' + d.bars0 : ''}`).sort(),
+    doors: D.doors.map((d) => `${d.id}:${r(d.x)},${r(d.z)},${r(d.y)}:${d.kind}${d.locked}${d.outside ? 'o' : ''}${d.bars0 ? 'b' + d.bars0 : ''}${d.parent >= 0 ? 'p' + D.doors[d.parent].id : ''}`).sort(),
     wins: D.wins.map((w) => `${w.id}:${r(w.x)},${r(w.z)},${r(w.y0)}:${w.lock ?? ''}${w.grille ? 'g' : ''}${w.bars0 ? 'b' + w.bars0 : ''}`).sort(),
     furn: D.furn.map((f) => `${f.id}:${f.t}`).sort(),
     segs: D.segs.length, surfs: D.surfs.length,

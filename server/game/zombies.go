@@ -1048,7 +1048,7 @@ func (s *Sim) routeVia(z *Zombie, b *Building) {
 	for _, i := range b.Doors {
 		d := t.Doors[i]
 		if d.Outside && math.Abs(d.Y-z.Y) < 1.7 {
-			consider("door", i, d.CX, d.CZ, d.NX, d.NZ, d.Open || d.Broken, d.Bars)
+			consider("door", i, d.CX, d.CZ, d.NX, d.NZ, !DoorBlocks(d), d.Bars)
 		}
 	}
 	for _, i := range b.Wins {
@@ -1087,7 +1087,7 @@ func (s *Sim) arriveVia(z *Zombie) {
 		return
 	case "door":
 		d := v.Tile.Doors[v.I]
-		if d.Open || d.Broken {
+		if !DoorBlocks(d) {
 			z.Via = &via{Kind: "pass", X: d.CX - d.NX*1.1*v.Sgn, Z: d.CZ - d.NZ*1.1*v.Sgn, T: 3}
 			return
 		}
@@ -1138,7 +1138,7 @@ func (s *Sim) doThump(z *Zombie, dt float64) {
 	}
 	if sg.Type == SegDoor {
 		d := sg.Owner.(*Door)
-		if d.Open || d.Broken {
+		if !DoorBlocks(d) {
 			sgn := math.Copysign(1, (z.X-d.CX)*d.NX+(z.Z-d.CZ)*d.NZ)
 			z.Thump = nil
 			z.Via = &via{Kind: "pass", X: d.CX - d.NX*1.1*sgn, Z: d.CZ - d.NZ*1.1*sgn, T: 3}

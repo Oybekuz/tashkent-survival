@@ -7,7 +7,7 @@
 //   node tools/test.mjs <stage> --only a,b     run only the named tests of that stage;  --list   list them
 // Logs: data/test/runs/<stage>-<time>/<test>.log. Exit code 1 when a test fails that is not listed in KNOWN below.
 // Needs Go, Node, Google Chrome (CHROME=...), the world (node tools/setup.mjs); it starts its own test server on :8090
-// (tools/testserver.sh: zombies off, materials given), never the game server on :8080.
+// (tools/testserver.sh: zombies off, materials given; TEST_PORT=<port> moves them), never the game server on :8080.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -58,6 +58,8 @@ const STAGES = {
   light: { go: true, node: NODE_FAST, lanes: [{ port: 8090, dir: 'data/test', tests: ['smoke', 'chartest', 'movetest', 'envtest'] }] },
   full: { go: true, node: NODE_ALL, parity: true, lanes: LANES },
 };
+// TEST_PORT=8390: the test servers on 8390, 8391 ... instead of 8090 ... (a second checkout running its tests beside this one)
+if (process.env.TEST_PORT) for (const st of Object.values(STAGES)) for (const L of st.lanes) L.port += +process.env.TEST_PORT - 8090;
 const S = STAGES[stage];
 if (!S) { console.error(`unknown stage "${stage}": light | full`); process.exit(2); }
 const pick = (list) => (only ? list.filter((n) => only.split(',').includes(n)) : list);

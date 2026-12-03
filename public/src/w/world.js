@@ -1,6 +1,6 @@
 // Tile streaming: asks workers for tiles around the viewer, owns their meshes, answers ground-height queries.
 import * as THREE from 'three';
-import { TILE, BLOCK, terrainIndex, heightAt, kitReady } from './tilebuild.js';
+import { TILE, BLOCK, terrainIndex, heightAt, kitReady, leafPose } from './tilebuild.js';
 import { districtAt } from './power.js';
 import { Instances } from './inst.js';
 const FAR_MARKS = [{ part: 'tvtower_complete', tile: '1_-15', x: 420.6, y: 16.95, z: -3812.1 }];   // world position of the part's origin (src/kit/fam_tvtower.js)
@@ -189,9 +189,19 @@ export class World {
     return n;
   }
   // set a door leaf's open angle (radians) in place: no rebuild, the instance just turns
+  // A gate leaf carries its wicket (leaf.parent = the gate leaf's id): the wicket's instance moves with it.
   swingLeaf(t, leaf, angle) {
-    const k = this.key(t.tx, t.tz); const a = t.inst && t.inst[leaf.name]; if (!a) return;
-    a[leaf.idx * 8 + 3] = leaf.yaw + leaf.sign * angle; leaf.open = angle; this.tileState(k).doors[leaf.id] = angle; this.inst.refresh(k);
+    const k = this.key(t.tx, t.tz); if (!t.inst || !t.inst[leaf.name]) return;
+    leaf.open = angle; this.tileState(k).doors[leaf.id] = angle;
+    const L = t.parts ? t.parts.leaves : [];
+    if (leaf._par === undefined) leaf._par = leaf.parent ? L.find((l) => l.id === leaf.parent) || null : null;
+    if (!leaf._kids) leaf._kids = L.filter((l) => l.parent === leaf.id);
+    for (const l of [leaf, ...leaf._kids]) {
+      const a = t.inst[l.name]; if (!a || l.idx === undefined) continue;
+      if (l._par === undefined) l._par = l.parent ? L.find((q) => q.id === l.parent) || null : null;
+      const [x, z, yaw] = leafPose(l, l._par); a[l.idx * 8] = x; a[l.idx * 8 + 2] = z; a[l.idx * 8 + 3] = yaw;
+    }
+    this.inst.refresh(k);
   }
   // interactive parts near a point, world coordinates: [{ kind: 'door' | 'switch' | 'window', t, rec, x, y, z }]
   partsNear(x, z, r) {
@@ -199,7 +209,12 @@ export class World {
     for (const t of this.tiles.values()) {
       if (!t.parts) continue; const ox = t.tx * TILE, oz = t.tz * TILE;
       if (Math.max(ox - x, 0, x - ox - TILE) > r || Math.max(oz - z, 0, z - oz - TILE) > r) continue;
-      for (const l of t.parts.leaves) { const ya = l.yaw + l.sign * (l.open || 0); const px = l.p[0] + ox + Math.cos(ya) * l.w / 2, pz = l.p[2] + oz - Math.sin(ya) * l.w / 2; if (Math.hypot(px - x, pz - z) < r) out.push({ kind: 'door', t, rec: l, x: px, y: l.p[1] + 1.0, z: pz }); }
+      for (const l of t.parts.leaves) {
+        if (l.parent && l._par === undefined) l._par = t.parts.leaves.find((q) => q.id === l.parent) || null;
+        if (l._par && (l._par.open || 0) > 0.05) continue;                     // a wicket is used only while its gate leaf is shut
+        const ya = l.yaw + l.sign * (l.open || 0), pk = l.pk ?? l.w / 2;        // pk: a gate leaf's point lies past its wicket
+        const px = l.p[0] + ox + Math.cos(ya) * pk, pz = l.p[2] + oz - Math.sin(ya) * pk; if (Math.hypot(px - x, pz - z) < r) out.push({ kind: 'door', t, rec: l, x: px, y: l.p[1] + (l.parent ? 0.8 : 1.0), z: pz });
+      }
       for (const w of t.parts.switches) { const px = w.p[0] + ox, pz = w.p[2] + oz; if (Math.hypot(px - x, pz - z) < r) out.push({ kind: 'switch', t, rec: w, x: px, y: w.p[1], z: pz }); }
       for (const w of t.parts.windows) { const px = w.p[0] + ox, pz = w.p[2] + oz; if (Math.hypot(px - x, pz - z) < r) out.push({ kind: 'window', t, rec: w, x: px, y: w.p[1], z: pz }); }
     }

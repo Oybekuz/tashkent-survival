@@ -10,10 +10,15 @@ import { hex } from './geo.js';
 import { grade } from './palette.js';
 
 export const LEAF_T = 0.045;
-export const DOOR_LOOKS = ['wood', 'metal', 'glass', 'house', 'pvc', 'gsheet', 'gplank', 'gwood', 'gmetal', 'gwicket', 'gforged', 'gfence', 'gped'];
+export const DOOR_LOOKS = ['wood', 'metal', 'glass', 'house', 'pvc', 'gsheet', 'gplank', 'gwood', 'gmetal', 'gwicket', 'gwdoor', 'gforged', 'gfence', 'gped'];
 // Yard gate leaves (darvoza, owner 2026-12-03: gates open, close and break like doors): gsheet corrugated sheet on a frame, gplank
-// painted planks with battens, gwood framed timber, gmetal painted steel, gwicket the same leaf with a wicket door outlined in it,
-// gforged dark steel with raised panels, gfence a low railing leaf, gped the pedestrian yard door. Hinged like every leaf.
+// painted planks with battens, gwood framed timber, gmetal painted steel, gwicket the same leaf with a hole for its wicket,
+// gwdoor the wicket itself (its own door, hung in the gwicket leaf), gforged dark steel with raised panels, gfence a low railing
+// leaf, gped the pedestrian yard door. Hinged like every leaf.
+// The wicket in a gwicket leaf, in the leaf's frame (x from the leaf's hinge, y from its foot): hinged at x0, x0..x1 x y0..y1.
+// grid.js places the gwdoor leaf there (key + 'w', parent = the gate leaf); gamedata.js / the server cut the leaf's segment there.
+export const WICKET = { x0: 0.1, x1: 0.85, y0: 0.08, y1: 1.75 };
+export const wicketFits = (w, h) => w >= WICKET.x1 + 0.1 && h >= WICKET.y1 + 0.1;
 // colours per look (graded to the concepts); the index is part of the part name so one instanced mesh per colour
 export const DOOR_COLOURS = {
   wood: [0xe8e2d4, 0xcfc4ae, 0x8a6a4a, 0x6e4e36].map((h) => hex(grade(h, 0.3))),        // white enamel, cream, oak veneer, dark walnut
@@ -24,7 +29,7 @@ export const DOOR_COLOURS = {
 };
 // gate colours: the plot generator's GATE_COLS (fam_house.js), graded the same way; the generator picks the index (gateCol)
 export const GATE_HEX = [0x7fb2c9, 0x3fa9a5, 0x2c739c, 0xe8e6e0, 0x6f7478, 0x2a2a2c, 0x644131, 0x3f312a, 0xc79a2a, 0x9fbf9a, 0xcdbb95, 0x3f6f9a, 0x8a8f92, 0x222326];
-for (const k of ['gsheet', 'gplank', 'gwood', 'gmetal', 'gwicket', 'gforged', 'gfence', 'gped']) DOOR_COLOURS[k] = GATE_HEX.map((h) => hex(grade(h)));
+for (const k of ['gsheet', 'gplank', 'gwood', 'gmetal', 'gwicket', 'gwdoor', 'gforged', 'gfence', 'gped']) DOOR_COLOURS[k] = GATE_HEX.map((h) => hex(grade(h)));
 const STEEL = [0.55, 0.56, 0.57];
 
 export function doorPartName(look, w, h, col = 0) { return `door_${look}_${Math.round(w * 100)}_${Math.round(h * 100)}_${col}`; }
@@ -100,11 +105,21 @@ function gateLeaf(g, lod, look, w, h, col) {
   } else if (look === 'gfence') {
     for (const y of [0.15, h - 0.04]) g.box('metal_paint', 0, y - 0.02, -0.015, w, y + 0.02, 0.015, { color: col });
     for (let x = 0.08; x < w - 0.04; x += lod ? 0.32 : 0.16) g.box('metal_paint', x - 0.01, 0.15, -0.01, x + 0.01, h, 0.01, { color: col });
+  } else if (look === 'gwdoor') {                                                  // the wicket: a small steel door, frame, handle and bolt
+    g.box('metal_paint', 0.005, 0, -t * 0.6, w - 0.005, h, t * 0.6, { color: col });
+    if (!lod) {
+      both((s, z) => { for (const [x0, y0, x1, y1] of [[0.005, 0, w - 0.005, 0.04], [0.005, h - 0.04, w - 0.005, h], [0.005, 0, 0.045, h], [w - 0.045, 0, w - 0.005, h]]) g.box('metal_paint', x0, y0, s > 0 ? z : z - 0.008, x1, y1, s > 0 ? z + 0.008 : z, { color: dk }); });
+      g.cyl('steel', w - 0.1, -t - 0.04, 0.95, 1.01, 0.022, 0.022, { seg: 6, color: STEEL });
+    }
+    handle(g, w - 0.08, 0.95, lod);
   } else {                                                                         // gmetal, gwicket, gped: painted steel on a frame
-    g.box('metal_paint', 0, 0, -t * 0.6, w, h, t * 0.6, { color: col });
+    const hole = look === 'gwicket' && wicketFits(w, h), K = WICKET;
+    if (hole) {                                                                    // the leaf around its wicket's opening
+      for (const [x0, y0, x1, y1] of [[0, 0, K.x0, h], [K.x1, 0, w, h], [K.x0, 0, K.x1, K.y0], [K.x0, K.y1, K.x1, h]]) g.box('metal_paint', x0, y0, -t * 0.6, x1, y1, t * 0.6, { color: col });
+    } else g.box('metal_paint', 0, 0, -t * 0.6, w, h, t * 0.6, { color: col });
     if (!lod) {
       both((s, z) => { for (const [x0, y0, x1, y1] of [[0, 0, w, 0.05], [0, h - 0.05, w, h], [0, 0, 0.05, h], [w - 0.05, 0, w, h]]) g.box('metal_paint', x0, y0, s > 0 ? z : z - 0.012, x1, y1, s > 0 ? z + 0.012 : z, { color: dk }); });
-      if (look === 'gwicket' && w > 1.0) both((s, z) => { for (const [x0, y0, x1, y1] of [[0.1, 0.08, 0.85, 0.12], [0.1, 1.71, 0.85, 1.75], [0.1, 0.08, 0.14, 1.75], [0.81, 0.08, 0.85, 1.75]]) g.box('metal_paint', x0, y0, s > 0 ? z : z - 0.008, x1, y1, s > 0 ? z + 0.008 : z, { color: dk }); });
+      if (hole) both((s, z) => { for (const [x0, y0, x1, y1] of [[K.x0 - 0.04, K.y1, K.x1 + 0.04, K.y1 + 0.04], [K.x0 - 0.04, K.y0 - 0.04, K.x0, K.y1], [K.x1, K.y0 - 0.04, K.x1 + 0.04, K.y1]]) g.box('metal_paint', x0, y0, s > 0 ? z : z - 0.008, x1, y1, s > 0 ? z + 0.008 : z, { color: dk }); });
     }
     if (!lod) g.cyl('steel', w - 0.12, -t - 0.04, 1.05, 1.11, 0.025, 0.025, { seg: 6, color: STEEL });   // bolt knob on the inside
   }

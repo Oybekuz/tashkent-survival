@@ -19,7 +19,7 @@ import { Build } from './build.js';
 import { debugInfo, copyText } from './debuginfo.js';
 import { Links } from './links.js';
 import { ITEMS, makeItem } from './items.js';
-import { GATE_KIND0 } from './gamedata.js';
+import { GATE_KIND0, wicketFree } from './gamedata.js';
 
 const OPT_KEY = 'toshkent_opts_v1';
 const FURN_NAMES = {
@@ -375,6 +375,7 @@ class Game {
     if (tg.type === 'switch') { A.push([tg.o.on ? 'Switch the light off' : 'Switch the light on', () => { W.toggleSwitch(tg.t, tg.o); this.audio.play('pluck', P.pos.x, P.pos.z, 0.3, 2.5); }]); return A; }
     if (tg.type === 'door') {
       const d = tg.o, t = tg.t, i = tg.i, out = this.outside(d);
+      if (!wicketFree(d, t.nd.doors)) { A.push(['Try the wicket', () => { this.audio.play('locked', d.cx, d.cz); this.msg('The planks across the gate hold the wicket shut.', 'warn'); }]); return A; }
       if (d.bars > 0) A.push(['Remove a plank', () => this.unbar(t, 'door', i)]);
       else if (d.open) A.push(['Close door', () => { W.setDoorOpen(t, i, false); this.audio.play('doorClose', d.cx, d.cz); this.noise(d.cx, d.cz, 5, 'door'); }]);
       else if (d.locked && out) {
@@ -424,7 +425,7 @@ class Game {
 
   targetTitle(tg) {
     if (tg.build) return tg.title;
-    if (tg.type === 'door') return tg.o.kind >= GATE_KIND0 ? (tg.o.kind === 9 ? 'Garden gate' : 'Gate') : 'Door'; if (tg.type === 'window') return 'Window'; if (tg.type === 'switch') return 'Light switch';
+    if (tg.type === 'door') return tg.o.parent >= 0 ? 'Wicket' : tg.o.kind >= GATE_KIND0 ? (tg.o.kind === 9 ? 'Garden gate' : 'Gate') : 'Door'; if (tg.type === 'window') return 'Window'; if (tg.type === 'switch') return 'Light switch';
     if (tg.type === 'furn') return FURN_NAMES[tg.o.t] || 'Object';
     if (tg.type === 'car') return tg.o.type.n; if (tg.type === 'corpse') return 'Body'; if (tg.type === 'pump') return 'Fuel pump';
     if (tg.type === 'pbody') return tg.o.name ? `${tg.o.name}'s body` : 'Body';

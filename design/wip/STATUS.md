@@ -9,7 +9,11 @@ Everything needed to continue is in the repository. Worker plans that were not y
   material x tool damage on the server (`server/game/doors.go`), sledgehammer door factor and wall time by wall type, 10 % of house
   plots barricaded from the seed, mahalla house windows made interactive. Check `data/test/gates/gates_check.mjs` (tile -16,-10:
   282 gate leaves, 16 / 202 plots barricaded).
-- Open: a wicket that opens by itself; `gate_double` when street sets are placed; a broken leaf disappears (no hanging leaf), like
+- Wickets done (HANDOFF §13c "Wickets"): the wicket in a steel gate leaf is its own door (`key + 'w'`, `parent` = the leaf), the
+  leaf drawn with a hole; the leaf carries it, planks on the leaf hold it, a broken leaf takes it; same rules in gamedata.js and
+  server/game/doors.go. Check `data/test/gates/wicket_check.mjs` (tile -16,-10: 15 wickets), Go `TestWicket`. Door indices on tiles
+  with wickets shift (states are by id, the server cache key follows the code hash).
+- Open: `gate_double` when street sets are placed; a broken leaf disappears (no hanging leaf), like
   every broken door; planks are not drawn in world.html (game only). Not yet run: gamedata_test, door / zombie tests, renders.
 
 ## Decisions (from the user)

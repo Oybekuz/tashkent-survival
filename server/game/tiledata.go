@@ -29,7 +29,7 @@ type TileFile struct {
 	Segs      []float64           `json:"segs"`    // 10 per segment: x0 z0 x1 z1 y0 y1 type ref block r
 	SegPids   []string            `json:"segPids"` // wall piece of each segment ('' = none)
 	Surfs     []float64           `json:"surfs"`   // 9 per surface: cx cz ux uz hx hz y gx gz
-	Doors     [][]json.RawMessage `json:"doors"`   // id x z ex ez y w kind nx nz outside locked hp [bars]
+	Doors     [][]json.RawMessage `json:"doors"`   // id x z ex ez y w kind nx nz outside locked hp [bars [parent]]
 	Wins      [][]json.RawMessage `json:"wins"`    // id x z y0 y1 w nx nz broken lock grille [bars]
 	Furn      [][]json.RawMessage `json:"furn"`    // id type x z y yaw building piece
 	Switches  [][]json.RawMessage `json:"switches"`

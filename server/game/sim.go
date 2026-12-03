@@ -316,17 +316,14 @@ func (s *Sim) doorEvent(t string, d *Door) {
 	s.emit(DoorEvent(d))
 }
 
-// SetDoorOpen: a player opens / closes a door (not locked, not broken, not barricaded).
+// SetDoorOpen: a player opens / closes a door (not locked, not broken, not barricaded; a wicket only in a shut, whole, unplanked
+// leaf). A gate leaf carries its wicket open or shut as it is.
 func (s *Sim) SetDoorOpen(d *Door, open bool) bool {
-	if d.Broken || d.Bars > 0 || (open && d.Locked) || d.Open == open {
+	if d.Broken || d.Bars > 0 || (open && d.Locked) || d.Open == open || !WicketFree(d) {
 		return false
 	}
 	d.Open = open
-	if open {
-		d.Seg.Block = 0
-	} else {
-		d.Seg.Block = 7
-	}
+	s.afterDoor(d)
 	s.saveDoor(d)
 	s.doorEvent("door", d)
 	return true
@@ -334,9 +331,9 @@ func (s *Sim) SetDoorOpen(d *Door, open bool) bool {
 
 func (s *Sim) BreakDoor(d *Door) {
 	d.Broken, d.Open, d.Bars, d.Locked = true, true, 0, false
-	d.Seg.Block = 0
 	s.saveDoor(d)
 	s.doorEvent("door", d)
+	s.afterDoor(d)
 	s.emit(Event{T: "sound", S: "woodBreak", X: d.CX, Y: d.Y + 1, Z: d.CZ, V: 1})
 	s.Noise(d.CX, d.CZ, 30, "crash", math.NaN())
 }
@@ -344,6 +341,12 @@ func (s *Sim) BreakDoor(d *Door) {
 // HitDoor: damage from a zombie or a player (game.hitDoor). tool: "zombie" or the player's blow (doors.go DoorBlow); planks take the
 // blow as it is, the leaf by its material (owner, 2026-12-03).
 func (s *Sim) HitDoor(d *Door, dmg float64, tool string) {
+	if !WicketFree(d) { // a wicket: blows land on the planks across its leaf, or on nothing while the leaf is open
+		if p := d.Parent; !p.Open && !p.Broken && p.Bars > 0 {
+			s.hitDoorBars(p, dmg)
+		}
+		return
+	}
 	if d.Broken || d.Open {
 		return
 	}
@@ -375,6 +378,7 @@ func (s *Sim) hitDoorBars(d *Door, dmg float64) {
 	s.Noise(d.CX, d.CZ, 16, "thump", math.NaN())
 	if left := int(math.Max(0, math.Ceil(d.BarHP/70))); left < d.Bars {
 		d.Bars = left
+		s.afterDoor(d)
 		s.saveDoor(d)
 		s.doorEvent("door", d)
 		s.emit(Event{T: "sound", S: "woodBreak", X: d.CX, Y: d.Y + 1.4, Z: d.CZ, V: 0.7})
@@ -462,6 +466,7 @@ func (s *Sim) SetBars(t *Tile, kind string, i, bars int) {
 	}
 	d := t.Doors[i]
 	d.Bars = bars
+	s.afterDoor(d)
 	s.saveDoor(d)
 	s.doorEvent("door", d)
 }

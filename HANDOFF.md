@@ -526,9 +526,17 @@ Light and atmosphere only; material colours (`public/src/kit/palette.js`, concep
   `meta.leafLook(c, face)` (a function is now allowed besides the static form) and `meta.doorSpan(opt, cells)` (the opening, used alike
   by the drawing, the leaves in `assemble` and `blueprintPhysics`); widths go in 10 cm and heights in 5 cm steps so leaves share
   instanced parts. Leaves are doors.js gate looks `gsheet gplank gwood gmetal gwicket gforged gfence gped` (colours = the generator's
-  GATE_COLS, matched by `gateCi`); double gates get two leaves (`key`, `key + 'b'`); the right leaf of a wicket gate shows the wicket
-  (drawn only: it does not open by itself). From there they are ordinary doors: open / close / lock / pry / barricade / bash / repair,
-  synced and saved by the server. `gate_double` (fam_street set piece) is not placed in the world, so it stays baked. Leaf records
+  GATE_COLS, matched by `gateCi`); double gates get two leaves (`key`, `key + 'b'`). From there they are ordinary doors: open / close /
+  lock / pry / barricade / bash / repair, synced and saved by the server.
+- **Wickets (2026-12-03)**: the right leaf of a wicket gate (`house_gate_metal` with `o.wicket`, look `gwicket`) has a hole and its
+  wicket is a door of its own: look `gwdoor` (kind 7), id `key + 'w'`, `parent` = the leaf's id, hinge `off` in the leaf's frame
+  (`doors.js WICKET`, `wicketFits`: leaves from 0.95 m wide and 1.85 m high). The leaf's collision segment starts past the wicket
+  (`sx, sz`), the wicket's covers the rest. Rules (`gamedata.js doorBlocks / wicketFree`, `server/game/doors.go DoorBlocks /
+  WicketFree / afterDoor`): the leaf carries the wicket open or shut as it is; while the leaf is open or broken the wicket never
+  blocks and cannot be used; planks on the leaf hold it shut (blows go to the planks); a broken leaf breaks its wicket; generated
+  locked like its leaf, no planks of its own. Drawing: `world.swingLeaf` / `tilebuild.leafPose` turn the wicket with its leaf.
+  Door records carry `parent` / `wk` (indices); gamegen writes the parent index as the 15th door value. Check:
+  `node data/test/gates/wicket_check.mjs [tx,tz] [seed]`, Go `go test ./game/ -run TestWicket`. `gate_double` (fam_street set piece) is not placed in the world, so it stays baked. Leaf records
   now carry `out` (in an outer wall) and `h`.
 - **Door strength** (`public/src/gamedata.js` DOOR_KIND / DOOR_HP, `server/game/doors.go`, `demolish.go doorMaxHP`): kinds 0 wood 90,
   1 glass 45, 2 steel 240, gates 4 sheet 70, 5 planks 60, 6 timber / yard door 160, 7 steel 320, 8 forged 450, 9 railing 50. A blow's

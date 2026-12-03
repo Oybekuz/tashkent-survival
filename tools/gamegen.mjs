@@ -12,8 +12,9 @@
 //                   stairs: [[bx, bz, by, tx, tz, ty, dx, dz]] }],
 //     segs:  [x0, z0, x1, z1, y0, y1, type, ref, block, r, ...]      (10 per segment; y0/y1 of +-1e9 = unbounded), segPids: [piece id or '']
 //     surfs: [cx, cz, ux, uz, hx, hz, y, gx, gz, ...]                 (9 per surface)
-//     doors: [[id, x, z, ex, ez, y, w, kind, nx, nz, outside, locked, hp, bars]],  wins: [[id, x, z, y0, y1, w, nx, nz, broken, lock, grille, bars]],
-//     (bars: planks the world starts with, barricaded homes; kinds 4.. are yard gate leaves: public/src/gamedata.js)
+//     doors: [[id, x, z, ex, ez, y, w, kind, nx, nz, outside, locked, hp, bars, parent]],  wins: [[id, x, z, y0, y1, w, nx, nz, broken, lock, grille, bars]],
+//     (bars: planks the world starts with, barricaded homes; kinds 4.. are yard gate leaves: public/src/gamedata.js;
+//      parent: a wicket's gate leaf, index in doors, -1 for other doors)
 //     furn: [[id, type, x, z, y, yaw, buildingIndex, piece]],  switches: [[id, x, y, z]],
 //     zout: [x, z, ...], zin: [x, z, buildingIndex, ...], cars: [x, z, angle, type, ...], pop }
 import fs from 'node:fs';
@@ -47,7 +48,7 @@ export function pack(D, tx, tz, seed) {
     segs: D.segs.flatMap((s) => [s.x0, s.z0, s.x1, s.z1, s.y0, s.y1, s.type, s.ref, s.block, s.r].map(q)),
     segPids: D.segs.map((s) => s.pid || ''),                          // wall piece of each segment ('' = not a piece)
     surfs: D.surfs.flatMap((s) => [s.cx, s.cz, s.ux, s.uz, s.hx, s.hz, s.y, s.gx, s.gz].map(q)),
-    doors: D.doors.map((d) => [d.id, q(d.x), q(d.z), q(d.ex), q(d.ez), q(d.y), q(d.w), d.kind, q(d.nx), q(d.nz), d.outside ? 1 : 0, d.locked, d.hp, d.bars0 || 0]),
+    doors: D.doors.map((d) => [d.id, q(d.x), q(d.z), q(d.ex), q(d.ez), q(d.y), q(d.w), d.kind, q(d.nx), q(d.nz), d.outside ? 1 : 0, d.locked, d.hp, d.bars0 || 0, d.parent]),
     wins: D.wins.map((w) => [w.id, q(w.x), q(w.z), q(w.y0), q(w.y1), q(w.w), q(w.nx), q(w.nz), w.broken ? 1 : 0, w.lock, w.grille ? 1 : 0, w.bars0 || 0]),
     furn: D.furn.map((f) => [f.id, f.t, q(f.x), q(f.z), q(f.y), q(f.a), f.b, f.n]),
     switches: D.switches.map((s) => [s.id, q(s.x), q(s.y), q(s.z)]),
