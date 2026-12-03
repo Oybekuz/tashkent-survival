@@ -865,7 +865,10 @@ function mallTenants(bp, s, levels, fcLevel) {
   const runs = []; for (const a of L0.att.filter((a) => a[4] === 'mkt_fascia').sort((a, b) => a[1] - b[1] || a[3] - b[3] || a[0] - b[0])) {
     const r = runs[runs.length - 1]; if (r && r[0][1] === a[1] && r[0][3] === a[3] && r[r.length - 1][0] === a[0] - 1) r.push(a); else runs.push([a]); }
   const free = runs.filter((r) => r.length >= 2 && !r.some((a) => a[5] && a[5].sign === SI('KIRISH'))).sort((a, b) => b.length - a.length);
-  chains.forEach((c, q) => { if (free[q]) chainRun(free[q], MALL_CHAINS[c][1], MALL_CHAINS[c][2], true, L0); });
+  chains.forEach((c, q) => { if (!free[q]) return; chainRun(free[q], MALL_CHAINS[c][1], MALL_CHAINS[c][2], true, L0);
+    // a mall's Sapi / Savatcha street run on the front side: apron.js puts a terrace / car park in front of it
+    const f = free[q].filter((a) => a[2] === 0 && a[3] > 0);
+    if (f.length && (c === 'safia' || c === 'korzinka')) (bp.chainFronts = bp.chainFronts || []).push({ chain: c, edges: f.map((a) => [a[0], a[1]]) }); });
 }
 // a run of mkt_fascia attachments (one per cell) turned into the chain's fascia (retail_fascia), its sign on the middle cell
 function chainRun(r, col, word, sign, L0) {
