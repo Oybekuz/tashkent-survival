@@ -35,7 +35,7 @@ export const MATERIALS = {
   metal_paint: F([1, 1, 1], 0.5, 0.35),                                   // painted steel: gates, railings, poles (tint with vertex colour)
   metal_dark: F([0.02, 0.022, 0.026], 0.55, 0.7),
   steel: F([0.25, 0.27, 0.28], 0.45, 0.9),
-  gold: F([0.7, 0.42, 0.045], 0.35, 1.0),
+  gold: F([0.8, 0.52, 0.1], 0.4, 0.55),       // partly diffuse so brass still reads as gold in shade
   pipe_yellow: F([0.68, 0.38, 0.012], 0.5, 0.1),
   // ---- wood and interior floors
   planks: T('weathered_planks', 1.6),
