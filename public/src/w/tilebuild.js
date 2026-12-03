@@ -8,6 +8,7 @@ import { ensureDoorPart } from '../kit/doors.js';
 import { districtAt } from './power.js';
 // family files load one by one, so a broken one does not take the world down; wait for this before building kit geometry
 let buildMetro = null;          // metro (fam_metro.js), loaded with the kit so a broken file cannot take the world down
+import { apronTile } from './apron.js';
 export const kitReady = loadAll((m) => console.warn(m)).then(async (f) => { try { buildMetro = (await import('../kit/fam_metro.js')).buildMetro; } catch (e) { console.warn('metro: ' + e); } return f; });
 import { expand } from '../kit/expand.js';
 import { treePart, furnPart } from './instmap.js';
@@ -319,7 +320,7 @@ function plotStandIn(g, lod, p) {
 export const BLOCK = 128;
 // Power tags: lit materials (window glass, lamp lenses, ceiling lamps) are renamed per building to '<material>#<district>' or
 // '#g' under a running generator, so the world can dim, flicker or kill each district's lights by material.
-const LIT = ['glass_lit', 'lamp_lens', 'lamp_room_lit'];
+const LIT = ['glass_lit', 'lamp_lens', 'lamp_room_lit', 'glow_warm', 'glow_warm_dim', 'glass_warm', 'retail_brand', 'retail_brand_on', 'mkt_sign_lit', 'retail_menu'];   // signs too: they go dark with the district
 export function powerTag(json, meta, lx, lz) {
   const gens = meta.gens || [], wx = lx + (meta.tx || 0) * TILE, wz = lz + (meta.tz || 0) * TILE;
   for (const g of gens) if ((wx - g.x) ** 2 + (wz - g.z) ** 2 < g.r * g.r) return 'g';
@@ -432,6 +433,8 @@ export function buildKit(json, meta, detail, inst = null, out = null) {
     if (split) { const t0 = target(x / 10, z / 10, '0'); t0.push(base); plotStandIn(t0, 0, p); t0.pop(); }
   }
   // ids: json.bi / json.hi hold each building's / plot's stable id (from its map object, s8_buildings.py); older tiles: position
+  // aprons (json.ap, tools/world/s11_aprons.py): free ground in front of cafes and supermarkets -> terraces and car parks (apron.js)
+  const apBy = json.ap && json.ap.length ? new Map(json.ap.map((r) => [r[0], r])) : null, aprons = [];
   for (let ri = 0; ri < (json.b || []).length; ri++) {
     const r = json.b[ri];
     const [x, z, y, a, nx, nz, levels, seed, flags, kind, struct, runs, lm0, info] = r, lm = lm0 || undefined;
@@ -442,7 +445,9 @@ export function buildKit(json, meta, detail, inst = null, out = null) {
       if (info.length > 5) { spec.pois = []; for (let i = 5; i < info.length; i += 4) { const [pi, pj] = s(i + 3).split(',').map(Number); spec.pois.push([s(i), s(i + 1), s(i + 2), pi, pj]); } } }   // [tag, name, chain, i, j]
     let bp = null; try { bp = pickGenerator(spec); } catch (e) { try { bp = GENERATORS.generic.gen(spec); } catch (e2) { bp = null; } }
     if (!bp) continue;
-    try { place(M.mul(M.translate(x / 10, y / 100, z / 10), M.mul(M.rotY(-a / 1000), M.translate(-nx * GCELL / 2, 0, -nz * GCELL / 2))), bp, x / 10, z / 10, (json.bi && json.bi[ri]) || 'b' + ri, { kind: spec.kind, struct: spec.struct, shop: spec.shop, ...(spec.pois ? { pois: spec.pois } : {}) }, mask, nx, nz); } catch (e) { /* skip a broken blueprint */ }
+    const mat = M.mul(M.translate(x / 10, y / 100, z / 10), M.mul(M.rotY(-a / 1000), M.translate(-nx * GCELL / 2, 0, -nz * GCELL / 2))), bid = (json.bi && json.bi[ri]) || 'b' + ri;
+    try { place(mat, bp, x / 10, z / 10, bid, { kind: spec.kind, struct: spec.struct, shop: spec.shop, ...(spec.pois ? { pois: spec.pois } : {}) }, mask, nx, nz); } catch (e) { continue; /* skip a broken blueprint */ }
+    if (apBy && apBy.has(ri)) aprons.push({ bp, bid, mat, ap: apBy.get(ri) });
   }
   // outlines no kit family serves yet: a plain extruded shell so the block is not empty
   for (const r of json.bx || []) {
@@ -465,9 +470,10 @@ export function buildKit(json, meta, detail, inst = null, out = null) {
     tagAt: (x, z) => { const t = powerTag(json, meta, x, z); return { remap: remapFor(t), di: t === 'g' ? -1 : +t }; } }); } catch (e) { console.warn('road tunnels: ' + (e && e.stack || e)); } holes.unshift(...rth); }
   if (detail < 2 && meta.physics !== false) bridgePhys(json, phys);
   // metro entrances (public/src/kit/fam_metroentry.js): canopies, stairs, underpasses to the vestibule openings; pits in the terrain
+  let mentrySegs = [];
   if (meta.h) {
     try {
-      const E = mentryTile(meta.tx || 0, meta.tz || 0, (x, z) => heightAt(meta.h, x, z));
+      const E = mentryTile(meta.tx || 0, meta.tz || 0, (x, z) => heightAt(meta.h, x, z)); mentrySegs = E.phys.segs || [];
       for (const d of E.draws) {
         if (d.under && detail > 0) continue;                                   // underground corridors: near tiles only
         const t = split ? target(d.m[3], d.m[11], '0') : g; t.push(d.m); t.add(getPart(d.name, Math.min(detail, 2))); t.pop();
@@ -477,6 +483,12 @@ export function buildKit(json, meta, detail, inst = null, out = null) {
       if (detail < 2 && meta.physics !== false) { for (const k of ['segs', 'segIds', 'floors', 'ramps']) phys[k].push(...E.phys[k]); phys.buildings.push(...E.buildings); }
       for (let i = 0; i < E.lights.length; i += 5) { const tag = powerTag(json, meta, E.lights[i], E.lights[i + 2]); lights.push(E.lights[i], E.lights[i + 1], E.lights[i + 2], tag === 'g' ? -1 : +tag, 0); }
     } catch (e) { console.warn('metro entrances: ' + (e && e.stack || e)); }
+  }
+  // terraces and car parks: furniture records like the furniture inside buildings (same ids, collision from FURN on both sides);
+  // they do not depend on the detail level or the physics flag (only on the tile's data), so browser and server agree
+  if (aprons.length && detail < 2 && meta.h) {
+    try { const A = apronTile(json, aprons, { H: (x, z) => heightAt(meta.h, x, z), segs: mentrySegs, holes, ox: (meta.tx || 0) * TILE, oz: (meta.tz || 0) * TILE, inFoot: footTest(foot), gone: S.gone });
+      furniture.push(...A.furniture); if (out) out.apron = A; } catch (e) { console.warn('aprons: ' + (e && e.stack || e)); }
   }
   const part = g.part(); const meshes = {}; for (const k in part.meshes) meshes['k:' + k] = part.meshes[k];
   for (const key in sets) { const pp = sets[key].part(); for (const k in pp.meshes) meshes['k:' + k + '|' + key] = pp.meshes[k]; }
@@ -508,7 +520,7 @@ export function addFurniture(inst, furniture) {
   for (let i = 0; i < furniture.length; i++) {
     const f = furniture[i], name = 'furn_' + f.n; const L = lists[name] || (lists[name] = []);
     const h = ((Math.round(f.p[0] * 13) * 73856093) ^ (Math.round(f.p[2] * 13) * 19349663)) >>> 0, a = (h % 1000) / 1000, b = ((h >>> 10) % 1000) / 1000;
-    const v = 0.85 + a * 0.25; let c = [v * (0.96 + b * 0.08), v, v * (1.04 - b * 0.08)];
+    const v = 0.85 + a * 0.25; let c = f.apron ? [1, 1, 1] : [v * (0.96 + b * 0.08), v, v * (1.04 - b * 0.08)];      // terraces / car parks: even colours
     if (SOFT_FURN.has(f.n)) { const t = FABRIC[(h >>> 20) % FABRIC.length]; c = c.map((q, i) => q * t[i]); }       // fabric shades: rust, green, blue, sand, plum, grey
     L.push(f.p[0], f.p[1], f.p[2], f.yaw, 1, c[0], c[1], c[2]);
   }

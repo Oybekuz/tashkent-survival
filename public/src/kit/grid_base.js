@@ -172,6 +172,20 @@ export function addBasement(bp, R, kind = 'podval') {
   const keep = new Set([...pick.cells.map((c) => c.join(',')), [pick.cells[pick.cells.length - 1][0] - DIRS[pick.d][0], pick.cells[pick.cells.length - 1][1] - DIRS[pick.d][1]].join(',')]);
   const touches = ([wi, wj, ax]) => { const a = ax === 0 ? [[wi, wj - 1], [wi, wj]] : [[wi - 1, wj], [wi, wj]]; return a.some((c) => keep.has(c.join(','))); };
   B.walls = B.walls.filter((w) => w[3] !== 0 || !touches(w));
+  // every basement cell reachable from the foot of the flight: a sealed room gets a door into a reached neighbour (partition
+  // puts one door per wall run; split runs and the flight's keep-out can leave a room with none)
+  { const bot0 = pick.cells[pick.cells.length - 1], start = (bot0[0] - DIRS[pick.d][0]) + (bot0[1] - DIRS[pick.d][1]) * nx;
+    const wallAt = new Map(); for (const w of B.walls) if (w[3] === 0) wallAt.set(w[2] + ':' + w[0] + ':' + w[1], w);
+    const edge = (a, b) => { const ai = a % nx, aj = (a - ai) / nx, bi = b % nx, bj = (b - bi) / nx;
+      return ai === bi ? '0:' + ai + ':' + Math.max(aj, bj) : '1:' + Math.max(ai, bi) + ':' + aj; };
+    const open = (w) => !w || /door|opening/.test(w[4]);
+    const nbs = (c) => { const i = c % nx, j = (c - i) / nx, o = []; for (const [dx, dz] of DIRS) { const a = i + dx, b = j + dz; if (a >= 0 && b >= 0 && a < nx && b < nz && mask[a + b * nx]) o.push(a + b * nx); } return o; };
+    for (let guard = 0; guard < 64 && mask[start]; guard++) {
+      const seen = new Uint8Array(nx * nz), q = [start]; seen[start] = 1;
+      while (q.length) { const c = q.pop(); for (const d of nbs(c)) if (!seen[d] && open(wallAt.get(edge(c, d)))) { seen[d] = 1; q.push(d); } }
+      let fix = null; for (let c = 0; c < nx * nz && !fix; c++) if (seen[c]) for (const d of nbs(c)) if (!seen[d]) { const w = wallAt.get(edge(c, d)); if (w && w[4] === 'wall') { fix = w; break; } }
+      if (!fix) break; fix[4] = 'door';
+    } }
   // the flight (from its bottom cell, running toward the top) and the opening in the ground floor above it
   const bottom = pick.cells[pick.cells.length - 1]; B.stairs.push([bottom[0], bottom[1], pick.d, len]);
   for (const [i, j] of pick.cells) L0.floor[i + j * nx] = 0;

@@ -3,6 +3,15 @@
 Everything needed to continue is in the repository. Worker plans that were not yet code are in `design/wip/<name>/PLAN.md`
 (written on pause); unmerged code and old versions are kept beside them.
 
+## 2026-12-03: yard gates are doors, door strength, sledgehammer, barricaded homes
+- Owner: darvoza must open / close, weak ones break, the sledgehammer breaks more doors and walls, random homes barricaded.
+- Done in code (HANDOFF §13c): gate leaves as doors (fam_house gate pieces + house_ped + house_fencegate), HP by material,
+  material x tool damage on the server (`server/game/doors.go`), sledgehammer door factor and wall time by wall type, 10 % of house
+  plots barricaded from the seed, mahalla house windows made interactive. Check `data/test/gates/gates_check.mjs` (tile -16,-10:
+  282 gate leaves, 16 / 202 plots barricaded).
+- Open: a wicket that opens by itself; `gate_double` when street sets are placed; a broken leaf disappears (no hanging leaf), like
+  every broken door; planks are not drawn in world.html (game only). Not yet run: gamedata_test, door / zombie tests, renders.
+
 ## Decisions (from the user)
 - Every building, in the city and built by the player, is made of construction-grid pieces like Project Zomboid: 1.5 m cells,
   3.0 m storeys (4.5 m shop / hall floors), walls on edges, floors on cells, stairs, roofs, attachments, in styles (`public/src/kit/grid.js`).
@@ -139,6 +148,48 @@ To resume a family, give a worker: `public/src/kit/README.md` (section "Construc
 - Fixtures: `node tools/export_fixtures.mjs` after changing public/src/items.js or public/src/cartypes.js.
 
 ## OPEN NOW (updated 2026-12-02; one heavy job at a time: three parallel workers froze the PC on 2026-12-01)
+- **Cafe terraces and Korzinka car parks** (2026-12-03, owner: terraces in front of Sapi, car parks in front of Korzinka, only
+  where the ground is free). World build stage `tools/world/s11_aprons.py` (after pack + metro, ~17 s, one core) stores per
+  candidate building (cafes / fast food / bakeries, Safia / Korzinka and other chains; 1,304) the free ground in front of it as
+  tile key `ap` (terrace and car park polygons: no road / kerb / ariq / verge, other building or plot, water, bridge, tree, street
+  object, footpath, and not the walking line = pavement within 1.8 m of the street; car parks: no pavement at all). The tile
+  builder lays out inside them (`public/src/w/apron.js`, knows the chain's unit, glass front and doors): Sapi deck + tables +
+  black/gold parasols + planter line (2+ tables); other cafes 4+ tables at 35 % chance; Savatcha (own stores, mahalla units
+  90 m2+) a row of 4-16 bays 2 m+ off the front with a trolley shelter on 6+. Door corridors and raised ground floors
+  (bp.terraces) stay clear. Items are tile furniture records (stable ids `bid:part@x,y,z`, dismantled ones respected), so
+  gamegen / the server get the same FURN collision. Parts `public/src/kit/fam_terrace.js`. Now: Sapi 27 of 46 fronts (152
+  tables), Korzinka 49 of 100 (473 bays, 34 shelters), other cafes 39. Checks `data/test/terrace/` (counts.mjs, check.py: 0
+  overlaps with roads / buildings / doors / walking line / trees; tile.mjs one tile through the real builder). Not yet rendered.
+  Not covered: Sapi in malls (mallTenants), terraces on side facades. Server tile cache must be cleared after the world update.
+- **Schools built as schools** (2026-12-03, owner 2026-12-02: "if some building is school, it mainly must be school; shops or
+  kitchens inside little and limited"). Of 2,716 SCHOOL-kind buildings, 701 were the plain generic box and 22 apartment blocks,
+  because they fell outside every school generator's `use` range: PUBLIC under 150 m2 (620; guard lodges, annexes, small
+  kindergartens), PUBLIC 150-300 m2 with 3+ storeys (40), 7+ storeys (34 PUBLIC/BLOCK generic + 9 apt9), 5-6 storeys under
+  700 m2 (6 + 6 apt), BLOCK under 300 m2 (7 aptpanel), one HOUSE footprint. New generators in `fam_school.js`, taking only buildings
+  no school generator took before (the 1,919 already built as schools keep their generator; their blueprints change only by the fixes below):
+  `school_small` (under 300 m2 where kinder/school do not reach: annex / library / small kindergarten / lodge, 1-cell entrance on
+  the tiniest; storeys as mapped when a stair hall fits, 23 strips 4.5 m deep and under 9 m long stay one storey) and
+  `school_tall` (7+ storeys, and 5-6 storeys under 700 m2; institute looks, classic only up to 9). `school` also takes HOUSE.
+  `pickGenerator` (grid.js) accepts `use.any` (several ranges). Fixes in `schoolBlueprint`: a stair hall is as long as the longest
+  flight + a landing (classic institutes have a 4.5 m ground floor: 5-cell flights ran out of the 4-cell hall under a 3-cell
+  opening) and gets its own walls when longer than a room; small plans with no room for a hall get one anywhere off the lobby;
+  plans with no facade run as long as the entrance (stepped diagonal outlines; 4 institutes had no door at all) get a narrower
+  one; no state emblem floating over the eaves of one-storey schools. `furnish.js`: a school with the shop flag (31 BLOCK schools
+  on busy streets) had ~88 % of its ground floor as shops; now one unit of 4-12 cells at most (buffet or kiosk).
+  Now: 2,642 schools on school generators (school 1,056, school_small 667, kinder 531, institute 277, gym 56, tall 55), 74
+  INDUSTRIAL footprints keep `ind_office` / `ind_hall` (building=industrial/warehouse in education areas: college workshops; the
+  admin building with workshops suits them; left as is). Every floor cell of every school reachable on foot, no stair problems
+  (`data/test/schools/school_walk.mjs`); furnishing checked (`school_furnish.mjs`); triangles per outside wall piece as the
+  family's (small 111, tall 127 vs school 121 / institute 135; `school_tris.mjs`; the biggest tall plan 499 k at lod 0, like the
+  big institutes; only 2 tall plans pass 300 k, 499 k and 313 k, 8 storeys over 1,900-2,800 cells, about half interior: no simple cap
+  without dropping storeys, left as is). Sports halls get lockers instead of desks (`school_gym` room programme). Tests:
+  stair_test and interior_test pass; the stair failures on tiles -10,-6 / -11,11 are OFFICE buildings (fam_public), the same before
+  this change. Renders `design/progress/schools/` (small_12x4, tall_17, tiny_4x4, institute_stair; cameras from
+  `data/test/schools/shots.mjs`, shots with `view.mjs` on port 8423). Seen: the flat porch's emblem sat on the wall over a first-floor
+  window; it is now drawn only where the wall above the entrance is blank. The floor above the entrance is almost always
+  windows (684 of 691 checked), so flat porches now have no emblem at all (481 school, 219 school_small, 56 gym); a blank wall
+  cell above the entrance would bring it back (owner's choice). Open: basements of ~170 schools have rooms cut off by `partition` (grid_base.js, shared);
+  the pipeline still sets the shop flag on schools (s8_buildings.py).
 Done 2026-12-02:
 - One clean full test run of the 2026-12-01 state (35 of 35, parity needs `node server.js 8123` running).
 - **`public/` folder** (owner): the browser gets only `public/` (pages, src, vendor, assets, overview.json, the built world);
@@ -163,7 +214,7 @@ Done 2026-12-02:
 - **-16_-6 car-park fork looked at** (`design/progress/roadtunnel/fork_16_6_*.png`): drivable and walkable, with cosmetic
   flaws left: a gap where the two trench walls meet at the fork (a dark recess, trees show through its top), a dashed seam
   where two walls overlap, a visible seam across the road surface, a kerb end over a dark hole (`fam_roadtunnel.js`).
-- **Chain branches** from the owner's lists (`locations/*_coordinates.json`) added as map patches by `tools/chain_patches.py`
+- **Chain branches** from the owner's lists added as map patches (the lists and the script were removed 2026-12-03)
   (`map/patches/chain_*.json`, 591 points: Uzum 478, Korzinka 44, Havas 43, KFC 10, Safia 8, Look 8; points within 60 m of a
   branch the map already has are skipped, 113 outside the city). Map branches missing from the lists (possibly closed) are in
   `data/test/chains/patch_report.json`, kept (the lists were collected by a community and may have gaps).
@@ -176,8 +227,19 @@ Done 2026-12-02:
   mapped places take the unit nearest their map point (fam_retail.js `tenantsOf`, docs/DESIGN.md "Chains" for the rules).
 - **Chains built** (looks, signs, units): Sapi (Safia), Savatcha (Korzinka; mahalla units, own supermarkets, mall anchor),
   KEFSI (KFC; units, mall food-court counter), Mayiz (Uzum pickup points). Renders: `design/progress/chains/tenants/`.
-  Not yet: Havas, Loot here (Look), other fast food in food courts by name, the KEFSI own-building look checked in the game, a
-  pickup desk in very narrow units (it does not fit; the shelves do).
+  2026-12-03: KEFSI's sign is a lightbox at night (the whole red face glows while the building has power, district or
+  generator; `design/progress/chains/night/`). Pickup desks: 309 of 330 Uzum units have one (a squeezed desk, or one against
+  the end wall, where the full desk does not fit; programme rows may list fallbacks `big|small|small@wall`; tenant units of
+  2-3 cells count as shops; new-build blocks keep a tenant's trade instead of a plain shop). The 21 left are units the tenant
+  planner put on the block's ground corridor (open). Check: `node data/test/chains/pickup_desks.mjs`.
+  Buildings whose only mapped places are shops or food (no own use in the tags) are no longer that shop: a big low one is a
+  mall, one with a telling name (university, business centre, hotel, museum, clinic) takes that use (classify.py `name_kind`).
+  New chain names (owner): Barakalla pitsa (Bellissimo), Yevos (Evos), Qoratepa Lavash (Oqtepa), FeedTepa (Feed Up),
+  Maks Yo'l (Max Way). Looks from street photos (Yandex images, style only): Yevos green and white, Qoratepa red and dark
+  grey, Barakalla red with white letters, FeedTepa black with yellow and red, Maks Yo'l violet and yellow, Havas bright green
+  and yellow, Loot here yellow letters on a red band (fam_retail.js LOOK, kitcanvas.js signs). Each is a unit look in blocks,
+  an own-building look (fast food, lavash, pizza generators) and a food-court counter in malls (fam_market.js FC_CHAINS);
+  Havas also has its own supermarket fascia. Map keys in classify.py CHAINS (rebuild needed).
 - **Checked against street panoramas** (2026-12-02, views in `design/progress/chains/pano/`, cameras in
   data/test/chains/pano_views.py): Korzinka Sodiq Azimov, Muqimiy 1A (store + Sapi), Uzum Sug'alli Ota 11 match in place.
   Open: the real Sug'alli Ota 11 ground floor is about a storey up a long staircase (ours: a short flight); Rustaveli 37's real
@@ -253,3 +315,31 @@ Done 2026-12-02:
 - Open (from the helpers' notes): metro: interchange passages, zombies underground, fog underground; aptpanel shop units unfurnished;
   industrial yards and fences need plot data; fast-food terraces and drive-throughs; a few metro openings face away from their
   stairs (12 entrances).
+- 2026-12-03 chain looks after the owner's street photos (KFC.webp, safia.jpeg in the project root, not for git):
+  KEFSI: big serif name, red bars at the band's end, red door frame, a square lit chef badge (our own drawing) on the band;
+  Sapi: dark warm-grey band, white script "Sapi" + "bakery", clear glass in black frames with a yellow frosted band,
+  warm pendant lamps, a glowing ceiling and floor strip and faintly glowing glass (glass_warm) give a cheap lit-room
+  look while powered (no real light; materials glow_warm, glow_warm_dim, glass_warm are power-tagged in tilebuild LIT). Fix: wall options belong in the 7th
+  slot of a wall entry (w[6]); shopfront frames were silently ignored before.
+- 2026-12-03 sign glow rule (owner): only the named chains' signs glow at night (while the district has power):
+  KEFSI, Sapi, savatcha, mayiz, Havas, Loot here, Barakalla pitsa, Yevos, Qoratepa Lavash, FeedTepa, Maks Yo'l
+  (kitcanvas CHAIN_SIGNS). Filler signs (SOMSA, KAFE, MINI MARKET, OCHIQ...) glow only if the room behind them has its
+  light on (grid.js signRemap: retail_brand -> retail_brand_on, sign -> mkt_sign_lit). Signs are power-tagged (tilebuild LIT).
+- **Glass-front commercial buildings** (2026-12-03, `public/src/kit/fam_glassfront.js`, not rendered yet): business / shopping
+  buildings of 2-6 storeys on main streets: glass shop fronts under a sign band (generic words of the retail and sign atlases),
+  curtain wall (`gf_front`), ribbon windows (`gf_ribbon`) or a glass corner tower with a crown (`gf_corner`) above, composite
+  cladding on sides and back, glass entrance with a canopy, flat roof with stair house and units. MALL / RETAIL / OFFICE (GROCERY
+  only 3+ storey supermarket-type) on PUBLIC / BLOCK, 300-6,000 m2; `gfAccept` takes a share per kind: 572 buildings (OFFICE 439,
+  RETAIL 104, MALL 16, GROCERY 13; the RETAIL generic boxes 30 -> 2). Switchback core with a hall ring, units with own doors,
+  corridor upstairs, doors added outward until every room is reached. Checks in `data/test/glassfront/` (census, check: every floor
+  cell reachable, no stair problems; tris: 1,980 m2 x 4 storeys 36-44 k at lod 0). Renders in design/progress/glassfront/; stair/interior tests pass on -2,6 / 17,31 / -26,1; shared basements (grid_base) leave a few store rooms cut off (as for schools).
+- 2026-12-03 (later): merged glass-front buildings (fam_glassfront.js; chain buildings keep their own look) and Sapi terraces +
+  Korzinka car parks (fam_terrace.js, w/apron.js, world stage tools/world/s11_aprons.py -> tile key `ap`; world build8).
+  Sapi beside an own Korzinka now has its own bakery room (zone 'sapi', 4 cells deep, door to the hall, own street door).
+  Fixes: school/any basement rooms are all reachable (grid_base addBasement repair pass; school_walk: 0 unreachable);
+  tenant units skip the block's entrance rooms and 1-cell-deep strips (pickup desks 292 / 293); school emblem stands on the
+  porch slab beside the sign where the wall above is not blank (owner wants the emblem); gate plate on both leaves.
+  KEFSI logo: owner reviews 6 generated variants (simple, bold, flat; our own chef) before one replaces the drawn badge.
+- 2026-12-03: KEFSI badge = the owner's pick (chef in a red circle), public/assets/tex/brands/kefsi_badge.png (256 px;
+  1024 px master in design/progress/chains/kefsi_badge_1024.png). kitcanvas draws it into the retail sign canvases once it
+  loads (the hand-drawn chef stays as the fallback); the badge on the fascia band is 1.12 m so balconies don't clip it.

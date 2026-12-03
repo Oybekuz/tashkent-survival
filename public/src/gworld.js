@@ -146,13 +146,13 @@ export class GameWorld {
     for (const s of D.surfs) this.addSurf(gt, s);
     // doors / windows: saved states by id, then their own collision segments
     D.doors.forEach((d, i) => {
-      d.open = 0; d.sw = 0; d.swing = 1; d.bars = 0; d.broken = false;
+      d.open = 0; d.sw = 0; d.swing = 1; d.bars = d.bars0 || 0; d.broken = false;   // bars0: a barricaded home's planks (gamedata.js)
       const sv = saved.d && saved.d[d.id]; if (sv) { d.open = sv[0]; d.locked = sv[1]; d.hp = sv[2]; d.bars = sv[3]; d.broken = !!sv[4]; }
       d.sw = d.open ? 1 : 0;
       gt.doorSeg[i] = addSeg({ x0: d.x, z0: d.z, x1: d.ex, z1: d.ez, y0: d.y, y1: d.y + 2.2, type: SEG.DOOR, ref: i, block: d.open || d.broken ? 0 : 7, r: 0.13 });
     });
     D.wins.forEach((w, i) => {
-      w.state = w.broken ? 2 : 0; w.bars = 0;
+      w.state = w.broken ? 2 : 0; w.bars = w.bars0 || 0;
       const sv = saved.w && saved.w[w.id]; if (sv) { w.state = sv[0]; w.bars = sv[1]; }
       const c = w.nz, s = w.nx;
       gt.winSeg[i] = addSeg({ x0: w.x - c * w.w / 2, z0: w.z + s * w.w / 2, x1: w.x + c * w.w / 2, z1: w.z - s * w.w / 2, y0: w.y0 - 1.2, y1: w.y1, type: SEG.WINDOW, ref: i, block: 1 | (w.bars >= 2 ? 2 : 0), r: 0.13 });

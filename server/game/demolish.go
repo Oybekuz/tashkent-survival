@@ -44,6 +44,28 @@ func DemoTime(kind string, strength int) float64 {
 	return d.Time * (1 - float64(strength)*0.05)
 }
 
+// WallKnockK: how much of the wall time a wall piece takes (owner, 2026-12-03: "Sledgehammer may break more doors, walls"): low walls,
+// fences and railings (they block walking only) 0.4, yard walls and other pieces up to 2.8 m tall 0.6, storey walls 1.
+// public/src/build.js wallKnockK repeats it from the browser's own segments.
+func WallKnockK(segs []*Seg) float64 {
+	walk, h := true, 0.0
+	for _, sg := range segs {
+		if sg.Block&2 != 0 {
+			walk = false
+		}
+		h = math.Max(h, sg.Y1-sg.Y0)
+	}
+	switch {
+	case len(segs) == 0:
+		return 1
+	case walk:
+		return 0.4
+	case h <= 2.8:
+		return 0.6
+	}
+	return 1
+}
+
 // DemoKind: what an id names ("" = not something that can be removed).
 func DemoKind(id string) string {
 	i := strings.IndexByte(id, ':')
@@ -442,7 +464,7 @@ func (s *Sim) RepairBuilt(rt *BuiltRT) bool {
 	return true
 }
 
-var doorMaxHP = []float64{90, 45, 240, 0} // public/src/gamedata.js DOOR_HP by door kind
+var doorMaxHP = []float64{90, 45, 240, 0, 70, 60, 160, 320, 450, 50} // public/src/gamedata.js DOOR_HP by door kind (4.. yard gate leaves)
 
 // DoorMaxHP: a sound door of this kind.
 func DoorMaxHP(kind int) float64 {

@@ -10,7 +10,10 @@ import { hex } from './geo.js';
 import { grade } from './palette.js';
 
 export const LEAF_T = 0.045;
-export const DOOR_LOOKS = ['wood', 'metal', 'glass', 'house', 'pvc'];
+export const DOOR_LOOKS = ['wood', 'metal', 'glass', 'house', 'pvc', 'gsheet', 'gplank', 'gwood', 'gmetal', 'gwicket', 'gforged', 'gfence', 'gped'];
+// Yard gate leaves (darvoza, owner 2026-12-03: gates open, close and break like doors): gsheet corrugated sheet on a frame, gplank
+// painted planks with battens, gwood framed timber, gmetal painted steel, gwicket the same leaf with a wicket door outlined in it,
+// gforged dark steel with raised panels, gfence a low railing leaf, gped the pedestrian yard door. Hinged like every leaf.
 // colours per look (graded to the concepts); the index is part of the part name so one instanced mesh per colour
 export const DOOR_COLOURS = {
   wood: [0xe8e2d4, 0xcfc4ae, 0x8a6a4a, 0x6e4e36].map((h) => hex(grade(h, 0.3))),        // white enamel, cream, oak veneer, dark walnut
@@ -19,6 +22,9 @@ export const DOOR_COLOURS = {
   house: [0x644131, 0x7fb2c9, 0x3fa9a5, 0xe8e6e0].map((h) => hex(grade(h, 0.25))),      // varnished wood, pale blue, turquoise, white
   pvc: [0xf1f0ea].map((h) => hex(grade(h, 0.15))),
 };
+// gate colours: the plot generator's GATE_COLS (fam_house.js), graded the same way; the generator picks the index (gateCol)
+export const GATE_HEX = [0x7fb2c9, 0x3fa9a5, 0x2c739c, 0xe8e6e0, 0x6f7478, 0x2a2a2c, 0x644131, 0x3f312a, 0xc79a2a, 0x9fbf9a, 0xcdbb95, 0x3f6f9a, 0x8a8f92, 0x222326];
+for (const k of ['gsheet', 'gplank', 'gwood', 'gmetal', 'gwicket', 'gforged', 'gfence', 'gped']) DOOR_COLOURS[k] = GATE_HEX.map((h) => hex(grade(h)));
 const STEEL = [0.55, 0.56, 0.57];
 
 export function doorPartName(look, w, h, col = 0) { return `door_${look}_${Math.round(w * 100)}_${Math.round(h * 100)}_${col}`; }
@@ -72,6 +78,35 @@ function buildLeaf(g, lod, look, w, h, ci) {
     g.box('glass', f, yg, -0.006, w - f, h - f, 0.006, { only: 'Zz', fit: true });
     if (!lod) for (const s of [1, -1]) g.box('wood', 0.12, 0.2, s * t, w - 0.12, yg - 0.15, s * (t + 0.01), { only: s > 0 ? 'ZxXyY' : 'zxXyY', color: col.map((v) => v * 0.9) });
     handle(g, hx, hy, lod);
+  } else if (look[0] === 'g') gateLeaf(g, lod, look, w, h, col);
+}
+// Gate leaves: thicker than room doors, no lever handle (a ring / bolt instead). The grade of the look sets its strength (gamedata.js).
+function gateLeaf(g, lod, look, w, h, col) {
+  const t = 0.03, dk = col.map((v) => v * 0.7), lt = col.map((v) => Math.min(1, v * 1.15));
+  const both = (fn) => { for (const s of [1, -1]) fn(s, s * t); };
+  if (look === 'gsheet') {
+    g.box('house_sheet', 0, 0, -t * 0.4, w, h, t * 0.4, { color: col });
+    if (!lod) for (const y of [0.1, h / 2, h - 0.1]) g.box('metal_paint', 0.02, y - 0.03, -t, w - 0.02, y + 0.03, t, { color: [0.29, 0.3, 0.31] });
+  } else if (look === 'gplank') {
+    g.box('house_planks', 0, 0, -t * 0.6, w, h, t * 0.6, { color: col });
+    if (!lod) both((s, z) => { for (const y of [0.4, h - 0.4]) g.box('house_planks', 0.05, y - 0.05, s > 0 ? z : z - 0.02, w - 0.05, y + 0.05, s > 0 ? z + 0.02 : z, { color: dk }); });
+  } else if (look === 'gwood') {
+    g.box('house_wood', 0, 0, -t, w, h, t, { color: col });
+    if (!lod) both((s, z) => g.box('house_wood', 0.12, 0.2, s > 0 ? z : z - 0.02, w - 0.08, h - 0.3, s > 0 ? z + 0.02 : z, { only: s > 0 ? 'ZxXyY' : 'zxXyY', color: lt }));
+  } else if (look === 'gforged') {
+    g.box('metal_paint', 0, 0, -t * 0.7, w, h, t * 0.7, { color: col });
+    if (!lod) both((s, z) => { g.box('metal_paint', 0.08, 0.15, s > 0 ? z : z - 0.02, w - 0.08, h - 0.15, s > 0 ? z + 0.02 : z, { only: s > 0 ? 'ZxXyY' : 'zxXyY', color: lt });
+      g.box('gold', w / 2 - 0.12, h * 0.45, s > 0 ? z + 0.02 : z - 0.035, w / 2 + 0.12, h * 0.62, s > 0 ? z + 0.035 : z - 0.02, { only: s > 0 ? 'Z' : 'z' }); });   // both faces: the mirrored right leaf shows its back to the street
+  } else if (look === 'gfence') {
+    for (const y of [0.15, h - 0.04]) g.box('metal_paint', 0, y - 0.02, -0.015, w, y + 0.02, 0.015, { color: col });
+    for (let x = 0.08; x < w - 0.04; x += lod ? 0.32 : 0.16) g.box('metal_paint', x - 0.01, 0.15, -0.01, x + 0.01, h, 0.01, { color: col });
+  } else {                                                                         // gmetal, gwicket, gped: painted steel on a frame
+    g.box('metal_paint', 0, 0, -t * 0.6, w, h, t * 0.6, { color: col });
+    if (!lod) {
+      both((s, z) => { for (const [x0, y0, x1, y1] of [[0, 0, w, 0.05], [0, h - 0.05, w, h], [0, 0, 0.05, h], [w - 0.05, 0, w, h]]) g.box('metal_paint', x0, y0, s > 0 ? z : z - 0.012, x1, y1, s > 0 ? z + 0.012 : z, { color: dk }); });
+      if (look === 'gwicket' && w > 1.0) both((s, z) => { for (const [x0, y0, x1, y1] of [[0.1, 0.08, 0.85, 0.12], [0.1, 1.71, 0.85, 1.75], [0.1, 0.08, 0.14, 1.75], [0.81, 0.08, 0.85, 1.75]]) g.box('metal_paint', x0, y0, s > 0 ? z : z - 0.008, x1, y1, s > 0 ? z + 0.008 : z, { color: dk }); });
+    }
+    if (!lod) g.cyl('steel', w - 0.12, -t - 0.04, 1.05, 1.11, 0.025, 0.025, { seg: 6, color: STEEL });   // bolt knob on the inside
   }
 }
 

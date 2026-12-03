@@ -103,6 +103,50 @@ Tried in thought and dropped: a flat plateau at every junction (needs the -16_-6
 deep, 25593 west of it allows <= 2.07 m at 12 %); the deeper-wins rule at all angles (cannot fix the corners, see above, and
 at the 25-degree fork at (-929, -7319), where one branch climbs away, it would have moved a whole ramp).
 
+## 7. Seams at junctions (2026-12-03; the -16_-6 fork the owner looked at)
+The -16_-6 car-park fork and hairpin were drivable and walkable but showed four flaws (`fork_16_6_*.png`). All came from
+`fam_roadtunnel.js`, all were general (13 junction nodes map-wide), no data change:
+1. **Gap at the fork's nose, trees seen through it:** walls inside another piece's corridor were left out in 1 m steps, so
+   both walls stopped up to a metre before the point where their faces meet; between them the carved ground and the sky.
+2. **Dashed seam on the walls:** the pavement slab's hole is the trench (its edge on the wall faces, `s3b_streets.py`) and every
+   slab ring had a 0.5 m skirt; on straight runs that skirt lay in the plane of the wall's inner face and z-fought with it, a
+   dashed line about a metre under the wall top. Next to it a hairline: ring points (decimetres) up to 0.12 m in front of the
+   face showed the slab's edge across the wall.
+3. **Seam across the road:** where decks overlap (the fork's wedge), cells of 0.5 x 0.6 m were left out: a staircase edge
+   with steps of a few cm, and strips where both decks stayed within 5 cm of each other (z-fighting).
+4. **Kerb end over a dark hole:** each record cuts its pieces on the line through the sample square to its own direction; at a
+   junction the pieces of different records ended on different lines, leaving wedge-shaped holes (no deck, kerb, wall) at the
+   corners between arms, and the 1 m cutting notched the inside of the sharp bends there.
+
+Fixes, all in `fam_roadtunnel.js`:
+- **Junction nodes** (a sample shared by 3+ arms of 2+ records): the arms are sorted round the node. Between two neighbours
+  60 degrees or more apart (the angle under which `s3_roads.py` makes branch profiles agree) both end on the gap's bisector at
+  the true mitre of their edges (deck edges, kerbs and walls meet in one corner, at the mean of the two profiles there; wall
+  tops take the higher). Under 60 degrees (or when the mitre would lie past an arm's first piece) both end square at the node
+  and overlap. A piece at a junction is drawn as a fan from the node (no hole round it).
+- **Overlaps split exactly:** a deck leaves out the part lying in another piece's outline nearer that piece's centre line,
+  unless the other deck is > 0.5 m higher or > 1.5 m lower (another level), by polygon clipping instead of cells; along the
+  split the higher deck gets an asphalt riser down to the other. Same for tunnel ceilings (riser up).
+- **Walls** are cut exactly: the face line at the other piece's wall face, the back line at its wall back, so two walls
+  meeting at an angle close in a mitre (cut ends closed). Kerb tops are cut as areas (this piece's kerb runs to the other
+  deck's edge if it comes first in the tile, else stops at the other's wall line), so the kerbs meet without overlap or gap.
+- **Slabs:** no skirt where the ring's edge lies in a wall; ring points just in front of a wall face move 3 cm behind it.
+- **Game surfaces:** ordinary pieces keep their strips (unchanged); pieces at a junction or with an overlap get cells of about
+  0.5 x 0.6 m over what is left of their corridor, sloped like the drawn deck (a cell is kept if a corner or its centre lies in
+  it: no holes along a split). A cell whose centre lies past the split takes a flat top at the lowest of its corners inside:
+  first run of the test, a sloped one extrapolated a twisted corner's plane 0.2 m above the deck (1 failure at the -16_-6 east
+  junction, -3992.5, -1454.4). Walls (segments) follow the drawn walls.
+Checked with a small software renderer and a top-down map of all horizontal faces (scratch tools, not in the project): at all
+13 junction nodes no holes and no two decks within 3 cm of each other; at -16_-6 coplanar overlapping faces went from 24 to
+6 (the rest enclosed: mitre end faces, wall ends at the portals behind the headwalls).
+Results: `node tools/tests/roadtunnel_test.mjs`: all 87,749 checks pass (current world, unchanged data). The family takes
+29 ms on the slowest tile (1_8; was 11 ms). Renders (`design/progress/roadtunnel/fork_16_6_before_*.png` / `_after_*.png`,
+same cameras, before = git HEAD code, made with `data/test/roadtunnel/views.mjs` on a static server): trench (no recess, no
+dashed seam, no step across the road), corner (the node's outer corner: one kerb and wall instead of a broken kerb and an offset
+wall), hairpin (no seam along the wall, kerbs turn the corners, no wall stub), forktop and hairtop (no holes, mitred corners).
+Left as it is: at the 25-degree fork at -4_-29 (one branch climbs away) the walls between the two levels still stand free
+where the decks are > 1.5 m apart (as before); one of them now ends in a long mitre point.
+
 ## Results (final world, built in the worktree with `tools/build_world.sh --from roads`)
 | check | before (released world, current code) | after |
 |---|---|---|

@@ -12,7 +12,8 @@ import { M, RNG, hex } from './geo.js';
 import { pickGlass, glassTint } from './bld.js';
 import { defMaterial } from './materials.js';
 import { signIndex, signUV } from '../w/kitcanvas.js';
-import { CELL, WT, STYLES, defPiece, defStyle, defGenerator, newBlueprint, perimeter, rects, wallSlab } from './grid.js';
+import { defProgram } from './furnish.js';
+import { CELL, WT, STYLES, defPiece, defStyle, defGenerator, newBlueprint, perimeter, rects, wallSlab, stairCells } from './grid.js';
 
 defMaterial('school_roof', { tex: 'corrugated_iron_02', tile: [2.4, 2.4], color: [5, 5, 5] });       // profiled sheet roofing, tinted red / green / grey
 defMaterial('school_tile', { tex: 'marble_01', tile: [2.4, 2.4], color: [1.0, 0.95, 0.86] });       // beige ceramic cladding of the renovated schools
@@ -160,7 +161,9 @@ function portico(g, lod, c, o, pl) {
     if (!lod) g.box('frame', u0 - 0.37, yc + 0.24, 0, u1 + 0.37, yc + 0.41, dp + 0.47, { only: 'ZxX', color: S.accent });
     const sw = Math.min(4.4, W - 1); g.box('frame', uc - sw / 2 - 0.08, yc + 0.4, dp + 0.18, uc + sw / 2 + 0.08, yc + 0.48 + sw / 4, dp + 0.3, { skip: 'y', color: S.accent });
     sign(g, word, uc - sw / 2, yc + 0.44, sw, dp + 0.305); lamp(yc);
-    if (!lod) emblem(g, uc, pl + h1 + 1.5, 0.02, 0.42);
+    if (!lod && (o.emblem ?? (c.bp?.levels?.length ?? 2) > 1)) emblem(g, uc, pl + h1 + 1.5, 0.02, 0.42);       // on the wall above, only where it is blank (o.emblem from the generator)
+    else if (!lod && u1 - u0 + 0.7 - sw >= 1.1) { const r = 0.36, ue = uc - sw / 2 - 0.16 - r;     // otherwise (a window above, or one storey): standing on the slab beside the sign (owner, 2026-12-03)
+      g.box('frame', ue - 0.03, yc + 0.4, dp + 0.2, ue + 0.03, yc + 0.5, dp + 0.28, { color: [0.2, 0.2, 0.22] }); emblem(g, ue, yc + 0.5 + r, dp + 0.3, r); }
   } else if (kind === 'ped' || kind === 'kg') {
     // low gable porch with a pediment (the commonest school porch); coloured posts instead of columns at a kindergarten
     const kg = kind === 'kg', yc = pl + (kg ? 2.6 : 2.95), bh = 0.7, ye = yc + bh, hf = W / 2 + 0.45, rise = hf * 0.26, zf = dp + 0.12, rc = o.roof || ROOFS.red;
@@ -298,7 +301,7 @@ function regions(nx, nz, key) {
 
 // ------------------------------------------------------------------------------------------------ the school generator
 // cfg: { style, levels, h(k), base, seg (room length in cells), entryN, porch: { kind, word, ... }, roof: { type, tint, ... }, word,
-//        ac (share of windows with an air conditioner), mural (chance), gym (sports-hall mode) }
+//        ac (share of windows with an air conditioner), mural (chance), gym (sports-hall mode), needStairs (null when no stair fits) }
 function schoolBlueprint(s, cfg) {
   const { nx, nz, mask } = s, R = RNG((s.seed * 2654435761 ^ 0x51c0) >>> 0), A = analyse(nx, nz, mask), n = cfg.levels, idx = (i, j) => i + j * nx;
   const bp = newBlueprint(nx, nz, cfg.style, n); bp.seed = s.seed; bp.base = cfg.base;
@@ -308,9 +311,12 @@ function schoolBlueprint(s, cfg) {
   let er = null, eScore = -1e9;
   for (const r of runs) if (r.axis === 0 && r.face > 0 && r.t1 - r.t0 >= cfg.entryN + 2) { const sc = (r.t1 - r.t0) * 0.6 + r.line * 1.5; if (sc > eScore) { eScore = sc; er = r; } }
   if (!er) for (const r of runs) if (r.t1 - r.t0 >= cfg.entryN && (!er || r.t1 - r.t0 > er.t1 - er.t0)) er = r;
-  const entry = new Set(), lobby = new Set(); let eStart = null;
+  // no run is long enough (stepped diagonal outlines, tiny buildings): a narrower entrance on the longest run, preferring the street side
+  if (!er) { let best = -1; for (const r of runs) { const sc = (r.t1 - r.t0) * 4 + (r.axis === 0 && r.face > 0 ? 1 : 0); if (sc > best) { best = sc; er = r; } } }
+  const en = er ? Math.min(cfg.entryN, er.t1 - er.t0) : 0;
+  const entry = new Set(), lobby = new Set(); let eStart = null, eMid = [];
   if (er) {
-    const en = cfg.entryN, mid = Math.round((er.t0 + er.t1 - en) / 2); let ts = mid - (mid & 1); if (ts < er.t0) ts = er.t0; if (ts + en > er.t1) ts = er.t1 - en;
+    const mid = Math.round((er.t0 + er.t1 - en) / 2); let ts = mid - (mid & 1); if (ts < er.t0) ts = er.t0; if (ts + en > er.t1) ts = er.t1 - en;
     for (let t = ts; t < ts + en; t++) {
       entry.add(edgeOf(er.axis, er.line, t, er.face).slice(0, 3).join(','));
       let [ci, cj] = insideCell(...edgeOf(er.axis, er.line, t, er.face));
@@ -318,23 +324,29 @@ function schoolBlueprint(s, cfg) {
       if (!cfg.gym) for (let st = 0; st < 12 && A.inn(ci, cj); st++, ci += di, cj += dj) { if (A.corr[idx(ci, cj)]) break; lobby.add(idx(ci, cj)); if (st >= 3 && !A.corr.some(Boolean)) break; }
     }
     const dx = dirOf(er.axis, er.face); eStart = edgeOf(er.axis, er.line, dx > 0 ? ts : ts + en - 1, er.face);
+    eMid = (en % 2 ? [ts + (en - 1) / 2] : [ts + en / 2 - 1, ts + en / 2]).map((t) => edgeOf(er.axis, er.line, t, er.face).slice(0, 3).join(','));   // wall cells under the porch's centre line
   }
   // ---- rooms: cells off the corridor, cut into rooms of `seg` cells along the wing, per facade side
   const roomKey = (i, j) => { const k = idx(i, j); return A.o[k] + ':' + A.side[k] + ':' + Math.floor((A.o[k] ? j : i) / seg); };
-  const keyUp = (i, j) => (!A.inn(i, j) ? null : cfg.gym ? 'H' : A.corr[idx(i, j)] ? 'C' : roomKey(i, j));
+  const hall = new Map();          // stair-hall cells -> own room key, when a hall is longer than a room (see below)
+  const keyUp = (i, j) => (!A.inn(i, j) ? null : cfg.gym ? 'H' : A.corr[idx(i, j)] ? 'C' : hall.get(idx(i, j)) || roomKey(i, j));
   const keyGround = (i, j) => (!A.inn(i, j) ? null : lobby.has(idx(i, j)) ? 'C' : keyUp(i, j));
-  // ---- stair halls: a 4 x 2 block inside a room, next to the corridor, far apart from each other
+  // ---- stair halls: a B x 2 block inside a room, next to the corridor, far apart from each other. B = the longest flight + a landing
+  // (4 cells for 3.0 m storeys, 6 when a 4.5 m storey needs a 5-cell flight)
   const stairs = []; const area = mask.reduce((a, v) => a + v, 0) * CELL * CELL;
+  const flight = (k) => stairCells(bp.levels[k].h), B = n > 1 ? Math.max(...bp.levels.slice(0, -1).map((_, k) => flight(k))) + 1 : 4;
+  // a hall longer than a room (B > seg) is looked for along the whole wing side and gets walls of its own
+  const wide = B > seg, wingKey = (i, j) => (!A.inn(i, j) ? null : A.corr[idx(i, j)] ? 'C' : A.o[idx(i, j)] + ':' + A.side[idx(i, j)]);
   if (n > 1) {
-    const reg = regions(nx, nz, keyUp), cands = [];
+    const reg = regions(nx, nz, wide ? wingKey : keyUp), cands = [];
     for (const r of reg.list) {
       if (r.key === 'C') continue; const [i0, j0] = r.cells[0], k0 = idx(i0, j0), o = A.o[k0], sd = A.side[k0], has = (i, j) => A.inn(i, j) && reg.id[idx(i, j)] === r.id && !lobby.has(idx(i, j));
       for (const [ci, cj] of r.cells) {
         const a = o ? cj : ci, row = o ? ci : cj; const cell = (al, rw) => (o ? [rw, al] : [al, rw]);
-        let ok = true; for (let t = 0; t < 4 && ok; t++) for (const rw of [row, row + sd]) if (!has(...cell(a + t, rw))) ok = false;
+        let ok = true; for (let t = 0; t < B && ok; t++) for (const rw of [row, row + sd]) if (!has(...cell(a + t, rw))) ok = false;
         if (!ok) continue;
-        const nb = cell(a + 3, row - sd), nb0 = cell(a, row - sd); const score = (A.inn(...nb) && (A.corr[idx(...nb)] ? 2 : 0)) + (A.inn(...nb0) && A.corr[idx(...nb0)] ? 1 : 0);
-        cands.push({ o, sd, a, row, score, reg: r.id, cx: o ? row : a + 2, cz: o ? a + 2 : row });
+        const nb = cell(a + B - 1, row - sd), nb0 = cell(a, row - sd); const score = (A.inn(...nb) && (A.corr[idx(...nb)] ? 2 : 0)) + (A.inn(...nb0) && A.corr[idx(...nb0)] ? 1 : 0);
+        cands.push({ o, sd, a, row, score, reg: r.id, cx: o ? row : a + B / 2, cz: o ? a + B / 2 : row });
       }
     }
     cands.sort((p, q) => q.score - p.score);
@@ -344,16 +356,32 @@ function schoolBlueprint(s, cfg) {
       for (const c of cands) { if (stairs.some((s2) => s2.reg === c.reg)) continue; const dd = stairs.length ? Math.min(...stairs.map((s2) => Math.hypot(s2.cx - c.cx, s2.cz - c.cz))) : 0; const v = dd + c.score * 3; if (!stairs.length ? !best : v > bd) { best = c; bd = v; } }
       if (!best || (stairs.length && bd < 14)) break; stairs.push(best);
     }
+    // small or odd plans where no room holds a hall: any B x 2 block off the lobby and the corridor, as a hall with its own walls,
+    // the one beside the lobby or the corridor first
+    if (!stairs.length && cfg.needStairs) {
+      let best = null;
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) for (const o of [0, 1]) for (const sd of [1, -1]) {
+        const cell = (al, rw) => (o ? [rw, al] : [al, rw]), a = o ? j : i, row = o ? i : j; let ok = true, score = 0;
+        for (let t = 0; t < B && ok; t++) for (const rw of [row, row + sd]) { const [ci, cj] = cell(a + t, rw); if (!A.inn(ci, cj) || lobby.has(idx(ci, cj)) || A.corr[idx(ci, cj)]) ok = false; }
+        if (!ok) continue;
+        for (const al of [a, a + B - 1]) { const [ci, cj] = cell(al, row - sd); if (A.inn(ci, cj) && (lobby.has(idx(ci, cj)) || A.corr[idx(ci, cj)])) score += 2; }
+        for (let t = 0; t < B; t++) { const [ci, cj] = cell(a + t, row - sd); if (A.inn(ci, cj) && (lobby.has(idx(ci, cj)) || A.corr[idx(ci, cj)])) score++; }
+        if (!best || score > best.score) best = { o, sd, a, row, score, own: true };
+      }
+      if (best) stairs.push(best);
+    }
     for (const st of stairs) {
       const cell = (al, rw) => (st.o ? [rw, al] : [al, rw]);
-      st.cells = new Set(); for (let t = 0; t < 4; t++) for (const rw of [st.row, st.row + st.sd]) st.cells.add(idx(...cell(st.a + t, rw)));
+      st.cells = new Set(); for (let t = 0; t < B; t++) for (const rw of [st.row, st.row + st.sd]) st.cells.add(idx(...cell(st.a + t, rw)));
+      if (wide || st.own) for (const c of st.cells) hall.set(c, 'S' + stairs.indexOf(st));
       for (let k = 0; k < n - 1; k++) {
-        const up = k % 2 === 0, rw = up ? st.row : st.row + st.sd, al = up ? st.a : st.a + 3, [si, sj] = cell(al, rw);
-        bp.levels[k].stairs.push([si, sj, st.o ? (up ? 1 : 3) : (up ? 0 : 2)]);
-        for (let d = 0; d < 3; d++) bp.levels[k + 1].floor[idx(...cell(up ? st.a + d : st.a + 3 - d, rw))] = 0;
+        const up = k % 2 === 0, rw = up ? st.row : st.row + st.sd, al = up ? st.a : st.a + B - 1, [si, sj] = cell(al, rw), len = flight(k);
+        bp.levels[k].stairs.push([si, sj, st.o ? (up ? 1 : 3) : (up ? 0 : 2), len]);
+        for (let d = 0; d < len; d++) bp.levels[k + 1].floor[idx(...cell(up ? st.a + d : st.a + B - 1 - d, rw))] = 0;
       }
     }
   }
+  if (cfg.needStairs && n > 1 && !stairs.length) return null;          // no room for a stair hall: the caller tries fewer storeys
   const stairOf = (k) => stairs.find((st) => st.cells.has(k));
   // ---- per level: partitions with doors, facade pieces, attachments
   const pairable = (k, i, j, axis, face) => {
@@ -374,8 +402,8 @@ function schoolBlueprint(s, cfg) {
     const isC = (r) => reg.list[r].key === 'C', doors = new Set(), par = reg.list.map((_, i) => i), find = (x) => (par[x] === x ? x : (par[x] = find(par[x])));
     const pickDoor = (p) => {
       const st = stairOf(idx(...reg.list[isC(p.a) ? p.b : p.a].cells[0]));
-      if (st && k > 0) {            // stair hall: the door must open onto the landing of this level
-        const cell = (al, rw) => (st.o ? [rw, al] : [al, rw]), land = cell(k % 2 ? st.a + 3 : st.a, st.row);
+      if (st && (k > 0 || wide || st.own)) {  // stair hall: the door must open onto the landing of this level (the foot of the first flight below)
+        const cell = (al, rw) => (st.o ? [rw, al] : [al, rw]), land = cell(k % 2 ? st.a + B - 1 : st.a, st.row);
         const e = p.edges.find(([i, j, ax]) => (ax === 0 ? i === land[0] && (j === land[1] || j === land[1] + 1) : j === land[1] && (i === land[0] || i === land[0] + 1)));
         if (e) return e;
       }
@@ -421,14 +449,16 @@ function schoolBlueprint(s, cfg) {
   }
   // ---- portico, murals on blind end walls, sign over the gym door
   const H = bp.levels.reduce((a, L) => a + L.h, 0);
-  if (eStart) bp.levels[0].att.push([...eStart, 'school_portico', { ...cfg.porch, n: cfg.entryN, roof: cfg.roof.tint }]);
+  // the emblem of a flat porch hangs on the wall above the entrance: only where that wall is blank on the floor above
+  const blankAbove = n > 1 && eMid.every((key) => bp.levels[1].walls.some((w) => w[3] !== 0 && w.slice(0, 3).join(',') === key && w[4] === 'wall'));
+  if (eStart) bp.levels[0].att.push([...eStart, 'school_portico', { ...cfg.porch, n: en, roof: cfg.roof.tint, emblem: blankAbove, ...(en < cfg.entryN ? { ncol: 2 } : {}) }]);
   for (const { r, blind } of muralRuns.values()) {
     const len = r.t1 - r.t0; if (!blind || len < 5 || !R.chance(cfg.mural ?? 0.6)) continue;
     const m = Math.min(len - 2, cfg.gym ? 4 : 3), t0 = r.t0 + Math.floor((len - m) / 2), dx = dirOf(r.axis, r.face);
     bp.levels[0].att.push([...edgeOf(r.axis, r.line, dx > 0 ? t0 : t0 + m - 1, r.face), 'school_mural', { n: m, h: H, kind: cfg.gym ? 'orn' : R.chance(0.55) ? 'maj' : 'orn' }]);
   }
   bp.roofMask = mask; bp.roof = cfg.roof;
-  bp.draw = decorate(bp, A, runs, { eStart, entryN: cfg.entryN, flag: cfg.flag ?? true, flagH: cfg.flagH || 8.5, H });
+  bp.draw = decorate(bp, A, runs, { eStart, entryN: en, flag: cfg.flag ?? true, flagH: cfg.flagH || 8.5, H });
   return bp;
 }
 
@@ -453,12 +483,13 @@ function decorate(bp, A, runs, o) {
 }
 
 // ------------------------------------------------------------------------------------------------ generators
+defProgram('school_gym', [['locker', 'wall', 2, 6, 0.9], ['cabinet', 'wall', 1, 2, 0.5]]);          // sports hall: lockers and a cabinet, no desks
 const area = (s) => s.mask.reduce((a, v) => a + v, 0) * CELL * CELL;
 const fill = (s) => s.mask.reduce((a, v) => a + v, 0) / (s.nx * s.nz);
 const roofOf = (R, cols, o = {}) => ({ type: 'hip', mat: 'school_roof', tint: ROOFS[R.pick(cols)], pitch: 0.3, overhang: 0.6, ...o });
 
 defGenerator('school', {
-  use: { struct: ['PUBLIC', 'BLOCK'], kinds: ['SCHOOL'], levels: [1, 4], area: [300, 12000], weight: 4 },
+  use: { struct: ['PUBLIC', 'BLOCK', 'HOUSE'], kinds: ['SCHOOL'], levels: [1, 4], area: [300, 12000], weight: 4 },
   gen(s) {
     const R = RNG((s.seed ^ 0x2e5c) >>> 0), n = Math.max(2, Math.min(4, s.levels || 3)), small = area(s) < 700 && n <= 2;
     const style = R.pick(['school_cream', 'school_cream', 'school_yellow', 'school_white', 'school_tile', 'school_tile']);
@@ -490,6 +521,48 @@ defGenerator('school_gym', {
     const R = RNG((s.seed ^ 0x3711) >>> 0);
     const bp = schoolBlueprint(s, { style: R.pick(['school_cream', 'school_white', 'school_tile']), levels: 1, h: () => 6.0, base: 0.3, gym: true, entryN: 2, mural: 0.8, maxExits: 2, flag: false,
       porch: { kind: 'flat', word: 'SPORT', ncol: 2 }, roof: roofOf(R, ['green', 'red', 'grey'], { pitch: 0.22 }) });
+    // the hall is a sports hall, not a classroom: lockers and a cabinet along the walls, the floor left clear
+    bp.roomTypes = (k, rm, info) => { const t = []; for (const r of info) t[r.ri] = r.stair ? null : r.n >= 12 ? 'school_gym' : r.n <= 3 ? 'bath' : 'storage'; return t; };
     return bp;
+  },
+});
+
+// Schools outside the ranges above (owner 2026-12-02: a building mapped as a school is built as a school, shops or canteens in it
+// stay small). Until then they got the plain generic box (about 700, mostly under 150 m2: guard lodges, annexes, small kindergartens)
+// or an apartment block (BLOCK footprints of 7+ storeys or under 300 m2). The ranges below only take buildings no other school
+// generator takes, so the schools that were already built as schools keep their generator.
+const SCHOOL_STRUCTS = ['PUBLIC', 'BLOCK', 'HOUSE'];
+// Small school buildings: an annex with one or two classrooms, a school library, a small kindergarten or learning centre, a gate
+// lodge. One-cell entrance with a small porch on the tiniest; as many storeys as the map says (up to 6) when a stair hall fits,
+// fewer on strips too narrow for one.
+defGenerator('school_small', {
+  use: { kinds: ['SCHOOL'], weight: 3, any: [
+    { struct: ['PUBLIC'], area: [0, 149], levels: [1, 6] },
+    { struct: ['PUBLIC'], area: [150, 299], levels: [3, 6] },
+    { struct: ['BLOCK', 'HOUSE'], area: [0, 299], levels: [1, 6] }] },
+  gen(s) {
+    const R = RNG((s.seed ^ 0x45a1) >>> 0), a = area(s), lv = Math.max(1, Math.min(6, s.levels || 1)), tiny = a < 60;
+    const kg = lv <= 2 && a >= 40 && R.chance(0.35), lib = !kg && R.chance(0.3);
+    const style = kg ? R.pick(['school_kinder', 'school_kinder_b']) : R.pick(['school_cream', 'school_yellow', 'school_white', 'school_tile', 'school_tile']);
+    const porch = kg ? { kind: 'kg', word: 'BOG\'CHA', ncol: 2 } : { kind: R.chance(0.6) ? 'ped' : 'flat', word: lib ? 'KUTUBXONA' : 'MAKTAB', ncol: 2 };
+    const roof = kg ? roofOf(R, ['green', 'green', 'red']) : roofOf(R, ['red', 'red', 'green', 'grey', 'dark']);
+    for (let n = lv; n >= 1; n--) {
+      const bp = schoolBlueprint(s, { style, levels: n, h: () => 3.0, base: tiny ? 0.3 : 0.45, seg: 4, entryN: tiny ? 1 : 2, ac: 0.12, mural: 0.4, maxExits: 1,
+        flag: a >= 100, flagH: 6.5, needStairs: true, porch, roof });
+      if (bp) return bp;
+    }
+    return null;
+  },
+});
+// Tall school buildings: faculty and institute towers of 7+ storeys, and 5-6 storey schools on footprints under 700 m2 (private
+// schools, lyceums). The institute's looks; classic ones only up to 9 storeys.
+defGenerator('school_tall', {
+  use: { struct: SCHOOL_STRUCTS, kinds: ['SCHOOL'], weight: 2, any: [{ levels: [7, 70] }, { area: [300, 699], levels: [5, 6] }] },
+  gen(s) {
+    const R = RNG((s.seed ^ 0x7c3b) >>> 0), n = Math.max(5, Math.min(25, s.levels || 9)), classic = n <= 9 && R.chance(0.4), uni = n >= 7 || area(s) >= 700;
+    const word = uni ? 'UNIVERSITET' : 'MAKTAB';
+    return schoolBlueprint(s, { style: classic ? 'school_classic' : 'school_modern', levels: n, h: (k) => (classic && k === 0 ? 4.5 : 3.0), base: 1.05, seg: 4, entryN: uni ? 4 : 2, ac: 0.08, mural: 0.3, flagH: 10, needStairs: true,
+      porch: classic ? { kind: 'col', word, ncol: uni ? 6 : 4, h2: 3.0 } : { kind: 'slab', word },
+      roof: classic ? roofOf(R, ['dark', 'grey', 'green'], { pitch: 0.28 }) : { type: 'flat', parapet: true } });
   },
 });

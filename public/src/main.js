@@ -19,6 +19,7 @@ import { Build } from './build.js';
 import { debugInfo, copyText } from './debuginfo.js';
 import { Links } from './links.js';
 import { ITEMS, makeItem } from './items.js';
+import { GATE_KIND0 } from './gamedata.js';
 
 const OPT_KEY = 'toshkent_opts_v1';
 const FURN_NAMES = {
@@ -423,7 +424,7 @@ class Game {
 
   targetTitle(tg) {
     if (tg.build) return tg.title;
-    if (tg.type === 'door') return 'Door'; if (tg.type === 'window') return 'Window'; if (tg.type === 'switch') return 'Light switch';
+    if (tg.type === 'door') return tg.o.kind >= GATE_KIND0 ? (tg.o.kind === 9 ? 'Garden gate' : 'Gate') : 'Door'; if (tg.type === 'window') return 'Window'; if (tg.type === 'switch') return 'Light switch';
     if (tg.type === 'furn') return FURN_NAMES[tg.o.t] || 'Object';
     if (tg.type === 'car') return tg.o.type.n; if (tg.type === 'corpse') return 'Body'; if (tg.type === 'pump') return 'Fuel pump';
     if (tg.type === 'pbody') return tg.o.name ? `${tg.o.name}'s body` : 'Body';

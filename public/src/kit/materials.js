@@ -51,6 +51,7 @@ export const MATERIALS = {
   plastic: F([1, 1, 1], 0.4, 0),
   // ---- glass (opaque and reflective: interiors are not seen through it)
   glass: F([0.07, 0.10, 0.12], 0.06, 0.92),
+  glass_warm: F([0.07, 0.10, 0.12], 0.06, 0.92, { emissive: 'fixtures', emissiveColor: 0x5a3412 }),   // shop glass of a lit café: see-through, a faint warm glow while powered
   glass_curtain: F([0.69, 0.72, 0.70], 0.16, 0.35, { canvas: 'curtain', tile: [1.4, 1.6] }),
   glass_broken: F([0.55, 0.6, 0.6], 0.08, 0.6, { canvas: 'shards', alpha: true, double: true, noCast: true }),   // smashed pane: shards around a hole
   glass_lit: F([0.16, 0.18, 0.19], 0.15, 0.5, { canvas: 'curtain', tile: [1.4, 1.6], emissive: 'windows', emissiveCanvas: 'lit' }),
@@ -58,6 +59,8 @@ export const MATERIALS = {
   lamp_red: F([0.55, 0.1, 0.08], 0.3, 0, { emissive: 'lamps', emissiveColor: 0xff2414 }),         // aviation warning lamps (red at night)
   lamp_room: F([0.82, 0.8, 0.74], 0.35, 0, { noCast: true }),                       // ceiling lamp, switched off
   lamp_room_lit: F([0.9, 0.86, 0.76], 0.35, 0, { noCast: true, emissive: 'fixtures' }), // ceiling lamp that is on (glows while powered)
+  glow_warm: F([0.5, 0.4, 0.3], 0.6, 0, { noCast: true, emissive: 'fixtures', emissiveColor: 0xc8803a }),   // soft lit-room glow seen through shop glass (a cheap stand-in for real light)
+  glow_warm_dim: F([0.4, 0.32, 0.24], 0.6, 0, { noCast: true, emissive: 'fixtures', emissiveColor: 0x6a4018 }),
   // ---- painted details
   sign: F([1, 1, 1], 0.7, 0, { canvas: 'signs', tile: [1, 1] }),          // atlas of generic shop signs: UV 0..1 picks a cell (see kitmats.js)
   majolica: F([1, 1, 1], 0.28, 0, { canvas: 'majolica', tile: [4, 4] }),  // blue / turquoise glazed tile pattern

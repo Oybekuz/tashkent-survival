@@ -176,7 +176,7 @@ world build's last stage, `tools/world/s10_overview.py`, from map/data with its 
    keeps its kind, gets shop units (`tn`) and each place (`pp`: tag, name, chain, grid cell) takes
    the unit nearest it (fam_retail.js `tenantsOf`, run by `GEN_HOOKS.after` in grid.js
    `pickGenerator`; malls: fam_market.js `mallTenants`). Chains glaze their unit in their look. A pickup point (`shop=outpost`) just outside a house makes the
-   house a pickup point. Chain branches from lists: `tools/chain_patches.py` (map patches).
+   house a pickup point. Chain branches from the owner's lists are map patches (`map/patches/chain_*.json`).
 3. **Roads** densified to 40 m segments and cut per tile; rails; waterway lines buffered
    into polygons; area features clipped per tile with `shapely.clip_by_rect`.
 4. **Landmarks**: `LANDMARKS` table (key, names, OSM id, fallback lat/lon, radius).
@@ -512,7 +512,31 @@ Light and atmosphere only; material colours (`public/src/kit/palette.js`, concep
   glazed top), `pvc` (balcony). Part names `door_<look>_<w cm>_<h cm>_<colour>`, registered on demand (`ensureDoorPart`).
   `LEAF` in `grid.js` maps door pieces to looks (door, door_glass, balcony_door, house_door, apt9_entry (double),
   apt9_shop_door); those pieces skip their own baked leaf when `c.noLeaf` is set. Every leaf gets the same architrave
-  (`doorFrame`). School / public / industrial doors and mahalla gates are still baked (to do).
+  (`doorFrame`). School / public / industrial doors are still baked (to do).
+- **Yard gates are doors (2026-12-03; owner: "homes in mahallas ... have big doors (darvoza) ... not interactive ... if they are made
+  from weak materials they must get broken ... Sledgehammer may break more doors, walls. Random homes may be barricaded")**: the
+  fam_house gate pieces (`house_gate_metal / _wood / _forged / _sheet / _plank`, `house_ped`, `house_fencegate`) give
+  `meta.leafLook(c, face)` (a function is now allowed besides the static form) and `meta.doorSpan(opt, cells)` (the opening, used alike
+  by the drawing, the leaves in `assemble` and `blueprintPhysics`); widths go in 10 cm and heights in 5 cm steps so leaves share
+  instanced parts. Leaves are doors.js gate looks `gsheet gplank gwood gmetal gwicket gforged gfence gped` (colours = the generator's
+  GATE_COLS, matched by `gateCi`); double gates get two leaves (`key`, `key + 'b'`); the right leaf of a wicket gate shows the wicket
+  (drawn only: it does not open by itself). From there they are ordinary doors: open / close / lock / pry / barricade / bash / repair,
+  synced and saved by the server. `gate_double` (fam_street set piece) is not placed in the world, so it stays baked. Leaf records
+  now carry `out` (in an outer wall) and `h`.
+- **Door strength** (`public/src/gamedata.js` DOOR_KIND / DOOR_HP, `server/game/doors.go`, `demolish.go doorMaxHP`): kinds 0 wood 90,
+  1 glass 45, 2 steel 240, gates 4 sheet 70, 5 planks 60, 6 timber / yard door 160, 7 steel 320, 8 forged 450, 9 railing 50. A blow's
+  damage (capped by the weapon, gamenet.go `bash`) is scaled by material class (weak / wood / steel) and tool (`DoorBlow`: hand,
+  blade, blunt, chop, sledge, zombie; zombies 0.6 and bats 0.7 on steel). The sledgehammer's door blow is 2x its damage (cap 150,
+  others 75) and 0.5 on steel: a steel gate ~6 blows, forged ~9, a wood door 1; it wears the hammer more. Planks take every blow as
+  it is; players can now batter window planks too (`bash` kind `win`). Gates cannot be taken off their hinges.
+- **Sledgehammer on walls**: as before every non-basement city wall piece; the time is now scaled by `WallKnockK` (Go + build.js):
+  low walls / fences / railings 0.4, walls up to 2.8 m (yard walls, gate piers) 0.6, storey walls 1.
+- **Barricaded homes**: `BARRED_PCT` = 10 % of house plots (`barredPlot(id, seed)`: FNV hash of the plot id with the world seed)
+  start with their outer doors locked, the house door planked (2-3), the gate planked half the time (2) and the ground-floor windows
+  planked (2-3). Starting planks are `bars0` on door / window records, packed by tools/gamegen.mjs as the 14th door / 12th window
+  value and read by mapdata.go; saved state overrides them. Mahalla house windows (`house_win`) are now real windows (they recorded
+  no opening before). Check: `node data/test/gates/gates_check.mjs [tx,tz] [seed]`; Go `go test ./game/ -run TestDoorStrength`.
+  After this change delete the server's `data/gamedata/s<seed>/` cache (door / window records changed).
 - **Light switches**: one per room (2+ cells), on the room side next to a doorway, 1.15 m high; rocker shows on / off.
   `bp.rooms = { 'level:room': bool }` overrides the seeded "left on" choice.
 - **Windows**: `wallSlab` records its holes (`HOLES`), so every window piece reports its opening. `bp.windows[key] =
@@ -720,7 +744,8 @@ The game is multiplayer only (owner's decision): `index.html` connects to the Go
   opens a line, Enter sends to everyone, Esc closes; lines fade, joins and leaves show; text only (no HTML); the server strips
   control characters, cuts at 200 characters and allows 3 lines at once then one every 1.5 s ("Slow down" note).
   Reconnecting (`public/src/w/net.js`, `Multi.onStatus` / `rejoin`): six seconds without a message from the game server is a dead
-  connection (silence during a frozen page does not count), the old socket is dropped and a new one opens (backoff 1.1 s .. 8 s);
+  connection (a frozen page was not listening: one long frame counts as at most one second of silence), the old socket is
+  dropped and a new one opens (backoff 1.1 s .. 8 s);
   meanwhile "Connection lost — reconnecting…" shows, walking stops and a car brakes. On the new welcome the character, fires
   and containers come from the server again, zombie puppets are rebuilt, a car seat is taken again and a running engine
   restarted. The server (`leftAt`, `Sim.Rejoined`, `gstate.away`) lets the first move after a reconnect cover what walking (or

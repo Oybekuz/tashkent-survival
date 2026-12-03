@@ -265,15 +265,17 @@ export function furnishLevel(bp, k, y, rm, PIECES, stairCells = () => 3) {
     // a strip of a room (no cell with the room on all four sides, e.g. a one-cell shop unit or a corridor): no rows of free items
     const inStrip = (i, j) => i >= 0 && j >= 0 && i < nx && room.cells.includes(i + j * nx);
     const strip = !room.cells.some((c) => { const i = c % nx, j = (c - i) / nx; return inStrip(i + 1, j) && inStrip(i - 1, j) && inStrip(i, j + 1) && inStrip(i, j - 1); });
-    for (const [name, mode, a, b, p] of PROG[type]) {
-      if (!FURN[name] || !R.chance(p)) continue; const cnt = R.int(a, b);
+    // a row's name may list fallbacks, 'big|small|small@wall': for free and wall items the first that fits is placed (@mode: placed that way)
+    for (const [names, mode, a, b, p] of PROG[type]) {
+      const alts = names.split('|').map((n) => n.split('@')).filter(([n]) => FURN[n]), name = alts.length ? alts[0][0] : null;
+      if (!name || !R.chance(p)) continue; const cnt = R.int(a, b);
       if (strip && (mode === 'grid' || mode === 'class')) continue;
       if (mode === 'floor') { tryFloor(name); continue; }
       if (mode === 'grid') { tryGrid(name, Math.round(cnt * Math.max(1, room.cells.length / 40))); continue; }   // big halls fill up
       if (mode === 'board') { for (const r of merged.filter((m) => m.kind === 'solid' && m.len >= 2.6).sort((a, b) => b.len - a.len)) { const yaw = Math.atan2(r.nxv, r.nzv), along = r.axis === 0 ? [1, 0] : [0, 1], o = r.len / 2; if (place(name, r.x + along[0] * o + r.nxv * (WT / 2 + 0.06), r.z + along[1] * o + r.nzv * (WT / 2 + 0.06), yaw, FURN[name][0], 0.08)) { board = r; break; } } continue; }
       if (mode === 'class') {                                                                         // rows facing the board (or the longest wall)
         const ref = board || merged.slice().sort((a, b) => b.len - a.len)[0]; if (ref) tryGrid(name, Math.round(cnt * Math.max(1, room.cells.length / 24)), Math.atan2(ref.nxv, ref.nzv)); continue; }
-      for (let c = 0; c < cnt; c++) if (!(mode === 'free' ? tryFree(name) : tryWall(name, mode))) break;
+      for (let c = 0; c < cnt; c++) if (!alts.some(([n, m = mode]) => (m === 'free' ? tryFree(n) : tryWall(n, m)))) break;
     }
     // final fine check of the whole room; take back the latest items until every doorway connects again
     const mine = () => out.filter((f) => f.room === ri && !/carpet/.test(f.n));
@@ -311,8 +313,15 @@ function roomTypes(bp, k, rm, edges, use, nx, nz) {
     if (h === 'office' && r.n <= 3) h = 'bath'; types[r.ri] = h === 'office' && r.corridor ? 'corridor' : h || null; } return types; }
   const homes = struct === 'HOUSE' || struct === 'PLOT' || struct === 'SMALL' || kind === 'HOUSE' || (kind === 'APT' && struct === 'BLOCK') || kind === 'HOTEL';
   if (struct === 'INDUSTRIAL' || kind === 'INDUSTRIAL' || kind === 'SHED' || kind === 'TRANSPORT') { for (const r of info) types[r.ri] = r.stair || r.n < 4 ? null : r.n > 40 ? 'store' : R.chance(0.5) ? 'workshop' : 'store'; return types; }
-  if (k === G0 && (use.shop || ['GROCERY', 'FOOD', 'RETAIL', 'HARDWARE', 'MALL', 'GUNSHOP'].includes(kind))) {
-    for (const r of info) if (!r.stair && (!types[r.ri] || (types[r.ri] === 'corridor' && r.shopEdge)) && (r.shopEdge || !homes) && r.n >= 4) types[r.ri] = 'shop';   // a long unit with a shopfront is a shop, not a corridor
+  // a school with the shop flag (on a busy street in the map) gets one small unit at most, a buffet or a kiosk: the smallest
+  // ground-floor room of 4-12 cells (9-27 m2), one with an outside door first; everything else stays school (owner 2026-12-02)
+  if (k === G0 && use.shop && kind === 'SCHOOL') {
+    const u = info.filter((r) => !r.stair && !types[r.ri] && r.n >= 4 && r.n <= 12).sort((a, b) => !!(b.extDoor || b.shopEdge) - !!(a.extDoor || a.shopEdge) || a.n - b.n || a.ri - b.ri)[0];
+    if (u) types[u.ri] = R.chance(0.5) && PROG.retail_unit_cafe ? 'retail_unit_cafe' : PROG.retail_unit_groc ? 'retail_unit_groc' : 'shop';
+  } else if (k === G0 && (use.shop || ['GROCERY', 'FOOD', 'RETAIL', 'HARDWARE', 'MALL', 'GUNSHOP'].includes(kind))) {
+    // a mapped tenant's unit (bp.tenants: Uzum pickup points...) is a shop even when small (2-3 cells)
+    const tenantRoom = (r) => bp.tenants && rm.rooms[r.ri].cells.every((c) => bp.tenants.some((t) => t.cells.has(c)));
+    for (const r of info) if (!r.stair && (!types[r.ri] || (types[r.ri] === 'corridor' && r.shopEdge)) && (r.shopEdge || !homes) && (r.n >= 4 || (r.n >= 2 && tenantRoom(r)))) types[r.ri] = 'shop';   // a long unit with a shopfront is a shop, not a corridor
     if (FURNISH_HOOKS.shopRoom) { let si = 0; for (const r of info) if (types[r.ri] === 'shop') types[r.ri] = FURNISH_HOOKS.shopRoom(bp, k, rm.rooms[r.ri], r.ri, use, si++) || 'shop'; }   // shop units get a trade (fam_retail.js)
     if (!homes) { for (const r of info) if (!types[r.ri] && !r.stair && r.n >= 2) types[r.ri] = r.n <= 3 ? 'bath' : 'office'; return types; }
   }

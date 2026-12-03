@@ -634,7 +634,7 @@ function roomTyper(bp, tags) {
   return (k, room, type) => {
     const t = tags[k]; if (!t) return type; let lobby = 0, shop = 0, core = 0;
     for (const c of room.cells) { const r = t[c]; if (r === 5) lobby++; else if (r === 4) shop++; else if (r === 3) core++; }
-    if (core === room.cells.length) return null; if (lobby) return 'lobby'; if (shop) return 'shop'; return type;
+    if (core === room.cells.length) return null; if (lobby) return 'lobby'; if (shop) return /^(retail_unit_|mkt_)/.test(type || '') ? type : 'shop'; return type;   // a unit that already has its trade (a chain tenant...) keeps it
   };
 }
 // Ground-floor lobby fittings (drawn at full detail): stone floor, a concierge desk in new-builds, a plant by the door.
@@ -648,6 +648,14 @@ function lobbyDraw(g, bp, lay, y, desk) {
   if (desk) { const d = lay.role.findIndex((r, cc) => r === 5 && cc !== c); if (d >= 0) { const di = d % nx, dj = (d - di) / nx; g.box('newbuild_stone', di * CELL + 0.3, y, dj * CELL + 0.45, di * CELL + 1.2, y + 1.1, dj * CELL + 1.05, { skip: 'y', color: STONE(0x6b5e50) }); g.box('wood', di * CELL + 0.25, y + 1.1, dj * CELL + 0.4, di * CELL + 1.25, y + 1.14, dj * CELL + 1.1, { skip: 'y', color: [0.7, 0.55, 0.4] }); } }
 }
 const hsh = (...a) => { let h = 2166136261; for (const v of a) { h ^= v & 0xffff; h = Math.imul(h, 16777619); h ^= v >>> 16; h = Math.imul(h, 16777619); } return ((h >>> 0) % 10000) / 10000; };
+// Raised ground floor of a block with shops (owner, 2026-12-03; no map data, so by seed): a podium share gets a 2 m terrace with long
+// steps along every front run of 3+ cells (as deep as tower_entrance's landing, so its steps line up), a low-plinth share 3 steps.
+function raiseFront(bp, s, edges, pPodium, pLow) {
+  const r = hsh(s.seed, 7701, 3, 1); let d;
+  if (r < pPodium) { bp.base = hsh(s.seed, 7702, 1, 1) < 0.5 ? 0.9 : 1.05; d = 2.0; } else if (r < pPodium + pLow) { bp.base = 0.45; d = 0.6; } else return;
+  const runs = new Map(); for (const e of edges) if (e.side === 'front') (runs.get(e.run) || runs.set(e.run, []).get(e.run)).push(e);
+  bp.terraces = [...runs.values()].filter((r) => r.length >= 3).map((r) => { const is = r.map((e) => e.i); return [Math.min(...is) * CELL, (Math.max(...is) + 1) * CELL, r[0].j * CELL + ZF, d]; });
+}
 // Felt roof over the roof level (minus holes and huts), hut roof slabs, lift overruns.
 function roofDraw(g, bp, ctx, y, S, lod) {
   const m = Uint8Array.from(ctx.mask); for (const { ci, cj } of ctx.cores) for (let j = cj; j < cj + ctx.rows; j++) for (let i = ci; i < ci + ctx.W; i++) m[i + j * bp.nx] = 0;
@@ -677,6 +685,7 @@ function genTower(s) {
   coreStairs(bp, ctx, storeys);
   const edges = facadeEdges(nx, nz, mask), front = edges.filter((e) => e.side === 'front');
   const ground = layout(ctx, 'ground', { edges, side: ['back', 'left', 'right', 'front'], shops: shop ? front : null, shopDepth: 5 }), res = layout(ctx, 'res');
+  if (shop) raiseFront(bp, s, edges, 0.3, 0.25);
   bp.roomType = roomTyper(bp, [ground.role, ...Array(storeys - 1).fill(res.role)]);
   // tokens per edge (same on every living level)
   const tok = new Map();
@@ -762,6 +771,7 @@ function genNewbuild(s, hi) {
   // commercial frontage: the street side, and side walls within 4 cells of a convex front corner
   const shops = commercial ? edges.filter((e) => e.side === 'front' || ((e.side === 'left' || e.side === 'right') && ((e.side === 'right' ? e.t : e.n - 1 - e.t) < 4) && (e.side === 'right' ? e.cs : e.ce))) : [];
   const ground = layout(ctx, 'ground', { edges, side: ['back', 'left', 'right', 'front'], shops, shopDepth: 6 }), res = layout(ctx, 'res');
+  if (commercial && !hi) raiseFront(bp, s, edges, 0.15, 0.25);
   bp.roomType = roomTyper(bp, [ground.role, ...Array(storeys - 1).fill(res.role)]);
   // facade tokens
   const tok = new Map(), byRun = new Map(); for (const e of edges) (byRun.get(e.run) || byRun.set(e.run, []).get(e.run)).push(e);

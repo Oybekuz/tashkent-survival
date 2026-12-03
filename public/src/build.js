@@ -138,7 +138,7 @@ function drawPiece(k, seed = 1) {
     g.box('planks', 0, STOREY - 0.02, -WT / 2, CELL, STOREY, WT / 2, { only: 'Y', color: dark });
     g.box('planks', 0, 0, -WT / 2, 0.001, STOREY, WT / 2, { only: 'x', color: dark }); g.box('planks', CELL - 0.001, 0, -WT / 2, CELL, STOREY, WT / 2, { only: 'X', color: dark });
   };
-  g.remap = { glass_lit: 'glass', glass_curtain: 'glass' };       // no curtains or lit panes (they belong to the power grid)
+  g.remap = { glass_lit: 'glass', glass_curtain: 'glass', glass_warm: 'glass', glow_warm: 'lamp_room', glow_warm_dim: 'lamp_room' };       // no curtains or lit panes (they belong to the power grid)
   if (k === 'wall' || k === 'window' || k === 'door') caps();
   switch (k) {
     case 'frame': frame(); break;
@@ -606,8 +606,14 @@ export class Build {
     const G = this.g, P = G.player, kind = demoKind(tg.pid), dd = DEMO[kind]; if (!dd) return;
     if (!dd.tools.some((t) => P.has(t))) { G.msg('You need a ' + dd.tools.map((t) => ITEMS[t].n.toLowerCase()).join(' or a ') + '.', 'warn'); return; }
     G.mp.send({ t: 'build', op: 'start', what: 'knock:' + tg.pid });
-    const ok = P.startAction(dd.n, demoTime(kind, P.lv('strength')), () => G.mp.send({ t: 'build', op: 'knock', tile: tg.tile, pid: tg.pid }), { sound: kind === 'furn' ? 'hammer' : 'thump', loop: kind === 'furn' ? 0.8 : 1.1 });
+    const ok = P.startAction(dd.n, demoTime(kind, P.lv('strength')) * (kind === 'wall' ? wallKnockK(this.W.gtiles.get(tg.tile), tg.pid) : 1), () => G.mp.send({ t: 'build', op: 'knock', tile: tg.tile, pid: tg.pid }), { sound: kind === 'furn' ? 'hammer' : 'thump', loop: kind === 'furn' ? 0.8 : 1.1 });
     if (ok) P.action.noise = kind === 'furn' ? 16 : 30;
   }
+}
+// low walls / fences 0.4, yard walls and pieces up to 2.8 m 0.6, storey walls 1 (server/game/demolish.go WallKnockK; owner, 2026-12-03)
+function wallKnockK(t, pid) {
+  const segs = t ? t.segs.filter((s) => s.pid === pid) : []; if (!segs.length) return 1;
+  const walk = segs.every((s) => !(s.block & 2)), h = Math.max(...segs.map((s) => s.y1 - s.y0));
+  return walk ? 0.4 : h <= 2.8 ? 0.6 : 1;
 }
 export const tileKeyOf = (x, z) => Math.floor(x / TILE) + '_' + Math.floor(z / TILE);

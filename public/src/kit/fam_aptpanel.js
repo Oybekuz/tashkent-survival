@@ -716,8 +716,8 @@ defPiece('aptpanel_fascia', { family: 'aptpanel', type: 'att', lods: 2 }, (g, lo
   const y0 = c.h >= 4 ? 3.3 : c.h - 0.05, y1 = y0 + 0.9, col = c.opt?.col || FASCIA[0];
   g.box('plaster_beige', 0, y0, ZF, CELL, y1, ZF + 0.14, { only: lod ? 'Z' : 'ZYyxX', color: col });
   if (c.opt?.sign != null) {
-    const [u0, v0, u1, v1] = signUV(c.opt.sign);
-    g.quad('sign', [CELL / 2 - 1.6, y0 + 0.05, ZF + 0.145], [CELL / 2 + 1.6, y0 + 0.05, ZF + 0.145], [CELL / 2 + 1.6, y0 + 0.85, ZF + 0.145], [CELL / 2 - 1.6, y0 + 0.85, ZF + 0.145], { uv: [[u0, v0], [u1, v0], [u1, v1], [u0, v1]] });
+    const [u0, v0, u1, v1] = signUV(c.opt.sign), hw = c.opt.half ?? 1.6, hh = hw < 1.6 ? hw / 4 : 0.4, yc = y0 + 0.45;   // opt.half: narrower sign (beside a chain's fascia)
+    g.quad('sign', [CELL / 2 - hw, yc - hh, ZF + 0.145], [CELL / 2 + hw, yc - hh, ZF + 0.145], [CELL / 2 + hw, yc + hh, ZF + 0.145], [CELL / 2 - hw, yc + hh, ZF + 0.145], { uv: [[u0, v0], [u1, v0], [u1, v1], [u0, v1]] });
   }
   if (!lod) g.box('metal_paint', 0, y1, ZF, CELL, y1 + 0.03, ZF + 0.18, { skip: 'z', color: grey(0.6) });
 });

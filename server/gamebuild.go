@@ -271,7 +271,11 @@ func (w *World) buildKnock(c *client, m msg) {
 			}
 		}
 	}
-	if !timed(c, "knock:"+id, game.DemoTime(kind, ch.Lv("strength"))) {
+	dur := game.DemoTime(kind, ch.Lv("strength"))
+	if kind == "wall" {
+		dur *= game.WallKnockK(t.Pieces(id))
+	}
+	if !timed(c, "knock:"+id, dur) {
 		refuse("You stopped working.")
 		return
 	}

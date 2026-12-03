@@ -341,8 +341,9 @@ func (s *Sim) BreakDoor(d *Door) {
 	s.Noise(d.CX, d.CZ, 30, "crash", math.NaN())
 }
 
-// HitDoor: damage from a zombie or a player (game.hitDoor).
-func (s *Sim) HitDoor(d *Door, dmg float64, byPlayer bool) {
+// HitDoor: damage from a zombie or a player (game.hitDoor). tool: "zombie" or the player's blow (doors.go DoorBlow); planks take the
+// blow as it is, the leaf by its material (owner, 2026-12-03).
+func (s *Sim) HitDoor(d *Door, dmg float64, tool string) {
 	if d.Broken || d.Open {
 		return
 	}
@@ -350,7 +351,8 @@ func (s *Sim) HitDoor(d *Door, dmg float64, byPlayer bool) {
 		s.hitDoorBars(d, dmg)
 		return
 	}
-	d.HP -= dmg
+	byPlayer := tool != "zombie"
+	d.HP -= DoorBlow(d.Kind, tool, dmg)
 	vol, r := 0.75, 16.0
 	if byPlayer {
 		vol, r = 0.9, 24
@@ -428,6 +430,9 @@ func (s *Sim) BreakWindow(w *Window) {
 	s.emit(Event{T: "sound", S: "glass", X: w.X, Y: (w.Y0 + w.Y1) / 2, Z: w.Z, V: 1})
 	s.Noise(w.X, w.Z, 32, "glass", math.NaN())
 }
+
+// HitWinBars: a player's blow on the planks over a window.
+func (s *Sim) HitWinBars(w *Window, dmg float64) { s.hitWinBars(w, dmg) }
 
 func (s *Sim) hitWinBars(w *Window, dmg float64) {
 	if w.BarHP <= 0 {

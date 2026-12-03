@@ -3,7 +3,7 @@
 //   node tools/build_world.mjs                  the whole world, every stage (minutes; the same world on every machine)
 //   node tools/build_world.mjs --if-needed      only when the world is missing or was built from other data / generator code
 //   node tools/build_world.mjs --from roads     only from a stage down, for quick work on one stage (after a whole build):
-//                                               relief water roads plots green buildings pads bake pack metro overview
+//                                               relief water roads plots green buildings pads bake pack metro aprons overview
 //   node tools/build_world.mjs --extract        first write map/data again from the raw extract (node tools/setup.mjs --inputs),
 //                                               only on purpose: a newer extract is a new world
 //   add --verify to compare the result with tools/world.sha256
@@ -20,7 +20,7 @@ process.chdir(ROOT);
 const WIN = process.platform === 'win32';
 const args = process.argv.slice(2);
 const opt = (n) => args.includes(n);
-const STAGES = ['relief', 'water', 'roads', 'plots', 'green', 'buildings', 'pads', 'bake', 'pack', 'metro', 'overview'];
+const STAGES = ['relief', 'water', 'roads', 'plots', 'green', 'buildings', 'pads', 'bake', 'pack', 'metro', 'aprons', 'overview'];
 let FROM = 'relief';
 if (opt('--from')) FROM = args[args.indexOf('--from') + 1];
 if (!STAGES.includes(FROM)) { console.log(`unknown stage ${FROM} (one of: ${STAGES.join(' ')})`); process.exit(1); }
@@ -124,6 +124,7 @@ if (sha('world/build/metro_exclude.json') !== EX0) {
   for (const s of ['s8_buildings.py', 'bake_terrain.py', 'pack_tiles.py']) run(py('tools/world/' + s));
   run(py('tools/world/s9_metro.py', '--install'));
 }
+step('aprons', py('tools/world/s11_aprons.py'));      // free ground for terraces / car parks: after the last pack
 step('overview', py('tools/world/s10_overview.py'));               // the map screen (public/overview.json, in git)
 if (FROM === 'relief') { fs.writeFileSync('world/build/mapdata.sha256', DATA + '\n'); fs.writeFileSync('world/source.sha256', SOURCE + '\n'); }
 else fs.rmSync('world/source.sha256', { force: true });          // a partial build: the next --if-needed builds everything again

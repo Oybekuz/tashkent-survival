@@ -13,7 +13,9 @@ rule seems wrong for your change, open an issue and ask first.
   and dresses at knee length or longer), no swimwear or beachwear; women also wear no shorts, sleeveless or crop tops, low
   necklines or very tight outfits. Men wear shorts only with a sports kit.
 - **Chains (owner, 2026-12-02):** a well-known chain appears under its real name or under a name that plays on it, in its
-  colours and style (KFC is KEFSI, Safia is Sapi, Korzinka is Savatcha, Uzum Market is Mayiz Market, Havas stays Havas); the
+  colours and style (KFC is KEFSI, Safia is Sapi, Korzinka is Savatcha, Uzum Market is Mayiz Market, Havas stays Havas, Look is
+  Loot here; 2026-12-03: Bellissimo is Barakalla pitsa, Evos is Yevos, Oqtepa Lavash is Qoratepa Lavash, Feed Up is FeedTepa,
+  Max Way is Maks Yo'l); the
   owner picks the name per chain (`design/wip/STATUS.md`). Signs are our own lettering and shapes, not copied logo files.
   ATMs and fuel stations stay unnamed (the generic BANKOMAT, BENZIN / METAN signs), whoever runs them.
   Where they stand (owner, 2026-12-02): a place mapped in an apartment block is a tenant of its ground floor, the flats stay.

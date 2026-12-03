@@ -589,10 +589,10 @@ export class Player {
     // no body hit: maybe a window or door
     const tgt = g.world.pick(g.camera.position, this.fwd, d.range + 0.3);
     if (tgt && tgt.type === 'window') {
-      if (tgt.o.bars > 0) { g.audio.play('thump', tgt.x, tgt.z, 0.6); g.noise(tgt.x, tgt.z, 14, 'thump'); }
+      if (tgt.o.bars > 0) { g.mp.bash(tgt.t, 'win', tgt.i, rand(d.dmg[0], d.dmg[1]) * (d.chop ? 1.6 : d.skill === 'blunt' ? 0.8 : 0.3) * (1 + str * 0.05)); g.audio.play('thump', tgt.x, tgt.z, 0.6); g.noise(tgt.x, tgt.z, 14, 'thump'); }   // planks: the server breaks them
       else if (tgt.o.state === 0) { g.breakWindow(tgt.t, tgt.i); this.shakeAmt += 0.2; }
     } else if (tgt && tgt.type === 'door' && !tgt.o.open) {
-      const dm = rand(d.dmg[0], d.dmg[1]) * (d.chop ? 1.6 : d.skill === 'blunt' ? 0.8 : 0.3) * (1 + str * 0.05);
+      const dm = rand(d.dmg[0], d.dmg[1]) * (this.weapon && this.weapon.id === 'sledgehammer' ? 2.0 : d.chop ? 1.6 : d.skill === 'blunt' ? 0.8 : 0.3) * (1 + str * 0.05);   // sledgehammer: server SledgeDoorK (owner, 2026-12-03); the door's material is the server's
       g.hitDoor(tgt.t, tgt.i, dm);
       this.shakeAmt += 0.2; g.view.impact();
     }

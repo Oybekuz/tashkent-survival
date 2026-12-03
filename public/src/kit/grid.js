@@ -222,6 +222,7 @@ function shell(g, bp) {
   }
   const tm = bp.roofMask || (bp.levels.length ? bp.levels[bp.levels.length - 1].floor : null);
   if (tm && bp.roof && bp.roof.type !== 'none' && !roofGone(bp)) roof(g, { ...bp, roof: { ...bp.roof, parapet: false } }, tm, y, S0, 2);
+  drawTerraces(g, bp, 2);
   if (bp.draw) bp.draw(g, 2);          // extra roofs, domes, minarets: the generator's own geometry is drawn at far detail too (keep its lod 2 branch light)
   return { walls: [], doors: [], floors: [], top: y };
 }
@@ -348,6 +349,11 @@ export function roomLights(bp) {
   return out;
 }
 // the room cell behind an outside wall edge (face +1: the -j / -i side is inside)
+// shop signs on an outside piece glow only if the room behind has its light on (chain signs: retail_brand glows anyway)
+function signRemap(remap0, on) {
+  const R = (m) => (remap0 && remap0[m]) || m;
+  return { ...(remap0 || {}), retail_brand: on ? R('retail_brand_on') : R('retail_brand'), sign: on ? R('mkt_sign_lit') : 'sign', mkt_sign_lit: on ? R('mkt_sign_lit') : 'sign' };
+}
 function roomBehind(rm, nx, nz, i, j, axis, face) {
   const ci = axis === 1 && face > 0 ? i - 1 : i, cj = axis === 0 && face > 0 ? j - 1 : j;
   if (ci < 0 || cj < 0 || ci >= nx || cj >= nz) return null; const r = rm.id[ci + cj * nx]; return r >= 0 ? rm.rooms[r] : null;
@@ -373,6 +379,8 @@ const LEAF = {
   hr_door: () => ({ look: 'glass', h: 2.5, double: true }),
 };
 export const SWITCH_Y = 1.15;
+// the door opening of a piece along its edge: meta.doorSpan(opt, cells) when the generator sizes it (yard gates), else meta.door
+export function doorSpan(P, opt, n) { return P.doorSpan ? P.doorSpan(opt || {}, n) : P.door; }
 const mat3 = (m, x, y, z) => [m[0] * x + m[1] * y + m[2] * z + m[3], m[4] * x + m[5] * y + m[6] * z + m[7], m[8] * x + m[9] * y + m[10] * z + m[11]];
 const yawOf = (m) => Math.atan2(-m[8], m[0]);
 // the cells on the +z and -z side of an edge, as placed by edgeMatrix(i, j, axis, face || 1)
@@ -415,26 +423,27 @@ function assembleLevels(g, bp, lod, part) {
       const h = P.name === 'parapet' ? 0.62 : (opt && opt.h) ?? P.h ?? L.h;          // a piece may have its own height (yard walls, railings): opt.h or meta.h
       const c = { style: S, h, R: RNG((bp.seed * 31 + i * 7919 + j * 104729 + axis * 13 + k * 1009) >>> 0), outside: face !== 0, ground: k === G0, top, level: k, bp, opt, u0: (axis ? j : i) * CELL, v0: y, cells: n };
       const em = edgeMatrix(i, j, axis, face || 1, y, n);
-      const lf = P.door && LEAF[P.name] ? LEAF[P.name](c, face) : P.door && P.leafLook ? P.leafLook : null; if (lf) c.noLeaf = true;   // meta.leafLook: { look, h, y0?, double? } for family door pieces
+      const lf = P.door && LEAF[P.name] ? LEAF[P.name](c, face) : P.door && P.leafLook ? (typeof P.leafLook === 'function' ? P.leafLook(c, face) : P.leafLook) : null; if (lf) c.noLeaf = true;   // meta.leafLook: { look, h, y0?, double?, z?, lookB?, ci?, frame? } or a function (c, face) -> that (yard gates)
+      const DS = doorSpan(P, opt, n);                    // the opening along the edge: meta.doorSpan(opt, cells) or meta.door
       const wkey = k + ':' + i + ':' + j + ':' + axis, ws = P.open === 'window' && bp.windows ? bp.windows[wkey] : undefined;
       HOLES.length = 0;
       if (face === 0 ? I : E) {
         if (face !== 0) { const r = roomBehind(rm, nx, nz, i, j, axis, face); GLASS.lit = !!(r && r.on); }
-        const remap0 = g.remap;
-        if (ws && ws.cleared) g.remap = { ...(remap0 || {}), glass: null, glass_curtain: null, glass_lit: null, glass_broken: null };       // glass knocked out of the frame
-        else if (ws === 'broken' || (ws && ws.broken)) g.remap = { ...(remap0 || {}), glass: 'glass_broken', glass_curtain: 'glass_broken', glass_lit: 'glass_broken' };
+        const remap0 = g.remap; if (face !== 0) g.remap = signRemap(remap0, GLASS.lit);
+        if (ws && ws.cleared) g.remap = { ...(g.remap || {}), glass: null, glass_curtain: null, glass_lit: null, glass_warm: null, glass_broken: null };       // glass knocked out of the frame
+        else if (ws === 'broken' || (ws && ws.broken)) g.remap = { ...(g.remap || {}), glass: 'glass_broken', glass_curtain: 'glass_broken', glass_lit: 'glass_broken', glass_warm: 'glass_broken' };
         const tag0 = g.tag; if (g.tagPrefix !== undefined) g.tag = g.tagPrefix + 'w' + k + ':' + i + ':' + j + ':' + axis;    // piece id (tilebuild sets the building prefix)
         g.push(em); if (lod < 2 || P.type !== 'att') P.build(g, Math.min(lod, P.lods - 1), c);
         // the shared door frame around every swinging leaf, so all doors match
-        if (lf && !lod) doorFrame(g, lod, P.door[0], P.door[1], (lf.y0 || 0) + lf.h + 0.02, WT, (face === 0 ? S.intTint || [0.9, 0.88, 0.84] : (S.trimTint || [0.9, 0.88, 0.84])).map((v) => Math.min(0.85, v)), face !== 0);
+        if (lf && !lod && lf.frame !== false) doorFrame(g, lod, DS[0], DS[1], (lf.y0 || 0) + lf.h + 0.02, WT, (face === 0 ? S.intTint || [0.9, 0.88, 0.84] : (S.trimTint || [0.9, 0.88, 0.84])).map((v) => Math.min(0.85, v)), face !== 0);
         if (ws && ws.boards && HOLES.length) { const [u0, u1, v0, v1] = HOLES[0]; g.push(ws.boards > 0 ? M.translate(0, 0, 0) : M.rotY(Math.PI)); if (ws.boards > 0) windowBoards(g, u0, u1, v0, v1, WT / 2 + 0.07, bp.seed + i * 7 + j); else windowBoards(g, -u1, -u0, v0, v1, WT / 2 + 0.01, bp.seed + i * 7 + j); g.pop(); }   // outside boards sit in front of grilles and sills
         g.pop(); g.remap = remap0; GLASS.lit = false; g.tag = tag0;
       }
       // interactive records (world coordinates of g): swinging leaves, window openings, light switches beside doorways
       if (lf && lod < 2) {
-        const w = P.door[1] - P.door[0], ci = (opt && opt.leafCol != null ? opt.leafCol : bp.seed + i * 3 + j * 5) % (DOOR_COLOURS[lf.look].length), y0 = lf.y0 || 0;   // opt.leafCol: the generator picks the leaf colour
-        const pieceLeaf = (u, ww, mirror) => { const m = M.mul(g.m, M.mul(em, M.mul(M.translate(u, y0, 0), mirror ? M.rotY(Math.PI) : M.translate(0, 0, 0)))); return { name: doorPartName(lf.look, ww, lf.h, face === 0 ? 0 : ci), p: mat3(m, 0, 0, 0), yaw: yawOf(m), sign: mirror ? -1 : 1, w: ww, key: wkey + (mirror ? 'b' : '') }; };
-        if (lf.double && w > 1.15) { leaves.push(pieceLeaf(P.door[0], w / 2, false)); leaves.push(pieceLeaf(P.door[1], w / 2, true)); } else leaves.push(pieceLeaf(P.door[0], w, false));
+        const w = DS[1] - DS[0], ci = lf.ci != null ? lf.ci : (opt && opt.leafCol != null ? opt.leafCol : bp.seed + i * 3 + j * 5) % (DOOR_COLOURS[lf.look].length), y0 = lf.y0 || 0;   // opt.leafCol: the generator picks the leaf colour
+        const pieceLeaf = (u, ww, mirror, look) => { const m = M.mul(g.m, M.mul(em, M.mul(M.translate(u, y0, lf.z || 0), mirror ? M.rotY(Math.PI) : M.translate(0, 0, 0)))); return { name: doorPartName(look, ww, lf.h, face === 0 && lf.ci == null ? 0 : ci), p: mat3(m, 0, 0, 0), yaw: yawOf(m), sign: mirror ? -1 : 1, w: ww, h: lf.h, out: face !== 0 ? 1 : 0, key: wkey + (mirror ? 'b' : '') }; };
+        if (lf.double && w > 1.15) { leaves.push(pieceLeaf(DS[0], w / 2, false, lf.look)); leaves.push(pieceLeaf(DS[1], w / 2, true, lf.lookB || lf.look)); } else leaves.push(pieceLeaf(DS[0], w, false, lf.look));
       }
       if (P.open === 'window' && face !== 0 && HOLES.length && lod < 2) {
         const [u0, u1, v0, v1] = HOLES[0]; const m = M.mul(g.m, em); const st0 = typeof ws === 'object' ? ws : { broken: ws === 'broken' };
@@ -458,8 +467,8 @@ function assembleLevels(g, bp, lod, part) {
       const x0 = i * CELL, z0 = j * CELL, x1 = axis ? x0 : x0 + n * CELL, z1 = axis ? z0 + n * CELL : z0;
       st.walls.push([x0, z0, x1, z1, k, piece, P.open || null, P.blocks === false ? 0 : 1]);
       if (P.door) {
-        const u = (P.door[0] + P.door[1]) / 2; const yaw = axis === 0 ? (face >= 0 ? 0 : Math.PI) : (face >= 0 ? Math.PI / 2 : -Math.PI / 2);
-        st.doors.push([em[0] * u + em[3], em[8] * u + em[11], yaw, P.door[1] - P.door[0], k]);
+        const u = (DS[0] + DS[1]) / 2; const yaw = axis === 0 ? (face >= 0 ? 0 : Math.PI) : (face >= 0 ? Math.PI / 2 : -Math.PI / 2);
+        st.doors.push([em[0] * u + em[3], em[8] * u + em[11], yaw, DS[1] - DS[0], k]);
       }
     }
     // posts at wall ends and corners
@@ -472,7 +481,7 @@ function assembleLevels(g, bp, lod, part) {
       const pw = WT / 2 + 0.012; g.box(e.out ? S.ext : S.int, vi * CELL - pw, y, vj * CELL - pw, vi * CELL + pw, y + e.h, vj * CELL + pw, { skip: 'y', color: e.out ? S.extTint : S.intTint, uvo: [vi * CELL, 0] });
     }
     // attachments
-    if (lod < 2 && E) for (const a of L.att) { const [i, j, axis, face, piece, opt] = a; const P = PIECES[piece]; if (!P) continue; const c = { style: S0, h: L.h, R: RNG((bp.seed * 17 + i * 31 + j * 131 + k * 7) >>> 0), outside: true, ground: k === G0, top, level: k, bp, opt }; g.push(edgeMatrix(i, j, axis, face || 1, y)); P.build(g, Math.min(lod, P.lods - 1), c); g.pop(); }
+    if (lod < 2 && E) for (const a of L.att) { const [i, j, axis, face, piece, opt] = a; const P = PIECES[piece]; if (!P) continue; const c = { style: S0, h: L.h, R: RNG((bp.seed * 17 + i * 31 + j * 131 + k * 7) >>> 0), outside: true, ground: k === G0, top, level: k, bp, opt }; const r = face ? roomBehind(rm, nx, nz, i, j, axis, face) : null, remap0 = g.remap; g.remap = signRemap(remap0, !!(r && r.on)); g.push(edgeMatrix(i, j, axis, face || 1, y)); P.build(g, Math.min(lod, P.lods - 1), c); g.pop(); g.remap = remap0; }
     // stairs
     // ceiling lamps (interior set): lit material when the room's light was left on
     // basement services: two pipes along the ceiling of every podval rect
@@ -524,6 +533,7 @@ function assembleLevels(g, bp, lod, part) {
   const tm = bp.roofMask || (bp.levels.length ? bp.levels[bp.levels.length - 1].floor : null);
   if (E && tm && bp.roof && bp.roof.type !== 'none' && !roofGone(bp)) roof(g, bp, tm, y, S0, lod);
   for (const p of bp.props || []) st.props = bp.props;
+  if (E) drawTerraces(g, bp, lod);
   if (E && bp.draw) bp.draw(g, lod);
   st.leaves = leaves; st.switches = switches; st.windows = windows; st.furniture = furniture;
   return st;
@@ -614,12 +624,11 @@ const SPECIAL_KINDS = ['RELIGIOUS', 'MED', 'POLICE', 'FIRE', 'SCHOOL', 'FUEL', '
 export const GEN_HOOKS = { after: [] };
 export function pickGenerator(spec) {
   const area = spec.mask.reduce((s, v) => s + v, 0) * CELL * CELL; const cand = [];
-  for (const G of Object.values(GENERATORS)) {
-    const u = G.use || {}; if (u.struct && !u.struct.includes(spec.struct)) continue; if (u.kinds && !u.kinds.includes(spec.kind)) continue;
-    if (u.levels && (spec.levels < u.levels[0] || spec.levels > u.levels[1])) continue; if (u.area && (area < u.area[0] || area > u.area[1])) continue;
-    if (u.depth && (Math.min(spec.nx, spec.nz) * CELL < u.depth[0] || Math.min(spec.nx, spec.nz) * CELL > u.depth[1])) continue;
-    cand.push(G);
-  }
+  const fits = (u) => !((u.struct && !u.struct.includes(spec.struct)) || (u.kinds && !u.kinds.includes(spec.kind)) ||
+    (u.levels && (spec.levels < u.levels[0] || spec.levels > u.levels[1])) || (u.area && (area < u.area[0] || area > u.area[1])) ||
+    (u.depth && (Math.min(spec.nx, spec.nz) * CELL < u.depth[0] || Math.min(spec.nx, spec.nz) * CELL > u.depth[1])));
+  // use.any: a list of ranges; the generator serves a building that fits any one of them (each merged over the rest of use)
+  for (const G of Object.values(GENERATORS)) { const u = G.use || {}; if (u.any ? u.any.some((b) => fits({ ...u, ...b })) : fits(u)) cand.push(G); }
   const R = RNG((spec.seed ^ 0x5bd1e995) >>> 0); const order = [];
   const wt = (c) => (c.use?.weight ?? 1) * (spec.tag && c.use?.tags && c.use.tags.includes(spec.tag) ? 30 : 1);   // use.tags: map tags (spec.tag) a generator is made for
   while (cand.length) { const tot = cand.reduce((s, c) => s + wt(c), 0); let r = R() * tot, k = 0; for (; k < cand.length - 1; k++) { r -= wt(cand[k]); if (r <= 0) break; } order.push(cand.splice(k, 1)[0]); }
@@ -627,6 +636,25 @@ export function pickGenerator(spec) {
   if (SPECIAL_KINDS.includes(spec.kind)) order.sort((a, b) => (b.use?.kinds?.includes(spec.kind) ? 1 : 0) - (a.use?.kinds?.includes(spec.kind) ? 1 : 0));
   for (const G of order) { const bp = G.gen(spec); if (bp) { bp.gen = G.name; for (const h of GEN_HOOKS.after) h(bp, spec); return bp; } }
   return GENERATORS.generic ? GENERATORS.generic.gen(spec) : null;
+}
+
+// Raised ground floors (owner, 2026-12-03; the map has no data, families pick by seed): bp.terraces = [[x0, x1, z, d]] in
+// blueprint metres: a stone terrace at the ground floor's height (bp.base) in front of a facade run whose outer face is at z
+// (outside towards +z), d deep, with steps of 0.3 m treads down to the pad along its whole front. Drawn here, walkable
+// through blueprintPhysics (floor + one ramp per terrace), so client and server agree.
+export const terraceSteps = (b) => Math.max(1, Math.round(b / 0.15));
+function drawTerraces(g, bp, lod) {
+  const b = bp.base ?? 0.15; if (!bp.terraces || b < 0.2) return;
+  const S = STYLES[bp.style] || STYLES.plaster_cream, tint = (S.plinthTint || [0.6, 0.6, 0.6]).map((v) => Math.min(1, v * 1.4)), n = terraceSteps(b), rise = b / n;
+  for (const [x0, x1, z, d] of bp.terraces) {
+    if (d > 0) g.box('marble', x0, 0, z, x1, b, z + d, { skip: 'z' + (lod >= 2 ? 'y' : ''), color: tint });
+    if (lod >= 2) { g.box('marble', x0, 0, z + d, x1, b / 2, z + d + n * 0.3, { skip: 'yz', color: tint }); continue; }
+    for (let k = 1; k < n; k++) g.box('marble', x0, 0, z + d + (k - 1) * 0.3, x1, b - k * rise, z + d + k * 0.3, { skip: 'z', color: tint });   // step k: k risers below the terrace
+    if (!lod && b >= 0.6 && d > 0) for (const x of [x0 + 0.05, x1 - 0.05]) {          // railings along the open ends of the terrace
+      g.bar('metal_paint', [x, b + 0.95, z + 0.1], [x, b + 0.95, z + d - 0.05], 0.022, 0.022, { seg: 5, color: [0.2, 0.2, 0.21] });
+      for (const t of [0.1, d / 2, d - 0.05]) g.bar('metal_paint', [x, b, z + t], [x, b + 0.95, z + t], 0.018, 0.018, { seg: 4, color: [0.2, 0.2, 0.21] });
+    }
+  }
 }
 
 // ---------------------------------------------------------------- physics (gameplay), independent of drawing and detail level
@@ -641,11 +669,12 @@ export function blueprintPhysics(bp) {
   for (let k = 0; k < LV.length; k++) {
     const L = LV[k]; out.levels.push([y, L.h]);
     if (L.floor) for (const [i0, j0, i1, j1] of rects(nx, nz, floorMask(bp, k, L.floor))) out.floors.push(i0 * CELL, j0 * CELL, i1 * CELL, j1 * CELL, y);
-    for (const [i, j, axis, face, piece] of L.walls) {
+    for (const [i, j, axis, face, piece, , opt] of L.walls) {
       const P = PIECES[piece]; if (!P) continue; const n = Math.max(1, P.cells || 1), h = P.name === 'parapet' ? 0.62 : P.h ?? L.h;
       const x0 = i * CELL, z0 = j * CELL, len = n * CELL, ax = axis ? 0 : 1, az = axis ? 1 : 0;
       const seg = (u0, u1, kind) => { if (u1 - u0 > 0.02) { out.segs.push(x0 + ax * u0, z0 + az * u0, x0 + ax * u1, z0 + az * u1, y, y + h, kind); out.segIds.push('w' + k + ':' + i + ':' + j + ':' + axis); } };
       if (P.open === 'opening' || P.name === 'arch') continue;
+      if (P.open === 'door' && P.door && P.leafLook) { const D = doorSpan(P, opt, n); seg(0, D[0], P.blocks === false ? 6 : 0); seg(D[1], len, P.blocks === false ? 6 : 0); continue; }   // gates: the leaves are their own segments (owner, 2026-12-03)
       if (P.blocks === false || P.name === 'half' || P.name === 'rail' || P.name === 'parapet') { seg(0, len, 6); continue; }
       if (P.open === 'door' && P.door) { seg(0, P.door[0], 0); seg(P.door[1], len, 0); continue; }      // the leaf is its own segment (game)
       if (P.open === 'door') continue;
@@ -661,6 +690,8 @@ export function blueprintPhysics(bp) {
     }
     y += L.h;
   }
+  if (bp.terraces && (bp.base ?? 0.15) >= 0.2) { const b = bp.base, n = terraceSteps(b);       // raised ground floor: terrace and its steps
+    for (const [x0, x1, z, d] of bp.terraces) { if (d > 0) out.floors.push(x0, z, x1, z + d, b); out.ramps.push(x0, z + d, x1, z + d + n * 0.3, b, 0, 1); } }
   out.top = y;
   return out;
 }

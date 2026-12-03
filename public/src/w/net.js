@@ -64,7 +64,7 @@ export class Net {
   }
   connect() {
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?token=${encodeURIComponent(this.session.token)}${this.mode ? '&mode=' + this.mode : ''}`); this.ws = ws;
-    ws.onmessage = (e) => { this.lastMsg = performance.now(); let m; try { m = JSON.parse(e.data); } catch (x) { return; } this.onMsg(m); };
+    ws.onmessage = (e) => { this.quiet = 0; let m; try { m = JSON.parse(e.data); } catch (x) { return; } this.onMsg(m); };
     ws.onclose = (e) => {
       this.ready = false; this.h.onStatus && this.h.onStatus('disconnected');
       if (this.kicked) return;
@@ -72,7 +72,7 @@ export class Net {
       this.backoff = Math.min(8000, (this.backoff || 700) * 1.6);   // reconnect: soon, then less often
       setTimeout(() => this.connect(), this.backoff);
     };
-    ws.onopen = () => { this.everOpen = true; this.lastMsg = performance.now(); this.h.onStatus && this.h.onStatus('online'); };
+    ws.onopen = () => { this.everOpen = true; this.quiet = 0; this.h.onStatus && this.h.onStatus('online'); };
   }
   send(m) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); }
   onMsg(m) {
@@ -100,9 +100,11 @@ export class Net {
   update(dt, cam, st, world) {
     this.sendT += dt;
     // the game server talks every tenth of a second: six seconds of silence is a dead connection (close it, reconnect).
-    // A page that froze (a long frame) has not been listening: that silence does not count.
-    const now = performance.now(); if (now - (this.lastUpd || now) > 1000) this.lastMsg = now; this.lastUpd = now;
-    if (this.mode === 'game' && this.ready && performance.now() - (this.lastMsg || 0) > 6000) {
+    // A page that froze (a long frame) has not been listening: a frame counts for at most one second of silence (what
+    // arrived meanwhile is handled between frames and clears the count). Long frames must not restart the count: on a busy
+    // computer, driving into new tiles gives one every few seconds, and a dead connection was then never noticed.
+    const now = performance.now(); this.quiet = (this.quiet || 0) + Math.min(1000, now - (this.lastUpd || now)); this.lastUpd = now;
+    if (this.mode === 'game' && this.ready && this.quiet > 6000) {
       this.ready = false; this.h.onStatus && this.h.onStatus('disconnected');
       const old = this.ws; old.onclose = old.onmessage = null; try { old.close(); } catch (e) { /* it is gone anyway */ }   // (a dead socket can take long to report closing)
       setTimeout(() => this.connect(), 500);

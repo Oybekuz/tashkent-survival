@@ -138,22 +138,80 @@ export const RETAIL_SIGNS = [
   ['WC', '#3a3f45', '#ffffff', 'b'], ['FAQAT XODIMLAR', '#f2f2ee', '#b3261e', 'b'], ['KASSA', '#1f4f8f', '#ffffff', 'b'], ['BUYURTMA', '#2b2b2b', '#ffffff', 'b'],
   ['TELEFONLAR', '#1a1a1a', '#ffffff', 'b'], ['NON VA SHIRINLIK', '#7a4a2a', '#f0e6d2', 's'], ['TO\'YXONA', '#7a5a1e', '#fff3c4', 'r'], ['OCHIQ', '#1c7a3f', '#f3e3c3', 'b'],
   // chains (docs/DESIGN.md "Chains"): own lettering in the chain's colours; 5th: { ring } a coloured disc before the name,
-  // { stripes } red and white bars at both ends, { bar } a stripe under the name
-  ['Sapi', '#1a1a1a', '#d5b26f', 's'], ['savatcha', '#e4002b', '#ffffff', 'b', { bar: '#f6e81f' }], ['KEFSI', '#c8102e', '#ffffff', 'b', { stripes: '#ffffff' }],
+  // { stripes } red and white bars at both ends, { bar } a stripe under the name,
+  // { lit } a backlit lightbox: at night the whole face glows (its colour times lit), not only the letters (KEFSI, owner 2026-12-03)
+  ['Sapi', '#3b3632', '#ffffff', 's', { draw: 'sapi' }], ['savatcha', '#e4002b', '#ffffff', 'b', { bar: '#f6e81f' }], ['KEFSI', '#c8102e', '#ffffff', 'b', { draw: 'kefsi', lit: 0.55 }], ['KEFSI badge', '#ffffff', '#c8102e', 'b', { draw: 'badge' }],
   ['mayiz', '#2b2b2e', '#ffffff', 'b', { ring: '#7b2ff2' }],
+  // 2026-12-03 (owner's names; colours from street photos of the real chains): Bellissimo, Evos, Oqtepa Lavash, Feed Up, Max Way, Havas, Look
+  ['Barakalla pitsa', '#d7141a', '#ffffff', 'b', { ring: '#1f9a48' }], ['Yevos', '#00843d', '#ffffff', 'b', { lit: 0.5 }],
+  ['Qoratepa Lavash', '#e30613', '#ffffff', 'b', { ring: '#1a1a1a' }], ['FeedTepa', '#141414', '#ffcc00', 'b', { ring: '#e30613' }],
+  ['Maks Yo\'l', '#4a2a8a', '#ffffff', 'b', { bar: '#ffd400' }], ['Havas', '#2fa83a', '#ffe600', 'b', { ring: '#1d7a2a' }],
+  ['Loot here', '#d71920', '#ffd200', 'b', { lit: 0.45 }],
 ];
 export function retailSignUV(i) { const c = i % 4, r = Math.floor(i / 4); return [c / 4, 1 - (r + 1) / 16, (c + 1) / 4, 1 - r / 16]; }
 export function retailMenuUV(i) { const c = i % 2, r = Math.floor(i / 2); return [c / 2, 1 - (r + 1) / 4, (c + 1) / 2, 1 - r / 4]; }
-function retailBrands(glow) {
-  const [c, g] = mk(2048, 2048); const cw = 512, ch = 128;
+const dim = (hex, k) => '#' + [1, 3, 5].map((o) => Math.round(parseInt(hex.slice(o, o + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+// chain signs drawn by hand (owner, 2026-12-03, after street photos; our own lettering and emblem):
+// kefsi: big white serif name on the red band, three red bars with dark gaps at the right end;
+// badge: a square lightbox (left quarter of its cell, retailBadgeUV): white, red side bars, a smiling chef in a toque;
+// sapi: white script name on a dark warm-grey band, 'bakery' small beside it
+function chainSign(g, kind, x, y, cw, ch, bg, fg, glow, lit) {
+  const B = glow ? dim(bg, lit || 0) : bg;
+  if (kind === 'kefsi') {
+    g.fillStyle = B; g.fillRect(x, y, cw, ch);
+    g.fillStyle = glow ? '#000000' : '#3a0a10'; g.fillRect(x + 352, y, 150, ch);
+    g.fillStyle = B; for (let k = 0; k < 3; k++) g.fillRect(x + 358 + k * 50, y, 34, ch);
+    g.fillStyle = fg; g.font = 'bold 84px Georgia, "DejaVu Serif", serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('KEFSI', x + 178, y + ch / 2 + 4);
+    return;
+  }
+  if (kind === 'badge' && BADGE.ok) {          // the owner's chosen chef emblem (assets/tex/brands/kefsi_badge.png), lit as a lightbox
+    const S = ch; if (glow) g.filter = 'brightness(0.9)'; g.drawImage(BADGE.img, x, y, S, S); g.filter = 'none';
+    if (!glow) { g.fillStyle = bg; g.fillRect(x + S, y, cw - S, ch); }
+    return;
+  }
+  if (kind === 'badge') {
+    const S = ch, k = glow ? 0.9 : 1, W = (c) => (glow ? dim(c, k) : c);
+    g.fillStyle = W('#ffffff'); g.fillRect(x, y, S, S); g.fillStyle = W('#c8102e'); g.fillRect(x, y, 18, S); g.fillRect(x + S - 18, y, 18, S);
+    const cx = x + S / 2; g.lineWidth = 3; g.strokeStyle = '#1a1a1a';
+    g.fillStyle = W('#ffffff'); g.beginPath(); g.arc(cx - 14, y + 26, 13, 0, 7); g.arc(cx, y + 20, 15, 0, 7); g.arc(cx + 14, y + 26, 13, 0, 7); g.fill(); g.stroke();   // toque
+    g.fillRect(cx - 20, y + 30, 40, 12); g.strokeRect(cx - 20, y + 30, 40, 12);
+    g.fillStyle = W('#f2d3b3'); g.beginPath(); g.arc(cx, y + 66, 22, 0, 7); g.fill(); g.stroke();                                                                 // face
+    g.fillStyle = '#1a1a1a'; g.beginPath(); g.arc(cx - 8, y + 61, 2.6, 0, 7); g.arc(cx + 8, y + 61, 2.6, 0, 7); g.fill();
+    g.beginPath(); g.arc(cx, y + 68, 10, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();                                                                                   // smile
+    g.fillStyle = W('#c8102e'); g.beginPath(); g.moveTo(cx, y + 94); g.lineTo(cx - 14, y + 87); g.lineTo(cx - 14, y + 101); g.closePath(); g.fill();                  // neckerchief
+    g.beginPath(); g.moveTo(cx, y + 94); g.lineTo(cx + 14, y + 87); g.lineTo(cx + 14, y + 101); g.closePath(); g.fill();
+    g.fillStyle = W('#ffffff'); g.fillRect(cx - 30, y + 104, 60, S - 106); g.strokeRect(cx - 30, y + 104, 60, S - 106);                                                 // jacket
+    if (!glow) { g.fillStyle = bg; g.fillRect(x + S, y, cw - S, ch); }
+    return;
+  }
+  if (kind === 'sapi') {
+    g.fillStyle = glow ? '#000000' : bg; g.fillRect(x, y, cw, ch); g.fillStyle = fg; g.textBaseline = 'middle';
+    g.font = 'italic bold 100px "URW Chancery L", "Z003", "Brush Script MT", "DejaVu Serif", cursive'; g.textAlign = 'center'; g.fillText('Sapi', x + 200, y + ch / 2 + 4);
+    g.font = 'bold 40px "DejaVu Sans", sans-serif'; g.textAlign = 'left'; g.fillText('bakery', x + 330, y + ch / 2 + 16);
+  }
+}
+// chain emblem images: loaded once; the retail sign canvases are redrawn (and their textures refreshed) when they arrive
+const BADGE = { ok: false, img: null };
+const BRAND_CANVASES = [];      // [canvas, glow, all]
+if (typeof Image !== 'undefined') { const im = new Image(); im.onload = () => { BADGE.img = im; BADGE.ok = true;
+  for (const [c, glow, all] of BRAND_CANVASES) { drawRetailBrands(c, glow, all); if (c.onRedraw) c.onRedraw(); } }; im.src = 'assets/tex/brands/kefsi_badge.png'; }
+export function retailBadgeUV(i) { const [u0, v0, , v1] = retailSignUV(i); return [u0, v0, u0 + 1 / 16, v1]; }
+// signs of the chains the owner named: they glow at night while the building has power. Every other word (filler shops,
+// KAFE, OCHIQ, WC...) glows only through 'retail_brand_on', which tilebuild uses when the shop's own room light is on.
+export const CHAIN_SIGNS = new Set(['Sapi', 'savatcha', 'KEFSI', 'KEFSI badge', 'mayiz', 'Barakalla pitsa', 'Yevos', 'Qoratepa Lavash', 'FeedTepa', "Maks Yo'l", 'Havas', 'Loot here']);
+function retailBrands(glow, all = false) { const [c] = mk(2048, 2048); BRAND_CANVASES.push([c, glow, all]); drawRetailBrands(c, glow, all); return c; }
+function drawRetailBrands(c, glow, all) {
+  const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); const cw = 512, ch = 128;
   RETAIL_SIGNS.forEach(([word, bg, fg, f, ex = {}], i) => {
-    const x = (i % 4) * cw, y = Math.floor(i / 4) * ch; g.fillStyle = glow ? '#000000' : bg; g.fillRect(x, y, cw, ch);
+    const x = (i % 4) * cw, y = Math.floor(i / 4) * ch; if (glow && !all && !CHAIN_SIGNS.has(word)) { g.fillStyle = '#000000'; g.fillRect(x, y, cw, ch); return; }
+    if (ex.draw) { chainSign(g, ex.draw, x, y, cw, ch, bg, fg, glow, ex.lit); return; }
+    g.fillStyle = glow ? (ex.lit ? dim(bg, ex.lit) : '#000000') : bg; g.fillRect(x, y, cw, ch);
     const face = f === 's' ? 'italic bold FSpx serif' : f === 'r' ? 'FSpx serif' : f === 'i' ? 'italic bold FSpx sans-serif' : 'bold FSpx sans-serif';
-    let fs = f === 's' ? 92 : 80; const font = () => face.replace('FS', fs); g.font = font(); while (g.measureText(word).width > cw - 60 && fs > 20) { fs -= 4; g.font = font(); }
+    let fs = f === 's' ? 92 : 80; const font = () => face.replace('FS', fs); g.font = font(); while (g.measureText(word).width > cw - 60 - (ex.ring ? 100 : 0) && fs > 20) { fs -= 4; g.font = font(); }
     let tx = x + cw / 2;
     if (ex.ring) { const r = 40, cx = x + 70; g.fillStyle = glow ? '#000000' : ex.ring; g.beginPath(); g.arc(cx, y + ch / 2, r, 0, 7); g.fill();
       g.fillStyle = fg; g.font = 'bold 56px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(word[0], cx, y + ch / 2 + 2); tx += 50; g.font = font(); }
-    if (ex.stripes && !glow) for (const x0 of [x + 14, x + cw - 50]) for (let k = 0; k < 3; k++) { g.fillStyle = k % 2 ? bg : ex.stripes; g.fillRect(x0 + k * 12, y + 16, 12, ch - 32); }
+    if (ex.stripes && (!glow || ex.lit)) for (const x0 of [x + 14, x + cw - 50]) for (let k = 0; k < 3; k++) { g.fillStyle = k % 2 ? (glow ? dim(bg, ex.lit) : bg) : ex.stripes; g.fillRect(x0 + k * 12, y + 16, 12, ch - 32); }
     g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(word, tx, y + ch / 2 + (ex.bar ? -6 : 4));
     if (ex.bar && !glow) { const w = Math.min(cw - 80, g.measureText(word).width); g.fillStyle = ex.bar; g.fillRect(tx - w / 2, y + ch - 30, w, 10); }
     if (f === 'r') { g.strokeStyle = fg; g.lineWidth = 3; g.strokeRect(x + 12, y + 12, cw - 24, ch - 24); }
@@ -161,7 +219,8 @@ function retailBrands(glow) {
   return c;
 }
 CANVAS.retail_brands = () => retailBrands(false);
-CANVAS.retail_brands_glow = () => retailBrands(true);          // emissive map: only the letters light up at night
+CANVAS.retail_brands_glow = () => retailBrands(true);          // chains only
+CANVAS.retail_brands_glow_all = () => retailBrands(true, true);   // every word (a filler shop whose light is on)          // emissive map: the letters light up at night (lightbox signs: the whole face)
 CANVAS.retail_menu = () => {
   const [c, g] = mk(1024, 1024); const W = 512, H = 256; const R = rng(41);
   const looks = [['#c8102e', '#ffffff', 'bucket'], ['#1e1e1e', '#f5b800', 'burger'], ['#0f7a45', '#ffffff', 'wrap'], ['#2a2a2a', '#f5c400', 'pizza'],

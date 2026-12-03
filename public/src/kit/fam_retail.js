@@ -23,13 +23,14 @@ import { CELL, WT, defPiece, defStyle, defGenerator, newBlueprint, wallSlab, gla
 import { partition } from './grid_base.js';
 import { FURN, FURN_LOOT } from './furniture.js';
 import { defProgram, FURNISH_HOOKS } from './furnish.js';
-import { RETAIL_SIGNS, retailSignUV, retailMenuUV } from '../w/kitcanvas.js';
+import { RETAIL_SIGNS, retailSignUV, retailMenuUV, retailBadgeUV } from '../w/kitcanvas.js';
 import { grade } from './palette.js';
 import { acUnit } from './bld.js';
 
 defMaterial('retail_panel', { tile: 1, color: [1, 1, 1], rough: 0.4, metal: 0.12 });     // aluminium composite cladding (tinted per building)
 defMaterial('retail_gloss', { tile: 1, color: [1, 1, 1], rough: 0.1, metal: 0 });        // goods, cakes, screens
-defMaterial('retail_brand', { canvas: 'retail_brands', tile: 1, color: [1, 1, 1], rough: 0.5, metal: 0, emissive: 'windows', emissiveCanvas: 'retail_brands_glow' });   // lit name signs
+defMaterial('retail_brand', { canvas: 'retail_brands', tile: 1, color: [1, 1, 1], rough: 0.5, metal: 0, emissive: 'windows', emissiveCanvas: 'retail_brands_glow' });   // name signs: only chain signs glow
+defMaterial('retail_brand_on', { canvas: 'retail_brands', tile: 1, color: [1, 1, 1], rough: 0.5, metal: 0, emissive: 'windows', emissiveCanvas: 'retail_brands_glow_all' });   // the same signs of a shop whose light is on: all glow
 defMaterial('retail_paint', { tile: 1, color: [1, 1, 1], rough: 0.85, metal: 0 });                     // smooth painted plaster inside shops (tinted per style)
 defMaterial('retail_menu', { canvas: 'retail_menu', tile: 1, color: [1, 1, 1], rough: 0.25, metal: 0, emissive: 'fixtures', emissiveCanvas: 'retail_menu' });     // lit menu boards (glow while powered)
 
@@ -69,10 +70,17 @@ const LOOK = {
   bank: { sign: 'BARQAROR BANK', fascia: 0x1e5a3c, accent: 0x1e8a4a, ctr: 0xd9b98c, top: 0xf2f2f2, menu: 7, chairs: 'green', booth: 'green', style: 'retail_stone', floor: 0xe6e0d2 },
   bank2: { sign: 'SAMO BANK', fascia: 0x1b4f9b, accent: 0x1b4f9b, ctr: 0xf2f2f2, top: 0xf2f2f2, menu: 7, chairs: 'navy', booth: 'navy', style: 'retail_glassbox', floor: 0xf0f0f0 },
   // chains (docs/DESIGN.md "Chains"; colours from the chains' own sites and shopfronts)
-  sapi: { sign: 'Sapi', fascia: 0x1a1a1a, accent: 0xd5b26f, ctr: 0x1a1a1a, top: 0xf9f8f6, menu: 4, chairs: 'cream', booth: 'camel', style: 'retail_cream', floor: 0xe6e0d4 },
+  sapi: { sign: 'Sapi', fascia: 0x3b3632, accent: 0xe9b43a, ctr: 0x1a1a1a, top: 0xf9f8f6, menu: 4, chairs: 'cream', booth: 'camel', style: 'retail_cream', floor: 0xe6e0d4 },
   savatcha: { sign: 'savatcha', fascia: 0xe4002b, accent: 0xf6e81f, ctr: 0xdcdcdf, top: 0x302e33, menu: 0, chairs: 'white', booth: 'red', style: 'retail_white', floor: 0xdcdcdf },
   kefsi: { sign: 'KEFSI', fascia: 0xc8102e, accent: 0xc8102e, ctr: 0xc8102e, top: 0xf2f2f2, menu: 0, chairs: 'white', booth: 'red', style: 'retail_white', floor: 0x5a5a5a },
   mayiz: { sign: 'mayiz', fascia: 0x2b2b2e, accent: 0x7b2ff2, ctr: 0x6e6e70, top: 0xc8a878, menu: 7, chairs: 'black', booth: 'black', style: 'retail_white', floor: 0xdedede },
+  barakalla: { sign: 'Barakalla pitsa', fascia: 0xd7141a, accent: 0xd7141a, ctr: 0xd7141a, top: 0xf2f2f2, menu: 3, chairs: 'white', booth: 'red', style: 'retail_white', floor: 0xd9d4cb },     // Bellissimo: red band, white letters, red frames
+  yevos: { sign: 'Yevos', fascia: 0x00843d, accent: 0x00843d, ctr: 0x00843d, top: 0xf2f2f2, menu: 2, chairs: 'wood', booth: 'green', style: 'retail_white', floor: 0x8a8580 },                // Evos: green and white, glass pavilions
+  qoratepa: { sign: 'Qoratepa Lavash', fascia: 0xe30613, accent: 0x3a3a3c, ctr: 0xe30613, top: 0x2b2b2b, menu: 2, chairs: 'black', booth: 'red', style: 'retail_dark', floor: 0x6a6560 }, // Oqtepa: red and dark grey
+  feedtepa: { sign: 'FeedTepa', fascia: 0x141414, accent: 0xe30613, ctr: 0x141414, top: 0x8c6a48, menu: 1, chairs: 'wood', booth: 'red', style: 'retail_dark', floor: 0x5a4a3c },        // Feed Up: black, yellow and red, wood inside
+  maksyol: { sign: 'Maks Yo\'l', fascia: 0x4a2a8a, accent: 0xffd400, ctr: 0x4a2a8a, top: 0xf2f2f2, menu: 1, chairs: 'yellow', booth: 'black', style: 'retail_dark', floor: 0x3a3a3a },    // Max Way: violet and yellow
+  havas: { sign: 'Havas', fascia: 0x2fa83a, accent: 0xffe600, ctr: 0xb8b2a6, top: 0x9a9690, menu: 0, chairs: 'white', booth: 'green', style: 'retail_white', floor: 0xc9c6bd },            // Havas: bright green and yellow
+  loothere: { sign: 'Loot here', fascia: 0xd71920, accent: 0xffd200, ctr: 0xd71920, top: 0xffd200, menu: 0, chairs: 'yellow', booth: 'red', style: 'retail_white', floor: 0x8a8580 },   // Look: yellow letters on a red band
   pickup: { sign: 'BUYURTMA', fascia: 0x2b2b2b, accent: 0xffffff, ctr: 0xf2f2f2, top: 0xf2f2f2, menu: 7, chairs: 'black', booth: 'black', style: 'retail_white', floor: 0xd9d9d9 },   // parcel pickup point
   groc: { sign: 'MINI MARKET', fascia: 0xf4f1e6, accent: 0xc8102e, ctr: 0xb8b2a6, top: 0x9a9690, menu: 0, chairs: 'white', booth: 'red', style: 'retail_brick', floor: 0xb9b2a6 },
   groc2: { sign: 'DO\'KON', fascia: 0x1f4f8f, accent: 0xf4d24a, ctr: 0xb8b2a6, top: 0x9a9690, menu: 0, chairs: 'white', booth: 'red', style: 'retail_plaster', floor: 0xa8644e },
@@ -211,6 +219,12 @@ defPiece('retail_fascia', { type: 'att', lods: 2 }, (g, lod, c) => {
   const col = C(o.col ?? 0x2b2b2b), ends = o.ends || '';
   g.box('retail_panel', 0, y0, Z0, CELL, y0 + fh, z1, { skip: 'z' + (ends.includes('l') ? '' : 'x') + (ends.includes('r') ? '' : 'X'), color: col });
   if (o.sign) brand(g, o.sign, o.a, o.b, y0 + fh / 2, z1 + 0.006);
+  if (o.badge) {        // KEFSI: a square lightbox with the chef, lit at night while powered
+    // 'band': on the fascia itself (a block's upper floors have balconies), else above it
+    const sz = o.badge === 'band' ? 1.12 : 1.3, b0 = o.badge === 'band' ? y0 + fh / 2 - sz / 2 : y0 + fh + 0.35, xa = CELL / 2 - sz / 2, [u0, v0, u1, v1] = retailBadgeUV(SIX['KEFSI badge']);;
+    g.box('retail_panel', xa - 0.04, b0 - 0.04, Z0, xa + sz + 0.04, b0 + sz + 0.04, Z0 + 0.2, { skip: 'z', color: grey(0.92) });
+    g.quad('retail_brand', [xa, b0, Z0 + 0.206], [xa + sz, b0, Z0 + 0.206], [xa + sz, b0 + sz, Z0 + 0.206], [xa, b0 + sz, Z0 + 0.206], { uv: [[u0, v0], [u1, v0], [u1, v1], [u0, v1]] });
+  }
   if (!lod) { g.box('metal_paint', 0, y0 - 0.03, Z0, CELL, y0, z1, { only: 'yZ', color: grey(0.15) }); g.box('lamp_lens', 0.55, y0 - 0.035, z1 - 0.1, 0.95, y0 - 0.03, z1 - 0.04, { only: 'y' }); }
 });
 // flat entrance canopy (glass on steel brackets), depth opt.d
@@ -247,7 +261,7 @@ function srgb(g) {
   return { box: w(g.box), quad: w(g.quad), bar: w(g.bar), cyl: w(g.cyl), lathe: w(g.lathe), push: (m) => g.push(m), pop: () => g.pop() };
 }
 // F(name, [w, d, h, flags, aisle?], loot (table name, (kind) => name, or null), build)
-const DRAWN_W = { retail_med_wall: 1.5, retail_shelf_steel: 1.5, retail_bread_rack: 1.5, retail_phone_wall: 1.5, retail_coffee: 1.6, retail_till_rack: 1.4 };   // modelled wider than the footprint: squeezed to fit
+const DRAWN_W = { retail_pickup_desk_s: 1.6, retail_med_wall: 1.5, retail_shelf_steel: 1.5, retail_bread_rack: 1.5, retail_phone_wall: 1.5, retail_coffee: 1.6, retail_till_rack: 1.4 };   // modelled wider than the footprint: squeezed to fit
 function F(n, fp, loot, build) { FURN[n] = fp; if (loot) FURN_LOOT[n] = loot; const sx = DRAWN_W[n] ? fp[0] / DRAWN_W[n] : 1;
   def('furn_' + n, { kind: 'instance', lods: 2, maxDist: 60, size: fp.slice(0, 3) }, (g, lod) => { if (sx !== 1) g.push(M.scale(sx, 1, 1)); build(srgb(g), lod); if (sx !== 1) g.pop(); }); }
 const W1 = [0.93, 0.93, 0.92], BLK = [0.1, 0.1, 0.11], SS = [0.72, 0.73, 0.74], SSD = [0.45, 0.46, 0.47];
@@ -334,7 +348,7 @@ F('retail_parcel_shelf', [1.38, 0.6, 1.9, 'wall'], 'parcels', (g, lod) => {
   let k = 0; for (let y = 0.12; y < 1.9; y += 0.44) { g.box('steel', -0.75, y, -0.3, 0.75, y + 0.02, 0.3, { color: SS });
     if (y < 1.8) { if (lod) g.box('retail_gloss', -0.68, y + 0.02, -0.24, 0.66, y + 0.22, 0.24, { color: PARCEL_COLS[k % 3] }); else parcels(g, -0.68, 0.68, y + 0.02, -0.25, 0.25, k * 5 + 1); } k++; }
 });
-F('retail_pickup_desk', [1.6, 1.3, 1.25, 'free'], 'parcel_desk', (g, lod) => {      // the worker's place: counter to the customers (+z), desk, computer, scanner and an office chair behind it
+function pickupDesk(g, lod) {      // the worker's place: counter to the customers (+z), desk, computer, scanner and an office chair behind it
   g.box('marble', -0.8, 0, 0.3, 0.8, 1.05, 0.38, { color: [0.42, 0.42, 0.43] }); g.box('wood', -0.82, 1.05, 0.12, 0.82, 1.09, 0.42, { color: [0.72, 0.55, 0.36] });   // grey stone-look front, wooden top
   g.box('wood', -0.8, 0.72, -0.3, 0.8, 0.75, 0.3, { color: [0.82, 0.8, 0.76] }); for (const x of [-0.78, 0.74]) g.box('retail_panel', x, 0, -0.3, x + 0.04, 0.72, 0.3, { color: [0.93, 0.93, 0.92] });
   g.box('plastic', -0.3, 0.75, -0.05, 0.25, 1.1, -0.02, { color: BLK }); g.box('plastic', -0.05, 0.75, -0.02, 0.0, 0.85, 0.02, { color: BLK });   // monitor facing the worker
@@ -342,7 +356,9 @@ F('retail_pickup_desk', [1.6, 1.3, 1.25, 'free'], 'parcel_desk', (g, lod) => {  
     parcels(g, -0.75, -0.35, 1.09, 0.14, 0.38, 3); }
   g.box('plastic', -0.24, 0.42, -0.86, 0.24, 0.48, -0.42, { color: BLK }); g.box('plastic', -0.24, 0.48, -0.92, 0.24, 1.0, -0.86, { color: BLK }); g.box('steel', -0.03, 0, -0.67, 0.03, 0.42, -0.61, { color: SSD });
   if (!lod) g.box('steel', -0.28, 0, -0.67, 0.28, 0.04, -0.61, { color: SSD });
-});
+}
+F('retail_pickup_desk', [1.6, 1.3, 1.25, 'free'], 'parcel_desk', pickupDesk);
+F('retail_pickup_desk_s', [1.05, 1.3, 1.25, 'free'], 'parcel_desk', pickupDesk);   // the same desk squeezed, for one-cell units the full one does not fit
 F('retail_fitting', [1.0, 1.0, 2.2, 'wall'], null, (g, lod) => {        // a try-on booth: mirror on the wall, curtain on a frame
   for (const x of [-0.5, 0.48]) g.box('steel', x, 0, 0.46, x + 0.02, 2.2, 0.48, { color: SSD }); g.box('steel', -0.5, 2.18, -0.5, 0.5, 2.2, 0.48, { color: SSD });
   g.box('glass', -0.3, 0.3, -0.5, 0.3, 1.9, -0.48, { color: [0.75, 0.8, 0.82] });
@@ -463,7 +479,7 @@ F('retail_bar_black', [1.5, 0.8, 0.95, 'low'], null, (g, lod) => {              
 
 // ------------------------------------------------------------------------------------------------ room programmes
 // [item, mode, min, max, chance] (furnish.js). One set per trade and look; names retail_<trade>_<zone>[_<look>]
-const P = (name, list) => defProgram(name, list.filter((r) => FURN[r[0]] || ['counter', 'shelf', 'gondola', 'desk', 'cabinet', 'toilet', 'basin', 'table_set', 'pallet', 'office'].includes(r[0])));
+const P = (name, list) => defProgram(name, list.filter((r) => r[0].split('|').some((n) => FURN[n.split('@')[0]]) || ['counter', 'shelf', 'gondola', 'desk', 'cabinet', 'toilet', 'basin', 'table_set', 'pallet', 'office'].includes(r[0])));
 P('retail_wc', [['toilet', 'low', 1, 1, 1], ['basin', 'low', 1, 1, 1]]);
 P('retail_staff', [['retail_locker', 'wall', 1, 3, 1], ['table_set', 'free', 0, 1, 0.6]]);
 P('retail_store', [['retail_shelf_steel', 'wall', 1, 6, 1], ['retail_chest_freezer', 'low', 0, 1, 0.4], ['pallet', 'free', 0, 1, 0.4]]);
@@ -515,14 +531,18 @@ P('retail_unit_groc', [['counter', 'free', 1, 1, 1], ['retail_cooler', 'wall', 1
 P('retail_unit_phone', [['counter', 'free', 1, 1, 1], ['retail_phone_wall', 'wall', 2, 5, 1], ['retail_phone_table', 'grid', 0, 2, 0.7]]);
 P('retail_unit_cafe', [['counter', 'free', 1, 1, 1], ['retail_cooler', 'wall', 1, 1, 0.8], ['retail_coffee', 'wall', 0, 1, 0.6], ['retail_t4_white', 'grid', 1, 6, 1], ['retail_booth_red', 'low', 0, 2, 0.5]]);
 P('retail_unit_bakery', [['retail_cake_case', 'free', 1, 2, 1], ['retail_bread_rack', 'wall', 1, 2, 1], ['retail_coffee', 'wall', 0, 1, 0.6], ['retail_round2_wood', 'grid', 0, 4, 0.7]]);
-P('retail_unit_pickup', [['retail_pickup_desk', 'free', 1, 1, 1], ['retail_parcel_shelf', 'wall', 2, 8, 1], ['retail_fitting', 'wall', 0, 1, 0.5], ['retail_bench', 'low', 0, 1, 0.4]]);
-P('retail_sales_pickup', [['retail_pickup_desk', 'free', 1, 1, 1], ['retail_fitting', 'wall', 0, 2, 0.8], ['retail_bench', 'low', 0, 1, 0.6], ['retail_parcel_shelf', 'wall', 0, 3, 0.6]]);
+P('retail_unit_pickup', [['retail_pickup_desk|retail_pickup_desk_s|retail_pickup_desk_s@wall', 'free', 1, 1, 1], ['retail_parcel_shelf', 'wall', 2, 8, 1], ['retail_fitting', 'wall', 0, 1, 0.5], ['retail_bench', 'low', 0, 1, 0.4]]);
+P('retail_sales_pickup', [['retail_pickup_desk|retail_pickup_desk_s|retail_pickup_desk_s@wall', 'free', 1, 1, 1], ['retail_fitting', 'wall', 0, 2, 0.8], ['retail_bench', 'low', 0, 1, 0.6], ['retail_parcel_shelf', 'wall', 0, 3, 0.6]]);
 P('retail_store_pickup', [['retail_parcel_shelf', 'wall', 2, 14, 1], ['pallet', 'free', 0, 1, 0.3]]);
 P('retail_unit_bank', [['retail_atm', 'wall', 1, 2, 1], ['desk', 'grid', 1, 4, 1], ['retail_bench', 'low', 0, 2, 0.6], ['cabinet', 'wall', 0, 2, 0.5]]);
 const UNIT_POI = { outpost: 'pickup', pharmacy: 'pharm', chemist: 'pharm', convenience: 'groc', supermarket: 'groc', kiosk: 'groc', mobile_phone: 'phone', electronics: 'phone', cafe: 'cafe', fast_food: 'cafe', restaurant: 'cafe', ice_cream: 'cafe', bakery: 'bakery', pastry: 'bakery', confectionery: 'bakery', bank: 'bank' };
 const UNIT_W = [['pharm', 3], ['groc', 4], ['phone', 1.5], ['cafe', 2], ['bakery', 1], ['bank', 1]];
 P('retail_unit_sapi', [['retail_cake_case', 'free', 1, 2, 1], ['retail_bread_rack', 'wall', 1, 2, 1], ['retail_coffee', 'wall', 1, 1, 0.8], ['retail_round2_cream', 'grid', 1, 6, 0.9], ['retail_sofa_camel', 'low', 0, 2, 0.6]]);
 P('retail_unit_savatcha', [['counter', 'free', 1, 2, 1], ['retail_cooler', 'wall', 2, 6, 1], ['shelf', 'wall', 2, 10, 1], ['gondola', 'grid', 1, 10, 1], ['retail_produce', 'low', 0, 3, 0.8], ['retail_chest_freezer', 'low', 0, 2, 0.7]]);
+// fast-food chain units: their kitchen line, a counter, tables and booths in the chain's colours
+for (const [look, line] of [['yevos', 'retail_doner'], ['qoratepa', 'retail_doner'], ['barakalla', 'retail_pizza_oven'], ['feedtepa', 'retail_holding'], ['maksyol', 'retail_holding'], ['loothere', 'retail_holding']]) {
+  const L = LOOK[look]; P('retail_unit_' + look, [[line, 'wall', 1, 1, 1], ['retail_soda', 'wall', 1, 1, 0.9], ['counter', 'free', 1, 1, 1], ['retail_t4_' + L.chairs, 'grid', 1, 6, 1], ['retail_booth_' + L.booth, 'low', 0, 2, 0.6]]);
+}
 P('retail_unit_kefsi', [['retail_holding', 'wall', 1, 1, 1], ['retail_soda', 'wall', 1, 1, 0.9], ['counter', 'free', 1, 1, 1], ['retail_t4_white', 'grid', 1, 6, 1], ['retail_booth_red', 'low', 0, 2, 0.6]]);
 
 // ------------------------------------------------------------------------------------------------ tenants
@@ -533,9 +553,9 @@ P('retail_unit_kefsi', [['retail_holding', 'wall', 1, 1, 1], ['retail_soda', 'wa
 // its sign and steps up to the door (the block's ground floor is raised); Safia glazes every outside edge of its unit. Ordinary
 // places keep the family's shopfront and get their trade's furniture. The front of a building with a chain faces the biggest road
 // near it (s8_buildings.py), and the shop units are on the front.
-const TENANT_PRIO = { safia: 0, korzinka: 1, uzum: 2, kfc: 3 };
-const CHAIN_TRADE = { safia: 'bakery', korzinka: 'groc', uzum: 'pickup', kfc: 'kefsi' };
-const CHAIN_PROG = { safia: 'retail_unit_sapi', korzinka: 'retail_unit_savatcha', uzum: 'retail_unit_pickup', kfc: 'retail_unit_kefsi' };
+const TENANT_PRIO = { safia: 0, korzinka: 1, havas: 1, uzum: 2, kfc: 3, look: 3, evos: 4, oqtepa: 4, bellissimo: 4, feedup: 4, maxway: 4 };
+const CHAIN_PROG = { safia: 'retail_unit_sapi', korzinka: 'retail_unit_savatcha', uzum: 'retail_unit_pickup', kfc: 'retail_unit_kefsi', havas: 'retail_unit_savatcha',
+  look: 'retail_unit_loothere', evos: 'retail_unit_yevos', oqtepa: 'retail_unit_qoratepa', bellissimo: 'retail_unit_barakalla', feedup: 'retail_unit_feedtepa', maxway: 'retail_unit_maksyol' };
 const SHOPISH = /_shop|shutter|retail_glass|retail_door/;
 const ATT_SHOP = /fascia|awning|canopy|shut|sign|board|porch|steps|visor|cross/;      // the family's shop dressing on edges a chain glazes
 // cell inside the building next to cell t of a wall [i, j, axis, face] (face > 0: inside is below / left of the edge)
@@ -547,6 +567,12 @@ function tenantsOf(bp, spec) {
   const units = new Map();          // room id -> { cells: Set }
   for (const w of L.walls) { if (!w[3]) continue; const P = PIECES[w[4]]; if (!P || !SHOPISH.test(P.name || w[4])) continue;
     for (let t = 0; t < Math.max(1, P.cells || 1); t++) { const [i, j] = wallCell(w, t), r = idOf(i, j); if (r < 0 || rm.rooms[r].stair || rm.rooms[r].cells.length < 2) continue; if (!units.has(r)) units.set(r, { cells: new Set(rm.rooms[r].cells) }); } }
+  // a strip one cell deep (a passage along the front) is no shop unit: nothing fits in it
+  for (const [r] of [...units]) { const cs = rm.rooms[r].cells, is = cs.map((c) => c % nx), js = cs.map((c) => Math.floor(c / nx));
+    if (Math.max(...is) - Math.min(...is) < 1 || Math.max(...js) - Math.min(...js) < 1) units.delete(r); }
+  // a room with the block's own entrance door is its stair hall / corridor, not a shop unit
+  for (const w of L.walls) { if (!w[3]) continue; const P = PIECES[w[4]]; if (!P || P.open !== 'door' || /_shop|retail|shutter/.test(w[4])) continue;
+    for (let t = 0; t < Math.max(1, P.cells || 1); t++) { const [i, j] = wallCell(w, t), r = idOf(i, j); if (r >= 0) units.delete(r); } }
   if (!units.size) return;
   const list = spec.pois.map((p, q) => ({ tag: p[0], chain: p[2] || '', i: p[3], j: p[4], q })).filter((p) => CHAIN_PROG[p.chain] || UNIT_POI[p.tag])
     .sort((a, b) => (TENANT_PRIO[a.chain] ?? 9) - (TENANT_PRIO[b.chain] ?? 9) || a.q - b.q);
@@ -573,27 +599,40 @@ function tenantsOf(bp, spec) {
 }
 // a chain's glass front on the outside edges of its unit: shopfront edges (all outside edges for Safia), a door, fascia, sign, steps
 function shopfront(bp, L, cells, L0, all) {
-  const nx = bp.nx, keep = [], edges = [];
+  const nx = bp.nx, keep = [], edges = [], plain = [];   // plain: our unit's outside wall cells that stay wall (they carry the fascia too)
   for (const w of L.walls) {
     const P = PIECES[w[4]], n = Math.max(1, (P && P.cells) || 1); let ours = false;
     if (w[3]) for (let t = 0; t < n; t++) { const [i, j] = wallCell(w, t); if (cells.has(i + j * nx)) ours = true; }
     const door = P && P.open === 'door';
-    if (!ours || !(all || SHOPISH.test(w[4])) || (door && !/_shop|retail/.test(w[4]))) { keep.push(w); continue; }      // the block's own entrances stay
+    if (!ours || !(all || SHOPISH.test(w[4])) || (door && !/_shop|retail/.test(w[4]))) { keep.push(w);       // the block's own entrances stay
+      if (ours && !door) for (let t = 0; t < n; t++) plain.push({ i: w[2] === 0 ? w[0] + t : w[0], j: w[2] === 1 ? w[1] + t : w[1], ax: w[2], face: w[3] }); continue; }
     for (let t = 0; t < n; t++) edges.push({ i: w[2] === 0 ? w[0] + t : w[0], j: w[2] === 1 ? w[1] + t : w[1], ax: w[2], face: w[3], door: door && t === 0 });
   }
   if (!edges.length) return;
   L.walls = keep;
   const key = (e) => e.ax + ':' + e.face + ':' + (e.ax === 0 ? e.j : e.i);
-  const runs = new Map(); for (const e of edges) { const k = key(e); if (!runs.has(k)) runs.set(k, []); runs.get(k).push(e); }
+  const onLine = (p) => edges.some((e) => e.ax === p.ax && e.face === p.face && (e.ax ? e.i === p.i : e.j === p.j));
+  const fas = [...edges, ...plain.filter(onLine)];     // fascia edges: the glazed ones and plain wall cells on the same facade lines
+  const lines = new Map(); for (const e of fas) { const k = key(e); if (!lines.has(k)) lines.set(k, []); lines.get(k).push(e); }
+  // runs: consecutive edges of one facade line (a unit can sit on both sides of another shop: two runs, each with its fascia)
+  const runs = new Map(); let rn = 0;
+  for (const line of lines.values()) { line.sort((a, b) => (a.ax ? a.j - b.j : a.i - b.i)); let cur = null, last = -9;
+    for (const e of line) { const p = e.ax ? e.j : e.i; if (!cur || p !== last + 1) runs.set(rn++, cur = []); cur.push(e); last = p; } }
   let doorE = edges.find((e) => e.door);
   if (!doorE) { const front = [...runs.values()].sort((a, b) => (b[0].ax === 0 && b[0].face > 0) - (a[0].ax === 0 && a[0].face > 0) || b.length - a.length)[0]; front.sort((a, b) => (a.ax ? a.j - b.j : a.i - b.i)); doorE = front[Math.floor(front.length / 2)]; }
-  const frame = C(L0.fascia === 0x1a1a1a || L0.fascia === 0x2b2b2e ? 0x1a1a1a : 0x3a3d42);
-  for (const e of edges) L.walls.push([e.i, e.j, e.ax, e.face, e === doorE ? 'retail_door' : 'retail_glass', { frame }]);
-  L.att = (L.att || []).filter((a) => !(ATT_SHOP.test(a[4]) && edges.some((e) => e.i === a[0] && e.j === a[1] && e.ax === a[2])));
+  const frame = C([0x1a1a1a, 0x2b2b2e, 0x3b3632].includes(L0.fascia) ? 0x1a1a1a : 0x3a3d42), sapi = L0.sign === 'Sapi', kefsi = L0.sign === 'KEFSI';
+  // Sapi: black frames, a yellow frosted band across the glass; KEFSI: a red door frame (after street photos, owner 2026-12-03)
+  for (const e of edges) L.walls.push([e.i, e.j, e.ax, e.face, e === doorE ? 'retail_door' : 'retail_glass', null, { frame: kefsi && e === doorE ? C(0xc8102e) : frame, ...(sapi && e !== doorE ? { vinyl: C(0xe9b43a) } : {}) }]);
+  L.att = (L.att || []).filter((a) => !(ATT_SHOP.test(a[4]) && fas.some((e) => e.i === a[0] && e.j === a[1] && e.ax === a[2])));
+  // a neighbour's sign wider than its own cell would run in behind our fascia: keep it inside its cell
+  for (const a of L.att) { if (!ATT_SHOP.test(a[4]) || !a[5] || a[5].sign == null) continue;
+    if (!fas.some((e) => e.ax === a[2] && e.face === a[3] && (e.ax ? e.i === a[0] && Math.abs(e.j - a[1]) <= 2 : e.j === a[1] && Math.abs(e.i - a[0]) <= 2))) continue;
+    a[5] = { ...a[5], half: 0.7, ...(a[5].a != null ? { a: Math.max(0.05, a[5].a), b: Math.min(CELL - 0.05, a[5].b) } : {}) }; }
   for (const run of runs.values()) {
     run.sort((a, b) => (a.ax ? a.j - b.j : a.i - b.i)); const n = run.length, mid = Math.floor((n - 1) / 2), w = Math.min(3.4, n % 2 ? n * CELL - 0.4 : (n - 1) * CELL - 0.2);   // centred on the middle cell, inside the run
     run.forEach((e, q) => { const opt = { col: L0.fascia, ends: (q === 0 ? 'l' : '') + (q === n - 1 ? 'r' : ''), fh: 1.0 };
       if (q === mid) Object.assign(opt, n >= 2 ? { sign: L0.sign, a: CELL / 2 - w / 2, b: CELL / 2 + w / 2 } : { sign: L0.sign, a: 0.1, b: CELL - 0.1 });   // centred on the middle cell (either way round)
+      if (L0.sign === 'KEFSI' && n >= 3 && q === n - 1 - (n >= 5 ? 1 : 0) && !runs.badge) { opt.badge = 'band'; runs.badge = true; }   // one badge, near the run's end
       L.att.push([e.i, e.j, e.ax, e.face, 'retail_fascia', opt]); });
   }
   L.att.push([doorE.i, doorE.j, doorE.ax, doorE.face, 'retail_steps', { land: 1.2 }]);
@@ -898,7 +937,7 @@ function kioskPlan(spec) {
   if (!doorDone) { const w = G.walls.find((x) => x[3] < 0); if (w) w[4] = 'retail_service'; }
   const fr = []; for (let i = 0; i < nx; i++) if (A.jf[i] === A.jf[0] && A.jf[i] >= 0 && (i === 0 || fr.includes(i - 1))) fr.push(i);
   const mid = (fr[0] + fr[fr.length - 1] + 1) / 2 * CELL, w = Math.min(fr.length * CELL - 0.3, 2.6);
-  for (const i of fr) G.att.push([i, A.jf[i] + 1, 0, 1, 'retail_fascia', { col: L0.fascia, y0: 2.45, fh: 0.55, ends: (i === fr[0] ? 'l' : '') + (i === fr[fr.length - 1] ? 'r' : ''), ...(i === Math.floor(mid / CELL) || fr.length === 1 ? { sign: L0.sign, a: mid - w / 2 - i * CELL, b: mid + w / 2 - i * CELL } : {}) }]);
+  for (const i of fr) G.att.push([i, A.jf[i] + 1, 0, 1, 'retail_fascia', { col: L0.fascia, y0: 2.45, fh: 0.55, ends: (i === fr[0] ? 'l' : '') + (i === fr[fr.length - 1] ? 'r' : ''), ...(L0.sign === 'KEFSI' && fr.length >= 4 && i === fr[fr.length - 2] ? { badge: true } : {}), ...(i === Math.floor(mid / CELL) || fr.length === 1 ? { sign: L0.sign, a: mid - w / 2 - i * CELL, b: mid + w / 2 - i * CELL } : {}) }]);
   for (let c = 0; c < nx * nz; c++) if (spec.mask[c]) bp.roomHint['0:' + c] = food ? 'retail_kiosk_food' : spec.kind === 'MED' ? 'retail_unit_pharm' : 'retail_kiosk_groc';
   bp.roof = { type: 'flat', parapet: false };
   const top = bp.base + 3.0; bp.draw = (g, lod) => { g.box('retail_panel', -0.15, top, -0.15, nx * CELL + 0.15, top + 0.12, nz * CELL + 0.6, { color: C(L0.fascia === 0xf4f1e6 ? 0xd9d6cc : L0.fascia) }); };
@@ -910,10 +949,13 @@ function kioskPlan(spec) {
 // spec.tag / spec.cuisine / spec.brand / spec.name come from the map when the pipeline provides them; without them the trade
 // is chosen by size and kind (use weights). A generator declines (null) a building whose tag names another trade.
 // chains: key (tools/world/classify.py chain_of) -> look, and the trade each look belongs to
-const CHAIN_RX = [['safia', /safia|сафия/], ['korzinka', /korzinka|корзинка/], ['uzum', /uzum/], ['kfc', /\bkfc\b|кфс/], ['havas', /havas|хавас/]];
+const CHAIN_RX = [['safia', /safia|сафия/], ['korzinka', /korzinka|корзинка/], ['uzum', /uzum/], ['kfc', /\bkfc\b|кфс/], ['havas', /havas|хавас/],
+  ['bellissimo', /bellissimo|беллиссимо/], ['evos', /\bevos\b|эвос/], ['oqtepa', /oqtepa|oq tepa|октепа|ок тепа/], ['feedup', /feed ?up|фид ?ап/], ['maxway', /max ?way|макс ?вей/], ['look', /\blooo*k\b/]];
 const chainOf = (t) => (CHAIN_RX.find(([, rx]) => rx.test(t)) || [''])[0];
-const CHAIN_LOOK = { safia: 'sapi', korzinka: 'savatcha', kfc: 'kefsi', uzum: 'mayiz' };
-const LOOK_TRADE = { sapi: 'bakery', savatcha: 'groc', kefsi: 'fastfood', mayiz: 'pickup' };
+const CHAIN_LOOK = { safia: 'sapi', korzinka: 'savatcha', kfc: 'kefsi', uzum: 'mayiz', havas: 'havas', look: 'loothere', evos: 'yevos', oqtepa: 'qoratepa',
+  bellissimo: 'barakalla', feedup: 'feedtepa', maxway: 'maksyol' };
+const LOOK_TRADE = { sapi: 'bakery', savatcha: 'groc', kefsi: 'fastfood', mayiz: 'pickup', havas: 'groc', loothere: 'fastfood', yevos: 'lavash', qoratepa: 'lavash',
+  barakalla: 'pizza', feedtepa: 'fastfood', maksyol: 'fastfood' };
 const tagOf = (s) => (s.tag || '').toLowerCase(), cuis = (s) => ((s.cuisine || '') + ' ' + (s.brand || '') + ' ' + (s.name || '')).toLowerCase();
 const FOODTAGS = ['fast_food', 'cafe', 'restaurant', 'ice_cream', 'food_court', 'canteen', 'bar', 'pub'];
 const lookFor = (s, trade) => {

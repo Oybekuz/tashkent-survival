@@ -1144,7 +1144,7 @@ func (s *Sim) doThump(z *Zombie, dt float64) {
 			z.Via = &via{Kind: "pass", X: d.CX - d.NX*1.1*sgn, Z: d.CZ - d.NZ*1.1*sgn, T: 3}
 			return
 		}
-		s.HitDoor(d, 5+s.rng.Float64()*6, false)
+		s.HitDoor(d, 5+s.rng.Float64()*6, "zombie")
 		return
 	}
 	w := sg.Owner.(*Window)

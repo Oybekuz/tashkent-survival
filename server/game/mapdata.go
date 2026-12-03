@@ -305,6 +305,9 @@ func (m *Map) Load(f *TileFile, terr *Terrain, st *TileState) *Tile {
 		d := &Door{ID: rawStr(r[0]), X: rawNum(r[1]), Z: rawNum(r[2]), EX: rawNum(r[3]), EZ: rawNum(r[4]), Y: rawNum(r[5]), W: rawNum(r[6]), Kind: int(rawNum(r[7])), NX: rawNum(r[8]), NZ: rawNum(r[9]),
 			Outside: rawNum(r[10]) != 0, Locked: rawNum(r[11]) != 0, HP: rawNum(r[12]), Tile: t, Idx: i}
 		d.CX, d.CZ = (d.X+d.EX)/2, (d.Z+d.EZ)/2
+		if len(r) > 13 { // planks a barricaded home starts with (public/src/gamedata.js; owner, 2026-12-03)
+			d.Bars = int(rawNum(r[13]))
+		}
 		if sv, ok := st.D[d.ID]; ok {
 			d.Open, d.Locked, d.HP, d.Bars, d.Broken = sv[0] != 0, sv[1] != 0, sv[2], int(sv[3]), sv[4] != 0
 		}
@@ -325,6 +328,9 @@ func (m *Map) Load(f *TileFile, terr *Terrain, st *TileState) *Tile {
 		}
 		if len(r) > 10 {
 			w.Grille = rawNum(r[10]) != 0
+		}
+		if len(r) > 11 {
+			w.Bars = int(rawNum(r[11]))
 		}
 		if sv, ok := st.W[w.ID]; ok {
 			w.State, w.Bars = int(sv[0]), int(sv[1])
@@ -361,6 +367,9 @@ func (m *Map) Unload(k string) {
 	}
 	delete(m.Tiles, k)
 }
+
+// Pieces: the collision segments of a wall piece (nil when gone).
+func (t *Tile) Pieces(pid string) []*Seg { return t.pieces[pid] }
 
 // RemovePiece knocks a wall piece down (collision only; the clients hide its triangles). Returns false if unknown.
 func (m *Map) RemovePiece(t *Tile, pid string) bool {

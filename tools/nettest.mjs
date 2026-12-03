@@ -65,8 +65,8 @@ check('six lines at once: the server passes a few and tells A to slow down', spa
 const f0 = await A.p.evaluate(() => window.__game.mp.fixes || 0);
 await cut(A.p);
 const walk = await A.p.evaluate(async () => { const g = window.__game, P = g.player; const x0 = P.pos.x, z0 = P.pos.z; for (let i = 0; i < 12; i++) { P.pos.x += 0.35; await new Promise((r) => setTimeout(r, 100)); } return { x0, z0 }; });
-await A.p.waitForFunction(() => window.__game.mp.lost, { timeout: 12000 }).catch(() => {});
-const during = await A.p.evaluate(() => ({ lost: window.__game.mp.lost, banner: document.getElementById('netstate') && document.getElementById('netstate').textContent }));
+// (read the banner in the same poll that sees the drop: the reconnect can be done before a separate call reaches a busy page)
+const during = await A.p.waitForFunction(() => window.__game.mp.lost && { lost: true, banner: document.getElementById('netstate') && document.getElementById('netstate').textContent }, { timeout: 12000 }).then((h) => h.jsonValue()).catch(() => ({ lost: false }));
 check('the drop is noticed and shown', during.lost && /reconnect/i.test(during.banner || ''), during);
 await A.p.evaluate(() => { window.__cut = false; });
 await A.p.waitForFunction(() => !window.__game.mp.lost && window.__game.mp.net.ready, { timeout: 20000 }).catch(() => {});
@@ -93,10 +93,18 @@ const drv = await A.p.evaluate(async (id) => {
 check('A drives off', drv.seat === 0 && drv.on && drv.v > 5, drv);
 const fx0 = await A.p.evaluate(() => window.__game.vehicles.fixes || 0);
 await cut(A.p);
-await A.p.waitForFunction(() => window.__game.mp.lost, { timeout: 12000 }).catch(() => {});
-// while offline the car brakes (the reconnect comes within a second or so: watch the speed until then)
-const brake = await A.p.evaluate(async () => { const g = window.__game, c = g.player.vehicle, v0 = Math.abs(c.vf || 0), t0 = performance.now(); g.input.keys = {}; while (g.mp.lost && performance.now() - t0 < 8000) await new Promise((r) => setTimeout(r, 30)); return { v0: +v0.toFixed(2), v1: +Math.abs(c.vf || 0).toFixed(2), secs: +((performance.now() - t0) / 1000).toFixed(2) }; });
-check('offline, the car brakes', brake.v1 < brake.v0 - Math.min(4, 5 * brake.secs) || brake.v1 < 0.5, brake);
+// while offline the car brakes (the reconnect comes within a second or so: watch the speed until then). Waiting for the
+// drop and watching happen in one call in the page: on a busy computer a second call can arrive after the reconnect.
+const brake = await A.p.evaluate(async () => {
+  const g = window.__game, c = g.player.vehicle, sl = () => new Promise((r) => setTimeout(r, 30));
+  for (const t = performance.now(); !g.mp.lost && performance.now() - t < 12000;) await sl();
+  if (!g.mp.lost) return { noticed: false, v: +Math.abs(c.vf || 0).toFixed(2) };
+  const v0 = Math.abs(c.vf || 0), t0 = performance.now(), c0 = g.clock; g.input.keys = {};
+  while (g.mp.lost && performance.now() - t0 < 8000) await sl();
+  return { v0: +v0.toFixed(2), v1: +Math.abs(c.vf || 0).toFixed(2), secs: +((performance.now() - t0) / 1000).toFixed(2), game: +(g.clock - c0).toFixed(2) };
+});
+// (expected slowing by the game's own clock: slow frames are capped at 1/20 s, so a busy page simulates less than the wall clock shows)
+check('offline, the car brakes', brake.v0 !== undefined && (brake.v1 < brake.v0 - Math.min(4, 5 * brake.game) || brake.v1 < 0.5), brake);
 // back: stop the car, then compare
 await A.p.evaluate(async () => { const g = window.__game; g.input.keys.KeyS = true; for (let i = 0; i < 60 && Math.abs(g.player.vehicle.vf || 0) > 0.3; i++) await new Promise((r) => setTimeout(r, 100)); g.input.keys.KeyS = false; });
 const stopped = await A.p.evaluate(() => { const c = window.__game.player.vehicle; return { v: +(c.vf || 0).toFixed(2), x: c.x, z: c.z }; });

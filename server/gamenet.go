@@ -7,7 +7,7 @@ package main
 //   {t:"pos", x, y, z, yaw, pitch, cr, lt, car}   where I am (10 Hz); cr crouching, lt light on ("flash" | "candle"), car driving
 //   {t:"spawn", x, y, z, occ}                      start a new character of this occupation here (only when new or dead)
 //   {t:"gsub", tiles:[..]}                         send me the game state of these tiles
-//   {t:"door", tile, i, open}  {t:"win", tile, i, state}  {t:"bars", tile, kind, i, n}  {t:"bash", tile, kind, i, dmg}
+//   {t:"door", tile, i, open}  {t:"win", tile, i, state}  {t:"bars", tile, kind, i, n}  {t:"bash", tile, kind (door|win), i, dmg}
 //   {t:"zdmg", id, dmg, dx, dz, knock, push, head, legs, crit, gun, stab}   my blow / shot hit this zombie
 //   {t:"zshove", id, dx, dz, power}
 //   {t:"noise", x, z, r, kind}
@@ -383,28 +383,42 @@ func (w *World) onGameMsg(c *client, m msg) {
 			return
 		}
 		stl := float64(g.ch.Lv("strength"))
-		capv := 6 + stl*1.5 // a kick or a shoulder
-		armed := false
+		capv, top := 6+stl*1.5, 75.0 // a kick or a shoulder
+		armed, tool := false, "hand"
 		if wp := g.ch.Weapon(); wp != nil && game.Items[wp.ID].T == "melee" {
 			d := game.Items[wp.ID]
 			_, hi := d.DmgRange()
 			k := 0.3
-			if d.Chop != 0 {
-				k = 1.6
+			tool = "blade"
+			if wp.ID == "sledgehammer" { // much more than any other weapon on doors and gates (owner, 2026-12-03)
+				k, tool, top = game.SledgeDoorK, "sledge", 150
+			} else if d.Chop != 0 {
+				k, tool = 1.6, "chop"
 			} else if d.Skill == "blunt" {
-				k = 0.8
+				k, tool = 0.8, "blunt"
 			}
 			capv, armed = hi*k*(1+stl*0.05)*1.05, true
 		}
-		dmg = math.Max(0, math.Min(dmg, math.Min(capv, 75)))
+		dmg = math.Max(0, math.Min(dmg, math.Min(capv, top)))
+		hit := false
 		if str(m, "kind") == "door" && int(i) >= 0 && int(i) < len(t.Doors) {
 			if d := t.Doors[int(i)]; near(p, d.CX, d.Y, d.CZ, 3.2) {
-				w.sim.HitDoor(d, dmg, true)
-				if armed {
-					g.ch.WearWeapon(0.3, crng)
-					w.charAfter(c)
-				}
+				w.sim.HitDoor(d, dmg, tool)
+				hit = true
 			}
+		} else if str(m, "kind") == "win" && int(i) >= 0 && int(i) < len(t.Wins) { // planks over a window, broken from either side
+			if wi := t.Wins[int(i)]; wi.Bars > 0 && near(p, wi.X, wi.Y0, wi.Z, 3.2) {
+				w.sim.HitWinBars(wi, dmg)
+				hit = true
+			}
+		}
+		if hit && armed {
+			wear := 0.3
+			if tool == "sledge" {
+				wear = 0.8
+			}
+			g.ch.WearWeapon(wear, crng)
+			w.charAfter(c)
 		}
 	case "zdmg":
 		id, _ := num(m, "id")

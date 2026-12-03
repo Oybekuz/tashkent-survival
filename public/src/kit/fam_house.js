@@ -4,12 +4,13 @@ import { grade } from './palette.js';
 import { def } from './index.js';
 import { defMaterial } from './materials.js';
 import {
-  CELL, STOREY, WT, SLAB, PIECES, STYLES,
+  CELL, STOREY, WT, SLAB, PIECES, STYLES, HOLES,
   defPiece, defStyle, defGenerator, newBlueprint, rects, assemble, stairCells,
 } from './grid.js';
 import { addStairs, partition } from './grid_base.js';
 import { pickGlass, glassTint, CLOTH, FRAME_COLS } from './bld.js';
 import { signIndex, signUV } from '../w/kitcanvas.js';
+import { GATE_HEX } from './doors.js';
 
 export const ARCHETYPES = [
   'O1', 'O2', 'O3', 'O4', 'O5', 'O6',
@@ -366,6 +367,7 @@ defPiece('house_win', { open: 'window' }, (g, lod, c) => {
   const v0 = clamp(sill, 0.3, c.h - 0.6), v1 = Math.min(c.h - 0.25, v0 + h);
   const hole = [u0, u1, v0, v1];
   drawWallSlab(g, lod, c, [hole]);
+  HOLES.push(hole); if (o.grille) c.grille = true;     // a real window (smash, open, board up), like every other family's (owner, 2026-12-03)
   if (o.empty) return;
   const z = WT / 2 - S.reveal;
   if (o.shutter) {
@@ -418,7 +420,19 @@ defPiece('house_door', { open: 'door', door: [0.3, 1.2], leaf: true }, (g, lod, 
   }
 });
 
-defPiece('house_ped', { cells: 1, open: 'door', door: [0.3, 1.2], leaf: true, h: 2.4 }, (g, lod, c) => {
+// Yard gates are real doors (owner, 2026-12-03): each piece names its swinging leaves (doors.js gate looks) and sizes its opening
+// (doorSpan, used by the drawing, the leaves and the physics alike); the piece itself keeps only piers, frame, grille and canopy.
+// Leaves stand on the street side's ground (y0 = -base) and swing into the yard. Widths go in 10 cm and heights in 5 cm steps so
+// the leaves of a street share a few instanced parts.
+const gateCi = (col) => { if (!col) return 0; let bi = 0, bd = 1e9; GATE_HEX.forEach((h, k) => { const c = lin(h), d = (c[0] - col[0]) ** 2 + (c[1] - col[1]) ** 2 + (c[2] - col[2]) ** 2; if (d < bd) { bd = d; bi = k; } }); return bi; };
+const gateSpan = (def, min) => (o, n) => { const W = n * CELL, w = Math.round(clamp(o.w ?? def, min, W - 0.2) * 10) / 10; return [(W - w) / 2, (W + w) / 2]; };
+const gateLeaf = (look, top, extra) => (c) => { const o = c.opt || {}, y0 = -(c.bp?.base ?? 0.15); return { look, y0, h: Math.round((top(o) - y0) * 20) / 20, double: true, frame: false, ci: gateCi(o.col), ...(extra ? extra(o) : {}) }; };
+const SPAN = { metal: gateSpan(2.5, 2.0), wood: gateSpan(2.6, 2.2), forged: gateSpan(3.8, 3.0), sheet: gateSpan(2.5, 1.8), plank: gateSpan(2.4, 2.0) };
+const gateOh = { metal: (o) => clamp(o.oh ?? 2.2, 1.8, 2.8), wood: (o) => clamp(o.oh ?? 2.35, 2.0, 2.8), forged: (o) => clamp(o.oh ?? 2.75, 2.3, 3.1), sheet: (o) => o.oh ?? 2.0, plank: (o) => o.oh ?? 1.9 };
+const woodRecess = (o) => Math.min(o.recess ?? 0.45, 0.25);   // the leaf sits this far back in the opening (a deeper pocket would leave a gap in the physics)
+
+defPiece('house_ped', { cells: 1, open: 'door', door: [0.3, 1.2], leaf: true, h: 2.4,
+  leafLook: (c) => { const o = c.opt || {}, y0 = o.house ? 0 : -(c.bp?.base ?? 0.15); return { look: 'gped', y0, h: Math.round((2.1 - y0) * 20) / 20, frame: false, ci: gateCi(o.col || (o.kind === 'forged' ? lin(0x2a2a2c) : o.kind === 'timber' ? lin(0x644131) : lin(0x7fb2c9))) }; } }, (g, lod, c) => {
   latch(c);
   const o = c.opt || {}, S = c.style, base = c.bp?.base ?? 0.15;
   const h = o.house ? c.h : (o.h ?? S.yardH ?? 2.4);
@@ -429,7 +443,7 @@ defPiece('house_ped', { cells: 1, open: 'door', door: [0.3, 1.2], leaf: true, h:
   else {
     drawWallSlab(g, lod, c, [[0.3, 1.2, gy0, 2.1]], { y0, y1: h, noPlinth: true });
   }
-  g.box(mat, 0.3, gy0, -0.02, 1.2, 2.1, 0.02, { only: 'Zz', color: col });
+  if (!c.noLeaf) g.box(mat, 0.3, gy0, -0.02, 1.2, 2.1, 0.02, { only: 'Zz', color: col });
   if (!lod) {
     g.box('frame', 0.25, gy0, -0.06, 0.31, 2.15, WT / 2 + 0.04, { color: lin(0xe9e6da) });
     g.box('frame', 1.19, gy0, -0.06, 1.25, 2.15, WT / 2 + 0.04, { color: lin(0xe9e6da) });
@@ -444,17 +458,18 @@ function gatePiers(g, lod, c, wSpan, u0, u1, oh) {
   drawWallSlab(g, lod, c, [[u0, u1, gy0, oh]], { x0: 0, x1: wSpan, y0, y1: h, noPlinth: !o.house });
 }
 
-defPiece('house_gate_metal', { cells: 2, open: 'door', door: [0.25, 2.75], leaf: true, h: 2.4 }, (g, lod, c) => {
+defPiece('house_gate_metal', { cells: 2, open: 'door', door: [0.25, 2.75], leaf: true, h: 2.4, doorSpan: SPAN.metal,
+  leafLook: gateLeaf('gmetal', (o) => gateOh.metal(o) - (o.transom ? 0.38 : 0), (o) => ({ lookB: o.wicket ? 'gwicket' : 'gmetal' })) }, (g, lod, c) => {
   latch(c);
-  const o = c.opt || {}, W = (c.cells || 2) * CELL, w = clamp(o.w ?? 2.5, 2.0, W - 0.2);
-  const oh = clamp(o.oh ?? 2.2, 1.8, 2.8), u0 = (W - w) / 2, u1 = u0 + w;
+  const o = c.opt || {}, W = (c.cells || 2) * CELL, [u0, u1] = SPAN.metal(o, c.cells || 2), w = u1 - u0;
+  const oh = gateOh.metal(o);
   const base = c.bp?.base ?? 0.15, gy0 = -base;
   const col = o.col || lin(0x7fb2c9);
   gatePiers(g, lod, c, W, u0, u1, oh);
-  const tr = o.transom ? 0.38 : 0;
+  const tr = o.transom ? 0.38 : 0, fc = col.map((v) => v * 0.7);
+  if (c.noLeaf) { if (!lod && tr) drawFlatGrille(g, u0, u1, oh - tr, oh, 0.01, 'bars', fc); return; }   // the leaves are doors.js instances
   g.box('metal_paint', u0, gy0, -0.02, u1, oh - tr, 0.02, { only: 'Zz', color: col });
   if (lod >= 1) return;
-  const fc = col.map((v) => v * 0.7);
   g.box('metal_paint', u0, gy0, -0.03, u1, gy0 + 0.05, 0.03, { color: fc });
   g.box('metal_paint', u0, oh - tr - 0.05, -0.03, u1, oh - tr, 0.03, { color: fc });
   g.box('metal_paint', (u0 + u1) / 2 - 0.02, gy0, -0.03, (u0 + u1) / 2 + 0.02, oh - tr, 0.03, { color: fc });
@@ -471,15 +486,16 @@ defPiece('house_gate_metal', { cells: 2, open: 'door', door: [0.25, 2.75], leaf:
   }
 });
 
-defPiece('house_gate_wood', { cells: 2, open: 'door', door: [0.2, 2.8], leaf: true, h: 2.5 }, (g, lod, c) => {
+defPiece('house_gate_wood', { cells: 2, open: 'door', door: [0.2, 2.8], leaf: true, h: 2.5, doorSpan: SPAN.wood,
+  leafLook: gateLeaf('gwood', gateOh.wood, (o) => ({ z: -woodRecess(o) })) }, (g, lod, c) => {
   latch(c);
-  const o = c.opt || {}, W = (c.cells || 2) * CELL, w = clamp(o.w ?? 2.6, 2.2, W - 0.2);
-  const oh = clamp(o.oh ?? 2.35, 2.0, 2.8), u0 = (W - w) / 2, u1 = u0 + w;
+  const o = c.opt || {}, W = (c.cells || 2) * CELL, [u0, u1] = SPAN.wood(o, c.cells || 2);
+  const oh = gateOh.wood(o);
   const base = c.bp?.base ?? 0.15, gy0 = -base;
-  const col = o.col || lin(0x644131), rec = o.recess ?? 0.45;
+  const col = o.col || lin(0x644131), rec = woodRecess(o);
   gatePiers(g, lod, c, W, u0, u1, oh);
   const rz = -rec;
-  g.box('house_wood', u0, gy0, rz - 0.03, u1, oh, rz + 0.03, { only: 'Zz', color: col });
+  if (!c.noLeaf) g.box('house_wood', u0, gy0, rz - 0.03, u1, oh, rz + 0.03, { only: 'Zz', color: col });
   if (lod >= 1) return;
   const S = c.style;
   g.box(S.trim, u0 - 0.16, gy0, WT / 2, u0, oh + 0.15, WT / 2 + 0.2, { skip: 'z', color: S.trimTint });
@@ -490,6 +506,7 @@ defPiece('house_gate_wood', { cells: 2, open: 'door', door: [0.2, 2.8], leaf: tr
     g.quad(S.ext, [u1, gy0, WT / 2], [u1, gy0, rz], [u1, oh, rz], [u1, oh, WT / 2], { color: S.extTint, double: true });
     g.quad(S.ext, [u0, oh, rz], [u1, oh, rz], [u1, oh, WT / 2], [u0, oh, WT / 2], { color: S.extTint, double: true });
   }
+  if (c.noLeaf) return;
   const mid = (u0 + u1) / 2;
   for (const [a, b] of [[u0 + 0.12, mid - 0.06], [mid + 0.06, u1 - 0.12]]) {
     g.box('house_wood', a, gy0 + 0.2, rz + 0.03, b, oh - 0.35, rz + 0.06, { skip: 'z', color: col.map((v) => v * 1.15) });
@@ -497,24 +514,25 @@ defPiece('house_gate_wood', { cells: 2, open: 'door', door: [0.2, 2.8], leaf: tr
   g.box('house_wood', mid - 0.12, oh * 0.48, rz + 0.03, mid + 0.12, oh * 0.62, rz + 0.07, { skip: 'z', color: col.map((v) => v * 0.85) });
 });
 
-defPiece('house_gate_forged', { cells: 3, open: 'door', door: [0.3, 4.2], leaf: true, h: 2.8 }, (g, lod, c) => {
+defPiece('house_gate_forged', { cells: 3, open: 'door', door: [0.3, 4.2], leaf: true, h: 2.8, doorSpan: SPAN.forged,
+  leafLook: gateLeaf('gforged', (o) => gateOh.forged(o) - 0.35) }, (g, lod, c) => {
   latch(c);
-  const o = c.opt || {}, W = (c.cells || 3) * CELL, w = clamp(o.w ?? 3.8, 3.0, W - 0.2);
-  const oh = clamp(o.oh ?? 2.75, 2.3, 3.1), u0 = (W - w) / 2, u1 = u0 + w;
+  const o = c.opt || {}, W = (c.cells || 3) * CELL, [u0, u1] = SPAN.forged(o, c.cells || 3), w = u1 - u0;
+  const oh = gateOh.forged(o);
   const base = c.bp?.base ?? 0.15, gy0 = -base;
   const col = o.col || lin(0x222326);
   gatePiers(g, lod, c, W, u0, u1, oh);
-  g.box('metal_paint', u0, gy0, -0.02, u1, oh - 0.35, 0.02, { only: 'Zz', color: col });
+  if (!c.noLeaf) g.box('metal_paint', u0, gy0, -0.02, u1, oh - 0.35, 0.02, { only: 'Zz', color: col });
   if (lod >= 1) return;
   drawFlatGrille(g, u0, u1, oh - 0.35, oh, 0.01, 'bars', col);
   const panels = w > 3.5 ? 4 : 2;
   const pw = w / panels;
-  for (let i = 0; i < panels; i++) {
+  for (let i = 0; i < (c.noLeaf ? 0 : panels); i++) {
     const px0 = u0 + i * pw + 0.08, px1 = u0 + (i + 1) * pw - 0.08;
     g.box('metal_paint', px0, gy0 + 0.15, 0.02, px1, oh - 0.5, 0.04, { skip: 'z', color: col.map((v) => v * 1.25) });
     if (o.gold !== false) g.box('gold', (px0 + px1) / 2 - 0.12, oh * 0.45, 0.04, (px0 + px1) / 2 + 0.12, oh * 0.62, 0.055, { only: 'Z' });
   }
-  if (o.lion) {
+  if (o.lion && !c.noLeaf) {
     const mid = (u0 + u1) / 2;
     for (const lx of [mid - 0.22, mid + 0.22]) g.cyl('gold', lx, 0.06, 1.35, 1.38, 0.08, 0.08, { seg: 6 });
   }
@@ -526,26 +544,29 @@ defPiece('house_gate_forged', { cells: 3, open: 'door', door: [0.3, 4.2], leaf: 
   }
 });
 
-defPiece('house_gate_sheet', { cells: 2, open: 'door', door: [0.3, 2.7], leaf: true, h: 2.0 }, (g, lod, c) => {
+defPiece('house_gate_sheet', { cells: 2, open: 'door', door: [0.3, 2.7], leaf: true, h: 2.0, doorSpan: SPAN.sheet,
+  leafLook: gateLeaf('gsheet', gateOh.sheet) }, (g, lod, c) => {
   latch(c);
-  const o = c.opt || {}, W = (c.cells || 2) * CELL, w = clamp(o.w ?? 2.5, 1.8, W - 0.2);
-  const oh = o.oh ?? 2.0, u0 = (W - w) / 2, u1 = u0 + w;
+  const o = c.opt || {}, [u0, u1] = SPAN.sheet(o, c.cells || 2);
+  const oh = gateOh.sheet(o);
   const col = o.col || lin(0x3f6f9a);
   const base = c.bp?.base ?? 0.15;
-  g.box('house_sheet', u0, -base, -0.02, u1, oh, 0.02, { only: 'Zz', color: col });
+  if (!c.noLeaf) g.box('house_sheet', u0, -base, -0.02, u1, oh, 0.02, { only: 'Zz', color: col });
   if (!lod) {
     g.box('metal_paint', u0 - 0.04, -base, -0.04, u0, oh + 0.05, 0.04, { color: lin(0x4a4d50) });
     g.box('metal_paint', u1, -base, -0.04, u1 + 0.04, oh + 0.05, 0.04, { color: lin(0x4a4d50) });
   }
 });
 
-defPiece('house_gate_plank', { cells: 2, open: 'door', door: [0.3, 2.7], leaf: true, h: 2.1 }, (g, lod, c) => {
+defPiece('house_gate_plank', { cells: 2, open: 'door', door: [0.3, 2.7], leaf: true, h: 2.1, doorSpan: SPAN.plank,
+  leafLook: gateLeaf('gplank', gateOh.plank) }, (g, lod, c) => {
   latch(c);
-  const o = c.opt || {}, W = (c.cells || 2) * CELL, w = clamp(o.w ?? 2.4, 2.0, W - 0.2);
-  const oh = o.oh ?? 1.9, u0 = (W - w) / 2, u1 = u0 + w;
+  const o = c.opt || {}, W = (c.cells || 2) * CELL, [u0, u1] = SPAN.plank(o, c.cells || 2);
+  const oh = gateOh.plank(o);
   const base = c.bp?.base ?? 0.15, gy0 = -base;
   const col = o.col || lin(0x7fb2c9);
   gatePiers(g, lod, c, W, u0, u1, oh);
+  if (c.noLeaf) return;
   g.box('house_planks', u0, gy0, -0.02, u1, oh, 0.02, { only: 'Zz', color: col });
   if (!lod) {
     g.box('house_planks', u0 + 0.05, gy0 + 0.35, 0.02, u1 - 0.05, gy0 + 0.45, 0.045, { only: 'Z', color: col.map((v) => v * 0.85) });
@@ -583,8 +604,10 @@ defPiece('house_shop', { cells: 2, open: 'door', door: [0.25, 1.15], leaf: true,
   }
 });
 
-defPiece('house_fencegate', { cells: 2, blocks: false, open: 'door', door: [0.2, 2.8], leaf: true, h: 1.1 }, (g, lod, c) => {
+defPiece('house_fencegate', { cells: 2, blocks: false, open: 'door', door: [0.2, 2.8], leaf: true, h: 1.1, doorSpan: (o, n) => [0.1, n * CELL - 0.1],
+  leafLook: (c) => ({ look: 'gfence', h: c.opt?.h ?? 1.05, double: true, frame: false, ci: gateCi(c.opt?.col || lin(0x2a2a2c)) }) }, (g, lod, c) => {
   latch(c);
+  if (c.noLeaf) return;                                   // two railing leaves (doors.js 'gfence')
   const W = (c.cells || 2) * CELL, h = c.opt?.h ?? 1.05, fc = c.opt?.col || lin(0x1f2022);
   if (lod >= 1) {
     g.quad('metal_paint', [0.1, 0.1, 0], [W - 0.1, 0.1, 0], [W - 0.1, h, 0], [0.1, h, 0], { color: fc, double: true });

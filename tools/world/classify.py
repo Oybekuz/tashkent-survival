@@ -122,10 +122,26 @@ def use_kind(t):
 # chains the game shows in their own style (docs/DESIGN.md "Chains"): key -> brand / name pattern
 CHAINS = [('safia', re.compile(r'safia|сафия', re.I)), ('korzinka', re.compile(r'korzinka|корзинка', re.I)),
           ('uzum', re.compile(r'uzum', re.I)), ('kfc', re.compile(r'\bkfc\b|кфс', re.I)), ('havas', re.compile(r'havas|хавас', re.I)),
-          ('look', re.compile(r'^look\b', re.I))]
+          ('look', re.compile(r'^looo*k\b', re.I)),
+          # fast food (owner's names 2026-12-03: Barakalla pitsa, Yevos, Qoratepa Lavash, FeedTepa, Maks Yo'l)
+          ('bellissimo', re.compile(r'bellissimo|беллиссимо', re.I)), ('evos', re.compile(r'\bevos\b|эвос', re.I)),
+          ('oqtepa', re.compile(r'oqtepa|oq tepa|октепа|ок тепа', re.I)), ('feedup', re.compile(r'feed ?up|фид ?ап', re.I)),
+          ('maxway', re.compile(r'max ?way|макс ?вей', re.I))]
 def chain_of(t):
     s = ' '.join(t.get(k, '') for k in ('brand', 'brand:en', 'name', 'name:en', 'name:ru', 'name:uz'))
     return next((k for k, rx in CHAINS if rx.search(s)), '')
+
+# a building's own name that tells its use, when its tags do not (a university, a business centre, a hotel mapped as building=yes)
+NAME_KINDS = ((re.compile(r'universit|институт|institut|akademi|академи|kollej|колледж|litsey|лицей|maktab|школ|school|bog.?cha|детский сад', re.I), K_SCHOOL),
+              (re.compile(r'biznes|бизнес|business|ofis|офис|office|soliq|налог|hokimiyat|хокимият|bank\b|банк', re.I), K_OFFICE),
+              (re.compile(r'hotel|отель|гостиниц|mehmonxona', re.I), K_HOTEL),
+              (re.compile(r'muzey|музей|museum|teatr|театр|theatre|kino|кино', re.I), K_CULTURE),
+              (re.compile(r'shifoxona|больниц|hospital|poliklinika|поликлиник|klinika|клиник', re.I), K_MED))
+def name_kind(name):
+    if not name or re.search(r'dormitor|yotoqxona|общежит', name, re.I): return None
+    for rx, k in NAME_KINDS:
+        if name and rx.search(name): return k
+    return None
 
 def is_tenant(k, t):
     """A use that takes one ground-floor unit of an apartment block rather than the whole building."""
@@ -332,6 +348,18 @@ for bi, b in enumerate(B):
     pois = b_poi.get(bi)
     if pois:
         pois = sorted(pois, key=lambda p: PRI.get(p[0], 99))
+        # only shops, food places, pharmacies or banks inside (owner, 2026-12-03, as for schools): a building with a use of its own
+        # (a sports centre, a school, an office, a hotel) keeps it, the places are its tenants; an untagged low building far too big
+        # for such a place (a KFC mapped in a 2,400 m2 hall) is a commercial building with them as units, not one giant café
+        only_tenants = all(is_tenant(p[0], p[2]) and p[2].get('amenity') != 'restaurant' and not sub_of(p[2]) for p in pois)
+        if only_tenants and uk is not None and uk not in (K_GROCERY, K_RETAIL, K_FOOD, K_HARDWARE, K_MALL):
+            pois = []
+        elif only_tenants and uk is None and name_kind(name):
+            uk = name_kind(name); pois = []
+        elif (only_tenants and uk is None and not name and area > 1200 and (lv or 2) <= 3 and any(p[0] in (K_GROCERY, K_RETAIL, K_FOOD) for p in pois) and not any(p[0] == K_HARDWARE for p in pois)
+              and bt not in ('apartments', 'residential', 'dormitory', 'house', 'detached')):
+            uk = K_MALL; pois = []
+    if pois:
         if uk is None or PRI.get(pois[0][0], 99) < PRI.get(uk, 99):
             uk = pois[0][0]
             src = next((p[2] for p in pois if tag_of(p[2])), src)

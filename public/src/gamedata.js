@@ -18,8 +18,17 @@ import { heightAt } from './w/tilebuild.js';
 import { FURN, FURN_LOOT } from './kit/furniture.js';
 
 export const K_INDEX = ['HOUSE', 'APT', 'GROCERY', 'FOOD', 'MED', 'POLICE', 'HARDWARE', 'INDUSTRIAL', 'SCHOOL', 'OFFICE', 'RETAIL', 'FUEL', 'RELIGIOUS', 'HOTEL', 'FIRE', 'CULTURE', 'SHED', 'TRANSPORT', 'CANOPY', 'CONSTRUCTION', 'MALL', 'GUNSHOP'];
-export const DOOR_KIND = { wood: 0, house: 0, glass: 1, pvc: 1, metal: 2 };
-export const DOOR_HP = [90, 45, 240, 0];
+export const DOOR_KIND = { wood: 0, house: 0, glass: 1, pvc: 1, metal: 2, gsheet: 4, gplank: 5, gwood: 6, gped: 6, gmetal: 7, gwicket: 7, gforged: 8, gfence: 9 };
+// hp per kind; 4.. are yard gate leaves (owner, 2026-12-03): sheet metal and planks are weak, timber medium, steel and forged strong
+// (server/game/demolish.go doorMaxHP and server/game/doors.go repeat these). A broken leaf is gone and the opening passable.
+export const DOOR_HP = [90, 45, 240, 0, 70, 60, 160, 320, 450, 50];
+export const GATE_KIND0 = 4;
+// Barricaded homes (owner, 2026-12-03): this share of mahalla house plots start with planks over the house door and the ground-floor
+// windows and the yard gate locked (half of them planked shut too). Seeded by the world seed and the plot's id: the same here, in
+// the browser and on the server (which reads the planks from tools/gamegen.mjs). The planks are ordinary barricade planks.
+export const BARRED_PCT = 10;
+export function strHash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; }
+export function barredPlot(id, seed) { return hash2(strHash(String(id)) | 0, 4241, seed || 1) % 100 < BARRED_PCT; }
 const SHOP_SHELF = { GROCERY: 'shelf_food', FOOD: 'shelf_food', MALL: 'shelf_food', MED: 'shelf_med', HARDWARE: 'shelf_tools', RETAIL: 'shelf_clothes', GUNSHOP: 'shelf_tools', FUEL: 'shelf_drink' };
 // new furniture -> loot table type (items.js); null = not a container
 export function containerType(n, kind) {
@@ -40,10 +49,11 @@ export function deriveGame(G, parts, tx, tz, heights, seed, boundary) {
   // buildings
   const B = G.buildings.map((b) => {
     const cx = b.c[0] + ox, cz = b.c[1] + oz, ux = b.u[0], uz = b.u[1], hx = b.nx * 0.75, hz = b.nz * 0.75;
+    const plot = b.struct === 'PLOT' && b.kind === 'HOUSE';
     const pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => [cx + ux * sx * hx - uz * sz * hz, cz + uz * sx * hx + ux * sz * hz]);
     const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
     return { id: b.id, cx, cz, ux, uz, nx: b.nx, nz: b.nz, mask: b.mask, y0: b.y0, base: b.base, top: b.top, levels: b.levels, k: Math.max(0, K_INDEX.indexOf(b.kind)), kindName: b.kind,
-      minx: Math.min(...xs), maxx: Math.max(...xs), minz: Math.min(...zs), maxz: Math.max(...zs), pts: pts.flat(), doors: [], wins: [], stairs: [] };
+      minx: Math.min(...xs), maxx: Math.max(...xs), minz: Math.min(...zs), maxz: Math.max(...zs), pts: pts.flat(), doors: [], wins: [], stairs: [], barred: plot && barredPlot(b.id, seed) ? 1 : 0 };
   });
   const inB = (b, x, z) => { const dx = x - b.cx, dz = z - b.cz, lx = dx * b.ux + dz * b.uz + b.nx * 0.75, lz = -dx * b.uz + dz * b.ux + b.nz * 0.75; const i = Math.floor(lx / 1.5), j = Math.floor(lz / 1.5); return i >= 0 && j >= 0 && i < b.nx && j < b.nz && b.mask[i + j * b.nx]; };
   const bAt = (x, z) => { for (let i = 0; i < B.length; i++) if (inB(B[i], x, z)) return i; return -1; };
@@ -67,11 +77,17 @@ export function deriveGame(G, parts, tx, tz, heights, seed, boundary) {
     const fwd = bAt(d.cx + s * 0.9, d.cz + c * 0.9), back = bAt(d.cx - s * 0.9, d.cz - c * 0.9);
     d.outside = fwd < 0 || back < 0;
     d.locked = d.outside && kind !== 1 && (hash2(Math.round(x * 10), Math.round(z * 10), seed || 1) % 100) < 30 ? 1 : 0;
+    let bi = bAt(d.cx - s * 0.5, d.cz - c * 0.5); if (bi < 0) bi = bAt(d.cx + s * 0.5, d.cz + c * 0.5);
+    d.bars0 = 0;
+    if (bi >= 0 && B[bi].barred && l.out) {                            // a barricaded home's outer doors: locked, the house door planked, the gate half the time
+      const r = hash2(Math.round(x * 10) + 31, Math.round(z * 10), seed || 1);
+      d.locked = 1; d.bars0 = kind >= GATE_KIND0 ? (r % 2 ? 2 : 0) : 2 + (r % 2);
+    }
     if (d.outside) {                                                   // steps outside a raised ground floor: a ramp from the threshold to the terrain
       const sgn = fwd < 0 ? 1 : -1, gy = ground(d.cx + s * sgn * 1.8, d.cz + c * sgn * 1.8);
       if (d.y - gy > 0.15 && d.y - gy < 2.5) { const L = 1.7, k = (d.y - gy) / L; surfs.push({ cx: d.cx + s * sgn * (L / 2 + 0.12), cz: d.cz + c * sgn * (L / 2 + 0.12), ux: c, uz: -s, hx: d.w / 2 + 0.35, hz: L / 2, y: (d.y + gy) / 2, gx: -s * sgn * k, gz: -c * sgn * k }); }
     }
-    let bi = bAt(d.cx - s * 0.5, d.cz - c * 0.5); if (bi < 0) bi = bAt(d.cx + s * 0.5, d.cz + c * 0.5); if (bi >= 0) B[bi].doors.push(doors.length);
+    if (bi >= 0) B[bi].doors.push(doors.length);
     doors.push(d);
   }
   // windows
@@ -83,7 +99,8 @@ export function deriveGame(G, parts, tx, tz, heights, seed, boundary) {
     // A building whose outside doors are locked has most of its windows shut too.
     const shutB = bi >= 0 && B[bi].doors.some((di) => doors[di].locked), roll = hash2(Math.round(x * 10) + 7919, Math.round(z * 10), seed || 1) % 100;
     const lock = shutB ? (roll < 80 ? 2 : roll < 92 ? 1 : 0) : (roll < 15 ? 2 : roll < 45 ? 1 : 0);
-    wins.push({ id: r.id, x, z, y0: r.p[1] - r.h / 2, y1: r.p[1] + r.h / 2, w: r.w, nx: s, nz: c, broken: !!r.broken, lock, grille: !!r.grille, rec: r });
+    const bars0 = bi >= 0 && B[bi].barred && !r.grille && r.p[1] - r.h / 2 < B[bi].base + 2.5 ? 2 + (roll % 2) : 0;   // ground-floor windows of a barricaded home
+    wins.push({ id: r.id, x, z, y0: r.p[1] - r.h / 2, y1: r.p[1] + r.h / 2, w: r.w, nx: s, nz: c, broken: !!r.broken, lock, grille: !!r.grille, rec: r, bars0 });
   }
   // containers + furniture collision
   const furn = [];
@@ -153,8 +170,8 @@ export function fingerprint(D) {
   const r = (v) => Math.round(v * 100);
   return {
     buildings: D.buildings.map((b) => `${b.id}:${r(b.cx)},${r(b.cz)}:${b.doors.length}/${b.wins.length}/${b.stairs.length}`).sort(),
-    doors: D.doors.map((d) => `${d.id}:${r(d.x)},${r(d.z)},${r(d.y)}:${d.kind}${d.locked}${d.outside ? 'o' : ''}`).sort(),
-    wins: D.wins.map((w) => `${w.id}:${r(w.x)},${r(w.z)},${r(w.y0)}:${w.lock ?? ''}${w.grille ? 'g' : ''}`).sort(),
+    doors: D.doors.map((d) => `${d.id}:${r(d.x)},${r(d.z)},${r(d.y)}:${d.kind}${d.locked}${d.outside ? 'o' : ''}${d.bars0 ? 'b' + d.bars0 : ''}`).sort(),
+    wins: D.wins.map((w) => `${w.id}:${r(w.x)},${r(w.z)},${r(w.y0)}:${w.lock ?? ''}${w.grille ? 'g' : ''}${w.bars0 ? 'b' + w.bars0 : ''}`).sort(),
     furn: D.furn.map((f) => `${f.id}:${f.t}`).sort(),
     segs: D.segs.length, surfs: D.surfs.length,
     segSum: D.segs.reduce((a, s) => a + r(s.x0) + r(s.z1) * 3 + r(s.y0 > -1e8 ? s.y0 : 0) * 7, 0) % 1e9,
