@@ -567,9 +567,9 @@ function tenantsOf(bp, spec) {
   const units = new Map();          // room id -> { cells: Set }
   for (const w of L.walls) { if (!w[3]) continue; const P = PIECES[w[4]]; if (!P || !SHOPISH.test(P.name || w[4])) continue;
     for (let t = 0; t < Math.max(1, P.cells || 1); t++) { const [i, j] = wallCell(w, t), r = idOf(i, j); if (r < 0 || rm.rooms[r].stair || rm.rooms[r].cells.length < 2) continue; if (!units.has(r)) units.set(r, { cells: new Set(rm.rooms[r].cells) }); } }
-  // a strip one cell deep (a passage along the front) is no shop unit: nothing fits in it
-  for (const [r] of [...units]) { const cs = rm.rooms[r].cells, is = cs.map((c) => c % nx), js = cs.map((c) => Math.floor(c / nx));
-    if (Math.max(...is) - Math.min(...is) < 1 || Math.max(...js) - Math.min(...js) < 1) units.delete(r); }
+  // a passage one cell wide (straight or bent) is no shop unit: nothing fits in it. A unit needs a 2 x 2 block of floor.
+  for (const [r] of [...units]) { const cs = new Set(rm.rooms[r].cells);
+    if (![...cs].some((c) => c % nx < nx - 1 && cs.has(c + 1) && cs.has(c + nx) && cs.has(c + nx + 1))) units.delete(r); }
   // a room with the block's own entrance door is its stair hall / corridor, not a shop unit
   for (const w of L.walls) { if (!w[3]) continue; const P = PIECES[w[4]]; if (!P || P.open !== 'door' || /_shop|retail|shutter/.test(w[4])) continue;
     for (let t = 0; t < Math.max(1, P.cells || 1); t++) { const [i, j] = wallCell(w, t), r = idOf(i, j); if (r >= 0) units.delete(r); } }
