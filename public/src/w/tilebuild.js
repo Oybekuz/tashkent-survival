@@ -320,7 +320,7 @@ function plotStandIn(g, lod, p) {
 export const BLOCK = 128;
 // Power tags: lit materials (window glass, lamp lenses, ceiling lamps) are renamed per building to '<material>#<district>' or
 // '#g' under a running generator, so the world can dim, flicker or kill each district's lights by material.
-const LIT = ['glass_lit', 'lamp_lens', 'lamp_room_lit', 'glow_warm', 'glow_warm_dim', 'glass_warm', 'retail_brand', 'retail_brand_on', 'mkt_sign_lit', 'retail_menu'];   // signs too: they go dark with the district
+const LIT = ['glass_lit', 'lamp_lens', 'lamp_strip', 'lamp_room_lit', 'glow_warm', 'glow_warm_dim', 'glass_warm', 'retail_brand', 'retail_brand_on', 'mkt_sign_lit', 'retail_menu'];   // signs too: they go dark with the district
 export function powerTag(json, meta, lx, lz) {
   const gens = meta.gens || [], wx = lx + (meta.tx || 0) * TILE, wz = lz + (meta.tz || 0) * TILE;
   for (const g of gens) if ((wx - g.x) ** 2 + (wz - g.z) ** 2 < g.r * g.r) return 'g';

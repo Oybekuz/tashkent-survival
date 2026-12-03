@@ -112,7 +112,7 @@ defPiece('gf_band', { type: 'att', lods: 2 }, (g, lod, c) => {
   g.push(M.translate(0, 0, F));
   const only = 'ZYy' + (o.ends && o.ends.includes('l') ? 'x' : '') + (o.ends && o.ends.includes('r') ? 'X' : '');
   g.box('metal_paint', -0.001, y0, 0.02, CELL + 0.001, y1, d, { only: lod ? 'Z' : only, color: o.col || c.style.fascia || grey(0.12) });
-  if (!lod && o.light !== false) g.box('lamp_lens', 0.15, y0 - 0.025, d - 0.09, CELL - 0.15, y0, d - 0.04, { only: 'y', color: [0.9, 0.88, 0.8] });
+  if (!lod && o.light !== false) g.box('lamp_strip', 0.15, y0 - 0.025, d - 0.09, CELL - 0.15, y0, d - 0.04, { only: 'y', color: [0.9, 0.88, 0.8] });
   const sg = o.sign; if (sg) { const w = sg.b - sg.a, hh = Math.min(w / 4, y1 - y0 - 0.1), ww = hh * 4, a = (sg.a + sg.b) / 2 - ww / 2, yc = (y0 + y1) / 2, [u0, v0, u1, v1] = sg.uv;
     g.quad(sg.mat, [a, yc - hh / 2, d + 0.005], [a + ww, yc - hh / 2, d + 0.005], [a + ww, yc + hh / 2, d + 0.005], [a, yc + hh / 2, d + 0.005], { uv: [[u0, v0], [u1, v0], [u1, v1], [u0, v1]] }); }
   g.pop();

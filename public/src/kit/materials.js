@@ -56,6 +56,8 @@ export const MATERIALS = {
   glass_broken: F([0.55, 0.6, 0.6], 0.08, 0.6, { canvas: 'shards', alpha: true, double: true, noCast: true }),   // smashed pane: shards around a hole
   glass_lit: F([0.16, 0.18, 0.19], 0.15, 0.5, { canvas: 'curtain', tile: [1.4, 1.6], emissive: 'windows', emissiveCanvas: 'lit' }),
   lamp_lens: F([0.7, 0.7, 0.66], 0.3, 0, { emissive: 'lamps' }),
+  lamp_strip: F([0.7, 0.7, 0.66], 0.3, 0, { emissive: 'lamps' }),        // a shop's sign-band light: lit only while the shop's room is (grid.js signRemap)
+  lamp_strip_off: F([0.5, 0.5, 0.47], 0.35, 0),
   lamp_red: F([0.55, 0.1, 0.08], 0.3, 0, { emissive: 'lamps', emissiveColor: 0xff2414 }),         // aviation warning lamps (red at night)
   lamp_room: F([0.82, 0.8, 0.74], 0.35, 0, { noCast: true }),                       // ceiling lamp, switched off
   lamp_room_lit: F([0.9, 0.86, 0.76], 0.35, 0, { noCast: true, emissive: 'fixtures' }), // ceiling lamp that is on (glows while powered)

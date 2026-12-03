@@ -352,7 +352,7 @@ export function roomLights(bp) {
 // shop signs on an outside piece glow only if the room behind has its light on (chain signs: retail_brand glows anyway)
 function signRemap(remap0, on) {
   const R = (m) => (remap0 && remap0[m]) || m;
-  return { ...(remap0 || {}), retail_brand: on ? R('retail_brand_on') : R('retail_brand'), sign: on ? R('mkt_sign_lit') : 'sign', mkt_sign_lit: on ? R('mkt_sign_lit') : 'sign' };
+  return { ...(remap0 || {}), retail_brand: on ? R('retail_brand_on') : R('retail_brand'), sign: on ? R('mkt_sign_lit') : 'sign', mkt_sign_lit: on ? R('mkt_sign_lit') : 'sign', lamp_strip: on ? R('lamp_strip') : 'lamp_strip_off' };
 }
 function roomBehind(rm, nx, nz, i, j, axis, face) {
   const ci = axis === 1 && face > 0 ? i - 1 : i, cj = axis === 0 && face > 0 ? j - 1 : j;
