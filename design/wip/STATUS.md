@@ -371,3 +371,26 @@ Done 2026-12-02:
   and face) and lays out in that side's frame, the street side (+z) first, else the side with more glass. Every candidate's
   door corridors (6 m) now also stay clear of the neighbours' items. Sapi terraces 27 -> 33 of 47 (181 tables), car parks
   51 -> 54 of 104 (505 bays), other cafes 41; side terraces e.g. w1175578935 (4576,3044), w368729538 (-9860,5298).
+
+- Pending (not merged, 2026-12-03 end of day): design/wip/pending/plots_settle.patch (s7_plots.py; apply with git apply, then rebuild
+  from plots and run plots_check.py). Its note:
+  - 2026-12-03: plot leftovers (`s7_plots.py` "settle"): the water was not the cause (stage 7 and the tiles use the same polygons).
+    Plots moved late were missing from the 32 m lookup grid and were checked only against earlier plots, and a plot dropped late
+    let its houses be drawn again without the plots around them being cleaned again. Now: lookup grid kept up to date, re-cleans
+    check every plot, and a settle loop re-cleans / re-checks gates near every change until nothing changes; gates no longer
+    count a canal bank under ~1.5 m as a way in. TESTED (full stage 7 + plots_check): wall x building 2 -> 1, overlap 19 -> 0,
+    no gate access 11 -> 7. The last wall x building (hw1447926738) is a 0.54 m corner touch against the 0.5 m limit: rounding.
+    The 7 no-gate plots are gaps right at the raster limit that flip with the tiles' 0.1 m rounding; the gate pass now grows
+    buildings and plots by 15 cm (`GM = 0.15`) to be a bit stricter than the check. UNTESTED: needs
+    `nice node tools/build_world.mjs --from plots` + `tools/.venv/bin/python -I data/test/plots/plots_check.py --plots world/build/plots.pkl`.
+- Performance (2026-12-03), from the helper's note; the step-3 code (kit/street mesh merging per 2 x 2 tiles, untested in the
+  browser) is saved as design/wip/pending/kitmerge.patch:
+  
+  ## Rendering performance (draw calls), 2026-12-03
+  - Steps 1 and 2 merged in main a131528. Instances are shared per 4 x 4 tiles (`?ich=` sets the chunk size). Far door leaves (70-300 m) of plain looks share one stretched mesh per look and colour.
+    Baseline apt 4624 calls / 27.9 ms and old 5863 / 31.7 ms -> apt 3501 / 22.5 ms and old 3801 / 23.8 ms. Renders are unchanged (0.03 % / 0.12 % of pixels differ). Light tests 14/14.
+  - Measurement: `cd data/test/perf && BASE=http://localhost:8223 nice node calls.mjs --out /tmp/perf.txt` (QX=extra query). It measures 4 cameras (apt, apt2, old, aerial) and prints calls, triangles, frame times and calls by pass and kind. The script is gitignored; copy it from game2 if it is missing.
+  - Half-done and UNTESTED in the browser (fork game2, not merged): public/src/w/kitmerge.js plus hooks in public/src/w/world.js.
+    It merges the kit meshes of detail 1/2 tiles and every tile's street meshes per material over 2 x 2 tiles (`?kch=0` turns it off). Each tile's own meshes are shown until its chunk is quiet for 600 ms. Only a node unit test has passed so far.
+    To check: calls, triangles (culling is coarser) and hitches while walking (about 1M vertices copied per merge).
+  - Next: trees lod1/lod2 (about 430 draws: many species x materials; an atlas or merged far trees), then shadow:kit0 (near block exteriors, about 220).
