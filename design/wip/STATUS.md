@@ -343,3 +343,7 @@ Done 2026-12-02:
 - 2026-12-03: KEFSI badge = the owner's pick (chef in a red circle), public/assets/tex/brands/kefsi_badge.png (256 px;
   1024 px master in design/progress/chains/kefsi_badge_1024.png). kitcanvas draws it into the retail sign canvases once it
   loads (the hand-drawn chef stays as the fallback); the badge on the fascia band is 1.12 m so balconies don't clip it.
+- 2026-12-03 (evening): checked by render in the main project: Savatcha car park (1829,-6458), school emblem on a flat porch
+  slab (school at -2506,-2757; `data/test/schools/emblem_shot.mjs` finds such porches), gate plates now gold (`gold` less
+  metallic), glass-front at night: its sign-band light strip is now `lamp_strip`, lit only while the shop room is (signRemap).
+  Shop units need a 2 x 2 block of floor (bent one-cell passages are not units): all 291 pickup points have a desk.
