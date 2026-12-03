@@ -1,6 +1,6 @@
 import { loadAll, GENERATORS, assemble } from '../../public/src/kit/load.js';
 import { G, RNG } from '../../public/src/kit/geo.js';
-import { CELL } from '../../public/src/kit/grid.js';
+import { CELL, PIECES } from '../../public/src/kit/grid.js';
 import { ARCHETYPES, planPlot, plotBlueprint, plotTreeSpots, plot } from '../../public/src/kit/fam_house.js';
 
 await loadAll((m) => { throw new Error('loadAll failed: ' + m); });
@@ -110,6 +110,48 @@ for (const arch of ARCHETYPES) {
     if (t1 > ba.lod1Max) ba.lod1Max = t1;
     if (t2 > ba.lod2Max) ba.lod2Max = t2;
   }
+}
+
+// 1b. Gate passages (darvozaxona, 2026-12-03): a gate in the house's street wall leads through a covered passage to the yard. For
+// every plot with one: no ground floor, stairs or ground-floor furniture in it, and every ground-floor room reachable from the yard through doors
+// (walls and windows block; doors, openings and low fences do not; checked after assemble, which settles the entrances).
+function groundReach(bp) {
+  const { nx, nz } = bp, L0 = bp.levels[0], N = nx * nz, cut = new Set();
+  for (const [i, j, axis, , piece] of L0.walls) {
+    const P = PIECES[piece]; if (!P || P.open === 'door' || P.open === 'opening' || P.blocks === false) continue;
+    for (let t = 0; t < Math.max(1, P.cells || 1); t++) cut.add(axis === 0 ? `h${i + t},${j}` : `v${i},${j + t}`);
+  }
+  const seen = new Uint8Array(N), q = []; for (let c = 0; c < N; c++) if (!L0.floor[c]) { seen[c] = 1; q.push(c); }
+  while (q.length) {
+    const c = q.pop(), i = c % nx, j = (c - i) / nx;
+    for (const [ni, nj, k] of [[i + 1, j, `v${i + 1},${j}`], [i - 1, j, `v${i},${j}`], [i, j + 1, `h${i},${j + 1}`], [i, j - 1, `h${i},${j}`]]) {
+      if (ni < 0 || nj < 0 || ni >= nx || nj >= nz || cut.has(k) || seen[ni + nj * nx]) continue; seen[ni + nj * nx] = 1; q.push(ni + nj * nx);
+    }
+  }
+  let miss = 0; for (let c = 0; c < N; c++) if (L0.floor[c] && !seen[c]) miss++; return miss;
+}
+function checkPassage(p) {
+  const bp = plotBlueprint(p), label = `passage ${p.arch} seed=${p.seed}`;
+  const st = assemble(new G(), bp, 0), miss = groundReach(bp);
+  if (!bp.passage) return { made: false, miss };
+  const P = new Set(bp.passage), nx = bp.nx;
+  for (const c of bp.passage) if (bp.levels[0].floor[c]) throw new Error(`${label}: floor in the passage`);
+  for (const [si, sj] of bp.levels[0].stairs) if (P.has(si + sj * nx)) throw new Error(`${label}: stairs in the passage`);
+  for (const f of st.furniture) if (f.p[1] < (bp.base ?? 0.15) + 1 && P.has(Math.floor(f.p[0] / CELL) + Math.floor(f.p[2] / CELL) * nx)) throw new Error(`${label}: ${f.n} in the passage`);
+  if (bp.levels.length > 1 && !bp.levels[0].stairs.length) throw new Error(`${label}: no stairs`);
+  if (miss) throw new Error(`${label}: ${miss} ground-floor cells cannot be reached from the yard`);
+  checkStairs(bp, label);
+  for (const lod of [1, 2]) { const g = new G(); assemble(g, plotBlueprint(p), lod); checkNoNaN(g, label + ' lod' + lod); }
+  return { made: true, miss };
+}
+{
+  const RP = RNG(7); let n = 0, tried = 0, other = 0;
+  for (const arch of ARCHETYPES) for (let t = 0; t < 20; t++) {
+    const p = { arch, W: RP.range(6, 25), D: RP.range(10, 50), seed: 5000 + t * 131 + arch.charCodeAt(1), left: RP.chance(0.5), right: RP.chance(0.5), rear: RP.chance(0.5), gas: RP.int(0, 3) };
+    const r = checkPassage(p); tried++; if (r.made) n++; else if (r.miss) other++;
+  }
+  console.log(`Gate passages: ${n} of ${tried} plots, every ground-floor room reachable` + (other ? ` (${other} plots without a passage have cells not reachable from the yard; not checked here)` : ''));
+  if (!n) throw new Error('no gate passage made');
 }
 
 // 2. Test GENERATORS.plot (without spec.plot) & house_gallery

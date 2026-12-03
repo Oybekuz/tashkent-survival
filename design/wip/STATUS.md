@@ -351,9 +351,12 @@ Done 2026-12-02:
   slab (school at -2506,-2757; `data/test/schools/emblem_shot.mjs` finds such porches), gate plates now gold (`gold` less
   metallic), glass-front at night: its sign-band light strip is now `lamp_strip`, lit only while the shop room is (signRemap).
   Shop units need a 2 x 2 block of floor (bent one-cell passages are not units): all 291 pickup points have a desk.
-- Open (seen 2026-12-03 in the wicket renders): a gate set in the house's street wall (fam_house `gate.house`, archetypes W1/W2/W4
-  and O4) opens straight into an ordinary room (a bedroom at -4091,-2412). A real one leads through a covered gate passage
-  (darvozaxona) to the yard: the cells behind the gate should be a passage open to the yard, not a room. Not changed yet.
+- 2026-12-03: gate passage (darvozaxona, HANDOFF §13c): a gate set in the house's street wall (in practice O4) now leads through
+  a covered passage to the yard: the gate columns through the bodies lose the ground floor (paved like the yard, no furniture, no
+  cellar under it), keep the storey above and the roof, get a plaster soffit and plain walls with one door into each room beside them;
+  stairs are kept off it (when they cannot be, the plot keeps its old room). Gate leaf / wicket ids unchanged. Check: house_test
+  section 1b. The white line across the gate at ~0.9 m was the plinth's cap strip (not the gas pipe: that already rises over the gate as
+  `house_gas_portal`); `drawWallSlab` now stops the cap at every door / gate opening (all house doors had it). Open: in deep O4 plots the passage runs the whole body depth (up to ~27 m).
 - 2026-12-03 (night): house plots cleaned up (`tools/world/s7_plots.py`). Pass 3: houses still open join the plot they stand
   under or beside (that plot grows in whole cells; 661 grown) or a small group of touching houses gets one shared plot with its
   gate toward the nearest lane (3,524). Clean-up of every plot: sized in whole 1.5 m cells as the generator draws it, then cut

@@ -528,6 +528,10 @@ Light and atmosphere only; material colours (`public/src/kit/palette.js`, concep
   instanced parts. Leaves are doors.js gate looks `gsheet gplank gwood gmetal gwicket gforged gfence gped` (colours = the generator's
   GATE_COLS, matched by `gateCi`); double gates get two leaves (`key`, `key + 'b'`). From there they are ordinary doors: open / close /
   lock / pry / barricade / bash / repair, synced and saved by the server.
+- **Gate passage (darvozaxona, 2026-12-03)**: a gate in a house's street wall (`gate.house`, the gate cells inside a body; in
+  practice O4) opens into a covered passage to the yard, never into a room: `fam_house.js gatePassage / passageSides` (every gate
+  column through the bodies to the first yard cell; no ground floor, paved, soffit drawn in `bp.draw` at every LOD, one `house_door`
+  per room beside it, partitions / stairs / cellar kept off it; skipped when the stairs would not fit). `bp.passage` lists its cells.
 - **Wickets (2026-12-03)**: the right leaf of a wicket gate (`house_gate_metal` with `o.wicket`, look `gwicket`) has a hole and its
   wicket is a door of its own: look `gwdoor` (kind 7), id `key + 'w'`, `parent` = the leaf's id, hinge `off` in the leaf's frame
   (`doors.js WICKET`, `wicketFits`: leaves from 0.95 m wide and 1.85 m high). The leaf's collision segment starts past the wicket

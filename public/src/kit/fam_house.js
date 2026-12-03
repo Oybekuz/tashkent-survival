@@ -200,7 +200,7 @@ function drawWallSlab(g, lod, c, holes = [], o = {}) {
     }
     if (!o.noBack && (!lod || !c.outside)) g.box(bm, a, p, zb, b, q, zb + 0.01, { only: 'z', color: bt });
   }
-  if (plH && !lod) g.box(S.trim, x0, plH, zf, x1, plH + 0.04, zf + 0.04, { skip: 'yz', color: S.trimTint });
+  if (plH && !lod) for (const [a, b] of rectsOut(x0, x1, plH, plH + 0.04).filter((r) => r[2] <= plH && r[3] >= plH + 0.04)) g.box(S.trim, a, plH, zf, b, plH + 0.04, zf + 0.04, { skip: 'yz', color: S.trimTint });   // the plinth's cap stops at doors and gates
   if (lod >= 1) return;
   for (const [a0, a1, b0, b1] of holes) {
     for (const [zA, zB, m, tt] of [[0, zf, fm, ft], [zb, 0, bm, bt]]) {
@@ -1243,6 +1243,15 @@ export function plotBlueprint(p = {}) {
   };
   bp.roof = bp._roof2;
 
+  // Gate passage (darvozaxona, owner 2026-12-03): a gate set in the house's street wall opens into a covered passage through the
+  // house to the yard, not into a room. Its cells keep the storey and roof above, lose the ground floor (paved like the yard, so no
+  // furniture) and get walls with a door into each room beside them. `own` is the ground as walled (passage = yard), own0 the bodies.
+  const own0 = own.slice();
+  const pass = gatePassage(plan, own0, maxLv, bp);
+  if (pass) for (const c of pass) { own[c] = -1; bp.levels[0].floor[c] = 0; }
+  bp.passage = pass;                                                 // for checks (tools/tests/house_test.mjs)
+  const passSide = pass ? passageSides(plan, own0, pass) : null;
+
   const gatePiece = gate.kind === 'ped' ? 'house_ped' : `house_gate_${gate.kind}`;
   const isGateCell = (i) => i >= gate.i0 && i < gate.i0 + gate.n;
   const gasCol = gas === 1 ? hex(0xe0b52a) : gas === 2 ? lin(0xd8cfae) : lin(0x8a5e5c);
@@ -1254,7 +1263,7 @@ export function plotBlueprint(p = {}) {
   // Lane (axis 0, j = nz)
   let laneWinCount = 0;
   for (let i = 0; i < nx; i++) {
-    const bIdx = own[i + (nz - 1) * nx];
+    const bIdx = own0[i + (nz - 1) * nx];
     if (isGateCell(i)) {
       if (i === gate.i0) {
         L0.walls.push([i, nz, 0, 1, gatePiece, bIdx >= 0 ? bodies[bIdx].style : front.style, { ...gate, house: bIdx >= 0 }]);
@@ -1341,7 +1350,7 @@ export function plotBlueprint(p = {}) {
   for (const [bi, face, party, sideName] of [[0, -1, left, 'left'], [nx, 1, right, 'right']]) {
     const ci = bi === 0 ? 0 : nx - 1;
     for (let j = 0; j < nz; j++) {
-      const bIdx = own[ci + j * nx];
+      const bIdx = own0[ci + j * nx];                                // a passage along the plot's edge keeps the house's wall
       if (plan.sideGate && plan.sideGate.side === sideName && plan.sideGate.j === j && bIdx < 0) {
         L0.walls.push([bi, j, 1, face, 'house_ped', sideWall.style, { h: sideWall.h }]);
       } else if (bIdx >= 0) {
@@ -1373,6 +1382,7 @@ export function plotBlueprint(p = {}) {
       const a = at0(i - 1, j), b = at0(i, j);
       if (a === b) continue;
       if (a >= 0 && b >= 0) L0.walls.push([i, j, 1, 0, j % 3 === 1 ? 'door' : 'wall', bodies[a].style]);
+      else if (passSide && passSide.has(i + ',' + j)) L0.walls.push([i, j, 1, a >= 0 ? 1 : -1, passSide.get(i + ',' + j), bodies[a >= 0 ? a : b].style]);
       else {
         const bIdx = a >= 0 ? a : b, face = a >= 0 ? 1 : -1;
         const body = bodies[bIdx], isMid = j === Math.floor((body.r[1] + body.r[3]) / 2);
@@ -1398,7 +1408,7 @@ export function plotBlueprint(p = {}) {
     const [i0, j0, i1, j1] = b.r;
     if (i1 - i0 >= 5 && j1 - j0 >= 4) {
       const m = new Uint8Array(nx * nz);
-      for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) m[i + j * nx] = 1;
+      for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) m[i + j * nx] = own[i + j * nx] >= 0 ? 1 : 0;   // not the gate passage
       partition(L0, nx, nz, m, R, { span: 3 });
     }
   }
@@ -1438,15 +1448,15 @@ export function plotBlueprint(p = {}) {
       }
     }
     // Stairs: use addStairs if a 2x6 block fits, else along-x flight with landings for narrow O3 street wings
-    const cores = addStairs(bp, m1, 16);
+    const cores = addStairs(bp, pass ? stairMask(m1, pass) : m1, 16);
     if (!cores.length) {
       const b2 = bodies.find((b) => b.lv === 2);
       if (b2) {
-        const [i0, j0, i1, j1] = b2.r;
+        const [, j0, , j1] = b2.r;
         const len = stairCells(L0.h);
-        if (i1 - i0 >= len + 2) {
+        const si = fallbackStair(b2, len, nx, pass);
+        if (si >= 0) {
           const sj = j0 + 1 < j1 ? j0 + 1 : j0;
-          const si = i1 - 2;
           L0.stairs.push([si, sj, 2, len]);
           for (let d = 0; d < len; d++) L1.floor[(si - d) + sj * nx] = 0;
           L0.walls = L0.walls.filter(([wi, wj, ax, f]) => f !== 0 || !(wj === sj && wi >= si - len && wi <= si + 1));
@@ -1457,12 +1467,62 @@ export function plotBlueprint(p = {}) {
 
   // bp.draw: wing roofs + courtyard surface + courtyard objects
   bp.draw = (g, lod) => {
-    drawAllRoofs(g, lod, plan, bp, own);
+    drawAllRoofs(g, lod, plan, bp, own0);
     drawCourtyard(g, lod, plan, bp, own);
+    if (pass) {                                                      // the passage's plaster soffit, at every detail level
+      const m = new Uint8Array(nx * nz); for (const c of pass) m[c] = 1;
+      const y = base + STOREY - (maxLv === 2 && bodies[own0[pass[0]]].lv === 2 ? SLAB + 0.005 : 0.035);   // under the upper floor, or the top ceiling
+      for (const [i0, j0, i1, j1] of rects(nx, nz, m)) g.box('plaster_white', i0 * CELL, y - 0.01, j0 * CELL, i1 * CELL, y, j1 * CELL, { only: 'y', color: [0.86, 0.85, 0.82] });
+    }
     if (bp._roof2) bp.roof = bp._roof2;
   };
   bp.trees = plan.trees;
   return bp;
+}
+
+// The cells of a gate passage: every gate column from the street wall through the bodies to the first yard cell. null when the gate
+// is not in a house wall (or is a one-cell door), a column never reaches the yard, or the stairs would no longer fit.
+function gatePassage(plan, own, maxLv, bp) {
+  const { nx, nz, gate, bodies } = plan;
+  if (gate.kind === 'ped' || gate.n < 2) return null;
+  const cells = [];
+  for (let i = gate.i0; i < gate.i0 + gate.n; i++) {
+    let j = nz - 1; if (own[i + j * nx] < 0) return null;
+    while (j >= 0 && own[i + j * nx] >= 0) { cells.push(i + j * nx); j--; }
+    if (j < 0) return null;
+  }
+  if (maxLv === 2) {                                                 // a dry run of the stairs below (plotBlueprint)
+    const dry = { nx, nz, levels: bp.levels.map((L) => ({ h: L.h, walls: [], stairs: [], floor: L.floor.slice() })) };
+    if (!addStairs(dry, stairMask(bp.levels[1].floor, cells), 16).length) {
+      const b2 = bodies.find((b) => b.lv === 2);
+      if (!b2 || fallbackStair(b2, stairCells(bp.levels[0].h), nx, cells) < 0) return null;
+    }
+  }
+  return cells;
+}
+const stairMask = (m1, pass) => { const m = m1.slice(); for (const c of pass) m[c] = 0; return m; };
+// the start column of the one-flight stair along -x in a 2-storey body (row j0 + 1), clear of the passage; -1 when none fits
+function fallbackStair(b, len, nx, pass) {
+  const [i0, j0, i1, j1] = b.r, sj = j0 + 1 < j1 ? j0 + 1 : j0, P = new Set(pass || []);
+  if (i1 - i0 < len + 2) return -1;
+  for (let si = i1 - 2; si >= i0 + len; si--) { let ok = true; for (let c = si - len; c <= si + 1 && ok; c++) ok = !P.has(c + sj * nx); if (ok) return si; }
+  return -1;
+}
+// The walls along a gate passage, 'i,j' of the axis-1 edge -> piece: one door into each room beside it (the side's run of cells is cut
+// where the body or the plot's middle partition line changes, as partition() does), plain wall elsewhere.
+function passageSides(plan, own0, pass) {
+  const { nx, nz } = plan, P = new Set(pass), out = new Map(), jm = nz >= 7 ? Math.floor(nz / 2) : -1;
+  const isP = (i, j) => i >= 0 && i < nx && P.has(i + j * nx), body = (i, j) => (i >= 0 && i < nx && !P.has(i + j * nx) ? own0[i + j * nx] : -1);
+  for (const side of [-1, 1]) {
+    const runs = new Map();                                          // run key -> edges (i, j)
+    for (const c of pass) {
+      const i = c % nx, j = (c - i) / nx, ni = i + side; if (isP(ni, j) || body(ni, j) < 0) continue;
+      const ei = side > 0 ? i + 1 : i, k = ei + ':' + body(ni, j) + ':' + (j >= jm ? 1 : 0);
+      (runs.get(k) || runs.set(k, []).get(k)).push([ei, j]);
+    }
+    for (const e of runs.values()) { e.sort((a, b) => a[1] - b[1]); e.forEach(([i, j], n) => out.set(i + ',' + j, n === Math.floor(e.length / 2) ? 'house_door' : 'wall')); }
+  }
+  return out;
 }
 
 function drawAllRoofs(g, lod, plan, bp, own) {
