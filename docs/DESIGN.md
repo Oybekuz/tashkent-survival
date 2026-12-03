@@ -25,6 +25,9 @@ rule seems wrong for your change, open an issue and ask first.
   ground floor is raised). The shop side of a building with a chain faces the biggest road near it. In a mall Korzinka is the
   biggest ground-floor unit and KFC a food-court counter. Code: `tools/world/classify.py` (`chain_of`, `is_tenant`),
   `public/src/kit/fam_retail.js` (`tenantsOf`, looks `sapi`, `savatcha`, `kefsi`, `mayiz`), `fam_market.js` (`mallTenants`).
+- **Shop signs** (owner, 2026-12-03): only chain signs (KEFSI, Sapi and the other named chains) glow by themselves; plain
+  shops, somsa places and other filler signs glow only while their shop's light is on. KEFSI's emblem is a simple bold
+  red-and-white chef of our own (the owner picked it from several drafts), not the real chain's founder.
 - **Schools stay schools** (owner, 2026-12-02): a school (also a clinic, police or fire station) is built as what it is; a shop,
   café or copy shop mapped in it does not give it shop units. Shops or kitchens inside are small, limited places. Block-shaped
   schools use the school generators (fam_school.js), not apartment ones.

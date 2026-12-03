@@ -177,6 +177,13 @@ world build's last stage, `tools/world/s10_overview.py`, from map/data with its 
    the unit nearest it (fam_retail.js `tenantsOf`, run by `GEN_HOOKS.after` in grid.js
    `pickGenerator`; malls: fam_market.js `mallTenants`). Chains glaze their unit in their look. A pickup point (`shop=outpost`) just outside a house makes the
    house a pickup point. Chain branches from the owner's lists are map patches (`map/patches/chain_*.json`).
+   Tenant units skip the block's entrance rooms (a room with an outside door that is not a shop door) and
+   1-cell-deep strips. A Sapi beside its own Savatcha gets its own bakery room (zone `sapi`, front third, 4 cells deep)
+   and street door (fam_market.js `genStore`). Chain buildings never go to the glass-front family (`gfAccept`).
+   **Shop signs** (owner, 2026-12-03): only chain signs glow by themselves (kitcanvas `CHAIN_SIGNS`); a filler sign
+   lights only while the room behind it is lit (grid.js `signRemap`, same rule for walls and attachments). The KEFSI
+   badge is the owner's chosen emblem `public/assets/tex/brands/kefsi_badge.png`, drawn into the sign canvases when
+   loaded (mats.js refreshes the texture through `canvas.onRedraw`).
 3. **Roads** densified to 40 m segments and cut per tile; rails; waterway lines buffered
    into polygons; area features clipped per tile with `shapely.clip_by_rect`.
 4. **Landmarks**: `LANDMARKS` table (key, names, OSM id, fallback lat/lon, radius).
@@ -587,6 +594,13 @@ Light and atmosphere only; material colours (`public/src/kit/palette.js`, concep
   such a core (at least 4.5 m wide). `interior_test.mjs` checks both rules.
 - **Yard gaps**: `s7_plots.py` grows a plot sideways / backwards to meet a neighbour less than 1.4 m away (14,015 slivers closed),
   that side becomes a shared wall. Re-run s7 -> s8 -> bake -> pack after changing plot rules.
+- **Reachable basements** (2026-12-03): after the flight is placed, `addBasement` walks from the flight foot; an interior wall between a
+  reached and an unreached cell becomes a door until every basement cell is reachable (schools had ~170 sealed rooms).
+- **Terraces and car parks** (2026-12-03): world stage `aprons` (`tools/world/s11_aprons.py`, after metro) stores free ground in front
+  of cafés and chain stores as tile key `ap`; `public/src/w/apron.js` lays out Sapi terraces, café tables and Savatcha car parks with
+  parts from `fam_terrace.js`, as tile furniture records (stable ids), so the server collides with them too.
+- **Glass-front buildings** (2026-12-03): `fam_glassfront.js` (`gf_front`, `gf_ribbon`, `gf_corner`) for part of the shops, offices,
+  malls and large groceries (`gfAccept`); landmarks, markets, cinemas, fuel and chain buildings excluded.
 
 ## 13f. Multiplayer server (Go, 2026-11-20)
 
