@@ -201,7 +201,7 @@ export class World {
       if (l._par === undefined) l._par = l.parent ? L.find((q) => q.id === l.parent) || null : null;
       const [x, z, yaw] = leafPose(l, l._par); a[l.idx * 8] = x; a[l.idx * 8 + 2] = z; a[l.idx * 8 + 3] = yaw;
     }
-    this.inst.refresh(k);
+    this.inst.refresh(k, [leaf, ...leaf._kids].map((l) => l.name));
   }
   // interactive parts near a point, world coordinates: [{ kind: 'door' | 'switch' | 'window', t, rec, x, y, z }]
   partsNear(x, z, r) {

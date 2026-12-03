@@ -42,6 +42,21 @@ export function ensureDoorPart(name) {
   return true;
 }
 
+// Far leaves (instance detail 1) of these looks are a plain untextured box over the whole leaf (plus a small handle): one part per
+// look and colour serves every width, stretched along x by the instance; true keeps the height in the part (the handle's height).
+const FAR = { wood: true, metal: true, gwdoor: true, gforged: false, gmetal: false, gped: false };
+const farCache = new Map();
+export function farLeaf(name) {
+  let r = farCache.get(name); if (r !== undefined) return r;
+  const m = /^door_([a-z]+)_(\d+)_(\d+)_(\d+)$/.exec(name); r = null;
+  if (m && m[1] in FAR) {
+    const look = m[1], w = +m[2] / 100, h = +m[3] / 100, ci = +m[4], keepH = FAR[look], n = 'doorfar_' + look + '_' + ci + (keepH ? '_' + m[3] : '');
+    if (!PARTS[n]) def(n, { kind: 'instance', lods: 1 }, (g) => buildLeaf(g, 1, look, 1, keepH ? h : 1, ci));
+    r = { name: n, sx: w, sy: keepH ? 1 : h };
+  }
+  farCache.set(name, r); return r;
+}
+
 function handle(g, x, y, lod, both = true) {
   // lever handle + escutcheon on both faces
   for (const s of both ? [1, -1] : [1]) {

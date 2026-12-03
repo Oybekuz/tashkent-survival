@@ -204,8 +204,8 @@ export class GameWorld {
     const ct = gt.ct; if (!ct || !ct.inst) return;
     const a = ct.inst[d.leaf.name];
     if (d.wk >= 0) this.showDoor(gt, gt.nd.doors[d.wk]);                // the wicket hides / shows with its leaf (the swing carries it)
-    if (d.broken || (d.parent >= 0 && gt.nd.doors[d.parent].broken)) { if (a) { if (a[d.leaf.idx * 8 + 4] > 0.001) d.leafS = a[d.leaf.idx * 8 + 4]; a[d.leaf.idx * 8 + 4] = 0.0001; this.city.inst.refresh(gt.key); } return; }
-    if (a && a[d.leaf.idx * 8 + 4] < 0.001) { a[d.leaf.idx * 8 + 4] = d.leafS || 1; this.city.inst.refresh(gt.key); }   // a door hung again
+    if (d.broken || (d.parent >= 0 && gt.nd.doors[d.parent].broken)) { if (a) { if (a[d.leaf.idx * 8 + 4] > 0.001) d.leafS = a[d.leaf.idx * 8 + 4]; a[d.leaf.idx * 8 + 4] = 0.0001; this.city.inst.refresh(gt.key, [d.leaf.name]); } return; }
+    if (a && a[d.leaf.idx * 8 + 4] < 0.001) { a[d.leaf.idx * 8 + 4] = d.leafS || 1; this.city.inst.refresh(gt.key, [d.leaf.name]); }   // a door hung again
     this.city.swingLeaf(ct, d.leaf, d.sw * OPEN);
   }
   // the copy of the server's tile state (game.state.tiles): applied again when the tile loads again

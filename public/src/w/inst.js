@@ -1,16 +1,21 @@
-// GPU-instanced kit objects (trees, lamps, street furniture). Each tile hands over its instance lists; every instance is drawn at the
-// detail level its distance calls for, re-sorted whenever the viewer has moved a few metres.
+// GPU-instanced kit objects (trees, lamps, street furniture, door leaves). Each tile hands over its instance lists; every instance
+// is drawn at the detail level its distance calls for, re-sorted whenever the viewer has moved a few metres. Tiles are pooled in
+// chunks of CH x CH tiles: one instanced mesh per part, detail level and material serves the whole chunk (fewer draw calls than
+// one per tile; the chunk's corner is the mesh origin, so instance positions stay small).
 import * as THREE from 'three';
 import { TILE } from './tilebuild.js';
 import { getPart, PARTS } from '../kit/index.js';
 import { MATERIALS } from '../kit/materials.js';
-import { ensureDoorPart } from '../kit/doors.js';
+import { ensureDoorPart, farLeaf } from '../kit/doors.js';
 
 const LOD0 = 70, LOD1 = 300;            // metres: full detail / simplified / silhouette
+const CH = (() => { try { const v = +new URLSearchParams(location.search).get('ich'); return v >= 1 ? Math.floor(v) : 4; } catch (e) { return 4; } })();
 const _m = new THREE.Matrix4(), _c = new THREE.Color();
+// A part's group: the parts whose instances may share a mesh (far door leaves of one look and colour), sorted together
+const groupOf = (name) => { const f = name.startsWith('door_') ? farLeaf(name) : null; return f ? f.name : name; };
 
 export class Instances {
-  constructor(scene, mats) { this.scene = scene; this.mats = mats; this.tiles = new Map(); this.geo = new Map(); this.last = new THREE.Vector3(1e9, 0, 0); this.group = new THREE.Group(); scene.add(this.group); }
+  constructor(scene, mats) { this.scene = scene; this.mats = mats; this.tiles = new Map(); this.chunks = new Map(); this.dirty = new Map(); this.flushed = 0; this.geo = new Map(); this.last = new THREE.Vector3(1e9, 0, 0); this.group = new THREE.Group(); scene.add(this.group); }
   geometry(name, lod) {
     const key = name + '#' + lod; let g = this.geo.get(key);
     if (!g) {
@@ -26,52 +31,74 @@ export class Instances {
     }
     return g;
   }
+  chunkOf(tx, tz) {
+    const cx = Math.floor(tx / CH), cz = Math.floor(tz / CH), k = cx + '_' + cz; let c = this.chunks.get(k);
+    if (!c) { c = { k, cx, cz, tiles: new Set(), meshes: new Map(), groups: new Map(), zone: -1, sphere: new THREE.Sphere(new THREE.Vector3(CH * TILE / 2, 0, CH * TILE / 2), CH * TILE * 0.75 + 150) }; this.chunks.set(k, c); }
+    return c;
+  }
   setTile(key, tx, tz, lists) {
     this.removeTile(key);
-    const t = { tx, tz, parts: [], sphere: new THREE.Sphere(new THREE.Vector3(TILE / 2, 0, TILE / 2), TILE) };
-    for (const name in lists) { const base = name.split('#')[0]; if (!PARTS[base] && !ensureDoorPart(base)) continue; const a = lists[name]; t.parts.push({ name, a, n: a.length / 8, lods: Math.min(3, PARTS[base].lods), max: PARTS[base].maxDist || 0, meshes: [null, null, null] }); if (t.parts.length === 1) t.sphere.center.y = a[1]; }
-    if (t.parts.length) { this.tiles.set(key, t); this.sort(t, this.last); }
+    const t = { key, tx, tz, parts: [], chunk: this.chunkOf(tx, tz) };
+    for (const name in lists) { const base = name.split('#')[0]; if (!PARTS[base] && !ensureDoorPart(base)) continue; const a = lists[name]; t.parts.push({ name, a, n: a.length / 8, lods: Math.min(3, PARTS[base].lods), max: PARTS[base].maxDist || 0, far: base.startsWith('door_') ? farLeaf(base) : null }); }
+    if (!t.parts.length) return;
+    if (!t.chunk.tiles.size) t.chunk.sphere.center.y = t.parts[0].a[1];
+    this.tiles.set(key, t); t.chunk.tiles.add(key); this.mark(t.chunk, t.parts.map((p) => p.name));
   }
-  // re-upload a tile's instances after its arrays were changed in place (a door swinging)
-  refresh(key) { const t = this.tiles.get(key); if (t) this.sort(t, this.last); }
+  // chunks to sort again (the parts a tile brought or took away); done together a few times a second, not per arriving tile
+  mark(c, names) { let D = this.dirty.get(c); if (!D) this.dirty.set(c, D = new Set()); for (const n of names) D.add(n); }
+  flush() { for (const [c, D] of this.dirty) this.sortChunk(c, this.last, D); this.dirty.clear(); this.flushed = performance.now(); }
+  // re-upload a tile's instances after its arrays were changed in place (a door swinging): only the named parts when given
+  refresh(key, names) { const t = this.tiles.get(key); if (t) this.sortChunk(t.chunk, this.last, names ? new Set(names) : new Set(t.parts.map((p) => p.name))); }
   removeTile(key) {
     const t = this.tiles.get(key); if (!t) return;
-    for (const p of t.parts) for (const set of p.meshes) if (set) for (const m of set) { this.group.remove(m); m.dispose(); }
-    this.tiles.delete(key);
+    this.tiles.delete(key); t.chunk.tiles.delete(key); this.mark(t.chunk, t.parts.map((p) => p.name));
   }
-  meshSet(t, p, lod) {
-    if (!p.meshes[lod]) {
-      p.meshes[lod] = this.geometry(p.name, lod).map(({ geo, mat }) => {
-        const m = new THREE.InstancedMesh(geo, mat, p.n); m.position.set(t.tx * TILE, 0, t.tz * TILE); m.matrixAutoUpdate = false; m.updateMatrix();
-        m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(p.n * 3), 3); m.boundingSphere = t.sphere; m.count = 0;
+  meshSet(c, name, lod, n, group) {
+    let L = c.meshes.get(name); if (!L) { L = [null, null, null]; c.meshes.set(name, L); let G = c.groups.get(group); if (!G) c.groups.set(group, G = new Set()); G.add(name); }
+    if (L[lod] && L[lod][0].instanceMatrix.count < n) { for (const m of L[lod]) { this.group.remove(m); m.dispose(); } L[lod] = null; }
+    if (!L[lod]) {
+      const cap = Math.max(16, Math.ceil(n * 1.25));
+      L[lod] = this.geometry(name, lod).map(({ geo, mat }) => {
+        const m = new THREE.InstancedMesh(geo, mat, cap); m.position.set(c.cx * CH * TILE, 0, c.cz * CH * TILE); m.matrixAutoUpdate = false; m.updateMatrix();
+        m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); m.boundingSphere = c.sphere; m.count = 0;
         m.castShadow = lod < 2 && !mat.userData.noCast; m.receiveShadow = true; if (mat.userData.depth) m.customDepthMaterial = mat.userData.depth;
         this.group.add(m); return m;
       });
     }
-    return p.meshes[lod];
+    return L[lod];
   }
-  // distribute a tile's instances over the detail levels by distance from the viewer
-  sort(t, cam) {
-    const cx = cam.x - t.tx * TILE, cz = cam.z - t.tz * TILE;
-    for (const p of t.parts) {
-      const cnt = [0, 0, 0]; const a = p.a; const sets = [null, null, null];
-      for (let i = 0; i < p.n; i++) {
-        const o = i * 8, d2 = (a[o] - cx) ** 2 + (a[o + 2] - cz) ** 2; if (p.max && d2 > p.max * p.max) continue; let lod = d2 < LOD0 * LOD0 ? 0 : d2 < LOD1 * LOD1 ? 1 : 2; if (lod >= p.lods) lod = p.lods - 1;
-        const set = sets[lod] || (sets[lod] = this.meshSet(t, p, lod)); const k = cnt[lod]++;
-        const c = Math.cos(a[o + 3]) * a[o + 4], s = Math.sin(a[o + 3]) * a[o + 4];
-        _m.set(c, 0, s, a[o], 0, a[o + 4], 0, a[o + 1], -s, 0, c, a[o + 2], 0, 0, 0, 1); _c.setRGB(a[o + 5], a[o + 6], a[o + 7]);
-        for (const m of set) { m.setMatrixAt(k, _m); m.setColorAt(k, _c); }
+  // distribute a chunk's instances over the detail levels by distance from the viewer (all parts, or only those in `only`)
+  sortChunk(c, cam, only = null) {
+    const og = only ? new Set([...only].map(groupOf)) : null, by = new Map();
+    for (const key of [...c.tiles].sort()) for (const p of this.tiles.get(key).parts) { const g = groupOf(p.name); if (og && !og.has(g)) continue; let L = by.get(g); if (!L) by.set(g, L = []); L.push([this.tiles.get(key), p]); }
+    for (const g of c.groups.keys()) if (!by.has(g) && (!og || og.has(g))) by.set(g, []);
+    const ox = c.cx * CH * TILE, oz = c.cz * CH * TILE;
+    for (const [g, list] of by) {
+      const total = list.reduce((s, [, p]) => s + p.n, 0), cnt = new Map();
+      for (const [t, p] of list) {
+        const a = p.a, dx = t.tx * TILE - ox, dz = t.tz * TILE - oz, cx = cam.x - t.tx * TILE, cz = cam.z - t.tz * TILE, sets = [null, null, null];
+        for (let i = 0; i < p.n; i++) {
+          const o = i * 8, d2 = (a[o] - cx) ** 2 + (a[o + 2] - cz) ** 2; if (p.max && d2 > p.max * p.max) continue; let lod = d2 < LOD0 * LOD0 ? 0 : d2 < LOD1 * LOD1 ? 1 : 2; if (lod >= p.lods) lod = p.lods - 1;
+          const far = lod && p.far, mn = far ? p.far.name : p.name, ck = mn + '#' + lod;
+          const set = sets[lod] || (sets[lod] = this.meshSet(c, mn, lod, total, g)); const k = cnt.get(ck) || 0; cnt.set(ck, k + 1);
+          const s = a[o + 4], sx = far ? s * p.far.sx : s, sy = far ? s * p.far.sy : s, co = Math.cos(a[o + 3]), si = Math.sin(a[o + 3]);
+          _m.set(co * sx, 0, si * s, a[o] + dx, 0, sy, 0, a[o + 1], -si * sx, 0, co * s, a[o + 2] + dz, 0, 0, 0, 1); _c.setRGB(a[o + 5], a[o + 6], a[o + 7]);
+          for (const m of set) { m.setMatrixAt(k, _m); m.setColorAt(k, _c); }
+        }
       }
-      for (let l = 0; l < 3; l++) if (p.meshes[l]) for (const m of p.meshes[l]) { m.count = cnt[l]; m.visible = cnt[l] > 0; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+      const G = c.groups.get(g); if (!G) continue;
+      for (const mn of G) { const L = c.meshes.get(mn); for (let l = 0; l < 3; l++) if (L[l]) { const n = cnt.get(mn + '#' + l) || 0; for (const m of L[l]) { m.count = n; m.visible = n > 0; if (n) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } } } }
     }
   }
   update(cam) {
-    if (Math.abs(cam.x - this.last.x) + Math.abs(cam.z - this.last.z) < 7) return;
+    if (Math.abs(cam.x - this.last.x) + Math.abs(cam.z - this.last.z) < 7) { if (this.dirty.size && !(performance.now() - this.flushed < 250)) this.flush(); return; }
     this.last.copy(cam);
-    for (const t of this.tiles.values()) {
-      const dx = Math.max(t.tx * TILE - cam.x, 0, cam.x - (t.tx + 1) * TILE), dz = Math.max(t.tz * TILE - cam.z, 0, cam.z - (t.tz + 1) * TILE); const d = Math.hypot(dx, dz);
+    for (const c of this.chunks.values()) {
+      const x0 = c.cx * CH * TILE, z0 = c.cz * CH * TILE, S = CH * TILE;
+      const d = Math.hypot(Math.max(x0 - cam.x, 0, cam.x - x0 - S), Math.max(z0 - cam.z, 0, cam.z - z0 - S));
       const zone = d < LOD0 ? 0 : d < LOD1 ? 1 : 2;
-      if (zone < 2 || t.zone !== zone) { this.sort(t, cam); t.zone = zone; }
+      if (this.dirty.has(c) || (c.tiles.size && (zone < 2 || c.zone !== zone))) { this.sortChunk(c, cam); c.zone = zone; }
     }
+    this.dirty.clear(); this.flushed = performance.now();
   }
 }
