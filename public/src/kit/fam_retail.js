@@ -630,8 +630,10 @@ function shopfront(bp, L, cells, L0, all) {
     a[5] = { ...a[5], half: 0.7, ...(a[5].a != null ? { a: Math.max(0.05, a[5].a), b: Math.min(CELL - 0.05, a[5].b) } : {}) }; }
   for (const run of runs.values()) {
     run.sort((a, b) => (a.ax ? a.j - b.j : a.i - b.i)); const n = run.length, mid = Math.floor((n - 1) / 2), w = Math.min(3.4, n % 2 ? n * CELL - 0.4 : (n - 1) * CELL - 0.2);   // centred on the middle cell, inside the run
+    // a long run repeats its sign about every 15 m (one 3.4 m sign is lost on a 40 m band)
+    const k = n >= 14 && L0.sign !== 'KEFSI' ? Math.round(n / 10) : 1, at = new Set(k > 1 ? Array.from({ length: k }, (_, t) => Math.floor((t + 0.5) * n / k)) : [mid]);
     run.forEach((e, q) => { const opt = { col: L0.fascia, ends: (q === 0 ? 'l' : '') + (q === n - 1 ? 'r' : ''), fh: 1.0 };
-      if (q === mid) Object.assign(opt, n >= 2 ? { sign: L0.sign, a: CELL / 2 - w / 2, b: CELL / 2 + w / 2 } : { sign: L0.sign, a: 0.1, b: CELL - 0.1 });   // centred on the middle cell (either way round)
+      if (at.has(q)) Object.assign(opt, n >= 2 ? { sign: L0.sign, a: CELL / 2 - w / 2, b: CELL / 2 + w / 2 } : { sign: L0.sign, a: 0.1, b: CELL - 0.1 });   // centred on the middle cell (either way round)
       if (L0.sign === 'KEFSI' && n >= 3 && q === n - 1 - (n >= 5 ? 1 : 0) && !runs.badge) { opt.badge = 'band'; runs.badge = true; }   // one badge, near the run's end
       L.att.push([e.i, e.j, e.ax, e.face, 'retail_fascia', opt]); });
   }
