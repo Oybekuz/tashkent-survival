@@ -647,8 +647,9 @@ function genStore(s, hyper) {
     const fas = (r) => L0.att.filter((a) => a[4] === 'mkt_fascia' && a[1] === r.j && a[0] >= r.i0 && a[0] <= r.i1 && a[3] === 1).sort((a, b) => a[0] - b[0]);
     // a Safia in the same building: its sign over the third of the front nearer its map point (or another side), Savatcha on the rest
     const sf = (s.pois || []).find((p) => p[2] === 'safia'), kz = (s.pois || []).find((p) => p[2] === 'korzinka');
-    // bp.chainFronts: which front edges [i, j] belong to which chain (public/src/w/apron.js puts a terrace / car park in front of them)
-    const cf = bp.chainFronts = [], mark = (chain, f) => { if (f.length) cf.push({ chain, edges: f.map((a) => [a[0], a[1]]) }); };
+    // bp.chainFronts: which outside edges [i, j, axis, face] belong to which chain (public/src/w/apron.js puts a terrace / car park
+    // in front of them)
+    const cf = bp.chainFronts = [], mark = (chain, f) => { if (f.length) cf.push({ chain, edges: f.map((a) => [a[0], a[1], a[2], a[3]]) }); };
     const side = sf && runs.filter((r) => r !== front).sort((a, b) => (b.i1 - b.i0) - (a.i1 - a.i0))[0];
     for (const r of runs) {
       if (r === side) { const fs = fas(r); chainRun(fs, MALL_CHAINS.safia[1], MALL_CHAINS.safia[2], true, L0); mark('safia', fs); continue; }
@@ -866,9 +867,9 @@ function mallTenants(bp, s, levels, fcLevel) {
     const r = runs[runs.length - 1]; if (r && r[0][1] === a[1] && r[0][3] === a[3] && r[r.length - 1][0] === a[0] - 1) r.push(a); else runs.push([a]); }
   const free = runs.filter((r) => r.length >= 2 && !r.some((a) => a[5] && a[5].sign === SI('KIRISH'))).sort((a, b) => b.length - a.length);
   chains.forEach((c, q) => { if (!free[q]) return; chainRun(free[q], MALL_CHAINS[c][1], MALL_CHAINS[c][2], true, L0);
-    // a mall's Sapi / Savatcha street run on the front side: apron.js puts a terrace / car park in front of it
-    const f = free[q].filter((a) => a[2] === 0 && a[3] > 0);
-    if (f.length && (c === 'safia' || c === 'korzinka')) (bp.chainFronts = bp.chainFronts || []).push({ chain: c, edges: f.map((a) => [a[0], a[1]]) }); });
+    // a mall's Sapi / Savatcha street run (any side): apron.js puts a terrace / car park in front of it
+    const f = free[q].filter((a) => a[3]);
+    if (f.length && (c === 'safia' || c === 'korzinka')) (bp.chainFronts = bp.chainFronts || []).push({ chain: c, edges: f.map((a) => [a[0], a[1], a[2], a[3]]) }); });
 }
 // a run of mkt_fascia attachments (one per cell) turned into the chain's fascia (retail_fascia), its sign on the middle cell
 function chainRun(r, col, word, sign, L0) {

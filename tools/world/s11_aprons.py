@@ -11,7 +11,8 @@ Tile record (tile JSON key `ap`, one entry per candidate building of the tile's 
                no tree or street object (with room around it), no car park, no footpath, and not the walking line of a
                pavement (the 1.8 m of pavement next to the street stays clear)
       car park the same, but no pavement or plaza at all (a mapped parking area counts as free)
-  Both lie in a band in front of the building's street side (+z of its grid), as far as 18 m out, and never inside it.
+  Both lie in a ring around the building, as far as 18 m out from any of its sides (a chain's glass front may be on any side;
+  the tile builder prefers the street side, +z of its grid), and never inside it.
 Candidates: buildings mapped as a cafe / restaurant / fast food / bakery (kind FOOD, or the tags), or named for or holding one
 of the chains with a front (Safia, Korzinka, KFC, Evos, ...). The tile builder decides which of them get something.
 """
@@ -25,7 +26,7 @@ from common import OUT, T, log, qsorted
 
 TILES_DIR = os.path.join(OUT, 'tiles')
 CELLM = 1.5
-OUT_FRONT, IN_FRONT, SIDE = 18.0, 10.0, 4.0          # band: metres out from the front, back into the bounding box, past the ends
+OUT_FRONT = 18.0                                      # ring: metres out from every side of the building's grid box
 WALK_KEEP = 1.8                                       # pavement next to the street that stays free (the walking line)
 TREE_R = [1.0, 1.0, 0.9, 0.8, 0.8, 0.8, 0.7, 0.8, 1.0]   # per tree category: trunk + room
 FURN_R = {0: 0.6, 1: 0.6, 2: 0.6, 3: 2.6, 4: 2.6, 5: 0.6, 6: 0.6, 7: 1.3, 8: 0.9, 9: 0.6}
@@ -100,7 +101,7 @@ for k in keys:
     for bi, r in enumerate(d['b']):
         if not candidate(r, bs): continue
         F = frame(r, k); nx, nz = F[4], F[5]
-        band = Polygon([to_world(F, x, z) for x, z in ((-SIDE, nz * CELLM - IN_FRONT), (nx * CELLM + SIDE, nz * CELLM - IN_FRONT), (nx * CELLM + SIDE, nz * CELLM + OUT_FRONT), (-SIDE, nz * CELLM + OUT_FRONT))])
+        band = Polygon([to_world(F, x, z) for x, z in ((-OUT_FRONT, -OUT_FRONT), (nx * CELLM + OUT_FRONT, -OUT_FRONT), (nx * CELLM + OUT_FRONT, nz * CELLM + OUT_FRONT), (-OUT_FRONT, nz * CELLM + OUT_FRONT))])
         cands.append((k, bi, F, band))
 log('candidates', len(cands))
 # drop the tile cache of tiles nobody needs (only those within 160 m of a candidate's band are read again)

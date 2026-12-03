@@ -164,7 +164,7 @@ To resume a family, give a worker: `public/src/kit/README.md` (section "Construc
   gamegen / the server get the same FURN collision. Parts `public/src/kit/fam_terrace.js`. Now: Sapi 27 of 46 fronts (152
   tables), Korzinka 49 of 100 (473 bays, 34 shelters), other cafes 39. Checks `data/test/terrace/` (counts.mjs, check.py: 0
   overlaps with roads / buildings / doors / walking line / trees; tile.mjs one tile through the real builder). Not yet rendered.
-  Not covered: Sapi in malls (mallTenants), terraces on side facades. Server tile cache must be cleared after the world update.
+  Not covered: Sapi in malls (mallTenants). Server tile cache must be cleared after the world update.
 - **Schools built as schools** (2026-12-03, owner 2026-12-02: "if some building is school, it mainly must be school; shops or
   kitchens inside little and limited"). Of 2,716 SCHOOL-kind buildings, 701 were the plain generic box and 22 apartment blocks,
   because they fell outside every school generator's `use` range: PUBLIC under 150 m2 (620; guard lodges, annexes, small
@@ -363,3 +363,8 @@ Done 2026-12-02:
   open (owner: fine). Check: `tools/.venv/bin/python -I data/test/plots/plots_check.py [--area tx0 tz0 tx1 tz1] [--plots
   world/build/plots.pkl]` (~2 min city-wide) -> walls x building 2, x street / path / water 0, overlaps 19, no gate access 11.
   Left: a few fronts face a canal (stage 7 water and the tile water differ there); the 19 overlaps are not looked at yet.
+- 2026-12-03 (night): terraces and car parks on any side of a building. `s11_aprons.py` keeps free ground in a ring 18 m out
+  from every side (was a band in front, ~21 s); `w/apron.js` takes a unit's glass on every outside wall (chainFronts carry axis
+  and face) and lays out in that side's frame, the street side (+z) first, else the side with more glass. Every candidate's
+  door corridors (6 m) now also stay clear of the neighbours' items. Sapi terraces 27 -> 33 of 47 (181 tables), car parks
+  51 -> 54 of 104 (505 bays), other cafes 41; side terraces e.g. w1175578935 (4576,3044), w368729538 (-9860,5298).
