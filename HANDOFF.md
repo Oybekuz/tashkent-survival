@@ -376,7 +376,7 @@ Test: `tools/qwalltest.mjs` (full stage) walks into it at two spots.
 
 ## 11. Testing
 
-`node tools/test.mjs light|full [--only a,b]` runs the test suites (see `tools/test.mjs`; logs in `data/test/runs/`). The game
+`node tools/test.mjs light|full [--only a,b] [--jobs 2]` runs the test suites (`--jobs 2`: two things at once, full stage ~18 min instead of ~10 but a light load on the PC) (see `tools/test.mjs`; logs in `data/test/runs/`). The game
 needs a game server: test tools start their own with `tools/testserver.sh` and log in as a throwaway account
 (`tools/gametest.mjs` is the smallest example). `world.html` / `kit.html` only need the static server (`node server.js 8123`).
 

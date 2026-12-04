@@ -5,6 +5,8 @@
 //   node tools/test.mjs full     everything: every Node test in parallel (all cores), client / server parity, every
 //                                browser and server test against a fresh test server
 //   node tools/test.mjs <stage> --only a,b     run only the named tests of that stage;  --list   list them
+//   node tools/test.mjs <stage> --jobs 2       at most 2 things at once (Node tests, browser lanes, parity): a lighter load on
+//                                              the PC, a longer run (default: Node tests on all cores, every lane at once)
 // Logs: data/test/runs/<stage>-<time>/<test>.log. Exit code 1 when a test fails that is not listed in KNOWN below.
 // Needs Go, Node, Google Chrome (CHROME=...), the world (node tools/setup.mjs); it starts its own test server on :8090
 // (tools/testserver.sh: zombies off, materials given; TEST_PORT=<port> moves them), never the game server on :8080.
@@ -15,8 +17,10 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const args = process.argv.slice(2), stage = args.find((a) => !a.startsWith('--')) || 'light';
+const args = process.argv.slice(2), stage = args.find((a, i) => !a.startsWith('--') && !['--only', '--jobs'].includes(args[i - 1])) || 'light';
 const only = (args.find((a) => a.startsWith('--only=')) || '').slice(7) || (args.includes('--only') ? args[args.indexOf('--only') + 1] : '');
+const jarg = args.find((a) => a.startsWith('--jobs=')) || (args.includes('--jobs') ? '--jobs=' + args[args.indexOf('--jobs') + 1] : '');
+const JOBS = jarg ? Math.max(1, parseInt(jarg.slice(7), 10) || 1) : 0;   // 0: no limit
 const B = 'http://localhost:8090';
 // failing tests whose cause is known and tracked; reported, but they do not fail the run (remove an entry when fixed)
 const KNOWN = {
@@ -91,18 +95,23 @@ console.log(`== ${stage} tests (logs: ${path.relative(ROOT, LOG)})`);
 const jobs = [];
 if (S.go && (!only || only.split(',').includes('go'))) jobs.push({ name: 'go', cmd: ['bash', '-c', 'gofmt -l game/sim.go >/dev/null && go vet ./... && go build -o tashkent-server . && go test ./...'], cwd: path.join(ROOT, 'server') });
 for (const n of pick(S.node)) jobs.push(nodeTest(n));
-await pool(jobs, Math.max(2, os.cpus().length - 2));
+await pool(jobs, JOBS || Math.max(2, os.cpus().length - 2));
 // 2. client / server parity (browser and Node build the same tiles): alongside the server lanes
-const parity = S.parity && (!only || only.split(',').includes('parity')) ? run({ name: 'parity', cmd: [process.execPath, 'tools/tests/gamedata_test.mjs'] }) : null;
+const wantParity = S.parity && (!only || only.split(',').includes('parity'));
+const parityNow = wantParity && (!JOBS || JOBS > S.lanes.length);   // with --jobs it waits for a free slot after the lanes
+const parity = parityNow ? run({ name: 'parity', cmd: [process.execPath, 'tools/tests/gamedata_test.mjs'] }) : null;
 // 3. against fresh test servers: one lane per server, the tests of a lane one after another, the lanes in parallel
-await Promise.all(S.lanes.map(async (L) => {
+async function lane(L) {
   const tests = pick(L.tests); if (!tests.length) return;
   const lane = { base: 'http://localhost:' + L.port, dir: L.dir };
   const ts = spawnSync(path.join(ROOT, 'tools/testserver.sh'), ['--build', '--fresh'], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, PORT: String(L.port), TESTDIR: L.dir } });
   if (ts.status !== 0) { results.push({ name: 'server:' + L.port, ok: false, ms: 0, last: 'did not start' }); console.log('FAIL test server :' + L.port + ' did not start'); return; }
   for (const n of tests) await run(serverTest(n, lane));
-}));
+}
+const lq = S.lanes.slice(), laneSlots = JOBS ? Math.max(1, JOBS - (parityNow ? 1 : 0)) : lq.length;
+await Promise.all(Array.from({ length: Math.min(laneSlots, lq.length) }, async () => { while (lq.length) await lane(lq.shift()); }));
 if (parity) await parity;
+else if (wantParity) await run({ name: 'parity', cmd: [process.execPath, 'tools/tests/gamedata_test.mjs'] });
 const bad = results.filter((r) => !r.ok && !r.known), known = results.filter((r) => r.known);
 console.log(`== ${stage}: ${results.length - bad.length - known.length} passed, ${bad.length} failed${known.length ? `, ${known.length} known (${known.map((r) => r.name + ': ' + r.known).join('; ')})` : ''} in ${fmt(Date.now() - t0).trim()}`);
 if (bad.length) console.log('failed: ' + bad.map((r) => `${r.name} (${path.relative(ROOT, path.join(LOG, r.name + '.log'))})`).join(', '));
