@@ -420,4 +420,9 @@ Done 2026-12-02:
   - 2026-12-04: kit/street merging over 3 x 3 tiles (was 2 x 2): apt 1539 -> 1421, apt2 1700 -> 1588, old 1960 -> 1777, aerial
     1520 -> 1390 calls; triangles +0.2-0.7 M (4 x 4: +2 M, no fewer calls). Slowest merge while driving 27 ms (2 x 2: 34 ms).
     Frame times now sit at the 60 fps cap in headless Chrome, so compare calls and triangles from here on.
-  - Next: trees lod1/lod2 (now ~1 draw per species x material x detail level; BatchedMesh would need the instanceMatrix shader code in mats.js reworked), then shadow:kit0 (near block exteriors, about 220).
+  - 2026-12-04: shadow stand-ins (`public/src/w/shadowproxy.js`, `?stand=0` off): the plain materials of each near block set and
+    each merged chunk cast through one position-only mesh per side setting, drawn only in the shadow pass. Building shadow draws
+    ~310 -> ~20. apt 1421 -> 1114, apt2 1588 -> 1294, old 1777 -> 1499, aerial 1390 -> 1107 calls. Renders: only leaf shimmer
+    (apt 16.5 h; old city aerial at 18 h 851 px). The first try lost sky occlusion: SkyOcc skipped meshes with castShadow off
+    (now also viaStandIn). Stand-ins come a frame after their tile / merge (driving: max frame 67 ms, as without).
+  - Next: trees lod1/lod2 (now ~1 draw per species x material x detail level; BatchedMesh would need the instanceMatrix shader code in mats.js reworked).

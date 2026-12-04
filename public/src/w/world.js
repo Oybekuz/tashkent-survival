@@ -4,6 +4,7 @@ import { TILE, BLOCK, terrainIndex, heightAt, kitReady, leafPose } from './tileb
 import { districtAt } from './power.js';
 import { Instances } from './inst.js';
 import { KitMerge } from './kitmerge.js';
+import { standIns, castsVia, installShadowPass, STAND_ON } from './shadowproxy.js';
 const FAR_MARKS = [{ part: 'tvtower_complete', tile: '1_-15', x: 420.6, y: 16.95, z: -3812.1 }];   // world position of the part's origin (src/kit/fam_tvtower.js)
 
 const LOD_STRIDE = [1, 2, 4, 8, 16];
@@ -19,7 +20,10 @@ export class World {
     this.scene = scene; this.mats = mats; this.base = base; this.rings = rings;
     this.tiles = new Map(); this.state = new Map(); this.pending = 0;   // state: tile key -> { rooms, windows, doors } changed by the player
     this.queue = []; this.meta = null; this.have = new Set();
-    this.group = new THREE.Group(); scene.add(this.group); this.inst = new Instances(scene, mats); this.merge = new KitMerge(this.group);
+    this.group = new THREE.Group(); scene.add(this.group); this.inst = new Instances(scene, mats);
+    this.shadows = null;                   // shadow stand-ins (shadowproxy.js): drawn only in the shadow pass
+    if (STAND_ON && mats.renderer && mats.renderer.shadowMap) { this.shadows = new THREE.Group(); scene.add(this.shadows); installShadowPass(mats.renderer, this.shadows); }
+    this.merge = new KitMerge(this.group, this.shadows);
     this.indices = LOD_STRIDE.map((s) => new THREE.BufferAttribute(terrainIndex(s), 1));
     this.workers = []; this.jobId = 0;
     for (let i = 0; i < workers; i++) {
@@ -80,6 +84,7 @@ export class World {
       }
     }
     this.blockLod(pos);
+    if (this.shadows) { installShadowPass(this.mats.renderer, this.shadows); for (const t of this.tiles.values()) if (t.standDue) { this.blockShadows(t); break; } }   // one tile's stand-ins a frame
     this.farMarks();
     this.inst.update(pos); this.merge.update();
     this.queue.sort((a, b) => (this.tiles.get(a.k)?.dist ?? 1e9) - (this.tiles.get(b.k)?.dist ?? 1e9));
@@ -104,6 +109,7 @@ export class World {
         const ext = b.ext ? d < EXT_OUT : d < EXT_IN, int = b.int ? d < INT_OUT : d < INT_IN;
         if (ext !== b.ext || b.ext === undefined) { b.ext = ext; for (const m of b.sets['0']) m.visible = ext; for (const m of b.sets['1']) m.visible = !ext; }
         if (int !== b.int || b.int === undefined) { b.int = int; for (const m of b.sets.i) m.visible = int; }
+        if (b.stand) { for (const m of b.stand['0']) m.visible = ext; for (const m of b.stand['1']) m.visible = !ext; for (const m of b.stand.i) m.visible = int; }
       }
     }
   }
@@ -142,6 +148,7 @@ export class World {
     } else t.kitJob = false;
     for (const o of t.kitObjects) { this.group.remove(o); o.geometry.dispose(); }
     t.kitObjects = []; t.blocks = null; t.tags = d.tags || []; this.meshes(d.kit, t, t.kitObjects); if (t.hidden && t.hidden.size) this.applyHidden(t, false);
+    this.dropStand(t); t.standDue = !!t.blocks;          // the new blocks cast by themselves until their stand-ins are built (World.update)
     this.merge.set(t, 'kit', t.kitObjects.filter((m) => !m.userData.blk));
     if (this.lastPos) this.blockLod(this.lastPos);
     if (t.again && !t.kitJob && t.state === 'ready') { t.again = false; this.rebuildTile(k); }   // a change arrived while this tile was being built
@@ -153,8 +160,24 @@ export class World {
     t.detail = d.detail;
     if (this.onGameTile && d.game !== undefined) this.onGameTile(t, d.detail >= 2 ? null : d.game);   // gameplay data (game only), after doors and instances are in place
   }
+  // one shadow stand-in per block, set and side for the plain materials of a detail-0 tile's blocks (instead of one per material)
+  dropStand(t) { if (this.shadows) for (const m of t.stand || []) { this.shadows.remove(m); m.geometry.dispose(); } t.stand = []; }
+  blockShadows(t) {
+    t.standDue = false; if (!this.shadows) return;
+    this.dropStand(t);
+    for (const b of t.blocks || []) {
+      if (!b) continue; b.stand = { '0': [], i: [], '1': [] };
+      for (const s in b.sets) {
+        for (const { mesh } of standIns(b.sets[s].filter(castsVia).map((m) => ({ m })))) {
+          mesh.position.set(t.tx * TILE, 0, t.tz * TILE); mesh.updateMatrix(); mesh.visible = s === '0' ? !!b.ext : s === '1' ? b.ext === false : !!b.int;
+          this.shadows.add(mesh); t.stand.push(mesh); b.stand[s].push(mesh);
+        }
+      }
+    }
+  }
   drop(k) {
     const t = this.tiles.get(k); if (!t) return; if (this.onDropTile) this.onDropTile(t);
+    this.dropStand(t);
     for (const o of [...t.objects, ...t.kitObjects]) { this.group.remove(o); o.geometry.dispose(); }
     this.merge.set(t, 'kit', []); this.merge.set(t, 'street', []); this.inst.removeTile(k); this.tiles.delete(k);
   }
@@ -179,16 +202,17 @@ export class World {
     return this.applyHidden(t);
   }
   applyHidden(t, remerge = true) {
-    const idx = new Set(); (t.tags || []).forEach((n, i) => { if (t.hidden.has(n)) idx.add(i); }); if (!idx.size) return 0; let n = 0, nb = false;
+    const idx = new Set(); (t.tags || []).forEach((n, i) => { if (t.hidden.has(n)) idx.add(i); }); if (!idx.size) return 0; let n = 0, nb = false, bh = false;
     for (const m of t.kitObjects || []) {
       const R = m.geometry.userData.runs; if (!R) continue; const pa = m.geometry.attributes.position, P = pa.array, nv = pa.count; let hit = false;
       for (let r = 0; r < R.length; r += 2) {
         if (!idx.has(R[r + 1])) continue; const v0 = R[r], v1 = r + 2 < R.length ? R[r + 2] : nv;
         for (let v = v0 + 1; v < v1; v++) { P[v * 3] = P[v0 * 3]; P[v * 3 + 1] = P[v0 * 3 + 1]; P[v * 3 + 2] = P[v0 * 3 + 2]; } hit = true; n += v1 - v0;
       }
-      if (hit) { pa.needsUpdate = true; if (!m.userData.blk) nb = true; }
+      if (hit) { pa.needsUpdate = true; if (!m.userData.blk) nb = true; else bh = true; }
     }
     if (nb && remerge) this.merge.set(t, 'kit', t.kitObjects.filter((m) => !m.userData.blk));
+    if (bh && remerge) this.blockShadows(t);
     return n;
   }
   // set a door leaf's open angle (radians) in place: no rebuild, the instance just turns

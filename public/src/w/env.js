@@ -281,7 +281,7 @@ export class Env {
     // sky occlusion map: only solid shadow casters count; the sky dome, instanced objects (trees, lamps, street furniture),
     // particles and see-through or flat ground materials are left out
     this.occ = G.skyOcc ? new SkyOcc(renderer, scene, (o) => o === this.sky.mesh || o.isPoints || o.isLine || o.isSprite || o.isInstancedMesh || o.isSkinnedMesh ||
-      (o.isMesh && (!o.castShadow || (!Array.isArray(o.material) && o.material && (o.material.userData.foliage || o.material.transparent))))) : null;
+      (o.isMesh && (!(o.castShadow || o.userData.viaStandIn) || (!Array.isArray(o.material) && o.material && (o.material.userData.foliage || o.material.transparent))))) : null;
     this.lastT = 0;
     const c = this.sun.shadow.camera; c.left = c.bottom = -shadowRange; c.right = c.top = shadowRange; c.near = 10; c.far = 700; c.updateProjectionMatrix();
     scene.add(this.sun, this.sun.target);

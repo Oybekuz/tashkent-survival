@@ -4,12 +4,13 @@
 // that leaves is collapsed out of the merged mesh at once, so nothing goes missing or doubles in between.
 import * as THREE from 'three';
 import { TILE } from './tilebuild.js';
+import { standIns, plainCaster, collapse } from './shadowproxy.js';
 
 const CH = (() => { try { const q = new URLSearchParams(location.search).get('kch'); return q !== null && +q >= 0 ? Math.floor(+q) : 3; } catch (e) { return 3; } })();   // ?kch=0: off
 const QUIET = 600;                         // ms a chunk must go unchanged before it is merged again
 
 export class KitMerge {
-  constructor(group) { this.group = group; this.chunks = new Map(); this.on = CH > 0; }
+  constructor(group, shadows) { this.group = group; this.shadows = shadows; this.chunks = new Map(); this.on = CH > 0; }
   // a tile's meshes of one kind ('kit', 'street'): call whenever they were replaced (an empty list when gone) or edited in place
   set(t, kind, meshes) {
     if (!this.on) return;
@@ -23,6 +24,7 @@ export class KitMerge {
   }
   // collapse one member's vertices in the merged meshes (its triangles vanish until the chunk is merged again)
   cut(c, id) {
+    for (const S of c.stand || []) { const r = S.ranges.get(id); if (r) { S.ranges.delete(id); collapse(S.mesh, r); } }
     for (const M of c.merged) {
       const r = M.ranges.get(id); if (!r) continue; M.ranges.delete(id);
       const pa = M.mesh.geometry.attributes.position, P = pa.array;
@@ -30,9 +32,20 @@ export class KitMerge {
       pa.addUpdateRange(r[0] * 3, (r[1] - r[0]) * 3); pa.needsUpdate = true;
     }
   }
-  clear(c) { for (const M of c.merged) { this.group.remove(M.mesh); M.mesh.geometry.dispose(); } c.merged = []; }
+  clear(c) {
+    for (const M of c.merged) { this.group.remove(M.mesh); M.mesh.geometry.dispose(); } c.merged = [];
+    for (const S of c.stand || []) { this.shadows.remove(S.mesh); S.mesh.geometry.dispose(); } c.stand = [];
+  }
+  // the plain materials of a merged chunk cast through one stand-in per side setting (until then the merged meshes cast)
+  stand(c) {
+    c.standDue = false; const ox = c.cx * CH * TILE, oz = c.cz * CH * TILE;
+    c.stand = standIns(c.merged.filter((M) => plainCaster(M.mesh)).map((M) => ({ m: M.mesh, sub: M.ranges })), true);
+    for (const S of c.stand) { S.mesh.position.set(ox, 0, oz); S.mesh.updateMatrix(); this.shadows.add(S.mesh); }
+    for (const M of c.merged) if (plainCaster(M.mesh)) { M.mesh.castShadow = false; M.mesh.userData.viaStandIn = true; }   // (sky occlusion still counts it)
+  }
   update() {
     if (!this.on) return; const now = performance.now();
+    for (const c of this.chunks.values()) if (c.standDue) { this.stand(c); return; }
     for (const c of this.chunks.values()) if (c.changed && now - c.changed > QUIET) { this.merge(c); c.changed = 0; return; }   // one chunk per frame
   }
   merge(c) {
@@ -61,6 +74,7 @@ export class KitMerge {
       m.castShadow = src.castShadow; m.receiveShadow = src.receiveShadow; m.renderOrder = src.renderOrder; if (src.customDepthMaterial) m.customDepthMaterial = src.customDepthMaterial;
       this.group.add(m); c.merged.push({ mesh: m, ranges });
     }
+    if (this.shadows) c.standDue = true;     // its shadow stand-ins come a frame later (the merge is enough work for one)
     for (const mb of c.members.values()) for (const m of mb.meshes) { m.visible = false; m.geometry.dispose(); }   // GPU copy freed; the arrays stay as the source
   }
 }

@@ -8,6 +8,7 @@ import { CANVAS } from './kitcanvas.js';
 const MAX_HOLES = 64;
 export class Mats {
   constructor(renderer) {
+    this.renderer = renderer;
     this.aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy()); this.tl = new THREE.TextureLoader(); this.cache = new Map(); this.m = {};
     this.pending = 0; this.skyOcc = gfxOf(renderer).skyOcc;
     this.m.terrain = this.terrain();
