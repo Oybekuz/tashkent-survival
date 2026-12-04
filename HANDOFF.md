@@ -648,12 +648,13 @@ the new city (the old flat-map pages `classic.html` / `game.html` and, on 2026-1
   (a hook on `renderer.shadowMap.render`, re-installed each frame since a restored GL context makes a new shadow map); the
   meshes themselves stop casting and carry `userData.viaStandIn` (sky occlusion counts them as casters). Built a frame after
   their tile or merge. Kit texture arrays (`Mats.arrayMat`, `?karr=0` off): every textured kit material whose look is its texture
-  set x a tint (not canvas, alpha, emissive, glass, foliage or noCast; 72 materials, 35 sets) draws with one shared
+  set (or a flat white layer for untextured ones, roughness / metalness from a second table) x a tint (not canvas, alpha,
+  emissive, glass, foliage or noCast) draws with one shared
   MeshStandardMaterial per side setting whose map / normal / arm samplers read three 1024 x 1024 texture arrays (a layer per set,
   loaded with createImageBitmap + `copyTextureToTexture`, again after a lost GPU context: the arrays keep no pixels). Vertices
   carry the material's number (`kmat`, Uint8) that picks tint and layer from a 128-entry uniform table. So KitMerge merges
   all of them into one draw per chunk, `World.joinBlocks` joins each near block set (piece tags carried over for hidePieces)
-  and an instanced part's textured meshes are one geometry (`inst.js joinGeo`). ~730-1,000 draw calls at street level.
+  and an instanced part's array meshes are one geometry (`inst.js joinGeo`). ~590-790 draw calls at street level.
 - **Tests**: `node tools/gametest.mjs <out.jpg> "<query>" [js]` (start + state + screenshot).
 - **Zombies indoors**: each building carries its stair flights (`b.stairs`: foot / head points), door and window indices.
   `GameWorld.navPath(b, y, x0, z0, x1, z1)` finds a path over the building's 1.5 m cells on one floor (walls block an edge when

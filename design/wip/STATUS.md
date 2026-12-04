@@ -433,6 +433,9 @@ Done 2026-12-02:
     textured materials at once. apt 1093 -> 734, apt2 1273 -> 873, old 1457 -> 1007, aerial 1086 -> 734 calls (main:merged
     415 -> 168, kit0 127 -> 59). Renders: leaf shimmer only (old city street 9.9 k px, apt 22.7 k px, all in foliage). Found on
     the way: headless Chrome here loses and restores its GPU context at start; arrays must load their layers again then.
-    Driving: max frame 100 ms, merges faster (slowest 28 ms). Left: untextured kit materials (metal_paint, steel, plastic...)
-    could join with a flat layer + roughness / metalness in the table; street ground materials have their own shader.
+    Driving: max frame 100 ms, merges faster (slowest 28 ms).
+  - 2026-12-04: untextured kit materials (metal_paint, steel, plastic, cladding, ...) join the arrays: a flat white layer and
+    roughness / metalness per material in a second table. apt 734 -> 589, apt2 873 -> 689, old 1007 -> 784, aerial 734 -> 587
+    calls; renders: foliage shimmer only (apt2 street 3.1 k px). Left outside: canvas, emissive, glass, alpha / foliage, noCast
+    materials and the street ground materials (own shader).
   - Next: trees lod1/lod2 (now ~1 draw per species x material x detail level; BatchedMesh would need the instanceMatrix shader code in mats.js reworked).
