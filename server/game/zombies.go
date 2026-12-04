@@ -506,6 +506,12 @@ func (s *Sim) near(x, z, r float64) []*Zombie {
 
 // ---------------------------------------------------------------------------------------------------- update
 func (s *Sim) updateZombies(dt, dark float64) {
+	s.live = s.live[:0] // the players zombies can go for, listed once per step (targetFor runs for every zombie)
+	for _, p := range s.Players {
+		if !p.Dead && !p.Ghost {
+			s.live = append(s.live, p)
+		}
+	}
 	for k := range s.grid {
 		delete(s.grid, k)
 	}
@@ -566,14 +572,19 @@ func (s *Sim) updateZombies(dt, dark float64) {
 
 func (s *Sim) targetFor(z *Zombie, dark float64) (*Player, float64, float64) {
 	var best *Player
-	bd := 1e9
-	for _, p := range s.Players {
-		if p.Dead || p.Ghost {
+	bd := 1e18 // squared until the end
+	for _, p := range s.live {
+		if p.Dead { // killed earlier this step
 			continue
 		}
-		if d := math.Hypot(p.X-z.X, p.Z-z.Z); d < bd {
-			bd, best = d, p
+		if dx, dz := p.X-z.X, p.Z-z.Z; dx*dx+dz*dz < bd {
+			bd, best = dx*dx+dz*dz, p
 		}
+	}
+	if best != nil {
+		bd = math.Sqrt(bd)
+	} else {
+		bd = 1e9
 	}
 	if z.Target != nil && !z.Target.Dead && !z.Target.Ghost && s.Players[z.Target.ID] == z.Target {
 		d := math.Hypot(z.Target.X-z.X, z.Target.Z-z.Z)

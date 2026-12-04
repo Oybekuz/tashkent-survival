@@ -14,6 +14,7 @@ import (
 	"flag"
 	"log"
 	"net/http"
+	_ "net/http/pprof" // profiles on http.DefaultServeMux: served only with -pprof
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -31,7 +32,11 @@ func main() {
 	genProcs := flag.Int("gen", 6, "tile generator processes (node tools/gamegen.mjs) for the game simulation; 0 = no game simulation")
 	cacheDir := flag.String("cache", "../data/gamedata", "where generated tile data is kept")
 	confPath := flag.String("config", "../data/game.json", "game config: power grid, water, weather (written with the defaults if missing, re-read on change)")
+	pprofAddr := flag.String("pprof", "", "serve Go profiles (/debug/pprof/) on this address, e.g. localhost:6060; off when empty")
 	flag.Parse()
+	if *pprofAddr != "" {
+		go func() { log.Println(http.ListenAndServe(*pprofAddr, nil)) }()
+	}
 
 	abs, err := filepath.Abs(*root)
 	if err != nil {

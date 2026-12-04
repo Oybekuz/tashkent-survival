@@ -793,6 +793,13 @@ The game is multiplayer only (owner's decision): `index.html` connects to the Go
   `node tools/loadtest.mjs <spawnIdx>` (new game started from the menu, backdrop running: seconds to playable, tiles dropped
   while loading (only the ~25 menu-backdrop tiles), progress bar never going back). Players are ghosts on the server (zombies
   ignore them) from connecting until their first move or spawn, so nothing attacks a loading screen.
+- **Player load test** (2026-12-04): `node tools/bots.mjs <count> [base] [seconds] [spread]` logs in N bots (`lbot0..`), spawns
+  them around the district spawn points and walks them on the terrain (10 reports a second, gsub of the 5 x 5 tiles around,
+  a new heading on each server fix). Every 10 s it prints the server's `load` from `/api/status` (game-loop busy %, tick average
+  and worst over the last 10 s) and what each bot receives. Run it against a throwaway server (`-addr :8095 -db <scratch>/bots.db
+  -cache <scratch>/gamedata -config <scratch>/game.json`). `-pprof localhost:6060` serves Go profiles (`/debug/pprof/`) on a
+  separate local address (off by default). 100 bots: tick 6-9 ms of the 100 ms budget, ~10 KB/s down per player (half other
+  players' positions near crowded spawns, half zombies), ~2.7 GB resident (loaded tiles: `Map.Load` ~0.75 GB of it).
   Visual checks: `node tools/tour.mjs <dir> <spawnIdx|x,z> [n]` (free camera around the n nearest buildings: corner, close
   corner, wall base, roof, inside a door, end wall; one jpg each + tour.txt with positions) and `node tools/pick.mjs <out.jpg>
   x,y,z yaw,pitch [px,py]` (one view + what is under a pixel: material, map, piece tag). Both run the page offline (rendering only).

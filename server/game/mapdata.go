@@ -2,8 +2,8 @@ package game
 
 import (
 	"encoding/json"
-	"fmt"
 	"math"
+	"strconv"
 )
 
 // The server's map: tiles near players are loaded (gameplay data + terrain) into one collision world and one surface
@@ -108,13 +108,14 @@ type Map struct {
 	Col   *Collision
 	surf  map[int64][]*Surf
 	Tiles map[string]*Tile
+	byXZ  map[int64]*Tile // the same tiles by number (skey): TileAt runs for every floor lookup
 }
 
 func NewMap() *Map {
-	return &Map{Col: NewCollision(), surf: map[int64][]*Surf{}, Tiles: map[string]*Tile{}}
+	return &Map{Col: NewCollision(), surf: map[int64][]*Surf{}, Tiles: map[string]*Tile{}, byXZ: map[int64]*Tile{}}
 }
 
-func TileKey(tx, tz int) string { return fmt.Sprintf("%d_%d", tx, tz) }
+func TileKey(tx, tz int) string { return strconv.Itoa(tx) + "_" + strconv.Itoa(tz) }
 
 func skey(cx, cz int) int64 { return int64(cx+1<<20)<<32 | int64(cz+1<<20) }
 
@@ -166,7 +167,7 @@ func (m *Map) top(x, z, y, up float64) float64 {
 }
 
 func (m *Map) TileAt(x, z float64) *Tile {
-	return m.Tiles[TileKey(int(math.Floor(x/TileSize)), int(math.Floor(z/TileSize)))]
+	return m.byXZ[skey(int(math.Floor(x/TileSize)), int(math.Floor(z/TileSize)))]
 }
 
 // Ground: terrain height, ok=false where no tile is loaded.
@@ -364,11 +365,12 @@ func (m *Map) Load(f *TileFile, terr *Terrain, st *TileState) *Tile {
 	for _, r := range f.Furn {
 		t.Furn = append(t.Furn, &Container{ID: rawStr(r[0]), Type: rawStr(r[1]), X: rawNum(r[2]), Z: rawNum(r[3]), Y: rawNum(r[4]), Yaw: rawNum(r[5]), B: int(rawNum(r[6])), Piece: rawStr(r[7]), Tile: t})
 	}
-	t.file = f
+	t.file = &TileFile{Tx: f.Tx, Tz: f.Tz, Segs: f.Segs, SegPids: f.SegPids, Surfs: f.Surfs} // what pristineDist needs later; the rest (buildings, doors, furniture as JSON) is let go
 	t.Links = f.Links
 	t.Zmet = f.Zmet
 	m.loadBuilt(t, st)
 	m.Tiles[k] = t
+	m.byXZ[skey(t.Tx, t.Tz)] = t
 	return t
 }
 
@@ -384,6 +386,7 @@ func (m *Map) Unload(k string) {
 		m.removeSurf(s)
 	}
 	delete(m.Tiles, k)
+	delete(m.byXZ, skey(t.Tx, t.Tz))
 }
 
 // Pieces: the collision segments of a wall piece (nil when gone).

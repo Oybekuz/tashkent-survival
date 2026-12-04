@@ -141,15 +141,24 @@ func (w *World) run() {
 	save := time.NewTicker(SAVEEVERY)
 	last := time.Now()
 	n := 0
+	var busy, tickSum, tickMax time.Duration // load, reported in /api/status per 10 s: the loop's busy share, tick time average / worst
+	var ticks int
+	stat := msg{}
+	winStart := time.Now()
 	for {
+		var t0 time.Time
 		select {
 		case c := <-w.join:
+			t0 = time.Now()
 			w.onJoin(c)
 		case c := <-w.leave:
+			t0 = time.Now()
 			w.onLeave(c)
 		case m := <-w.in:
+			t0 = time.Now()
 			w.onMsg(m.c, m.m)
 		case <-tick.C:
+			t0 = time.Now()
 			dt := time.Since(last).Seconds()
 			last = time.Now()
 			w.clock.Hours += dt * w.rate
@@ -171,16 +180,28 @@ func (w *World) run() {
 			if n++; n%100 == 0 { // every 10 s keep clients' clocks in step
 				w.all(msg{"t": "clock", "day": w.clock.Day, "hours": w.clock.Hours, "rate": w.rate})
 			}
+			td := time.Since(t0)
+			ticks++
+			tickSum += td
+			if td > tickMax {
+				tickMax = td
+			}
+			if win := time.Since(winStart); win >= 10*time.Second {
+				stat = msg{"busy": math.Round(1000*(busy+td).Seconds()/win.Seconds()) / 10, "tickMs": math.Round(tickSum.Seconds()*1e4/float64(ticks)) / 10, "tickMaxMs": math.Round(tickMax.Seconds()*1e4) / 10}
+				busy, tickSum, tickMax, ticks, winStart = -td, 0, 0, 0, time.Now()
+			}
 			w.statMu.Lock()
-			w.stat = msg{"players": len(w.clients), "day": w.clock.Day, "hours": math.Round(w.clock.Hours*10) / 10}
+			w.stat = msg{"players": len(w.clients), "day": w.clock.Day, "hours": math.Round(w.clock.Hours*10) / 10, "load": stat}
 			w.statMu.Unlock()
 		case <-save.C:
+			t0 = time.Now()
 			w.save()
 		case done := <-w.quit:
 			w.save()
 			close(done)
 			return
 		}
+		busy += time.Since(t0)
 	}
 }
 

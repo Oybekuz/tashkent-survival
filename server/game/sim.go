@@ -74,6 +74,7 @@ type tileLoad struct {
 }
 
 type Sim struct {
+	live    []*Player // updateZombies: the players alive and in the world this step
 	Map     *Map
 	Gen     *Gen
 	Root    string

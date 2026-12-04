@@ -278,7 +278,13 @@ Done 2026-12-02:
 4. ~~Zombie respawn / migration over days~~ **done 2026-11-25** (outskirts respawn, drift and background migration toward the
    centre, all in the server config; PvP as a config switch). Chat box and smooth reconnecting done the same day. Left: hordes drawn
    by noise (the owner: later).
-5. Load test with simulated players (real player count). Then performance: ~3,000 draw calls (merge materials per block),
+5. ~~Load test with simulated players~~ **done 2026-12-04** (`tools/bots.mjs`, HANDOFF "Player load test"): 100 bots -> tick
+   15-18 ms before, 6-9 ms after: SQLite `synchronous(NORMAL)` (WAL; every zombie-migration write waited for the disk, 3-6 ms a
+   tick with nobody online, now 0.2 ms), zombies look up live players once per step with squared distances, tiles found by number
+   (no Sprintf per floor lookup), the decoded tile file is let go after loading except what pristineDist needs (heap 2.1 -> 1.3 GB).
+   The login rate limit now counts per address without the port and trusts X-Forwarded-For only from this machine.
+   Left: ~10 MB per loaded tile (256 players spread over the city would need ~2,000 tiles); players' positions go out every tick
+   to everyone in view. Then performance: ~3,000 draw calls (merge materials per block),
    settings menu (view distance, quality).
 6. Content alongside: ~~missing building families~~ done 2026-11-25 (see below; no madrasas, owner), and
    landmark models in the new city, house-vs-block overlaps in the map, loot balance for the new furniture.
