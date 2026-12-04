@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { TILE, BLOCK, terrainIndex, heightAt, kitReady, leafPose } from './tilebuild.js';
 import { districtAt } from './power.js';
 import { Instances } from './inst.js';
+import { KitMerge } from './kitmerge.js';
 const FAR_MARKS = [{ part: 'tvtower_complete', tile: '1_-15', x: 420.6, y: 16.95, z: -3812.1 }];   // world position of the part's origin (src/kit/fam_tvtower.js)
 
 const LOD_STRIDE = [1, 2, 4, 8, 16];
@@ -18,7 +19,7 @@ export class World {
     this.scene = scene; this.mats = mats; this.base = base; this.rings = rings;
     this.tiles = new Map(); this.state = new Map(); this.pending = 0;   // state: tile key -> { rooms, windows, doors } changed by the player
     this.queue = []; this.meta = null; this.have = new Set();
-    this.group = new THREE.Group(); scene.add(this.group); this.inst = new Instances(scene, mats);
+    this.group = new THREE.Group(); scene.add(this.group); this.inst = new Instances(scene, mats); this.merge = new KitMerge(this.group);
     this.indices = LOD_STRIDE.map((s) => new THREE.BufferAttribute(terrainIndex(s), 1));
     this.workers = []; this.jobId = 0;
     for (let i = 0; i < workers; i++) {
@@ -80,7 +81,7 @@ export class World {
     }
     this.blockLod(pos);
     this.farMarks();
-    this.inst.update(pos);
+    this.inst.update(pos); this.merge.update();
     this.queue.sort((a, b) => (this.tiles.get(a.k)?.dist ?? 1e9) - (this.tiles.get(b.k)?.dist ?? 1e9));
     this.pump();
   }
@@ -118,7 +119,7 @@ export class World {
       if (blk) {
         const bi = +blk[0], set = blk.slice(1);          // hidden sets are skipped by the shadow pass too, so interiors only cost shadows near the camera
         const blocks = t.blocks || (t.blocks = []); const b = blocks[bi] || (blocks[bi] = { bx: bi % 2, bz: bi >> 1, sets: { '0': [], i: [], '1': [] } });
-        b.sets[set].push(m); m.visible = false;
+        b.sets[set].push(m); m.visible = false; m.userData.blk = 1;
       }
       this.group.add(m); list.push(m);
     }
@@ -137,10 +138,11 @@ export class World {
       g.boundingBox = new THREE.Box3(new THREE.Vector3(0, d.terrain.minY, 0), new THREE.Vector3(TILE, d.terrain.maxY, TILE)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
       const m = new THREE.Mesh(g, d.holes && d.holes.length ? this.mats.terrainHoles(d.holes) : this.mats.get('terrain')); m.position.set(d.tx * TILE, 0, d.tz * TILE); m.receiveShadow = true; m.castShadow = true; m.matrixAutoUpdate = false; m.updateMatrix();
       t.terrain = m; t.lod = 0; this.group.add(m); t.objects.push(m);
-      this.meshes(d.meshes, t, t.objects);
+      this.meshes(d.meshes, t, t.objects); this.merge.set(t, 'street', t.objects.filter((m) => m !== t.terrain));
     } else t.kitJob = false;
     for (const o of t.kitObjects) { this.group.remove(o); o.geometry.dispose(); }
-    t.kitObjects = []; t.blocks = null; t.tags = d.tags || []; this.meshes(d.kit, t, t.kitObjects); if (t.hidden && t.hidden.size) this.applyHidden(t);
+    t.kitObjects = []; t.blocks = null; t.tags = d.tags || []; this.meshes(d.kit, t, t.kitObjects); if (t.hidden && t.hidden.size) this.applyHidden(t, false);
+    this.merge.set(t, 'kit', t.kitObjects.filter((m) => !m.userData.blk));
     if (this.lastPos) this.blockLod(this.lastPos);
     if (t.again && !t.kitJob && t.state === 'ready') { t.again = false; this.rebuildTile(k); }   // a change arrived while this tile was being built
     if (d.inst) t.inst = d.inst;
@@ -154,7 +156,7 @@ export class World {
   drop(k) {
     const t = this.tiles.get(k); if (!t) return; if (this.onDropTile) this.onDropTile(t);
     for (const o of [...t.objects, ...t.kitObjects]) { this.group.remove(o); o.geometry.dispose(); }
-    this.inst.removeTile(k); this.tiles.delete(k);
+    this.merge.set(t, 'kit', []); this.merge.set(t, 'street', []); this.inst.removeTile(k); this.tiles.delete(k);
   }
   // powered lights within r of a point (for the game: light draws the infected, like in Project Zomboid).
   // supply(di, x, z) -> 0..1; returns [{ x, y, z, kind, d }] (kind 0 room lamp, 1 street lamp)
@@ -176,16 +178,17 @@ export class World {
     const t = this.tiles.get(k); if (!t) return 0; const H = t.hidden || (t.hidden = new Set()); for (const n of names) H.add(n);
     return this.applyHidden(t);
   }
-  applyHidden(t) {
-    const idx = new Set(); (t.tags || []).forEach((n, i) => { if (t.hidden.has(n)) idx.add(i); }); if (!idx.size) return 0; let n = 0;
+  applyHidden(t, remerge = true) {
+    const idx = new Set(); (t.tags || []).forEach((n, i) => { if (t.hidden.has(n)) idx.add(i); }); if (!idx.size) return 0; let n = 0, nb = false;
     for (const m of t.kitObjects || []) {
       const R = m.geometry.userData.runs; if (!R) continue; const pa = m.geometry.attributes.position, P = pa.array, nv = pa.count; let hit = false;
       for (let r = 0; r < R.length; r += 2) {
         if (!idx.has(R[r + 1])) continue; const v0 = R[r], v1 = r + 2 < R.length ? R[r + 2] : nv;
         for (let v = v0 + 1; v < v1; v++) { P[v * 3] = P[v0 * 3]; P[v * 3 + 1] = P[v0 * 3 + 1]; P[v * 3 + 2] = P[v0 * 3 + 2]; } hit = true; n += v1 - v0;
       }
-      if (hit) pa.needsUpdate = true;
+      if (hit) { pa.needsUpdate = true; if (!m.userData.blk) nb = true; }
     }
+    if (nb && remerge) this.merge.set(t, 'kit', t.kitObjects.filter((m) => !m.userData.blk));
     return n;
   }
   // set a door leaf's open angle (radians) in place: no rebuild, the instance just turns

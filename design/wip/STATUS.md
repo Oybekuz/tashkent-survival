@@ -383,14 +383,17 @@ Done 2026-12-02:
     The 7 no-gate plots are gaps right at the raster limit that flip with the tiles' 0.1 m rounding; the gate pass now grows
     buildings and plots by 15 cm (`GM = 0.15`) to be a bit stricter than the check. (Tested 2026-12-04, see above; it needed
     `nice node tools/build_world.mjs --from plots` + `tools/.venv/bin/python -I data/test/plots/plots_check.py --plots world/build/plots.pkl`.
-- Performance (2026-12-03), from the helper's note; the step-3 code (kit/street mesh merging per 2 x 2 tiles, untested in the
-  browser) is saved as design/wip/pending/kitmerge.patch:
+- Performance (2026-12-03), from the helper's note. Step 3 (kit/street mesh merging per 2 x 2 tiles) merged 2026-12-04 after testing,
+  see the step-3 line below:
   
   ## Rendering performance (draw calls), 2026-12-03
   - Steps 1 and 2 merged in main a131528. Instances are shared per 4 x 4 tiles (`?ich=` sets the chunk size). Far door leaves (70-300 m) of plain looks share one stretched mesh per look and colour.
     Baseline apt 4624 calls / 27.9 ms and old 5863 / 31.7 ms -> apt 3501 / 22.5 ms and old 3801 / 23.8 ms. Renders are unchanged (0.03 % / 0.12 % of pixels differ). Light tests 14/14.
   - Measurement: `cd data/test/perf && BASE=http://localhost:8223 nice node calls.mjs --out /tmp/perf.txt` (QX=extra query). It measures 4 cameras (apt, apt2, old, aerial) and prints calls, triangles, frame times and calls by pass and kind. The script is gitignored; copy it from game2 if it is missing.
-  - Half-done and UNTESTED in the browser (fork game2, not merged): public/src/w/kitmerge.js plus hooks in public/src/w/world.js.
-    It merges the kit meshes of detail 1/2 tiles and every tile's street meshes per material over 2 x 2 tiles (`?kch=0` turns it off). Each tile's own meshes are shown until its chunk is quiet for 600 ms. Only a node unit test has passed so far.
-    To check: calls, triangles (culling is coarser) and hitches while walking (about 1M vertices copied per merge).
+  - Step 3 merged 2026-12-04: public/src/w/kitmerge.js plus hooks in public/src/w/world.js merge the kit meshes of detail 1/2 tiles
+    and every tile's street meshes per material over 2 x 2 tiles (`?kch=0` turns it off). A tile's own meshes are shown until its
+    chunk is quiet for 600 ms. Fixed on testing: the default was never on (a missing `kch` read as 0).
+    apt 3501 -> 2881 calls (19.6 ms/frame), apt2 3305 -> 2802, old 3801 -> 3219, aerial 3451 -> 2862; triangles up 0.4-1 M
+    (chunks are culled as a whole). Renders: only tree-leaf shimmer differs. Driving at 12 m/s for 40 s
+    (`data/test/perf/walk.mjs`): no stutter (max frame 67 ms vs 50 ms without). Light 14/14, full 36/36.
   - Next: trees lod1/lod2 (about 430 draws: many species x materials; an atlas or merged far trees), then shadow:kit0 (near block exteriors, about 220).
