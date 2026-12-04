@@ -428,4 +428,11 @@ Done 2026-12-02:
   - 2026-12-04: trees with a whitewashed trunk draw as the same tree without it past 300 m (inst.js `farOf`, the door-leaf
     mechanism with a starting detail level): apt 1114 -> 1093, apt2 1294 -> 1273, old 1499 -> 1457, aerial 1107 -> 1086 calls;
     old city aerial render 1252 px differ (leaf shimmer).
+  - 2026-12-04: kit texture arrays (`?karr=0` off; HANDOFF "Performance"): textured kit materials share one material per side
+    setting reading texture arrays, the material number per vertex. Merged chunks, near block sets and instanced parts draw their
+    textured materials at once. apt 1093 -> 734, apt2 1273 -> 873, old 1457 -> 1007, aerial 1086 -> 734 calls (main:merged
+    415 -> 168, kit0 127 -> 59). Renders: leaf shimmer only (old city street 9.9 k px, apt 22.7 k px, all in foliage). Found on
+    the way: headless Chrome here loses and restores its GPU context at start; arrays must load their layers again then.
+    Driving: max frame 100 ms, merges faster (slowest 28 ms). Left: untextured kit materials (metal_paint, steel, plastic...)
+    could join with a flat layer + roughness / metalness in the table; street ground materials have their own shader.
   - Next: trees lod1/lod2 (now ~1 draw per species x material x detail level; BatchedMesh would need the instanceMatrix shader code in mats.js reworked).

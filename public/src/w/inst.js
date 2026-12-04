@@ -23,19 +23,38 @@ function farOf(name) {
 // A part's group: the parts whose instances may share a mesh (far door leaves of one look and colour), sorted together
 const groupOf = (name) => { const f = farOf(name.split('#')[0]); return f ? f.name : name; };
 
+// one geometry from a part's meshes of texture-array materials ([{ s: { pos, nor, uv, col, idx }, id }]); kmat = material number
+function joinGeo(L) {
+  let nv = 0, ni = 0; for (const { s } of L) { nv += s.pos.length / 3; ni += s.idx.length; }
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), col = new L[0].s.col.constructor(nv * 3), km = new Uint8Array(nv), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+  let v = 0, i = 0;
+  for (const { s, id } of L) {
+    const n = s.pos.length / 3; pos.set(s.pos, v * 3); nor.set(s.nor, v * 3); uv.set(s.uv, v * 2); col.set(s.col, v * 3); km.fill(id, v, v + n);
+    for (let j = 0; j < s.idx.length; j++) idx[i + j] = s.idx[j] + v;
+    v += n; i += s.idx.length;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3, true)); g.setAttribute('kmat', new THREE.BufferAttribute(km, 1)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+  return g;
+}
+
 export class Instances {
   constructor(scene, mats) { this.scene = scene; this.mats = mats; this.tiles = new Map(); this.chunks = new Map(); this.dirty = new Map(); this.flushed = 0; this.geo = new Map(); this.last = new THREE.Vector3(1e9, 0, 0); this.group = new THREE.Group(); scene.add(this.group); }
   geometry(name, lod) {
     const key = name + '#' + lod; let g = this.geo.get(key);
     if (!g) {
       const [base, tag] = name.split('#');            // 'street_lamp_arm#5': the lamp's lit materials belong to power district 5
-      const part = getPart(base, lod); g = [];
+      const part = getPart(base, lod); g = []; const arr = new Map();   // texture-array materials: one geometry per side setting
       for (const k in part.meshes) {
-        const s = part.meshes[k]; const bg = new THREE.BufferGeometry();
+        const s = part.meshes[k], A = this.mats.arrayMat(k);
+        if (A) { let L = arr.get(A.mat); if (!L) arr.set(A.mat, L = []); L.push({ s, id: A.id }); continue; }
+        const bg = new THREE.BufferGeometry();
         bg.setAttribute('position', new THREE.BufferAttribute(s.pos, 3)); bg.setAttribute('normal', new THREE.BufferAttribute(s.nor, 3)); bg.setAttribute('uv', new THREE.BufferAttribute(s.uv, 2));
         bg.setAttribute('color', new THREE.BufferAttribute(s.col, 3, true)); bg.setIndex(new THREE.BufferAttribute(s.idx, 1));
         g.push({ geo: bg, mat: this.mats.kitMat(tag !== undefined && MATERIALS[k] && MATERIALS[k].emissive ? k + '#' + tag : k) });
       }
+      for (const [mat, L] of arr) g.push({ geo: joinGeo(L), mat });
       this.geo.set(key, g);
     }
     return g;

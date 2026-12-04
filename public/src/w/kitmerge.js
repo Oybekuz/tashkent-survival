@@ -7,7 +7,8 @@ import { TILE } from './tilebuild.js';
 import { standIns, plainCaster, collapse } from './shadowproxy.js';
 
 const CH = (() => { try { const q = new URLSearchParams(location.search).get('kch'); return q !== null && +q >= 0 ? Math.floor(+q) : 3; } catch (e) { return 3; } })();   // ?kch=0: off
-const QUIET = 600;                         // ms a chunk must go unchanged before it is merged again
+const QUIET = 600;
+const STD = new Set(['position', 'normal', 'uv', 'color']);                         // ms a chunk must go unchanged before it is merged again
 
 export class KitMerge {
   constructor(group, shadows) { this.group = group; this.shadows = shadows; this.chunks = new Map(); this.on = CH > 0; }
@@ -58,11 +59,12 @@ export class KitMerge {
       let nv = 0, ni = 0; for (const e of L) { nv += e.m.geometry.attributes.position.count; ni += e.m.geometry.index.count; }
       const a0 = L[0].m.geometry.attributes, pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
       const col = new a0.color.array.constructor(nv * 3), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni), ranges = new Map();
+      const extra = Object.keys(a0).filter((k) => !STD.has(k)).map((k) => ({ k, a: new a0[k].array.constructor(nv * a0[k].itemSize), n: a0[k].itemSize, norm: a0[k].normalized }));   // kmat (texture-array materials)
       let v = 0, i = 0;
       for (const e of L) {
         const g = e.m.geometry, A = g.attributes, n = A.position.count, P = A.position.array, I = g.index.array;
         for (let j = 0; j < n; j++) { pos[(v + j) * 3] = P[j * 3] + e.dx; pos[(v + j) * 3 + 1] = P[j * 3 + 1]; pos[(v + j) * 3 + 2] = P[j * 3 + 2] + e.dz; }
-        nor.set(A.normal.array, v * 3); uv.set(A.uv.array, v * 2); col.set(A.color.array, v * 3);
+        nor.set(A.normal.array, v * 3); uv.set(A.uv.array, v * 2); col.set(A.color.array, v * 3); for (const x of extra) x.a.set(A[x.k].array, v * x.n);
         for (let j = 0; j < I.length; j++) idx[i + j] = I[j] + v;
         const r = ranges.get(e.id); ranges.set(e.id, r ? [Math.min(r[0], v), v + n] : [v, v + n]);   // a member's meshes of one material sit together
         v += n; i += I.length;
@@ -70,6 +72,7 @@ export class KitMerge {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       g.setAttribute('color', new THREE.BufferAttribute(col, 3, a0.color.normalized)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere();
+      for (const x of extra) g.setAttribute(x.k, new THREE.BufferAttribute(x.a, x.n, x.norm));
       const src = L[0].m, m = new THREE.Mesh(g, mat); m.position.set(ox, 0, oz); m.matrixAutoUpdate = false; m.updateMatrix();
       m.castShadow = src.castShadow; m.receiveShadow = src.receiveShadow; m.renderOrder = src.renderOrder; if (src.customDepthMaterial) m.customDepthMaterial = src.customDepthMaterial;
       this.group.add(m); c.merged.push({ mesh: m, ranges });

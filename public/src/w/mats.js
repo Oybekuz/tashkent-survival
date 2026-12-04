@@ -4,6 +4,10 @@ import { U, GLSL_NOISE, OCC, OCC_GLSL, OCC_APPLY, gfxOf } from './env.js';
 import { MATERIALS } from '../kit/materials.js';
 import { CANVAS } from './kitcanvas.js';
 
+// kit texture arrays (Mats.arrayMat): layer size, table size, ?karr=0 turns them off
+const KSIZE = 1024, KMAX = 128;
+const KARR = (() => { try { return new URLSearchParams(location.search).get('karr') !== '0'; } catch (e) { return true; } })();
+const arrayable = (name, d) => !!d.tex && !d.canvas && !d.alpha && !d.emissive && !d.emissiveCanvas && !d.foliage && !d.noCast && !name.startsWith('glass');
 // terrain holes per tile (basement stairs, metro entrance pits and open cuts, road tunnel portals); busy tiles have ~50
 const MAX_HOLES = 64;
 export class Mats {
@@ -48,6 +52,60 @@ export class Mats {
     if (d.emissive) { m.emissive = new THREE.Color(d.emissiveColor ?? (d.emissive === 'lamps' ? 0xffb060 : d.emissive === 'fixtures' ? 0xffbd7a : 0xffffff)); m.emissiveIntensity = 0; m.userData.emissive = d.emissive; m.userData.tag = tag; if (d.emissiveCanvas) m.emissiveMap = this.canvas(d.emissiveCanvas); }
     if (d.foliage) this.foliage(m);
     m.name = name; this.occ(m); this.kit[name] = m; if (m.userData.emissive) this.glow(m); return m;
+  }
+  // ---- kit texture arrays: every textured kit material whose look is its texture set x a tint draws with one shared material
+  // (one per side setting). Its three maps are texture arrays with a layer per texture set (all 1024 x 1024); each vertex carries
+  // its material's number (attribute `kmat`), which picks the layer and the tint from a table. Meshes of different materials can
+  // then be merged into one draw. Off with ?karr=0.
+  arrayMat(name) {
+    const d = MATERIALS[name]; if (!KARR || !d || !arrayable(name, d)) return null;
+    const A = this.kitArrays(); if (!A || !A.layer.has(d.tex)) return null;
+    let id = A.ids.get(name);
+    if (id === undefined) { id = A.ids.size; if (id >= KMAX) return null; A.ids.set(name, id); const c = d.color || [1, 1, 1]; A.tab[id].set(c[0] * 2, c[1] * 2, c[2] * 2, A.layer.get(d.tex)); }
+    const side = d.double ? 'd' : 'f'; return { mat: A.mats[side] || (A.mats[side] = this.arrayMaterial(A, !!d.double)), id };
+  }
+  kitArrays() {
+    if (this.ka !== undefined) return this.ka;
+    const sets = []; for (const k in MATERIALS) { const d = MATERIALS[k]; if (arrayable(k, d) && !sets.includes(d.tex)) sets.push(d.tex); }
+    if (!sets.length || !this.renderer || !this.renderer.capabilities.isWebGL2) return (this.ka = null);
+    const mk = (srgb) => {
+      const t = new THREE.DataArrayTexture(null, KSIZE, KSIZE, sets.length); t.source.dataReady = false;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.aniso; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true;
+      if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; this.renderer.initTexture(t); return t;
+    };
+    const A = this.ka = { layer: new Map(sets.map((s, i) => [s, i])), d: mk(true), n: mk(false), a: mk(false), tab: Array.from({ length: KMAX }, () => new THREE.Vector4(1, 1, 1, 0)), ids: new Map(), mats: {} };
+    const load = () => sets.forEach((s, i) => { this.layerLoad(`/assets/tex/${s}_d.jpg`, A.d, i, true); this.layerLoad(`/assets/tex/${s}_n.jpg`, A.n, i, false); this.layerLoad(`/assets/tex/${s}_arm.jpg`, A.a, i, false); });
+    load();
+    // the arrays keep no copy of their pixels: after a lost GPU context comes back (three makes every texture again) load the layers again
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => { for (const t of [A.d, A.n, A.a]) this.renderer.initTexture(t); load(); });
+    return A;
+  }
+  async layerLoad(file, tex, i, srgb) {
+    this.pending++;
+    try {
+      const b = await (await fetch(file)).blob();
+      const img = await createImageBitmap(b, { imageOrientation: 'flipY', colorSpaceConversion: srgb ? 'default' : 'none', resizeWidth: KSIZE, resizeHeight: KSIZE, resizeQuality: 'high' });
+      this.renderer.copyTextureToTexture(new THREE.Texture(img), tex, null, new THREE.Vector3(0, 0, i)); img.close();   // (mipmaps of the whole array are made again)
+    } catch (e) { console.error('texture failed', file, e); }
+    this.pending--;
+  }
+  arrayMaterial(A, double) {
+    const dummy = this.dummy || (this.dummy = Object.assign(new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1), { needsUpdate: true }));
+    const m = new THREE.MeshStandardMaterial({ map: dummy, normalMap: dummy, aoMap: dummy, roughnessMap: dummy, metalnessMap: dummy, roughness: 1, metalness: 1, vertexColors: true, side: double ? THREE.DoubleSide : THREE.FrontSide });
+    const C = THREE.ShaderChunk, arr = (chunk, from, to) => C[chunk].split(from).join(to);
+    m.onBeforeCompile = (s) => {
+      s.uniforms.uKitTab = { value: A.tab }; s.uniforms.kArrD = { value: A.d }; s.uniforms.kArrN = { value: A.n }; s.uniforms.kArrA = { value: A.a };
+      s.vertexShader = s.vertexShader.replace('#include <color_pars_vertex>', `#include <color_pars_vertex>\nattribute float kmat;\nuniform vec4 uKitTab[${KMAX}];\nvarying float vKL;`)
+        .replace('#include <color_vertex>', '#include <color_vertex>\n{ vec4 kt = uKitTab[int(kmat + 0.5)]; vColor.rgb *= kt.rgb; vKL = kt.w; }');
+      s.fragmentShader = s.fragmentShader.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nuniform highp sampler2DArray kArrD;\nuniform highp sampler2DArray kArrN;\nuniform highp sampler2DArray kArrA;\nvarying float vKL;')
+        .replace('#include <map_fragment>', arr('map_fragment', 'texture2D( map, vMapUv )', 'texture( kArrD, vec3( vMapUv, vKL ) )'))
+        .replace('#include <aomap_fragment>', arr('aomap_fragment', 'texture2D( aoMap, vAoMapUv )', 'texture( kArrA, vec3( vAoMapUv, vKL ) )'))
+        .replace('#include <roughnessmap_fragment>', arr('roughnessmap_fragment', 'texture2D( roughnessMap, vRoughnessMapUv )', 'texture( kArrA, vec3( vRoughnessMapUv, vKL ) )'))
+        .replace('#include <metalnessmap_fragment>', arr('metalnessmap_fragment', 'texture2D( metalnessMap, vMetalnessMapUv )', 'texture( kArrA, vec3( vMetalnessMapUv, vKL ) )'))
+        .replace('#include <normal_fragment_maps>', arr('normal_fragment_maps', 'texture2D( normalMap, vNormalMapUv )', 'texture( kArrN, vec3( vNormalMapUv, vKL ) )'));
+    };
+    m.customProgramCacheKey = () => 'kitArray' + (double ? 'D' : 'F'); m.name = 'kitArray'; m.userData.kitArray = true;
+    return this.occ(m);
   }
   canvas(name) {
     const key = 'canvas:' + name; let t = this.cache.get(key);

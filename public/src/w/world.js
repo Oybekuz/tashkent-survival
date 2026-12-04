@@ -120,7 +120,9 @@ export class World {
       g.setAttribute('uv', new THREE.BufferAttribute(s.uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(s.col, 3, true)); g.setIndex(new THREE.BufferAttribute(s.idx, 1));
       g.computeBoundingSphere(); if (s.runs) g.userData.runs = s.runs;       // piece tags (hidePieces)
       const bar = name.indexOf('|'); const blk = bar > 0 ? name.slice(bar + 1) : null;
-      const mat = this.mats.get(bar > 0 ? name.slice(0, bar) : name); const m = new THREE.Mesh(g, mat); m.position.set(t.tx * TILE, 0, t.tz * TILE); m.matrixAutoUpdate = false; m.updateMatrix();
+      const mn = bar > 0 ? name.slice(0, bar) : name, A = mn.startsWith('k:') ? this.mats.arrayMat(mn.slice(2)) : null;   // texture-array material: the vertices carry the material's number
+      if (A) g.setAttribute('kmat', new THREE.BufferAttribute(new Uint8Array(s.pos.length / 3).fill(A.id), 1));
+      const mat = A ? A.mat : this.mats.get(mn); const m = new THREE.Mesh(g, mat); m.position.set(t.tx * TILE, 0, t.tz * TILE); m.matrixAutoUpdate = false; m.updateMatrix();
       m.castShadow = !mat.userData.noCast; m.receiveShadow = true; if (mat.transparent) m.renderOrder = 5; if (mat.userData.depth) m.customDepthMaterial = mat.userData.depth;
       if (blk) {
         const bi = +blk[0], set = blk.slice(1);          // hidden sets are skipped by the shadow pass too, so interiors only cost shadows near the camera
@@ -128,6 +130,35 @@ export class World {
         b.sets[set].push(m); m.visible = false; m.userData.blk = 1;
       }
       this.group.add(m); list.push(m);
+    }
+  }
+  // the texture-array meshes of each block set as one mesh (one draw instead of one per material); piece tags (runs) carried over
+  joinBlocks(t) {
+    for (const b of t.blocks || []) {
+      if (!b) continue;
+      for (const s in b.sets) {
+        const by = new Map(); for (const m of b.sets[s]) if (m.material.userData.kitArray) { let L = by.get(m.material); if (!L) by.set(m.material, L = []); L.push(m); }
+        for (const [mat, L] of by) {
+          if (L.length < 2) continue;
+          let nv = 0, ni = 0; for (const m of L) { nv += m.geometry.attributes.position.count; ni += m.geometry.index.count; }
+          const a0 = L[0].geometry.attributes, out = {}; for (const k in a0) out[k] = new a0[k].array.constructor(nv * a0[k].itemSize);
+          const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni), runs = []; let v = 0, i = 0;
+          for (const m of L) {
+            const g = m.geometry, n = g.attributes.position.count, I = g.index.array, R = g.userData.runs;
+            for (const k in out) out[k].set(g.attributes[k].array, v * a0[k].itemSize);
+            for (let j = 0; j < I.length; j++) idx[i + j] = I[j] + v;
+            if (!R || R[0] !== 0) runs.push(v, -1);                                  // untagged vertices: never hidden
+            if (R) for (let r = 0; r < R.length; r += 2) runs.push(R[r] + v, R[r + 1]);
+            v += n; i += I.length; g.dispose(); this.group.remove(m);
+          }
+          const g = new THREE.BufferGeometry(); for (const k in out) g.setAttribute(k, new THREE.BufferAttribute(out[k], a0[k].itemSize, a0[k].normalized));
+          g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere(); g.userData.runs = runs;
+          const m = new THREE.Mesh(g, mat), m0 = L[0]; m.position.copy(m0.position); m.matrixAutoUpdate = false; m.updateMatrix();
+          m.castShadow = m0.castShadow; m.receiveShadow = m0.receiveShadow; m.visible = m0.visible; m.userData.blk = 1;
+          const gone = new Set(L); b.sets[s] = b.sets[s].filter((x) => !gone.has(x)); b.sets[s].push(m);
+          t.kitObjects = t.kitObjects.filter((x) => !gone.has(x)); t.kitObjects.push(m); this.group.add(m);
+        }
+      }
     }
   }
   onTile(d) {
@@ -147,7 +178,7 @@ export class World {
       this.meshes(d.meshes, t, t.objects); this.merge.set(t, 'street', t.objects.filter((m) => m !== t.terrain));
     } else t.kitJob = false;
     for (const o of t.kitObjects) { this.group.remove(o); o.geometry.dispose(); }
-    t.kitObjects = []; t.blocks = null; t.tags = d.tags || []; this.meshes(d.kit, t, t.kitObjects); if (t.hidden && t.hidden.size) this.applyHidden(t, false);
+    t.kitObjects = []; t.blocks = null; t.tags = d.tags || []; this.meshes(d.kit, t, t.kitObjects); this.joinBlocks(t); if (t.hidden && t.hidden.size) this.applyHidden(t, false);
     this.dropStand(t); t.standDue = !!t.blocks;          // the new blocks cast by themselves until their stand-ins are built (World.update)
     this.merge.set(t, 'kit', t.kitObjects.filter((m) => !m.userData.blk));
     if (this.lastPos) this.blockLod(this.lastPos);
