@@ -400,4 +400,9 @@ Done 2026-12-02:
     wall's shadow; the chunk-wide bounds made them draw into it anyway): apt 2881 -> 2485, apt2 2802 -> 2465, old 3219 -> 2609,
     aerial 2862 -> 2466 calls; renders unchanged. `PARTS=25 node data/test/perf/calls.mjs` lists the top instanced parts by draws.
     Instanced draws by family (apt, before): doors at 70-300 m 361 main + 277 shadow, far doors 238, trees ~710.
+  - 2026-12-04: far door leaves (70-300 m) without handles; painted looks are one white part per look, coloured per instance;
+    house / glass / pvc doors share one part per colour and height; wooden, sheet, plank and fence gates use a 1.2 x 2.5 m template.
+    apt 2485 -> 2151, apt2 2465 -> 2200, old 2609 -> 2259, aerial 2466 -> 2132 calls; apt 18.2 ms, old 17.1 ms per frame.
+    Checked with far leaves forced from 5 m (LOD0 = 5 in inst.js, not committed): same colours and textures; only the glass doors'
+    pull bars are gone. `data/test/perf/find_leaf.mjs` finds the nearest leaves of given looks and prints camera queries.
   - Next: trees lod1/lod2 (about 430 draws: many species x materials; an atlas or merged far trees), then shadow:kit0 (near block exteriors, about 220).

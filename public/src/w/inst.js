@@ -82,7 +82,7 @@ export class Instances {
           const far = lod && p.far, mn = far ? p.far.name : p.name, ck = mn + '#' + lod;
           const set = sets[lod] || (sets[lod] = this.meshSet(c, mn, lod, total, g)); const k = cnt.get(ck) || 0; cnt.set(ck, k + 1);
           const s = a[o + 4], sx = far ? s * p.far.sx : s, sy = far ? s * p.far.sy : s, co = Math.cos(a[o + 3]), si = Math.sin(a[o + 3]);
-          _m.set(co * sx, 0, si * s, a[o] + dx, 0, sy, 0, a[o + 1], -si * sx, 0, co * s, a[o + 2] + dz, 0, 0, 0, 1); _c.setRGB(a[o + 5], a[o + 6], a[o + 7]);
+          _m.set(co * sx, 0, si * s, a[o] + dx, 0, sy, 0, a[o + 1], -si * sx, 0, co * s, a[o + 2] + dz, 0, 0, 0, 1); const fc = far && p.far.col; _c.setRGB(fc ? a[o + 5] * fc[0] : a[o + 5], fc ? a[o + 6] * fc[1] : a[o + 6], fc ? a[o + 7] * fc[2] : a[o + 7]);
           for (const m of set) { m.setMatrixAt(k, _m); m.setColorAt(k, _c); }
         }
       }

@@ -42,22 +42,27 @@ export function ensureDoorPart(name) {
   return true;
 }
 
-// Far leaves (instance detail 1) of these looks are a plain untextured box over the whole leaf (plus a small handle): one part per
-// look and colour serves every width, stretched along x by the instance; true keeps the height in the part (the handle's height).
-const FAR = { wood: true, metal: true, gwdoor: true, gforged: false, gmetal: false, gped: false };
+// Far leaves (instance detail 1, past 70 m) of these looks: the leaf's far detail without handles (under a pixel there), one part
+// per look serving every width, stretched along x by the instance; true keeps the height in the part (where the glass or panel
+// starts). Painted looks are built white and take their colour per instance (col); glazed ones keep one part per colour, so the
+// glass is not painted.
+const FAR = { wood: true, metal: true, gwdoor: true, gforged: false, gmetal: false, gped: false, house: true, glass: true, pvc: true,
+  gwood: [1.2, 2.5], gsheet: [1.2, 2.5], gplank: [1.2, 2.5], gfence: [1.2, 2.5] };   // [w, h]: textured gates, a template near their size (the texture barely stretches)
+const GLAZED = { house: true, glass: true, pvc: true };
 const farCache = new Map();
 export function farLeaf(name) {
   let r = farCache.get(name); if (r !== undefined) return r;
   const m = /^door_([a-z]+)_(\d+)_(\d+)_(\d+)$/.exec(name); r = null;
   if (m && m[1] in FAR) {
-    const look = m[1], w = +m[2] / 100, h = +m[3] / 100, ci = +m[4], keepH = FAR[look], n = 'doorfar_' + look + '_' + ci + (keepH ? '_' + m[3] : '');
-    if (!PARTS[n]) def(n, { kind: 'instance', lods: 1 }, (g) => buildLeaf(g, 1, look, 1, keepH ? h : 1, ci));
-    r = { name: n, sx: w, sy: keepH ? 1 : h };
+    const look = m[1], w = +m[2] / 100, h = +m[3] / 100, ci = +m[4], keepH = FAR[look], gl = GLAZED[look], cols = DOOR_COLOURS[look];
+    const T = Array.isArray(keepH) ? keepH : [1, keepH ? h : 1], n = 'doorfar_' + look + (gl ? '_' + ci : '') + (keepH === true ? '_' + m[3] : '');
+    if (!PARTS[n]) def(n, { kind: 'instance', lods: 1 }, (g) => buildLeaf(g, 1, look, T[0], T[1], gl ? ci : -1, true));
+    r = { name: n, sx: w / T[0], sy: keepH === true ? 1 : h / T[1], col: gl ? null : cols[ci % cols.length] };
   }
   farCache.set(name, r); return r;
 }
 
-function handle(g, x, y, lod, both = true) {
+function handleOf(g, x, y, lod, both = true) {
   // lever handle + escutcheon on both faces
   for (const s of both ? [1, -1] : [1]) {
     const z = s * LEAF_T / 2;
@@ -65,8 +70,8 @@ function handle(g, x, y, lod, both = true) {
     if (!lod) g.box('steel', x - 0.13, y - 0.012, s > 0 ? z + 0.006 : z - 0.055, x + 0.01, y + 0.012, s > 0 ? z + 0.055 : z - 0.006, { color: STEEL });
   }
 }
-function buildLeaf(g, lod, look, w, h, ci) {
-  const cols = DOOR_COLOURS[look]; const col = cols[ci % cols.length]; const t = LEAF_T / 2, hx = w - 0.09, hy = 1.0;
+function buildLeaf(g, lod, look, w, h, ci, far = false) {   // ci -1: white (painted per instance); far: no handles
+  const cols = DOOR_COLOURS[look]; const col = ci < 0 ? [1, 1, 1] : cols[ci % cols.length], handle = far ? () => {} : handleOf; const t = LEAF_T / 2, hx = w - 0.09, hy = 1.0;
   if (look === 'wood') {
     g.box('frame', 0, 0, -t, w, h, t, { color: col });
     if (!lod) for (const [y0, y1] of [[0.18, 0.95], [1.12, h - 0.16]]) for (const s of [1, -1]) {            // two raised panels per face
@@ -89,7 +94,7 @@ function buildLeaf(g, lod, look, w, h, ci) {
     g.box(mat, f, h - f, -t, w - f, h, t, { color: col }); g.box(mat, f, 0, -t, w - f, yg, t, { color: col });    // top rail, kick rail / panel
     if (look === 'glass' && !lod) g.box(mat, f, 0.95, -t * 0.6, w - f, 1.03, t * 0.6, { color: col });           // mid rail
     g.box('glass', f, yg, -0.006, w - f, h - f, 0.006, { only: 'Zz', fit: true });
-    if (look === 'glass') { for (const s of [1, -1]) g.bar('steel', [hx, 0.8, s * (t + 0.04)], [hx, 1.45, s * (t + 0.04)], 0.016, 0.016, { seg: 6 }); }   // pull bars
+    if (look === 'glass' && !far) { for (const s of [1, -1]) g.bar('steel', [hx, 0.8, s * (t + 0.04)], [hx, 1.45, s * (t + 0.04)], 0.016, 0.016, { seg: 6 }); }   // pull bars
     else handle(g, w - 0.06, hy, lod);
   } else if (look === 'house') {
     const yg = 1.15, f = 0.08;
@@ -98,10 +103,10 @@ function buildLeaf(g, lod, look, w, h, ci) {
     g.box('glass', f, yg, -0.006, w - f, h - f, 0.006, { only: 'Zz', fit: true });
     if (!lod) for (const s of [1, -1]) g.box('wood', 0.12, 0.2, s * t, w - 0.12, yg - 0.15, s * (t + 0.01), { only: s > 0 ? 'ZxXyY' : 'zxXyY', color: col.map((v) => v * 0.9) });
     handle(g, hx, hy, lod);
-  } else if (look[0] === 'g') gateLeaf(g, lod, look, w, h, col);
+  } else if (look[0] === 'g') gateLeaf(g, lod, look, w, h, col, handle);
 }
 // Gate leaves: thicker than room doors, no lever handle (a ring / bolt instead). The grade of the look sets its strength (gamedata.js).
-function gateLeaf(g, lod, look, w, h, col) {
+function gateLeaf(g, lod, look, w, h, col, handle = handleOf) {
   const t = 0.03, dk = col.map((v) => v * 0.7), lt = col.map((v) => Math.min(1, v * 1.15));
   const both = (fn) => { for (const s of [1, -1]) fn(s, s * t); };
   if (look === 'gsheet') {
