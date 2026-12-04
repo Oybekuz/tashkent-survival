@@ -396,4 +396,8 @@ Done 2026-12-02:
     apt 3501 -> 2881 calls (19.6 ms/frame), apt2 3305 -> 2802, old 3801 -> 3219, aerial 3451 -> 2862; triangles up 0.4-1 M
     (chunks are culled as a whole). Renders: only tree-leaf shimmer differs. Driving at 12 m/s for 40 s
     (`data/test/perf/walk.mjs`): no stutter (max frame 67 ms vs 50 ms without). Light 14/14, full 36/36.
+  - 2026-12-04: door leaves past 70 m no longer cast shadows (the sun's shadow map only covers 80-110 m and a leaf sits in its
+    wall's shadow; the chunk-wide bounds made them draw into it anyway): apt 2881 -> 2485, apt2 2802 -> 2465, old 3219 -> 2609,
+    aerial 2862 -> 2466 calls; renders unchanged. `PARTS=25 node data/test/perf/calls.mjs` lists the top instanced parts by draws.
+    Instanced draws by family (apt, before): doors at 70-300 m 361 main + 277 shadow, far doors 238, trees ~710.
   - Next: trees lod1/lod2 (about 430 draws: many species x materials; an atlas or merged far trees), then shadow:kit0 (near block exteriors, about 220).

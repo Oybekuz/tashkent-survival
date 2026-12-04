@@ -61,7 +61,7 @@ export class Instances {
       L[lod] = this.geometry(name, lod).map(({ geo, mat }) => {
         const m = new THREE.InstancedMesh(geo, mat, cap); m.position.set(c.cx * CH * TILE, 0, c.cz * CH * TILE); m.matrixAutoUpdate = false; m.updateMatrix();
         m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); m.boundingSphere = c.sphere; m.count = 0;
-        m.castShadow = lod < 2 && !mat.userData.noCast; m.receiveShadow = true; if (mat.userData.depth) m.customDepthMaterial = mat.userData.depth;
+        m.castShadow = lod < (name.startsWith('door') ? 1 : 2) && !mat.userData.noCast; m.receiveShadow = true; m.userData.inst = name.split('#')[0] + '@' + lod; if (mat.userData.depth) m.customDepthMaterial = mat.userData.depth;   // a door leaf past 70 m sits in its wall's shadow
         this.group.add(m); return m;
       });
     }
