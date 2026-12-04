@@ -11,8 +11,17 @@ import { ensureDoorPart, farLeaf } from '../kit/doors.js';
 const LOD0 = 70, LOD1 = 300;            // metres: full detail / simplified / silhouette
 const CH = (() => { try { const v = +new URLSearchParams(location.search).get('ich'); return v >= 1 ? Math.floor(v) : 12; } catch (e) { return 12; } })();
 const _m = new THREE.Matrix4(), _c = new THREE.Color();
+// A part's far stand-in from detail level `lod` on: door leaves of one look share a plain leaf (70 m on); a tree with a
+// whitewashed trunk draws as the same tree without it past 300 m (the band is under a pixel there)
+const farCache = new Map();
+function farOf(name) {
+  let f = farCache.get(name); if (f !== undefined) return f; f = null;
+  if (name.startsWith('door_')) { const d = farLeaf(name); if (d) f = { ...d, lod: 1 }; }
+  else if (name.startsWith('tree_') && name.endsWith('_w') && PARTS[name.slice(0, -2)]) f = { name: name.slice(0, -2), sx: 1, sy: 1, col: null, lod: 2 };
+  farCache.set(name, f); return f;
+}
 // A part's group: the parts whose instances may share a mesh (far door leaves of one look and colour), sorted together
-const groupOf = (name) => { const f = name.startsWith('door_') ? farLeaf(name) : null; return f ? f.name : name; };
+const groupOf = (name) => { const f = farOf(name.split('#')[0]); return f ? f.name : name; };
 
 export class Instances {
   constructor(scene, mats) { this.scene = scene; this.mats = mats; this.tiles = new Map(); this.chunks = new Map(); this.dirty = new Map(); this.flushed = 0; this.geo = new Map(); this.last = new THREE.Vector3(1e9, 0, 0); this.group = new THREE.Group(); scene.add(this.group); }
@@ -39,7 +48,7 @@ export class Instances {
   setTile(key, tx, tz, lists) {
     this.removeTile(key);
     const t = { key, tx, tz, parts: [], chunk: this.chunkOf(tx, tz) };
-    for (const name in lists) { const base = name.split('#')[0]; if (!PARTS[base] && !ensureDoorPart(base)) continue; const a = lists[name]; t.parts.push({ name, a, n: a.length / 8, lods: Math.min(3, PARTS[base].lods), max: PARTS[base].maxDist || 0, far: base.startsWith('door_') ? farLeaf(base) : null }); }
+    for (const name in lists) { const base = name.split('#')[0]; if (!PARTS[base] && !ensureDoorPart(base)) continue; const a = lists[name]; t.parts.push({ name, a, n: a.length / 8, lods: Math.min(3, PARTS[base].lods), max: PARTS[base].maxDist || 0, far: farOf(base) }); }
     if (!t.parts.length) return;
     if (!t.chunk.tiles.size) t.chunk.sphere.center.y = t.parts[0].a[1];
     this.tiles.set(key, t); t.chunk.tiles.add(key); this.mark(t.chunk, t.parts.map((p) => p.name));
@@ -79,7 +88,7 @@ export class Instances {
         const a = p.a, dx = t.tx * TILE - ox, dz = t.tz * TILE - oz, cx = cam.x - t.tx * TILE, cz = cam.z - t.tz * TILE, sets = [null, null, null];
         for (let i = 0; i < p.n; i++) {
           const o = i * 8, d2 = (a[o] - cx) ** 2 + (a[o + 2] - cz) ** 2; if (p.max && d2 > p.max * p.max) continue; let lod = d2 < LOD0 * LOD0 ? 0 : d2 < LOD1 * LOD1 ? 1 : 2; if (lod >= p.lods) lod = p.lods - 1;
-          const far = lod && p.far, mn = far ? p.far.name : p.name, ck = mn + '#' + lod;
+          const far = p.far && lod >= p.far.lod, mn = far ? p.far.name : p.name, ck = mn + '#' + lod;
           const set = sets[lod] || (sets[lod] = this.meshSet(c, mn, lod, total, g)); const k = cnt.get(ck) || 0; cnt.set(ck, k + 1);
           const s = a[o + 4], sx = far ? s * p.far.sx : s, sy = far ? s * p.far.sy : s, co = Math.cos(a[o + 3]), si = Math.sin(a[o + 3]);
           _m.set(co * sx, 0, si * s, a[o] + dx, 0, sy, 0, a[o + 1], -si * sx, 0, co * s, a[o + 2] + dz, 0, 0, 0, 1); const fc = far && p.far.col; _c.setRGB(fc ? a[o + 5] * fc[0] : a[o + 5], fc ? a[o + 6] * fc[1] : a[o + 6], fc ? a[o + 7] * fc[2] : a[o + 7]);

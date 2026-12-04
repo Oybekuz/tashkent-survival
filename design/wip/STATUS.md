@@ -425,4 +425,7 @@ Done 2026-12-02:
     ~310 -> ~20. apt 1421 -> 1114, apt2 1588 -> 1294, old 1777 -> 1499, aerial 1390 -> 1107 calls. Renders: only leaf shimmer
     (apt 16.5 h; old city aerial at 18 h 851 px). The first try lost sky occlusion: SkyOcc skipped meshes with castShadow off
     (now also viaStandIn). Stand-ins come a frame after their tile / merge (driving: max frame 67 ms, as without).
+  - 2026-12-04: trees with a whitewashed trunk draw as the same tree without it past 300 m (inst.js `farOf`, the door-leaf
+    mechanism with a starting detail level): apt 1114 -> 1093, apt2 1294 -> 1273, old 1499 -> 1457, aerial 1107 -> 1086 calls;
+    old city aerial render 1252 px differ (leaf shimmer).
   - Next: trees lod1/lod2 (now ~1 draw per species x material x detail level; BatchedMesh would need the instanceMatrix shader code in mats.js reworked).
