@@ -21,6 +21,7 @@ import (
 	"math"
 	"net/http"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -187,7 +188,7 @@ func (w *World) run() {
 				tickMax = td
 			}
 			if win := time.Since(winStart); win >= 10*time.Second {
-				stat = msg{"busy": math.Round(1000*(busy+td).Seconds()/win.Seconds()) / 10, "tickMs": math.Round(tickSum.Seconds()*1e4/float64(ticks)) / 10, "tickMaxMs": math.Round(tickMax.Seconds()*1e4) / 10}
+				stat = msg{"busy": math.Round(1000*(busy+td).Seconds()/win.Seconds()) / 10, "tickMs": math.Round(tickSum.Seconds()*1e4/float64(ticks)) / 10, "tickMaxMs": math.Round(tickMax.Seconds()*1e4) / 10, "tiles": w.tilesLoaded(), "heapMB": heapMB()}
 				busy, tickSum, tickMax, ticks, winStart = -td, 0, 0, 0, time.Now()
 			}
 			w.statMu.Lock()
@@ -547,4 +548,18 @@ func (w *World) serveWS(rw http.ResponseWriter, r *http.Request) {
 		}
 	}
 	w.leave <- c
+}
+
+func (w *World) tilesLoaded() int {
+	if w.sim == nil {
+		return 0
+	}
+	return len(w.sim.Map.Tiles)
+}
+
+// heapMB: the Go heap in use, MB (live data and garbage not yet collected).
+func heapMB() int {
+	var ms runtime.MemStats
+	runtime.ReadMemStats(&ms)
+	return int(ms.HeapAlloc >> 20)
 }

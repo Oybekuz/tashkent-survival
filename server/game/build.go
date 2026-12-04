@@ -239,7 +239,7 @@ func (b *Built) Mid() (float64, float64) {
 func (m *Map) addBuilt(t *Tile, id string, b *Built) *BuiltRT {
 	rt := &BuiltRT{ID: id, P: b, Tile: t}
 	for _, sp := range wallSegs(b) {
-		s := &Seg{X0: b.X + b.UX*sp.u0, Z0: b.Z + b.UZ*sp.u0, X1: b.X + b.UX*sp.u1, Z1: b.Z + b.UZ*sp.u1, Y0: b.Y + sp.y0, Y1: b.Y + sp.y1, Type: SegWall, Block: sp.block, R: sp.r, Pid: id, Tile: t, Owner: rt}
+		s := &Seg{X0: b.X + b.UX*sp.u0, Z0: b.Z + b.UZ*sp.u0, X1: b.X + b.UX*sp.u1, Z1: b.Z + b.UZ*sp.u1, Y0: b.Y + sp.y0, Y1: b.Y + sp.y1, Type: SegWall, Block: uint8(sp.block), R: sp.r, Pid: id, Tile: t, Owner: rt}
 		m.Col.Add(s)
 		t.segs = append(t.segs, s)
 		rt.Segs = append(rt.Segs, s)
@@ -617,7 +617,7 @@ func ThumpsBuilt(sg *Seg) bool {
 // ---------------------------------------------------------------------------------------------------- city walls
 // CheckKnock: "" when the city wall piece pid on tile t may be knocked down by player p.
 func (s *Sim) CheckKnock(t *Tile, pid string, p *Player) string {
-	segs := t.pieces[pid]
+	segs := t.Pieces(pid)
 	if len(segs) == 0 || strings.HasPrefix(pid, "pb") {
 		return "There is no wall there."
 	}

@@ -62,7 +62,7 @@ func TestWicket(t *testing.T) {
 	}
 	blk := func(lab string, l, w int) {
 		t.Helper()
-		if leaf.Seg.Block != l || wk.Seg.Block != w {
+		if int(leaf.Seg.Block) != l || int(wk.Seg.Block) != w {
 			t.Fatalf("%s: leaf %d wicket %d, want %d %d", lab, leaf.Seg.Block, wk.Seg.Block, l, w)
 		}
 	}

@@ -24,13 +24,14 @@ const cellSize = 8.0
 // Seg is a capsule segment with a vertical range [Y0, Y1].
 type Seg struct {
 	X0, Z0, X1, Z1, Y0, Y1 float64
-	Type, Ref, Block       int
 	R                      float64
 	Pid                    string // wall piece id ('' = not a piece)
 	Tile                   *Tile
 	Owner                  any
-	cells                  []int64
+	Ref                    int32
 	q                      uint32
+	Type, Block            uint8
+	in                     bool // in the collision grid (its cells follow from its ends, which never change)
 }
 
 // Collision is a 2D spatial hash of segments.
@@ -44,37 +45,53 @@ func NewCollision() *Collision { return &Collision{cells: map[int64][]*Seg{}} }
 
 func ckey(cx, cz int) int64 { return int64(cx+1<<20)<<32 | int64(cz+1<<20) }
 
-func (c *Collision) Add(s *Seg) {
+// segCells: the grid cells a segment touches, padded by its radius.
+func segCells(s *Seg) (cx0, cz0, cx1, cz1 int) {
 	pad := s.R + 0.05
-	cx0, cx1 := int(math.Floor((math.Min(s.X0, s.X1)-pad)/cellSize)), int(math.Floor((math.Max(s.X0, s.X1)+pad)/cellSize))
-	cz0, cz1 := int(math.Floor((math.Min(s.Z0, s.Z1)-pad)/cellSize)), int(math.Floor((math.Max(s.Z0, s.Z1)+pad)/cellSize))
-	s.cells = s.cells[:0]
+	cx0, cx1 = int(math.Floor((math.Min(s.X0, s.X1)-pad)/cellSize)), int(math.Floor((math.Max(s.X0, s.X1)+pad)/cellSize))
+	cz0, cz1 = int(math.Floor((math.Min(s.Z0, s.Z1)-pad)/cellSize)), int(math.Floor((math.Max(s.Z0, s.Z1)+pad)/cellSize))
+	return
+}
+
+func (c *Collision) Add(s *Seg) {
+	if s.in {
+		return
+	}
+	cx0, cz0, cx1, cz1 := segCells(s)
 	for cz := cz0; cz <= cz1; cz++ {
 		for cx := cx0; cx <= cx1; cx++ {
 			k := ckey(cx, cz)
 			c.cells[k] = append(c.cells[k], s)
-			s.cells = append(s.cells, k)
 		}
 	}
+	s.in = true
 }
 
 func (c *Collision) Remove(s *Seg) {
-	for _, k := range s.cells {
-		a := c.cells[k]
-		for i, o := range a {
-			if o == s {
-				a[i] = a[len(a)-1]
-				a = a[:len(a)-1]
-				break
+	if !s.in {
+		return
+	}
+	cx0, cz0, cx1, cz1 := segCells(s)
+	for cz := cz0; cz <= cz1; cz++ {
+		for cx := cx0; cx <= cx1; cx++ {
+			k := ckey(cx, cz)
+			a := c.cells[k]
+			for i, o := range a {
+				if o == s {
+					a[i] = a[len(a)-1]
+					a[len(a)-1] = nil
+					a = a[:len(a)-1]
+					break
+				}
+			}
+			if len(a) == 0 {
+				delete(c.cells, k)
+			} else {
+				c.cells[k] = a
 			}
 		}
-		if len(a) == 0 {
-			delete(c.cells, k)
-		} else {
-			c.cells[k] = a
-		}
 	}
-	s.cells = nil
+	s.in = false
 }
 
 func (c *Collision) query(minx, minz, maxx, maxz float64) []*Seg {
@@ -233,7 +250,7 @@ func (c *Collision) Ray(x0, z0, x1, z1 float64, mask int, ignore any, y float64)
 				continue
 			}
 			s.q = st
-			if s.Block&mask == 0 || (ignore != nil && (s == ignore || s.Owner == ignore)) || (!math.IsNaN(y) && (y < s.Y0 || y > s.Y1)) {
+			if int(s.Block)&mask == 0 || (ignore != nil && (s == ignore || s.Owner == ignore)) || (!math.IsNaN(y) && (y < s.Y0 || y > s.Y1)) {
 				continue
 			}
 			t := -1.0

@@ -334,7 +334,7 @@ func (s *Sim) CheckDemolish(t *Tile, id string, p *Player) string {
 	case "wall":
 		return s.CheckKnock(t, id, p)
 	case "furn":
-		segs := t.pieces[id]
+		segs := t.Pieces(id)
 		if len(segs) == 0 {
 			return "There is nothing there."
 		}
@@ -426,7 +426,7 @@ func (t *Tile) DemoPos(id string) (x, y, z float64, ok bool) {
 	b := t.building(id)
 	switch DemoKind(id) {
 	case "wall", "furn":
-		if segs := t.pieces[id]; len(segs) > 0 {
+		if segs := t.Pieces(id); len(segs) > 0 {
 			sg := segs[0]
 			return (sg.X0 + sg.X1) / 2, sg.Y0, (sg.Z0 + sg.Z1) / 2, true
 		}

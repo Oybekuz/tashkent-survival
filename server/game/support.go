@@ -220,7 +220,7 @@ func (q *supGrid) reaches(i, j, max int) bool {
 // Computed from the tile file (before any removal) on first use.
 func (s *Sim) pristineDist(b *Building, k int) []int16 {
 	t := b.Tile
-	if t == nil || t.file == nil || k < 0 || k >= len(b.Levels) {
+	if t == nil || k < 0 || k >= len(b.Levels) {
 		return nil
 	}
 	key := b.ID + "|" + strconv.Itoa(k)
@@ -231,24 +231,20 @@ func (s *Sim) pristineDist(b *Building, k int) []int16 {
 		t.pdist = map[string][]int16{}
 	}
 	y := b.Levels[k][0]
-	f := t.file
 	type rect struct{ cx, cz, ux, uz, hx, hz float64 }
 	var floors []rect
-	U := f.Surfs
-	for i := 0; i+8 < len(U); i += 9 {
-		if U[i+7] != 0 || U[i+8] != 0 || math.Abs(U[i+6]-y) > 0.06 || U[i] < b.MinX-30 || U[i] > b.MaxX+30 || U[i+1] < b.MinZ-30 || U[i+1] > b.MaxZ+30 {
+	for _, u := range t.floors0 {
+		if math.Abs(u.Y-y) > 0.06 || u.Cx < b.MinX-30 || u.Cx > b.MaxX+30 || u.Cz < b.MinZ-30 || u.Cz > b.MaxZ+30 {
 			continue
 		}
-		floors = append(floors, rect{U[i], U[i+1], U[i+2], U[i+3], U[i+4], U[i+5]})
+		floors = append(floors, rect{u.Cx, u.Cz, u.Ux, u.Uz, u.Hx, u.Hz})
 	}
 	var walls []*Seg
 	pre := b.ID + ":w"
-	S := f.Segs
-	for i := 0; i+9 < len(S); i += 10 {
-		if i/10 >= len(f.SegPids) || !strings.HasPrefix(f.SegPids[i/10], pre) || int(S[i+6]) != SegWall || int(S[i+8])&BlockMove == 0 || math.Abs(S[i+5]-y) > 0.3 {
-			continue
+	for _, w := range t.walls0 {
+		if strings.HasPrefix(w.Pid, pre) && math.Abs(w.Y1-y) <= 0.3 {
+			walls = append(walls, w)
 		}
-		walls = append(walls, &Seg{X0: S[i], Z0: S[i+1], X1: S[i+2], Z1: S[i+3], Y1: S[i+5], Type: SegWall, Block: BlockMove})
 	}
 	nx, nz := b.Nx, b.Nz
 	fr := frameOfBuilding(b)
@@ -409,7 +405,7 @@ func (s *Sim) cityHeld(t *Tile, id string) bool {
 	}
 	switch DemoKind(id) {
 	case "wall":
-		segs := t.pieces[id]
+		segs := t.Pieces(id)
 		k, _ := cityLevel(id, 'w')
 		if len(segs) == 0 || k <= 0 {
 			return true
@@ -469,7 +465,7 @@ func (s *Sim) cityBounds(t *Tile, id string) (x0, z0, x1, z1, y0, y1 float64, ok
 	b := t.building(id)
 	switch DemoKind(id) {
 	case "wall", "furn":
-		segs := t.pieces[id]
+		segs := t.Pieces(id)
 		if len(segs) == 0 {
 			return
 		}
@@ -651,7 +647,8 @@ func (s *Sim) fallCity(t *Tile, id string) {
 	}
 	kind := DemoKind(id)
 	if kind == "floor" { // furniture on the cell goes down with it
-		for pid, segs := range t.pieces {
+		for pid := range t.pieces {
+			segs := t.Pieces(pid)
 			if DemoKind(pid) != "furn" || len(segs) == 0 {
 				continue
 			}

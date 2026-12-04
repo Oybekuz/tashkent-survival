@@ -799,7 +799,11 @@ The game is multiplayer only (owner's decision): `index.html` connects to the Go
   and worst over the last 10 s) and what each bot receives. Run it against a throwaway server (`-addr :8095 -db <scratch>/bots.db
   -cache <scratch>/gamedata -config <scratch>/game.json`). `-pprof localhost:6060` serves Go profiles (`/debug/pprof/`) on a
   separate local address (off by default). 100 bots: tick 6-9 ms of the 100 ms budget, ~10 KB/s down per player (half other
-  players' positions near crowded spawns, half zombies), ~2.7 GB resident (loaded tiles: `Map.Load` ~0.75 GB of it).
+  players' positions near crowded spawns, half zombies), ~2.3 GB resident. Memory goes with loaded tiles (3 x 3 around each player, kept until 5 x 5): ~7 MB of live heap per tile
+  (`TILEMEM=<gamedata/s..> go test ./game/ -run TestTileMemory -v` measures it; `/api/status` load shows `tiles` and
+  `heapMB`). Segments are compact (no stored cell list, small ints, one block per tile), pieces index one shared list, and
+  the support check keeps pointers to the generated walls and floors instead of the tile file. Go lets the heap grow to
+  about twice the live data before collecting: on a small machine set `GOMEMLIMIT` (e.g. `GOMEMLIMIT=2200MiB` on 3 GB).
   Visual checks: `node tools/tour.mjs <dir> <spawnIdx|x,z> [n]` (free camera around the n nearest buildings: corner, close
   corner, wall base, roof, inside a door, end wall; one jpg each + tour.txt with positions) and `node tools/pick.mjs <out.jpg>
   x,y,z yaw,pitch [px,py]` (one view + what is under a pixel: material, map, piece tag). Both run the page offline (rendering only).

@@ -8,7 +8,7 @@ import (
 
 func supSim() (*Sim, *Tile) {
 	s := &Sim{Map: NewMap(), Players: map[int64]*Player{}, States: map[string]*TileState{"0_0": {}}, Dirty: map[string]bool{}, grid: map[int64][]*Zombie{}}
-	t := &Tile{Key: "0_0", pieces: map[string][]*Seg{}}
+	t := &Tile{Key: "0_0", pieces: map[string]int32{}}
 	s.Map.Tiles["0_0"] = t
 	return s, t
 }

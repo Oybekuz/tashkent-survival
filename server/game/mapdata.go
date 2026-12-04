@@ -3,6 +3,8 @@ package game
 import (
 	"encoding/json"
 	"math"
+	"slices"
+	"sort"
 	"strconv"
 )
 
@@ -83,10 +85,12 @@ type Tile struct {
 	Pop       float64
 	segs      []*Seg
 	surfs     []*Surf
-	pieces    map[string][]*Seg
+	pieces    map[string]int32    // wall piece id -> where its segments start in pseg (removed pieces are deleted)
+	pseg      []*Seg              // the segments of the generated pieces, each piece's together, in file order
 	built     map[string]*BuiltRT // pieces players built (build.go)
 	roofless  map[string]bool     // buildings whose roof players took down (demolish.go)
-	file      *TileFile           // the generated data (support.go reads the slabs and walls as generated)
+	walls0    []*Seg              // support.go: the building walls as generated (knocked-down ones too)
+	floors0   []*Surf             // support.go: the flat floors as generated (removed ones too)
 	pdist     map[string][]int16  // support.go: reach of each floor cell as generated, per building level
 	gone      map[string]bool     // city ids removed (applyGone)
 	Links     []*Link             // ladders and lifts (gametower.go)
@@ -266,7 +270,7 @@ func (m *Map) Load(f *TileFile, terr *Terrain, st *TileState) *Tile {
 	if old := m.Tiles[k]; old != nil {
 		m.Unload(k)
 	}
-	t := &Tile{Key: k, Tx: f.Tx, Tz: f.Tz, Terr: terr, Zout: f.Zout, Zin: f.Zin, Cars: f.Cars, Pop: f.Pop, pieces: map[string][]*Seg{}}
+	t := &Tile{Key: k, Tx: f.Tx, Tz: f.Tz, Terr: terr, Zout: f.Zout, Zin: f.Zin, Cars: f.Cars, Pop: f.Pop, pieces: make(map[string]int32, len(f.SegPids))}
 	for _, fb := range f.Buildings {
 		b := &Building{ID: fb.ID, Cx: fb.Cx, Cz: fb.Cz, Ux: fb.Ux, Uz: fb.Uz, Nx: fb.Nx, Nz: fb.Nz, Y0: fb.Y0, Base: fb.Base, Top: fb.Top, Levels: fb.Levels, K: fb.K, Kind: fb.Kind, Doors: fb.Doors, Wins: fb.Wins, Tile: t}
 		b.Mask = make([]bool, len(fb.Mask))
@@ -286,22 +290,48 @@ func (m *Map) Load(f *TileFile, terr *Terrain, st *TileState) *Tile {
 	}
 	addSeg := func(s *Seg) *Seg { s.Tile = t; m.Col.Add(s); t.segs = append(t.segs, s); return s }
 	S := f.Segs
+	split := false                    // a piece whose segments are not together in the file
+	slab := make([]Seg, 0, len(S)/10) // the tile's segments in one block (they live and go with the tile)
+	newSeg := func(v Seg) *Seg { slab = append(slab, v); return &slab[len(slab)-1] }
 	for i := 0; i+9 < len(S); i += 10 {
 		pid := ""
 		if i/10 < len(f.SegPids) {
 			pid = f.SegPids[i/10]
 		}
+		wall := pid != "" && int(S[i+6]) == SegWall && int(S[i+8])&BlockMove != 0
 		if v, gone := st.P[pid]; pid != "" && gone && v == 0 { // knocked down earlier
+			if wall {
+				t.walls0 = append(t.walls0, &Seg{X0: S[i], Z0: S[i+1], X1: S[i+2], Z1: S[i+3], Y0: S[i+4], Y1: S[i+5], Type: SegWall, Block: uint8(S[i+8]), Pid: pid})
+			}
 			continue
 		}
-		s := addSeg(&Seg{X0: S[i], Z0: S[i+1], X1: S[i+2], Z1: S[i+3], Y0: S[i+4], Y1: S[i+5], Type: int(S[i+6]), Ref: int(S[i+7]), Block: int(S[i+8]), R: S[i+9], Pid: pid})
+		s := addSeg(newSeg(Seg{X0: S[i], Z0: S[i+1], X1: S[i+2], Z1: S[i+3], Y0: S[i+4], Y1: S[i+5], Type: uint8(S[i+6]), Ref: int32(S[i+7]), Block: uint8(S[i+8]), R: S[i+9], Pid: pid}))
+		if wall {
+			t.walls0 = append(t.walls0, s)
+		}
 		if pid != "" {
-			t.pieces[pid] = append(t.pieces[pid], s)
+			if _, ok := t.pieces[pid]; !ok {
+				t.pieces[pid] = int32(len(t.pseg))
+			} else if t.pseg[len(t.pseg)-1].Pid != pid {
+				split = true
+			}
+			t.pseg = append(t.pseg, s)
 		}
 	}
+	if split { // group each piece's segments (in the order the pieces first appear)
+		sort.SliceStable(t.pseg, func(a, b int) bool { return t.pieces[t.pseg[a].Pid] < t.pieces[t.pseg[b].Pid] })
+		for i := len(t.pseg) - 1; i >= 0; i-- {
+			t.pieces[t.pseg[i].Pid] = int32(i)
+		}
+	}
+	t.pseg = slices.Clip(t.pseg)
 	U := f.Surfs
 	for i := 0; i+8 < len(U); i += 9 {
-		m.addSurf(t, &Surf{Cx: U[i], Cz: U[i+1], Ux: U[i+2], Uz: U[i+3], Hx: U[i+4], Hz: U[i+5], Y: U[i+6], Gx: U[i+7], Gz: U[i+8]})
+		sf := &Surf{Cx: U[i], Cz: U[i+1], Ux: U[i+2], Uz: U[i+3], Hx: U[i+4], Hz: U[i+5], Y: U[i+6], Gx: U[i+7], Gz: U[i+8]}
+		m.addSurf(t, sf)
+		if sf.Gx == 0 && sf.Gz == 0 {
+			t.floors0 = append(t.floors0, sf)
+		}
 	}
 	segFrom := map[int][2]float64{} // a gate leaf's segment starts past its wicket (the wicket's far edge)
 	for _, r := range f.Doors {
@@ -334,7 +364,7 @@ func (m *Map) Load(f *TileFile, terr *Terrain, st *TileState) *Tile {
 		if DoorBlocks(d) {
 			blk = 7
 		}
-		d.Seg = addSeg(&Seg{X0: x0, Z0: z0, X1: d.EX, Z1: d.EZ, Y0: d.Y, Y1: d.Y + 2.2, Type: SegDoor, Ref: i, Block: blk, R: 0.07, Owner: d})
+		d.Seg = addSeg(&Seg{X0: x0, Z0: z0, X1: d.EX, Z1: d.EZ, Y0: d.Y, Y1: d.Y + 2.2, Type: SegDoor, Ref: int32(i), Block: uint8(blk), R: 0.07, Owner: d})
 		t.Doors = append(t.Doors, d)
 	}
 	for i, r := range f.Wins {
@@ -359,13 +389,12 @@ func (m *Map) Load(f *TileFile, terr *Terrain, st *TileState) *Tile {
 		if w.Bars >= 2 {
 			blk |= 2
 		}
-		w.Seg = addSeg(&Seg{X0: w.X - c*w.W/2, Z0: w.Z + s*w.W/2, X1: w.X + c*w.W/2, Z1: w.Z - s*w.W/2, Y0: w.Y0 - 1.2, Y1: w.Y1, Type: SegWindow, Ref: i, Block: blk, R: 0.13, Owner: w})
+		w.Seg = addSeg(&Seg{X0: w.X - c*w.W/2, Z0: w.Z + s*w.W/2, X1: w.X + c*w.W/2, Z1: w.Z - s*w.W/2, Y0: w.Y0 - 1.2, Y1: w.Y1, Type: SegWindow, Ref: int32(i), Block: uint8(blk), R: 0.13, Owner: w})
 		t.Wins = append(t.Wins, w)
 	}
 	for _, r := range f.Furn {
 		t.Furn = append(t.Furn, &Container{ID: rawStr(r[0]), Type: rawStr(r[1]), X: rawNum(r[2]), Z: rawNum(r[3]), Y: rawNum(r[4]), Yaw: rawNum(r[5]), B: int(rawNum(r[6])), Piece: rawStr(r[7]), Tile: t})
 	}
-	t.file = &TileFile{Tx: f.Tx, Tz: f.Tz, Segs: f.Segs, SegPids: f.SegPids, Surfs: f.Surfs} // what pristineDist needs later; the rest (buildings, doors, furniture as JSON) is let go
 	t.Links = f.Links
 	t.Zmet = f.Zmet
 	m.loadBuilt(t, st)
@@ -390,11 +419,21 @@ func (m *Map) Unload(k string) {
 }
 
 // Pieces: the collision segments of a wall piece (nil when gone).
-func (t *Tile) Pieces(pid string) []*Seg { return t.pieces[pid] }
+func (t *Tile) Pieces(pid string) []*Seg {
+	i, ok := t.pieces[pid]
+	if !ok {
+		return nil
+	}
+	j := int(i) + 1
+	for j < len(t.pseg) && t.pseg[j].Pid == pid {
+		j++
+	}
+	return t.pseg[i:j:j]
+}
 
 // RemovePiece knocks a wall piece down (collision only; the clients hide its triangles). Returns false if unknown.
 func (m *Map) RemovePiece(t *Tile, pid string) bool {
-	segs := t.pieces[pid]
+	segs := t.Pieces(pid)
 	if len(segs) == 0 {
 		return false
 	}

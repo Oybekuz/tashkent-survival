@@ -7,7 +7,7 @@ import (
 
 func testTile() (*Map, *Tile) {
 	m := NewMap()
-	t := &Tile{Key: "0_0", pieces: map[string][]*Seg{}}
+	t := &Tile{Key: "0_0", pieces: map[string]int32{}}
 	m.Tiles["0_0"] = t
 	return m, t
 }
