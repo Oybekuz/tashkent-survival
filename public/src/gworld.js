@@ -149,7 +149,7 @@ export class GameWorld {
       d.open = 0; d.sw = 0; d.swing = 1; d.bars = d.bars0 || 0; d.broken = false;   // bars0: a barricaded home's planks (gamedata.js)
       const sv = saved.d && saved.d[d.id]; if (sv) { d.open = sv[0]; d.locked = sv[1]; d.hp = sv[2]; d.bars = sv[3]; d.broken = !!sv[4]; }
       d.sw = d.open ? 1 : 0;
-      gt.doorSeg[i] = addSeg({ x0: d.sx, z0: d.sz, x1: d.ex, z1: d.ez, y0: d.y, y1: d.y + 2.2, type: SEG.DOOR, ref: i, block: doorBlocks(d, D.doors) ? 7 : 0, r: 0.13 });   // sx, sz: a gate leaf's segment starts past its wicket
+      gt.doorSeg[i] = addSeg({ x0: d.sx, z0: d.sz, x1: d.ex, z1: d.ez, y0: d.y, y1: d.y + 2.2, type: SEG.DOOR, ref: i, block: doorBlocks(d, D.doors) ? 7 : 0, r: 0.07 });   // sx, sz: a gate leaf's segment starts past its wicket
     });
     D.wins.forEach((w, i) => {
       w.state = w.broken ? 2 : 0; w.bars = w.bars0 || 0;

@@ -659,10 +659,16 @@ def violations(k, rect):
         p_ = deep(rect, line, drawn_fp('h', j), eroded('h', j))
         if p_ is not None: out.append(p_)
     for m in plots_near(rect, k):
-        if m > k or not alive[m] or not rect.intersects(DR[m]): continue
+        if (m > k and not SETTLED) or not alive[m] or not rect.intersects(DR[m]): continue
         piece = rect.intersection(DR[m])
         if piece.buffer(-0.25, quad_segs=2).area > 0.05: out.append(piece)
     return out
+SETTLED = False                # after the first clean-up every plot has been cleaned: a plot cleaned again checks all others
+def set_dr(k):
+    """Plot k was cut or moved: its drawn rectangle, also in the 32 m lookup grid (a moved plot can reach new cells)."""
+    DR[k] = rect_of(plots[k])
+    for cell in cells(DR[k]):
+        if k not in pgrid[cell]: pgrid[cell].append(k)
 OPP = {'-x': '+x', '+x': '-x', 'rear': 'front', 'front': 'rear'}
 def shrink(k):
     """Cut plot k back a cell at a time (the cheapest side that frees one offending piece) until it is clean. Where the plot is
@@ -723,7 +729,7 @@ def clean(todo):
             before = (plots[k_]['x'], plots[k_]['z'], plots[k_]['W'], plots[k_]['D'])
             if not shrink(k_): alive[k_] = False; ndrop_ += 1
             elif (plots[k_]['x'], plots[k_]['z'], plots[k_]['W'], plots[k_]['D']) != before: ncut += 1; touched.add(k_)
-            DR[k_] = rect_of(plots[k_])
+            set_dr(k_)
         held1 = held_all()
         reopened = [hidx[b] for b in sorted(held0 - held1) if b in hidx]
         held0 = held1
@@ -732,11 +738,15 @@ def clean(todo):
         log('clean-up: houses drawn again', len(reopened), '-> plots to check again', len(todo))
     return ncut, ndrop_, touched, held0
 ncut, ndrop1, touched, heldset = clean(list(range(NP)))
+SETTLED = True
 log('clean-up: plots cut back', ncut, '| dropped', ndrop1)
 
 # gate access: a 0.5 m raster per tile (32 m margin) of what blocks a player (drawn buildings and houses, water, plot walls,
 # grown by one pixel: a gap under ~1 m does not count); open ground that touches a street or leaves the window is reachable
 PX, MG = 0.5, 32.0
+GM = 0.15      # blockers grown by 15 cm here: the tiles round plots and buildings to 0.1 m, and a gap or bank strip right at the
+               # raster limit then flips; the plot check (data/test/plots) on the tiles must never fail what passes here
+def grown(geoms): return list(shapely.buffer(np.array(geoms, dtype=object), GM, quad_segs=1, join_style='mitre')) if len(geoms) else []
 def draw_polys(dr, geoms, x0, z0):
     for g in geoms:
         for p in getattr(g, 'geoms', [g]):
@@ -752,10 +762,10 @@ def gate_pass(ks, heldset):
         win = shapely.box(x0, z0, x0 + T + 2 * MG, z0 + T + 2 * MG)
         st = Image.new('L', (n, n), 0); draw_polys(ImageDraw.Draw(st), [street3[j] for j in qsorted(street_tree, win, predicate='intersects')], x0, z0)
         bl = Image.new('L', (n, n), 0); d_ = ImageDraw.Draw(bl)
-        draw_polys(d_, [drawn_fp('b', int(j)) for j in qsorted(others_tree, win, predicate='intersects')], x0, z0)
-        draw_polys(d_, [drawn_fp('h', int(j)) for j in qsorted(house_tree, win, predicate='intersects') if H[int(j)][0] not in heldset], x0, z0)
-        if water_tree is not None: draw_polys(d_, [WATER3[j] for j in qsorted(water_tree, win, predicate='intersects')], x0, z0)
-        draw_polys(d_, [DR[m] for m in plots_near(win) if alive[m]], x0, z0)
+        draw_polys(d_, grown([drawn_fp('b', int(j)) for j in qsorted(others_tree, win, predicate='intersects')]), x0, z0)
+        draw_polys(d_, grown([drawn_fp('h', int(j)) for j in qsorted(house_tree, win, predicate='intersects') if H[int(j)][0] not in heldset]), x0, z0)
+        if water_tree is not None: draw_polys(d_, [WATER3[j].buffer(0.5, quad_segs=2) for j in qsorted(water_tree, win, predicate='intersects')], x0, z0)   # a canal bank under ~1.5 m is no way in
+        draw_polys(d_, grown([DR[m] for m in plots_near(win) if alive[m]]), x0, z0)
         blk = ndimage.binary_dilation(np.array(bl, bool), np.ones((3, 3), bool)); street = np.array(st, bool)
         lab, nl = ndimage.label(~blk)
         good = np.zeros(nl + 1, bool); good[np.unique(lab[street & ~blk])] = True
@@ -786,18 +796,42 @@ def gate_pass(ks, heldset):
             if pick_ is None: alive[k_] = False; dropped += 1; continue
             na = a + pick_[0]; P['ang'] = math.atan2(math.sin(na), math.cos(na))
             if abs(abs(pick_[0]) - math.pi / 2) < 1e-6: P['W'], P['D'] = P['D'], P['W']
-            P['turned'] = 1; turned += 1; DR[k_] = rect_of(P)
+            P['turned'] = 1; turned += 1; set_dr(k_)
     return turned, dropped
 nturn, ngdrop = gate_pass(range(NP), heldset)
 log('gates: plots turned to another side', nturn, '| dropped (no way in)', ngdrop)
-if ngdrop:
+# Settle (2026-12-03): repeat until nothing changes. A plot dropped late lets its houses be drawn again across other plots' walls
+# and into the ground in front of other gates; a plot moved late can reach into a neighbour or close a neighbour's way in. So:
+# re-clean every plot whose wall crosses a house drawn again or another plot, then check the gates of every plot near a change.
+def overlapping():
+    ks = [k_ for k_ in range(NP) if alive[k_]]; out = set()
+    tr = STRtree([DR[k_] for k_ in ks]); q = qsorted(tr, [DR[k_] for k_ in ks], predicate='intersects')
+    for a_, b_ in zip(q[0], q[1]):
+        if a_ >= b_: continue
+        if DR[ks[a_]].intersection(DR[ks[b_]]).buffer(-0.25, quad_segs=2).area > 0.05: out.add(ks[b_])    # the later plot gives way
+    return out
+changed = set(k_ for k_ in range(NP) if not alive[k_])
+for rnd in range(6):
     held_before = heldset; heldset = held_all()
     reopened = [hidx[b] for b in sorted(held_before - heldset) if b in hidx]
-    todo = sorted(set(m for h_ in reopened for m in plots_near(drawn_fp('h', h_)) if alive[m] and DR[m].intersects(drawn_fp('h', h_))))
-    ncut2, ndrop2, touched2, heldset = clean(todo)
-    nturn2, ngdrop2 = gate_pass(touched2, heldset)
-    log('clean-up after the gates: cut back', ncut2, '| dropped', ndrop2, '| turned', nturn2, '| dropped (no way in)', ngdrop2)
-    if ngdrop2: heldset = held_all()
+    todo = set(m for h_ in reopened for m in plots_near(drawn_fp('h', h_)) if alive[m] and DR[m].intersects(drawn_fp('h', h_)))
+    todo |= overlapping()
+    dead0 = set(k_ for k_ in range(NP) if not alive[k_])
+    touched2 = set()
+    if todo:
+        ncut2, ndrop2, touched2, heldset = clean(sorted(todo))
+        changed |= touched2 | todo
+    changed |= set(k_ for k_ in range(NP) if not alive[k_]) - dead0
+    if not changed: break
+    near_ = set()
+    for k_ in changed:
+        for m in plots_near(DR[k_].buffer(40.0)):
+            if alive[m]: near_.add(m)
+    nturn2, ngdrop2 = gate_pass(near_, heldset)
+    log('settle round', rnd + 1, ': re-cleaned', len(todo), '| houses drawn again', len(reopened), '| gates checked', len(near_), 'turned', nturn2, 'dropped', ngdrop2)
+    changed = set(k_ for k_ in near_ if not alive[k_])
+    if not todo and not ngdrop2: break
+heldset = held_all()
 handled = heldset
 # neighbour flags of plots made or changed here and in pass 3: a side counts as shared when another plot touches it
 ks = [k_ for k_ in range(NP) if alive[k_]]

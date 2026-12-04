@@ -372,8 +372,8 @@ Done 2026-12-02:
   door corridors (6 m) now also stay clear of the neighbours' items. Sapi terraces 27 -> 33 of 47 (181 tables), car parks
   51 -> 54 of 104 (505 bays), other cafes 41; side terraces e.g. w1175578935 (4576,3044), w368729538 (-9860,5298).
 
-- Pending (not merged, 2026-12-03 end of day): design/wip/pending/plots_settle.patch (s7_plots.py; apply with git apply, then rebuild
-  from plots and run plots_check.py). Its note:
+- Merged 2026-12-04 (was design/wip/pending/plots_settle.patch). Result of the full run: wall x building 1 (hw1447926738, a
+  0.54 m corner touch: rounding), street / path / water / overlap / no gate access 0; 179,425 plots, 12,286 houses open. Its note:
   - 2026-12-03: plot leftovers (`s7_plots.py` "settle"): the water was not the cause (stage 7 and the tiles use the same polygons).
     Plots moved late were missing from the 32 m lookup grid and were checked only against earlier plots, and a plot dropped late
     let its houses be drawn again without the plots around them being cleaned again. Now: lookup grid kept up to date, re-cleans
@@ -381,7 +381,7 @@ Done 2026-12-02:
     count a canal bank under ~1.5 m as a way in. TESTED (full stage 7 + plots_check): wall x building 2 -> 1, overlap 19 -> 0,
     no gate access 11 -> 7. The last wall x building (hw1447926738) is a 0.54 m corner touch against the 0.5 m limit: rounding.
     The 7 no-gate plots are gaps right at the raster limit that flip with the tiles' 0.1 m rounding; the gate pass now grows
-    buildings and plots by 15 cm (`GM = 0.15`) to be a bit stricter than the check. UNTESTED: needs
+    buildings and plots by 15 cm (`GM = 0.15`) to be a bit stricter than the check. (Tested 2026-12-04, see above; it needed
     `nice node tools/build_world.mjs --from plots` + `tools/.venv/bin/python -I data/test/plots/plots_check.py --plots world/build/plots.pkl`.
 - Performance (2026-12-03), from the helper's note; the step-3 code (kit/street mesh merging per 2 x 2 tiles, untested in the
   browser) is saved as design/wip/pending/kitmerge.patch:
