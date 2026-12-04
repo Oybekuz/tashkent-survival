@@ -286,8 +286,8 @@ Done 2026-12-02:
    Tile memory **2026-12-04**: 11.8 -> 7.2 MB per loaded tile (no second copy of the file for the support check, compact
    segments without a stored cell list, pieces as one shared list + index); 100 bots: 2.7 -> 2.3 GB resident, 171 tiles.
    Worst case (every player alone, 9 tiles): ~65 MB per player; on 3 GB with `GOMEMLIMIT` ~30 players, grouped players far more.
-   Left: Seg structs are still ~2.6 MB a tile (float64 kept for parity with the browser), players' positions go out every tick
-   to everyone in view. Settings menu (view distance, quality).
+   Left: Seg structs are still ~2.6 MB a tile (float64 kept for parity with the browser), players' positions go every tick within 120 m,
+   every 2nd to 250 m, every 4th beyond (100 bots: 9.5 -> 6.9 KB/s per player; zombies are now the larger part). Settings menu (view distance, quality).
 6. Content alongside: ~~missing building families~~ done 2026-11-25 (see below; no madrasas, owner), and
    landmark models in the new city, house-vs-block overlaps in the map, loot balance for the new furniture.
 7. ~~Clean-up~~ **done 2026-12-01:** single-player code deleted (old flat-map world + worker, textures, sky, landmark models,

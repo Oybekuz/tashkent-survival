@@ -798,7 +798,7 @@ The game is multiplayer only (owner's decision): `index.html` connects to the Go
   a new heading on each server fix). Every 10 s it prints the server's `load` from `/api/status` (game-loop busy %, tick average
   and worst over the last 10 s) and what each bot receives. Run it against a throwaway server (`-addr :8095 -db <scratch>/bots.db
   -cache <scratch>/gamedata -config <scratch>/game.json`). `-pprof localhost:6060` serves Go profiles (`/debug/pprof/`) on a
-  separate local address (off by default). 100 bots: tick 6-9 ms of the 100 ms budget, ~10 KB/s down per player (half other
+  separate local address (off by default). 100 bots: tick 6-9 ms of the 100 ms budget, ~7 KB/s down per player (player positions at 10 / 5 / 2.5 per second within 120 / 250 / 450 m) (before 2026-12-04 distance tiers; half other
   players' positions near crowded spawns, half zombies), ~2.3 GB resident. Memory goes with loaded tiles (3 x 3 around each player, kept until 5 x 5): ~7 MB of live heap per tile
   (`TILEMEM=<gamedata/s..> go test ./game/ -run TestTileMemory -v` measures it; `/api/status` load shows `tiles` and
   `heapMB`). Segments are compact (no stored cell list, small ints, one block per tile), pieces index one shared list, and

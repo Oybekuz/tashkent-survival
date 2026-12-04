@@ -98,6 +98,7 @@ type World struct {
 	up         websocket.Upgrader
 	sim        *game.Sim // the game simulation (zombies, doors, containers ...)
 	gtick      int
+	ptick      int64 // position broadcasts sent (broadcastPositions)
 	gbuf       []*client
 	contOpen   map[string]int64       // container being searched -> by whom
 	corpseLoot map[int64][]*game.Item // what is on each searched body
@@ -470,12 +471,18 @@ func (c *client) flags() float64 {
 	return float64(f)
 }
 
-// positions of the players near each client, 10 times a second
+// positions of the players near each client: 10 times a second within 120 m, 5 to 250 m, 2.5 farther (the client eases
+// toward the latest; far players move few pixels between reports). Who is sent on a skipped tick is staggered by id.
 func (w *World) broadcastPositions() {
+	w.ptick++
 	for _, c := range w.clients {
 		list := [][]float64{}
 		for _, o := range w.clients {
-			if o == c || math.Hypot(o.x-c.x, o.z-c.z) > VIEW {
+			if o == c {
+				continue
+			}
+			d := math.Hypot(o.x-c.x, o.z-c.z)
+			if d > VIEW || (d > 120 && (w.ptick+o.id)%2 != 0) || (d > 250 && (w.ptick+o.id)%4 != 0) {
 				continue
 			}
 			list = append(list, []float64{float64(o.id), r2(o.x), r2(o.y), r2(o.z), r3(o.yaw), r3(o.pitch), o.flags()})
