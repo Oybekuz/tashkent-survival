@@ -641,7 +641,8 @@ the new city (the old flat-map pages `classic.html` / `game.html` and, on 2026-1
   player has `pos.y` with gravity and fall damage (> ~4 m); zombies, cars, piles and fires have `y`; zombies only see / attack on
   the same floor. Save files store `y`.
 - **Performance**: game logic ~1 ms per frame; rendering dominates. View distance setting 5 = 2 tile rings (~500 m); cars beyond
-  260 m hidden. ~2,900 draw calls at street level after instance chunks (`?ich=`) and kit/street mesh merging per 2 x 2 tiles
+  260 m hidden. ~1,500-2,000 draw calls at street level after instance chunks of 12 x 12 tiles (`?ich=`), far door leaves shared
+  across colours and sizes, no shadows from door leaves past 70 m, and kit/street mesh merging per 2 x 2 tiles
   (`public/src/w/kitmerge.js`, `?kch=0` off); next: far trees and near block shadows (see STATUS).
 - **Tests**: `node tools/gametest.mjs <out.jpg> "<query>" [js]` (start + state + screenshot).
 - **Zombies indoors**: each building carries its stair flights (`b.stairs`: foot / head points), door and window indices.

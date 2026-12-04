@@ -405,4 +405,8 @@ Done 2026-12-02:
     apt 2485 -> 2151, apt2 2465 -> 2200, old 2609 -> 2259, aerial 2466 -> 2132 calls; apt 18.2 ms, old 17.1 ms per frame.
     Checked with far leaves forced from 5 m (LOD0 = 5 in inst.js, not committed): same colours and textures; only the glass doors'
     pull bars are gone. `data/test/perf/find_leaf.mjs` finds the nearest leaves of given looks and prints camera queries.
-  - Next: trees lod1/lod2 (about 430 draws: many species x materials; an atlas or merged far trees), then shadow:kit0 (near block exteriors, about 220).
+  - 2026-12-04: instance chunks 12 x 12 tiles instead of 4 x 4 (`?ich=`): every part draws once per material and detail level for
+    nearly the whole view. apt 2151 -> 1539, apt2 2200 -> 1700, old 2259 -> 1960, aerial 2132 -> 1520 calls; 16.6-17.1 ms per frame.
+    Re-sorting while driving costs the same in total (~330 ms over 40 s at 12 m/s, slowest sort 8 ms; `walk.mjs` prints it); fewer
+    slow frames than with 4. (6: apt 1775 / old 2040; 8: 1539 / 2279 - the old city depends on where chunk borders fall.)
+  - Next: trees lod1/lod2 (now ~1 draw per species x material x detail level; BatchedMesh would need the instanceMatrix shader code in mats.js reworked), then shadow:kit0 (near block exteriors, about 220).

@@ -9,7 +9,7 @@ import { MATERIALS } from '../kit/materials.js';
 import { ensureDoorPart, farLeaf } from '../kit/doors.js';
 
 const LOD0 = 70, LOD1 = 300;            // metres: full detail / simplified / silhouette
-const CH = (() => { try { const v = +new URLSearchParams(location.search).get('ich'); return v >= 1 ? Math.floor(v) : 4; } catch (e) { return 4; } })();
+const CH = (() => { try { const v = +new URLSearchParams(location.search).get('ich'); return v >= 1 ? Math.floor(v) : 12; } catch (e) { return 12; } })();
 const _m = new THREE.Matrix4(), _c = new THREE.Color();
 // A part's group: the parts whose instances may share a mesh (far door leaves of one look and colour), sorted together
 const groupOf = (name) => { const f = name.startsWith('door_') ? farLeaf(name) : null; return f ? f.name : name; };
