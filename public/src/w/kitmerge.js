@@ -1,11 +1,11 @@
-// Static tile meshes merged per material over CH x CH tiles: the whole-tile kits of middle and far tiles (detail 1 and 2) and every
+// Static tile meshes merged per material over CH x CH tiles (3 x 3): the whole-tile kits of middle and far tiles (detail 1 and 2) and every
 // tile's street meshes. One draw per material per chunk instead of one per tile. Each tile keeps its own meshes as the source: a
 // new or changed tile is drawn by itself until its chunk is merged again (once the chunk has been quiet for a moment), and a tile
 // that leaves is collapsed out of the merged mesh at once, so nothing goes missing or doubles in between.
 import * as THREE from 'three';
 import { TILE } from './tilebuild.js';
 
-const CH = (() => { try { const q = new URLSearchParams(location.search).get('kch'); return q !== null && +q >= 0 ? Math.floor(+q) : 2; } catch (e) { return 2; } })();   // ?kch=0: off
+const CH = (() => { try { const q = new URLSearchParams(location.search).get('kch'); return q !== null && +q >= 0 ? Math.floor(+q) : 3; } catch (e) { return 3; } })();   // ?kch=0: off
 const QUIET = 600;                         // ms a chunk must go unchanged before it is merged again
 
 export class KitMerge {

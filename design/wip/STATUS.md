@@ -409,4 +409,7 @@ Done 2026-12-02:
     nearly the whole view. apt 2151 -> 1539, apt2 2200 -> 1700, old 2259 -> 1960, aerial 2132 -> 1520 calls; 16.6-17.1 ms per frame.
     Re-sorting while driving costs the same in total (~330 ms over 40 s at 12 m/s, slowest sort 8 ms; `walk.mjs` prints it); fewer
     slow frames than with 4. (6: apt 1775 / old 2040; 8: 1539 / 2279 - the old city depends on where chunk borders fall.)
+  - 2026-12-04: kit/street merging over 3 x 3 tiles (was 2 x 2): apt 1539 -> 1421, apt2 1700 -> 1588, old 1960 -> 1777, aerial
+    1520 -> 1390 calls; triangles +0.2-0.7 M (4 x 4: +2 M, no fewer calls). Slowest merge while driving 27 ms (2 x 2: 34 ms).
+    Frame times now sit at the 60 fps cap in headless Chrome, so compare calls and triangles from here on.
   - Next: trees lod1/lod2 (now ~1 draw per species x material x detail level; BatchedMesh would need the instanceMatrix shader code in mats.js reworked), then shadow:kit0 (near block exteriors, about 220).
