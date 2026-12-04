@@ -4,8 +4,10 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"net"
 	"net/http"
 	"regexp"
+	"strings"
 	"sync"
 	"time"
 
@@ -31,13 +33,28 @@ func jsonReply(rw http.ResponseWriter, code int, v any) {
 	_ = json.NewEncoder(rw).Encode(v)
 }
 
+// clientIP: the address a request comes from, without the port (every connection has its own). X-Forwarded-For counts only
+// from this machine (a reverse proxy in front of the server): the last address in it is the one the proxy saw.
+func clientIP(r *http.Request) string {
+	ip, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		ip = r.RemoteAddr
+	}
+	if h := r.Header.Get("X-Forwarded-For"); h != "" {
+		if a := net.ParseIP(ip); a != nil && a.IsLoopback() {
+			parts := strings.Split(h, ",")
+			if p := strings.TrimSpace(parts[len(parts)-1]); p != "" {
+				ip = p
+			}
+		}
+	}
+	return ip
+}
+
 func (a *auth) limited(r *http.Request) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	ip := r.RemoteAddr
-	if h := r.Header.Get("X-Forwarded-For"); h != "" {
-		ip = h
-	}
+	ip := clientIP(r)
 	now := time.Now()
 	keep := a.hits[ip][:0]
 	for _, t := range a.hits[ip] {
