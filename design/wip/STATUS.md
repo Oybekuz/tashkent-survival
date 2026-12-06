@@ -455,4 +455,13 @@ Done 2026-12-02:
     GPU at 1920 x 1080 with zombies (server): centre 64 fps, mahalla 84 fps, GPU-bound (high 13.9 ms, medium 12.5, low 12.2).
     Trees cost 6.2 of 9.5 ms of scene + shadow time in the centre, the ~400 detail-0 trees 4.2 ms, mostly leaf pixels
     (shading, not overdraw between trees: front-to-back order changes < 1 %).
+  - 2026-12-06: tile arrivals spread over frames. A worker's tile is queued (World.jobs) and put in place in steps for about
+    5 ms a frame (World.work, at least one step; all at once while a game loads): terrain and streets; the new kit built
+    off the scene in parts of ~150 k vertices; each joined block mesh; deriveGame and the collision segments made ahead;
+    then one step swaps the kit and registers the collision, doors and windows together (nothing missing or doubled in
+    between); then the door poses and the tile's cars one per step. Chunk merges (KitMerge) are built off the scene in
+    ~150 k-vertex steps and swapped at the end (given up if a member changes); block stand-ins one block per step; both
+    only when the arrivals left time in the frame. Same drive: worst frame ~130 -> ~60 ms, long tasks 10 (0.8 s) -> 1-3
+    (0.05-0.2 s). Left: a car type's first model build (~30-40 ms, carmodels.js) and the swap step of a detail-0 tile
+    (~15-20 ms). Frame cost, load time and renders unchanged (leaf sway only).
   - Next: trees lod1/lod2 (now ~1 draw per species x material x detail level; BatchedMesh would need the instanceMatrix shader code in mats.js reworked).

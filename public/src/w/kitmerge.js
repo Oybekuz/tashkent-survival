@@ -21,7 +21,7 @@ export class KitMerge {
     this.cut(c, id);
     if (meshes.length) c.members.set(id, { tx: t.tx, tz: t.tz, meshes }); else c.members.delete(id);
     for (const m of meshes) m.visible = true;
-    c.changed = performance.now();
+    c.changed = performance.now(); c.ver = (c.ver || 0) + 1;           // ver: a merge in progress (steps) is given up
     if (!c.members.size) { this.clear(c); this.chunks.delete(k); }
   }
   // collapse one member's vertices in the merged meshes (its triangles vanish until the chunk is merged again)
@@ -47,11 +47,15 @@ export class KitMerge {
   }
   update() {
     if (!this.on) return; const now = performance.now();
+    if (this.job) { try { if (this.job.next().done) this.job = null; } catch (e) { this.job = null; console.error(e); } return; }   // a merge in progress
     for (const c of this.chunks.values()) if (c.standDue) { this.stand(c); return; }
-    for (const c of this.chunks.values()) if (c.changed && now - c.changed > QUIET) { this.merge(c); c.changed = 0; return; }   // one chunk per frame
+    for (const c of this.chunks.values()) if (c.changed && now - c.changed > QUIET) { c.changed = 0; this.job = this.steps(c); return; }   // one chunk at a time
   }
-  merge(c) {
-    this.clear(c);
+  merge(c) { for (const _ of this.steps(c)); }
+  // in steps of about 150k vertices (update runs one a frame): the merged meshes are built off the scene and replace the old ones
+  // at the end; given up when a member changes or the chunk goes meanwhile (it is merged again once quiet)
+  *steps(c) {
+    const ver = c.ver, key = c.cx + '_' + c.cz, out = []; let done = 0;
     const ox = c.cx * CH * TILE, oz = c.cz * CH * TILE, byMat = new Map();
     for (const [id, mb] of [...c.members].sort((a, b) => (a[0] < b[0] ? -1 : 1))) for (const m of mb.meshes) {
       let L = byMat.get(m.material); if (!L) byMat.set(m.material, L = []); L.push({ id, m, dx: mb.tx * TILE - ox, dz: mb.tz * TILE - oz });
@@ -76,8 +80,10 @@ export class KitMerge {
       for (const x of extra) g.setAttribute(x.k, new THREE.BufferAttribute(x.a, x.n, x.norm));
       const src = L[0].m, m = new THREE.Mesh(g, mat); m.position.set(ox, 0, oz); m.matrixAutoUpdate = false; m.updateMatrix();
       m.castShadow = src.castShadow; m.receiveShadow = src.receiveShadow; m.renderOrder = src.renderOrder; if (src.customDepthMaterial) m.customDepthMaterial = src.customDepthMaterial;
-      this.group.add(m); c.merged.push({ mesh: m, ranges });
+      out.push({ mesh: m, ranges });
+      if ((done += nv) > 150000) { done = 0; yield; if (c.ver !== ver || this.chunks.get(key) !== c) { for (const M of out) M.mesh.geometry.dispose(); return; } }
     }
+    this.clear(c); for (const M of out) this.group.add(M.mesh); c.merged = out;
     if (this.shadows) c.standDue = true;     // its shadow stand-ins come a frame later (the merge is enough work for one)
     for (const mb of c.members.values()) for (const m of mb.meshes) { m.visible = false; m.geometry.dispose(); }   // GPU copy freed; the arrays stay as the source
   }

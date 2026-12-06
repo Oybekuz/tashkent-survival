@@ -82,7 +82,7 @@ export class GameWorld {
     const pm = g.env && g.env.power;                                  // multiplayer: the server's grid settings
     this.power = new Power(this.meta.districts || ['Outskirts'], pm ? pm.seed || 1 : (g.state && g.state.seed) || 1, pm || {}); this.city.power = this.power;
     this.pool = new LightPool(this.scene, 8);
-    this.city.onGameTile = (t, data) => this.applyGame(t, data);
+    this.city.onGameTile = (t, data, parts) => this.applyGame(t, data, parts);   // steps, run by the city (World.arrive)
     this.city.onDropTile = (t) => this.dropGame(t.tx + '_' + t.tz);
     // barricade planks (one pool for doors and windows)
     this.planks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.17, 0.045), new THREE.MeshStandardMaterial({ color: 0x9a7650, roughness: 0.85 }), 600);
@@ -90,12 +90,13 @@ export class GameWorld {
     addEventListener('resize', () => { this.post.dispose(); this.post = new Post(g.renderer, innerWidth, innerHeight); if (g.sky && g.sky.env) { g.sky.env.post = this.post; g.sky.env.apply(); } });
   }
   get queue() { return this.city.queue; }
-  get results() { return []; }
+  get results() { return this.city.jobs; }                         // tiles back from the workers, not all in place yet
   render(scene, cam, t) { this.post.render(scene, cam, t); }
 
   // ---------------------------------------------------------------------------------------------- streaming
   update(px, pz, dt, force) {
     const cam = this.game.camera.position; this.px = px; this.pz = pz;
+    this.city.budget = force ? Infinity : 5;                          // while a game loads, arrived tiles go in at once
     this.city.update({ x: px, y: cam.y, z: pz });
     const gy = this.city.ground(px, pz); if (gy !== null) this.lastGround = gy;
     // door swings
@@ -131,18 +132,30 @@ export class GameWorld {
   dropNear(gt) { this.dropGame(gt.key); }
 
   // ---------------------------------------------------------------------------------------------- tile gameplay data
-  applyGame(ct, G) {
-    const key = ct.tx + '_' + ct.tz;
-    this.dropGame(key, true);
-    if (!G || !ct.heights) return;
-    const g = this.game, col = this.col, saved = g.state.tiles[key] || {};
-    // kit-only rebuilds do not resend the outdoor records: keep them from the first build
-    if (G.zout) ct.outdoor = { zout: G.zout, cars: G.cars, water: G.water, pop: G.pop, bins: G.bins, cols: G.cols, streets: G.streets }; else if (ct.outdoor) G = { ...G, ...ct.outdoor };
-    const D = deriveGame(G, ct.parts || { leaves: [], windows: [], switches: [] }, ct.tx, ct.tz, ct.heights, g.state.seed, this.boundary);
+  // in steps (a generator: World.arrive runs one step per call): the records are derived and the collision made first; the step
+  // after `yield 'swap'` runs together with the kit swap and replaces the old collision, doors and windows at once; door poses
+  // and the tile's cars come after
+  *applyGame(ct, G, parts) {
+    const key = ct.tx + '_' + ct.tz, g = this.game; let D = null;
+    if (G && ct.heights) {
+      // kit-only rebuilds do not resend the outdoor records: keep them from the first build
+      if (G.zout) ct.outdoor = { zout: G.zout, cars: G.cars, water: G.water, pop: G.pop, bins: G.bins, cols: G.cols, streets: G.streets }; else if (ct.outdoor) G = { ...G, ...ct.outdoor };
+      D = deriveGame(G, parts || ct.parts || { leaves: [], windows: [], switches: [] }, ct.tx, ct.tz, ct.heights, g.state.seed, this.boundary);
+    }
+    yield;
+    // the collision segments are made a step ahead and only registered at the swap (a piece knocked down meanwhile goes again in
+    // build.afterGame below)
+    const col = this.col, saved0 = g.state.tiles[key] || {}, pre = [];
+    const removed = new Set(Object.keys(saved0.p || {}).filter((k) => saved0.p[k] === 0));        // wall pieces knocked down (saved edits)
     const gt = { key, world2: true, tx: ct.tx, tz: ct.tz, ct, near: true, segs: [], surfs: [], doorSeg: [], winSeg: [], signs: [] };
-    const removed = new Set(Object.keys(saved.p || {}).filter((k) => saved.p[k] === 0));          // wall pieces knocked down (saved edits)
-    const addSeg = (o) => { if (o.pid && removed.has(o.pid)) return null; const sg = col.make(o.x0, o.z0, o.x1, o.z1, o.type, o.ref); sg.y0 = o.y0; sg.y1 = o.y1; sg.block = o.block; sg.r = o.r; sg.pid = o.pid; sg.tile = gt; col.add(sg); gt.segs.push(sg); return sg; };
-    for (const o of D.segs) addSeg(o);
+    const make = (o) => { const sg = col.make(o.x0, o.z0, o.x1, o.z1, o.type, o.ref); sg.y0 = o.y0; sg.y1 = o.y1; sg.block = o.block; sg.r = o.r; sg.pid = o.pid; sg.tile = gt; return sg; };
+    if (D) for (const o of D.segs) if (!(o.pid && removed.has(o.pid))) pre.push(make(o));
+    yield 'swap';                                                    // World.arrive: the next step swaps the kit too
+    this.dropGame(key, true);
+    if (!D) return;
+    const saved = g.state.tiles[key] || {};                          // door and window states may have come meanwhile
+    const addSeg = (o) => { if (o.pid && removed.has(o.pid)) return null; const sg = make(o); col.add(sg); gt.segs.push(sg); return sg; };
+    for (const sg of pre) { col.add(sg); gt.segs.push(sg); }
     for (const s of D.surfs) this.addSurf(gt, s);
     // doors / windows: saved states by id, then their own collision segments
     D.doors.forEach((d, i) => {
@@ -160,15 +173,21 @@ export class GameWorld {
     gt.nd = { doors: D.doors, wins: D.wins, buildings: D.buildings, zout: D.zout, zin: D.zin, cars: D.cars, streets: D.streets, switches: D.switches, links: D.links || [] };
     if (removed.size) this.city.hidePieces(key, removed);
     gt.D = D; gt.furn = D.furn; gt.base = { pop: D.pop, water: D.water, bins: [], fuel: [], signs: [], cols: [] };
-    this.city.inst.batch(() => { for (const d of D.doors) this.showDoor(gt, d); });   // one sort of the instance chunk, not one per door
+    // doors not in the pose the new kit draws them in (open, broken) at once, every door a step later (one sort of the instance
+    // chunk, not one per door)
+    const off = (d) => d.sw || d.broken || (d.parent >= 0 && D.doors[d.parent].broken);
+    if (D.doors.some(off)) this.city.inst.batch(() => { for (const d of D.doors) if (off(d)) this.showDoor(gt, d); });
     // windows the player broke earlier: make the new kit draw them broken
     let rebuild = false;
     for (const w of D.wins) if (w.state >= 2 && !w.rec.broken) { const [bid, ...rest] = w.id.split(':'), st = this.city.tileState(key); (st.windows[bid] || (st.windows[bid] = {}))[rest.join(':')] = { broken: true, cleared: w.state === 3 }; rebuild = true; }
     this.gtiles.set(key, gt); this.nearTiles.push(gt); this.loadedBase++; this.planksDirty = true;
     if (g.landmarks) g.landmarks.showWall(gt, D.qwall);                // the quarantine line, on this tile's terrain
     if (rebuild) this.city.rebuildTile(key);
-    if (!ct.gameSeen) { ct.gameSeen = true; g.onTileNear(gt); }
     if (g.build) g.build.afterGame(gt);                              // pieces players took away (public/src/build.js)
+    yield; if (this.gtiles.get(key) !== gt) return;                  // dropped meanwhile
+    this.city.inst.batch(() => { for (const d of D.doors) this.showDoor(gt, d); });
+    yield; if (this.gtiles.get(key) !== gt) return;
+    if (!ct.gameSeen) { ct.gameSeen = true; const S = g.onTileNear(gt); if (S && S.next) for (let r = S.next(); !r.done; r = S.next()) { yield; if (this.gtiles.get(key) !== gt) return; } }
   }
   addSurf(gt, s) { this.surf.add(s); gt.surfs.push(s); }
   // Knock a wall piece down: its triangles vanish, its collision goes, zombie paths of that building are recomputed. Saved as an

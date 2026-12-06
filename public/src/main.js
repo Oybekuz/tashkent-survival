@@ -276,7 +276,7 @@ class Game {
     if (this.sleeping && kind !== 'step' && Math.hypot(x - this.player.pos.x, z - this.player.pos.z) < 30) this.wake('A noise jolts you awake.');
   }
 
-  onTileNear(t) { this.vehicles.spawnTile(t); }
+  onTileNear(t) { return this.vehicles.spawnTile(t); }       // steps (GameWorld.applyGame runs them)
   onTileFar(t) { this.zombies.dropTile(t); this.vehicles.dropTile(t); }
 
   // ------------------------------------------------------------------ doors / windows

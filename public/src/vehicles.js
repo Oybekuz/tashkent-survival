@@ -13,13 +13,14 @@ import { CAR_TYPES, rollCar } from './cartypes.js';
 import { buildCar, carMaterial, tyreGeometry, rimGeometry, wheelSpots, steeringWheelGeometry } from './carmodels.js';
 export { CAR_TYPES };
 
-const modelCache = new Map();
+const modelCache = new Map(), nearBuilt = new Map();     // nearBuilt: near models built a step ahead (spawnTile), the far one still to come
+const modelKey = (type, color, wreck) => type.id + ':' + color + (wreck ? ':w' : '');
 // model: { body, glass, lamps, far } geometries in car space (+z forward, +x the driver's side) and where things are.
 //   body ends with the steering wheel (nBody vertices before it): the car the player drives draws its own, turning one.
 function carModel(type, color, wreck) {
-  const key = type.id + ':' + color + (wreck ? ':w' : '');
+  const key = modelKey(type, color, wreck);
   if (modelCache.has(key)) return modelCache.get(key);
-  const m = buildCar(type, color, wreck, 0), f = buildCar(type, color, wreck, 1);
+  const m = nearBuilt.get(key) || buildCar(type, color, wreck, 0), f = buildCar(type, color, wreck, 1); nearBuilt.delete(key);
   m.far = f.body;
   if (wreck) m.S.sink = m.S.wr * (1 - m.S.rimR);        // burnt tyres: the wreck sits on its rims
   if (wreck) for (const g of [m.body, m.far]) g.translate(0, -m.S.sink, 0);
@@ -94,20 +95,23 @@ export class Vehicles {
 
   saved() { return (this.game.mp && this.game.mp.cars) || {}; }      // the cars the server keeps (moved or changed)
 
-  spawnTile(t) {
+  // in steps (a generator, one car per step): GameWorld.applyGame spreads a new tile's cars over several frames
+  *spawnTile(t) {
     const C = t.nd.cars, saved = this.saved();
     for (let i = 0; i < C.length; i += 4) {
       const id = t.key + ':c' + Math.round(C[i] * 10) + '_' + Math.round(C[i + 1] * 10);     // ids from the parking position
       if (saved[id]) continue;                         // handled below (it may have been driven elsewhere)
       if (this.list.some((c) => c.id === id)) continue;
+      const r = rollCar(id), mk = modelKey(r.type, r.color, r.wreck);   // a new model: its near half one step, the rest with the car
+      if (!modelCache.has(mk) && !nearBuilt.has(mk)) { nearBuilt.set(mk, buildCar(r.type, r.color, r.wreck, 0)); yield; }
       // my road angles are atan2(dz, dx); cars use yaw where forward = (sin, cos)
-      this.makeCar(id, C[i], C[i + 1], Math.PI / 2 - C[i + 2], null);
+      this.makeCar(id, C[i], C[i + 1], Math.PI / 2 - C[i + 2], null); yield;
     }
     for (const id in saved) {
       const s = saved[id];
       if (Math.floor(s.x / TILE) !== t.tx || Math.floor(s.z / TILE) !== t.tz) continue;
       if (this.list.some((c) => c.id === id)) continue;
-      this.makeCar(id, s.x, s.z, s.yaw, s);
+      this.makeCar(id, s.x, s.z, s.yaw, s); yield;
     }
   }
 

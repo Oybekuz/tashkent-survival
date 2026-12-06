@@ -21,6 +21,7 @@ export class World {
     this.scene = scene; this.mats = mats; this.base = base; this.rings = rings;
     this.tiles = new Map(); this.state = new Map(); this.pending = 0;   // state: tile key -> { rooms, windows, doors } changed by the player
     this.queue = []; this.meta = null; this.have = new Set();
+    this.jobs = []; this.budget = 5;       // tiles back from the workers, put in place a step at a time: ms of steps per update (World.work)
     this.group = new THREE.Group(); scene.add(this.group); this.inst = new Instances(scene, mats);
     this.shadows = null;                   // shadow stand-ins (shadowproxy.js): drawn only in the shadow pass
     if (STAND_ON && mats.renderer && mats.renderer.shadowMap) { this.shadows = new THREE.Group(); scene.add(this.shadows); installShadowPass(mats.renderer, this.shadows); }
@@ -84,10 +85,16 @@ export class World {
         if (t.detail !== t.want && !t.kitJob) { t.kitJob = true; this.queue.push({ k, kitOnly: true, detail: t.want }); this.pending++; }
       }
     }
+    const t0 = performance.now(); this.work(t0);
     this.blockLod(pos);
-    if (this.shadows) { installShadowPass(this.mats.renderer, this.shadows); for (const t of this.tiles.values()) if (t.standDue) { this.blockShadows(t); break; } }   // one tile's stand-ins a frame
+    // one tile's stand-ins a frame, and one chunk merge: only when the arrivals left time (they catch up once the tiles are in)
+    if (this.shadows) {
+      installShadowPass(this.mats.renderer, this.shadows);
+      if (!this.standJob) for (const t of this.tiles.values()) if (t.standDue) { this.standJob = this.standSteps(t); break; }
+      if (this.standJob && performance.now() - t0 < this.budget) try { if (this.standJob.next().done) this.standJob = null; } catch (e) { this.standJob = null; console.error(e); }
+    }
     this.farMarks();
-    this.inst.update(pos); this.merge.update();
+    this.inst.update(pos); if (performance.now() - t0 < this.budget) this.merge.update();
     this.queue.sort((a, b) => (this.tiles.get(a.k)?.dist ?? 1e9) - (this.tiles.get(b.k)?.dist ?? 1e9));
     this.pump();
   }
@@ -114,7 +121,7 @@ export class World {
       }
     }
   }
-  meshes(dict, t, list) {
+  meshes(dict, t, list, grp = this.group) {
     for (const name in dict) {
       const s = dict[name]; const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(s.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(s.nor, 3));
@@ -130,11 +137,12 @@ export class World {
         const blocks = t.blocks || (t.blocks = []); const b = blocks[bi] || (blocks[bi] = { bx: bi % 2, bz: bi >> 1, sets: { '0': [], i: [], '1': [] } });
         b.sets[set].push(m); m.visible = false; m.userData.blk = 1;
       }
-      this.group.add(m); list.push(m);
+      grp.add(m); list.push(m);
     }
   }
-  // the texture-array meshes of each block set as one mesh (one draw instead of one per material); piece tags (runs) carried over
-  joinBlocks(t) {
+  // the texture-array meshes of each block set as one mesh (one draw instead of one per material); piece tags (runs) carried over.
+  // In steps (a generator, one joined mesh per step): World.arrive runs it over several frames
+  *joinBlocks(t, grp = this.group) {
     for (const b of t.blocks || []) {
       if (!b) continue;
       for (const s in b.sets) {
@@ -150,14 +158,14 @@ export class World {
             for (let j = 0; j < I.length; j++) idx[i + j] = I[j] + v;
             if (!R || R[0] !== 0) runs.push(v, -1);                                  // untagged vertices: never hidden
             if (R) for (let r = 0; r < R.length; r += 2) runs.push(R[r] + v, R[r + 1]);
-            v += n; i += I.length; g.dispose(); this.group.remove(m);
+            v += n; i += I.length; g.dispose(); grp.remove(m);
           }
           const g = new THREE.BufferGeometry(); for (const k in out) g.setAttribute(k, new THREE.BufferAttribute(out[k], a0[k].itemSize, a0[k].normalized));
           g.setIndex(new THREE.BufferAttribute(idx, 1)); fastSphere(g); g.userData.runs = runs;
           const m = new THREE.Mesh(g, mat), m0 = L[0]; m.position.copy(m0.position); m.matrixAutoUpdate = false; m.updateMatrix();
           m.castShadow = m0.castShadow; m.receiveShadow = m0.receiveShadow; m.visible = m0.visible; m.userData.blk = 1;
           const gone = new Set(L); b.sets[s] = b.sets[s].filter((x) => !gone.has(x)); b.sets[s].push(m);
-          t.kitObjects = t.kitObjects.filter((x) => !gone.has(x)); t.kitObjects.push(m); this.group.add(m);
+          t.kitObjects = t.kitObjects.filter((x) => !gone.has(x)); t.kitObjects.push(m); grp.add(m); yield;
         }
       }
     }
@@ -168,8 +176,21 @@ export class World {
     if (d.error) { console.error('tile', k, d.error); if (t) { t.state = 'failed'; t.kitJob = false; t.detail = t.want; } return; }
     if (!t) return;
     if (d.missing) { t.state = 'missing'; return; }
+    this.jobs.push({ k, t, it: this.arrive(d, k, t) });
+  }
+  // put the next steps of the arrived tiles in place for about `budget` ms (at least one step); a tile dropped meanwhile is skipped
+  work(t0) {
+    while (this.jobs.length) {
+      const J = this.jobs[0];
+      try { if (this.tiles.get(J.k) !== J.t || J.it.next().done) this.jobs.shift(); } catch (e) { this.jobs.shift(); console.error('tile', J.k, e); }
+      if (performance.now() - t0 >= this.budget) return;
+    }
+  }
+  // one tile from a worker, in steps (one per yield) so a frame never takes all of it: the new kit is built off the scene and
+  // swapped for the old one in a single step together with the gameplay data, so nothing goes missing or doubles in between
+  *arrive(d, k, t) {
     if (!d.kitOnly) {
-      t.state = 'ready'; t.heights = d.heights;
+      t.state = 'ready'; t.heights = d.heights; t.kitJob = true;      // no kit job for it until its own kit is in (below)
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(d.terrain.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(d.terrain.nor, 4, true)); g.setAttribute('wgt', new THREE.BufferAttribute(d.terrain.wgt, 4, true));
       g.setIndex(this.indices[0]);
@@ -177,26 +198,40 @@ export class World {
       const m = new THREE.Mesh(g, d.holes && d.holes.length ? this.mats.terrainHoles(d.holes) : this.mats.get('terrain')); m.position.set(d.tx * TILE, 0, d.tz * TILE); m.receiveShadow = true; m.castShadow = true; m.matrixAutoUpdate = false; m.updateMatrix();
       t.terrain = m; t.lod = 0; this.group.add(m); t.objects.push(m);
       this.meshes(d.meshes, t, t.objects); this.merge.set(t, 'street', t.objects.filter((m) => m !== t.terrain));
-    } else t.kitJob = false;
+      yield;
+    }
+    const N = { tx: t.tx, tz: t.tz, blocks: null, kitObjects: [] }, off = new THREE.Group();   // the new kit, off the scene
+    let part = {}, nv = 0;                               // in parts of about 150k vertices
+    for (const name in d.kit) { part[name] = d.kit[name]; nv += d.kit[name].pos.length / 3; if (nv > 150000) { this.meshes(part, N, N.kitObjects, off); part = {}; nv = 0; yield; } }
+    this.meshes(part, N, N.kitObjects, off); yield;
+    yield* this.joinBlocks(N, off);
+    // the gameplay data (gworld.applyGame) is derived now and put in place together with the kit
+    const game = this.onGameTile && d.game !== undefined ? this.onGameTile(t, d.detail >= 2 ? null : d.game, d.parts || t.parts) : null;
+    if (game) { for (let r = game.next(); !r.done && r.value !== 'swap'; r = game.next()) yield; yield; }
     for (const o of t.kitObjects) { this.group.remove(o); o.geometry.dispose(); }
-    t.kitObjects = []; t.blocks = null; t.tags = d.tags || []; this.meshes(d.kit, t, t.kitObjects); this.joinBlocks(t); if (t.hidden && t.hidden.size) this.applyHidden(t, false);
+    t.kitObjects = N.kitObjects; t.blocks = N.blocks; t.tags = d.tags || []; if (N.kitObjects.length) this.group.add(...N.kitObjects);
+    if (t.hidden && t.hidden.size) this.applyHidden(t, false);
     this.dropStand(t); t.standDue = !!t.blocks;          // the new blocks cast by themselves until their stand-ins are built (World.update)
     this.merge.set(t, 'kit', t.kitObjects.filter((m) => !m.userData.blk));
     if (this.lastPos) this.blockLod(this.lastPos);
-    if (t.again && !t.kitJob && t.state === 'ready') { t.again = false; this.rebuildTile(k); }   // a change arrived while this tile was being built
+    t.kitJob = false;
+    if (t.again && t.state === 'ready') { t.again = false; this.rebuildTile(k); }   // a change arrived while this tile was being built
     if (d.inst) t.inst = d.inst;
     if (d.lights) t.lights = d.lights; if (d.dz !== undefined) t.dz = d.dz; if (d.parts) t.parts = d.parts;
     if (d.kitOnly && d.holes && t.terrain) { const old = t.terrain.material; t.terrain.material = d.holes.length ? this.mats.terrainHoles(d.holes) : this.mats.get('terrain'); if (old !== this.mats.get('terrain') && old !== t.terrain.material) old.dispose(); }
     // far tiles carry their trees inside the static mesh; nearer ones draw them instanced
     if (d.detail >= 2) this.inst.removeTile(k); else if (t.inst && (d.inst || t.detail < 0 || t.detail >= 2)) this.inst.setTile(k, t.tx, t.tz, t.inst);
     t.detail = d.detail;
-    if (this.onGameTile && d.game !== undefined) this.onGameTile(t, d.detail >= 2 ? null : d.game);   // gameplay data (game only), after doors and instances are in place
+    if (game) for (let r = game.next(); !r.done; r = game.next()) yield;   // gameplay data (game only), after doors and instances are in place
   }
   // one shadow stand-in per block, set and side for the plain materials of a detail-0 tile's blocks (instead of one per material)
-  dropStand(t) { if (this.shadows) for (const m of t.stand || []) { this.shadows.remove(m); m.geometry.dispose(); } t.stand = []; }
-  blockShadows(t) {
-    t.standDue = false; if (!this.shadows) return;
-    this.dropStand(t);
+  dropStand(t) { if (this.shadows) for (const m of t.stand || []) { this.shadows.remove(m); m.geometry.dispose(); } t.stand = []; t.standTok = null; }
+  blockShadows(t) { for (const _ of this.standSteps(t)); }
+  // in steps, one block per step (World.update runs one a frame); stops when the tile's stand-ins are dropped meanwhile (a new kit,
+  // the tile unloaded, or blockShadows again); the blocks done so far cast through theirs, the others by themselves
+  *standSteps(t) {
+    t.standDue = false; if (!this.shadows || this.tiles.get(t.tx + '_' + t.tz) !== t) return;
+    this.dropStand(t); const tok = t.standTok = {};
     for (const b of t.blocks || []) {
       if (!b) continue; b.stand = { '0': [], i: [], '1': [] };
       for (const s in b.sets) {
@@ -205,6 +240,7 @@ export class World {
           this.shadows.add(mesh); t.stand.push(mesh); b.stand[s].push(mesh);
         }
       }
+      yield; if (t.standTok !== tok) return;
     }
   }
   drop(k) {
