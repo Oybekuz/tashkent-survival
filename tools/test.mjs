@@ -22,6 +22,12 @@ const only = (args.find((a) => a.startsWith('--only=')) || '').slice(7) || (args
 const jarg = args.find((a) => a.startsWith('--jobs=')) || (args.includes('--jobs') ? '--jobs=' + args[args.indexOf('--jobs') + 1] : '');
 const JOBS = jarg ? Math.max(1, parseInt(jarg.slice(7), 10) || 1) : 0;   // 0: no limit
 const B = 'http://localhost:8090';
+// the browser tests take Chrome from CHROME (default /usr/bin/google-chrome); on Windows find Chrome or Edge when it is not set
+if (!process.env.CHROME && process.platform === 'win32') {
+  const pf = [process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)'], process.env.LOCALAPPDATA].filter(Boolean);
+  const found = pf.flatMap((d) => [path.join(d, 'Google/Chrome/Application/chrome.exe'), path.join(d, 'Microsoft/Edge/Application/msedge.exe')]).find((f) => fs.existsSync(f));
+  if (found) process.env.CHROME = found;
+}
 // failing tests whose cause is known and tracked; reported, but they do not fail the run (remove an entry when fixed)
 const KNOWN = {
 };
@@ -99,12 +105,18 @@ await pool(jobs, JOBS || Math.max(2, os.cpus().length - 2));
 // 2. client / server parity (browser and Node build the same tiles): alongside the server lanes
 const wantParity = S.parity && (!only || only.split(',').includes('parity'));
 const parityNow = wantParity && (!JOBS || JOBS > S.lanes.length);   // with --jobs it waits for a free slot after the lanes
+// the parity test reads the game from the static server on :8123 (BASE moves it): start one for the run if none answers
+let staticServer = null;
+if (wantParity && !process.env.BASE && !(await fetch('http://localhost:8123/').then(() => true, () => false))) {
+  staticServer = spawn(process.execPath, ['server.js', '8123'], { cwd: ROOT, stdio: 'ignore' });
+  for (let i = 0; i < 50 && !(await fetch('http://localhost:8123/').then(() => true, () => false)); i++) await new Promise((r) => setTimeout(r, 200));
+}
 const parity = parityNow ? run({ name: 'parity', cmd: [process.execPath, 'tools/tests/gamedata_test.mjs'] }) : null;
 // 3. against fresh test servers: one lane per server, the tests of a lane one after another, the lanes in parallel
 async function lane(L) {
   const tests = pick(L.tests); if (!tests.length) return;
   const lane = { base: 'http://localhost:' + L.port, dir: L.dir };
-  const ts = spawnSync(path.join(ROOT, 'tools/testserver.sh'), ['--build', '--fresh'], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, PORT: String(L.port), TESTDIR: L.dir } });
+  const ts = spawnSync('bash', ['tools/testserver.sh', '--build', '--fresh'], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, PORT: String(L.port), TESTDIR: L.dir } });
   if (ts.status !== 0) { results.push({ name: 'server:' + L.port, ok: false, ms: 0, last: 'did not start' }); console.log('FAIL test server :' + L.port + ' did not start'); return; }
   for (const n of tests) await run(serverTest(n, lane));
 }
@@ -112,6 +124,7 @@ const lq = S.lanes.slice(), laneSlots = JOBS ? Math.max(1, JOBS - (parityNow ? 1
 await Promise.all(Array.from({ length: Math.min(laneSlots, lq.length) }, async () => { while (lq.length) await lane(lq.shift()); }));
 if (parity) await parity;
 else if (wantParity) await run({ name: 'parity', cmd: [process.execPath, 'tools/tests/gamedata_test.mjs'] });
+if (staticServer) staticServer.kill();
 const bad = results.filter((r) => !r.ok && !r.known), known = results.filter((r) => r.known);
 console.log(`== ${stage}: ${results.length - bad.length - known.length} passed, ${bad.length} failed${known.length ? `, ${known.length} known (${known.map((r) => r.name + ': ' + r.known).join('; ')})` : ''} in ${fmt(Date.now() - t0).trim()}`);
 if (bad.length) console.log('failed: ' + bad.map((r) => `${r.name} (${path.relative(ROOT, path.join(LOG, r.name + '.log'))})`).join(', '));

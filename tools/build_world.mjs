@@ -50,11 +50,12 @@ if (!fs.existsSync(VPY)) {
   r = spawnSync(VPY, ['-m', 'pip', 'install', '-q', '-r', path.join('tools', 'requirements.txt')], { stdio: 'inherit' });
   if (r.status !== 0) { fs.rmSync(path.join(ROOT, 'tools', '.venv'), { recursive: true, force: true }); stop('Installing the Python packages failed (see above; it needs internet).', 2); }
 }
-const py = (script, ...a) => [VPY, '-I', script, ...a];
+const PYF = ['-I', '-X', 'utf8'];   // isolated (ignores PYTHON* variables), UTF-8 files and output (Windows defaults to cp1252)
+const py = (script, ...a) => [VPY, ...PYF, script, ...a];
 const env = { ...process.env, PYTHONHASHSEED: '0', PYTHONIOENCODING: 'utf-8' };   // set / dict order must not change between runs
 function run(cmd) {
   const r = spawnSync(cmd[0], cmd.slice(1), { stdio: 'inherit', env });
-  if (r.status !== 0) stop(`FAILED: ${cmd.slice(cmd[1] === '-I' ? 2 : 1).join(' ')} (exit ${r.status})`);
+  if (r.status !== 0) stop(`FAILED: ${cmd.slice(cmd[1] === '-I' ? 1 + PYF.length : 1).join(' ')} (exit ${r.status})`);
 }
 
 // ---- the raw extract -> map/data (on purpose only)
@@ -77,7 +78,7 @@ if (!fs.existsSync('map/data/osm')) stop('map/data/osm is missing (it is in git:
 // --if-needed compares it, a partial build requires that world/build was made from the same map data and patches.
 const h = crypto.createHash('sha256');
 const files = (d, re) => fs.readdirSync(d, { recursive: true }).filter((f) => re.test(f)).map((f) => path.join(d, f)).sort();
-const pd = spawnSync(VPY, ['-I', 'tools/world/patches.py', '--digest'], { encoding: 'utf8', env });
+const pd = spawnSync(VPY, [...PYF, 'tools/world/patches.py', '--digest'], { encoding: 'utf8', env });
 if (pd.status !== 0) { run(py('tools/world/patches.py', '--check')); process.exit(1); }
 const dataH = crypto.createHash('sha256');
 for (const f of ['map/data/relief.json', 'map/data/districts.json', 'map/data/relief.i16.gz', ...files('map/data/osm', /\.jsonl$/)]) dataH.update(f.replace(/\\/g, '/')).update(fs.readFileSync(f));

@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import puppeteer from 'puppeteer-core';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -22,7 +22,7 @@ const bad = [];
 for (const f of files) { if (f.includes('node_modules') || f.includes('.venv')) continue; try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); } catch (e) { bad.push(path.relative(ROOT, f) + ': ' + String(e.stderr).split('\n').find((l) => /Error/.test(l))); } }
 check(`all ${files.length} client / tool modules parse`, !bad.length, bad.slice(0, 5).join(' | '));
 // 2. the kit imports with no failing family (the game and the server's tile generator load it)
-const { loadAll } = await import(path.join(ROOT, 'public/src/kit/load.js'));
+const { loadAll } = await import(pathToFileURL(path.join(ROOT, 'public/src/kit/load.js')).href);
 const failed = await loadAll(() => {});
 check('building kit loads every family', !failed.length, failed);
 // 3. the server's item tables (server/game/items.json, embedded) match public/src/items.js

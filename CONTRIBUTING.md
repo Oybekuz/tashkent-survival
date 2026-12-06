@@ -56,7 +56,7 @@ and patches in git.
 
 - JavaScript: ES modules, no framework, no bundler; two-space indent; match the surrounding code (it is dense on purpose).
 - Go: `gofmt`; the server is authoritative, so every new client message is validated (types, ranges, reach, rate).
-- Python (map pipeline only): stdlib + the packages in `tools/requirements.txt`; run with `tools/.venv/bin/python -I`.
+- Python (map pipeline only): stdlib + the packages in `tools/requirements.txt`; run with `tools/.venv/bin/python -I -X utf8`.
 - Comments say why, not what. Plain English.
 - Commit messages: short imperative subject (`Fix stair landing on 4.5 m shop floors`), body when the why is not obvious.
 

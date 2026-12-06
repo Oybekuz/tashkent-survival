@@ -1,9 +1,9 @@
 // What the game's physics has at one spot near road tunnels: terrain, every walkable surface over the point (height, centre,
 // half sizes), and the tunnel records' samples within 12 m.   node tools/roadtunnel_probe.mjs <tile> <x> <z>   (world metres)
-import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { fileURLToPath } from 'node:url';
+import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = process.env.ROOT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); const warn = console.warn; console.warn = () => {};
-const TB = await import(path.join(ROOT, 'public/src/w/tilebuild.js')); await TB.kitReady; console.warn = warn;
-const { deriveGame } = await import(path.join(ROOT, 'public/src/gamedata.js'));
+const TB = await import(pathToFileURL(path.join(ROOT, 'public/src/w/tilebuild.js')).href); await TB.kitReady; console.warn = warn;
+const { deriveGame } = await import(pathToFileURL(path.join(ROOT, 'public/src/gamedata.js')).href);
 const META = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/world/meta.json')));
 const [k, x0, z0] = process.argv.slice(2); const [tx, tz] = k.split('_').map(Number); const X = +x0, Z = +z0;
 const raw = zlib.gunzipSync(fs.readFileSync(path.join(ROOT, `public/world/tiles/${k}.bin.gz`))); const b = TB.decodeBin(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));

@@ -412,7 +412,7 @@ The world is being rebuilt in a new pipeline next to the old one (the old game s
 (`?x=&z=&h=1.7&yaw=&pitch=&time=&weather=&rings=`, WASD + drag, G toggles walk/fly). Part viewer: `kit.html` (see `public/src/kit/README.md`).
 Status of all work in progress: `design/wip/STATUS.md`.
 
-Build order (all from the project root; Python stages use `tools/.venv/bin/python -I`):
+Build order (all from the project root; Python stages use `tools/.venv/bin/python -I -X utf8`):
 | Stage | Script | Output |
 |---|---|---|
 | 1 relief | `tools/world/s1_relief.py` (SRTM tile in `tools/dem/`) | `world/build/relief8.npy` (8 m, game coords, y = 0 at Amir Timur) |

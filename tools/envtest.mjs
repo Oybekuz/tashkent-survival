@@ -4,9 +4,10 @@
 // (power forced off, water off, fixed weather) and is put back afterwards; cooking needs heat the server can see; a campfire
 // is laid from a kit, lit, fed, seen by others and dismantled; tap water is refused when the server has it off.
 import fsMeta from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { readFileSync, writeFileSync } from 'node:fs';
 const base = process.argv[2] || 'http://localhost:8080';
-const conf = process.argv[3] || new URL('../data/game.json', import.meta.url).pathname;
+const conf = process.argv[3] || fileURLToPath(new URL('../data/game.json', import.meta.url));
 const ws0 = base.replace(/^http/, 'ws');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let fails = 0;

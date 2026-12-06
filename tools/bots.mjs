@@ -4,8 +4,9 @@
 // bots receive and the server's load from /api/status (busy share of the game loop, tick time).
 //   node tools/bots.mjs <count> [base=http://localhost:8080] [seconds=120] [spread=300 m around a spawn point]
 import fs from 'node:fs'; import zlib from 'node:zlib'; import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 const [N = 10, base = 'http://localhost:8080', secs = 120, spread = 300] = process.argv.slice(2).map((v, i) => (i === 1 ? v : +v));
-const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), '..');
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/world/meta.json'), 'utf8'));
 const TILE = 256, CELL = 2, NS = 129, NA = 131;
 

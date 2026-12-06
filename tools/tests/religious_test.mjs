@@ -1,6 +1,7 @@
 // Places of worship (public/src/kit/fam_religious.js): pieces, generators on many footprints, walkability, stairs, budgets, and the real
 // RELIGIOUS footprints of the map (read from public/world/tiles when present).   node tools/tests/religious_test.mjs
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { loadAll, GENERATORS, PIECES, STYLES, assemble, pickGenerator } from '../../public/src/kit/load.js';
@@ -158,7 +159,7 @@ const a2 = JSON.stringify(GENERATORS.relig_mahalla.gen({ nx: 16, nz: 13, mask: m
 assert.equal(a1, a2, 'generation must be deterministic');
 
 // ---------------------------------------------------------------------------------------------- the map's RELIGIOUS buildings
-const tdir = new URL('../../public/world/tiles/', import.meta.url).pathname;
+const tdir = fileURLToPath(new URL('../../public/world/tiles/', import.meta.url));
 if (fs.existsSync(tdir + '../meta.json')) {
   console.log('\n--- the map: every RELIGIOUS footprint through pickGenerator ---');
   const meta = JSON.parse(fs.readFileSync(tdir + '../meta.json', 'utf8')), KR = meta.kinds.indexOf('RELIGIOUS');

@@ -60,7 +60,7 @@ so a patch changes only the objects it names.
 4. **Check it** (needs Python 3.11–3.13, the same as building the city):
 
 ```
-tools/.venv/bin/python -I tools/world/patches.py --check     # Windows: tools\.venv\Scripts\python -I tools\world\patches.py --check
+tools/.venv/bin/python -I -X utf8 tools/world/patches.py --check     # Windows: tools\.venv\Scripts\python -I -X utf8 tools\world\patches.py --check
 node tools/build_world.mjs                                    # build the city with your patch, then look at it in the game
 node tools/world_hash.mjs --check                             # which tiles your patch changed (only those around it)
 ```

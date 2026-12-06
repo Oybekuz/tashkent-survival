@@ -9,11 +9,11 @@
 //    deck, no wall crosses the way, a body standing on the ground over a covered tunnel does not drop into it (it may stand on a
 //    building floor or a pavement slab up to a step above the terrain), and the portal's
 //    terrain hole is among the 16 the terrain draws.
-import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { fileURLToPath } from 'node:url';
+import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const warn = console.warn; console.warn = () => {};
-const TB = await import(path.join(ROOT, 'public/src/w/tilebuild.js')); await TB.kitReady; console.warn = warn;
-const { deriveGame } = await import(path.join(ROOT, 'public/src/gamedata.js'));
+const TB = await import(pathToFileURL(path.join(ROOT, 'public/src/w/tilebuild.js')).href); await TB.kitReady; console.warn = warn;
+const { deriveGame } = await import(pathToFileURL(path.join(ROOT, 'public/src/gamedata.js')).href);
 const META = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/world/meta.json')));
 const ALL = process.argv.includes('--all');
 let checks = 0; const fails = new Map();

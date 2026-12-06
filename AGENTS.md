@@ -115,9 +115,9 @@ do not fail the run. Single tests (below) are for working on one part.
 | windows: open, stuck, shut, clear the glass, climb through (server accepts) | `node tools/wintest.mjs http://localhost:8090` |
 | movement, health hints, melee feel | `node tools/movetest.mjs http://localhost:8090` (sprint speed vs the server, climbing a yard wall, the health hint, swing screenshots) |
 | two players | `node tools/mptest.mjs <outdir> http://localhost:8090`, `node tools/synctest.mjs …`, `node tools/nettest.mjs …` |
-| map patches (`map/patches/`) | `tools/.venv/bin/python -I tools/world/patches.py --check`, then `node tools/build_world.mjs` and `node tools/world_hash.mjs --check` (only the tiles around the patch change) |
+| map patches (`map/patches/`) | `tools/.venv/bin/python -I -X utf8 tools/world/patches.py --check`, then `node tools/build_world.mjs` and `node tools/world_hash.mjs --check` (only the tiles around the patch change) |
 | metro entrances / underpasses | `node tools/tests/metroentry_test.mjs`, in the game: `node tools/olmazortest.mjs http://localhost:8090` (walks Olmazor's underpass and plaza) |
-| map pipeline | rebuild ([docs/WORLD.md](docs/WORLD.md)), `tools/.venv/bin/python -I tools/world/check_grades.py` (roads steeper than possible), then `node tools/tests/metro_test.mjs`, `node tools/tests/roadtunnel_test.mjs`, `node tools/world_hash.mjs --check` (expected to differ only where you meant it) |
+| map pipeline | rebuild ([docs/WORLD.md](docs/WORLD.md)), `tools/.venv/bin/python -I -X utf8 tools/world/check_grades.py` (roads steeper than possible), then `node tools/tests/metro_test.mjs`, `node tools/tests/roadtunnel_test.mjs`, `node tools/world_hash.mjs --check` (expected to differ only where you meant it) |
 
 Never point tests at a server other people play on; use `tools/testserver.sh`.
 

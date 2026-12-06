@@ -7,15 +7,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
 const DIR = path.join(ROOT, opt('--dir', 'world/build/metro_tiles')), ALL = args.includes('--all');
 const warn = console.warn; console.warn = () => {};
-const TB = await import(path.join(ROOT, 'public/src/w/tilebuild.js')); await TB.kitReady; console.warn = warn;
-const { deriveGame } = await import(path.join(ROOT, 'public/src/gamedata.js'));
-const { stationStyle } = await import(path.join(ROOT, 'public/src/kit/metro_styles.js'));
+const TB = await import(pathToFileURL(path.join(ROOT, 'public/src/w/tilebuild.js')).href); await TB.kitReady; console.warn = warn;
+const { deriveGame } = await import(pathToFileURL(path.join(ROOT, 'public/src/gamedata.js')).href);
+const { stationStyle } = await import(pathToFileURL(path.join(ROOT, 'public/src/kit/metro_styles.js')).href);
 const META = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/world/meta.json')));
 const NET = JSON.parse(fs.readFileSync(path.join(ROOT, 'world/build/metro.json')));
 const D = NET.D;
