@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { TILE } from './tilebuild.js';
 import { standIns, plainCaster, collapse } from './shadowproxy.js';
+import { fastSphere } from './bounds.js';
 
 const CH = (() => { try { const q = new URLSearchParams(location.search).get('kch'); return q !== null && +q >= 0 ? Math.floor(+q) : 3; } catch (e) { return 3; } })();   // ?kch=0: off
 const QUIET = 600;
@@ -71,7 +72,7 @@ export class KitMerge {
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-      g.setAttribute('color', new THREE.BufferAttribute(col, 3, a0.color.normalized)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere();
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3, a0.color.normalized)); g.setIndex(new THREE.BufferAttribute(idx, 1)); fastSphere(g);
       for (const x of extra) g.setAttribute(x.k, new THREE.BufferAttribute(x.a, x.n, x.norm));
       const src = L[0].m, m = new THREE.Mesh(g, mat); m.position.set(ox, 0, oz); m.matrixAutoUpdate = false; m.updateMatrix();
       m.castShadow = src.castShadow; m.receiveShadow = src.receiveShadow; m.renderOrder = src.renderOrder; if (src.customDepthMaterial) m.customDepthMaterial = src.customDepthMaterial;

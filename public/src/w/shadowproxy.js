@@ -4,6 +4,7 @@
 // shadow maps (installShadowPass), so the main pass never draws them. Alpha-tested, foliage and custom-depth materials keep
 // casting themselves (their depth needs the texture or their own shader).
 import * as THREE from 'three';
+import { fastSphere } from './bounds.js';
 
 const MATS = new Map();
 function standInMat(src) {
@@ -35,7 +36,7 @@ export function standIns(entries, keep = false) {
       if (e.sub) for (const [id, q] of e.sub) { let r = ranges.get(id); if (!r) ranges.set(id, r = []); r.push([q[0] + v, q[1] + v]); }   // a merged mesh: its members' ranges
       v += n; i += I.length;
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere();
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); fastSphere(g);
     const mesh = new THREE.Mesh(g, mat); mesh.castShadow = true; mesh.receiveShadow = false; mesh.matrixAutoUpdate = false; mesh.userData.standIn = true; mesh.raycast = () => {};
     out.push({ mesh, ranges });
   }

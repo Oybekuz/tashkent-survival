@@ -39,8 +39,20 @@ function joinGeo(L) {
   return g;
 }
 
+// Each instanced mesh gets its own geometry object over the part's shared attributes: three.js keeps one vertex array per
+// geometry and program, so meshes sharing a geometry (one per chunk) re-bound every attribute on each draw. The GPU buffers
+// stay shared; dropOwn releases a mesh's vertex arrays without deleting them.
+function ownGeo(geo) {
+  const g = new THREE.BufferGeometry(); g.index = geo.index; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
+  g.groups = geo.groups; g.drawRange = geo.drawRange; g.boundingBox = geo.boundingBox; g.boundingSphere = geo.boundingSphere; return g;
+}
+function dropOwn(g) { g.index = null; g.attributes = {}; g.dispose(); }
+
 export class Instances {
-  constructor(scene, mats) { this.scene = scene; this.mats = mats; this.tiles = new Map(); this.chunks = new Map(); this.dirty = new Map(); this.flushed = 0; this.geo = new Map(); this.last = new THREE.Vector3(1e9, 0, 0); this.group = new THREE.Group(); scene.add(this.group); }
+  constructor(scene, mats) { this.scene = scene; this.mats = mats; this.tiles = new Map(); this.chunks = new Map(); this.dirty = new Map(); this.flushed = 0; this.geo = new Map(); this.last = new THREE.Vector3(1e9, 0, 0); this.group = new THREE.Group(); scene.add(this.group);
+    // drawn after the other opaque meshes: three.js sorts by group order before material, so instanced and plain meshes of one
+    // material (texture arrays, glass, leaves) no longer alternate, and each alternation was a program switch
+    this.group.renderOrder = 1; }
   geometry(name, lod) {
     const key = name + '#' + lod; let g = this.geo.get(key);
     if (!g) {
@@ -76,18 +88,28 @@ export class Instances {
   mark(c, names) { let D = this.dirty.get(c); if (!D) this.dirty.set(c, D = new Set()); for (const n of names) D.add(n); }
   flush() { for (const [c, D] of this.dirty) this.sortChunk(c, this.last, D); this.dirty.clear(); this.flushed = performance.now(); }
   // re-upload a tile's instances after its arrays were changed in place (a door swinging): only the named parts when given
-  refresh(key, names) { const t = this.tiles.get(key); if (t) this.sortChunk(t.chunk, this.last, names ? new Set(names) : new Set(t.parts.map((p) => p.name))); }
+  refresh(key, names) {
+    const t = this.tiles.get(key); if (!t) return; const N = names || t.parts.map((p) => p.name);
+    if (this.held) { let D = this.held.get(t.chunk); if (!D) this.held.set(t.chunk, D = new Set()); for (const n of N) D.add(n); return; }
+    this.sortChunk(t.chunk, this.last, new Set(N));
+  }
+  // refreshes inside fn sort each chunk once at the end (a tile's doors all set at once would sort its chunk once per door)
+  batch(fn) {
+    if (this.held) return fn();
+    this.held = new Map();
+    try { return fn(); } finally { const H = this.held; this.held = null; for (const [c, D] of H) this.sortChunk(c, this.last, D); }
+  }
   removeTile(key) {
     const t = this.tiles.get(key); if (!t) return;
     this.tiles.delete(key); t.chunk.tiles.delete(key); this.mark(t.chunk, t.parts.map((p) => p.name));
   }
   meshSet(c, name, lod, n, group) {
     let L = c.meshes.get(name); if (!L) { L = [null, null, null]; c.meshes.set(name, L); let G = c.groups.get(group); if (!G) c.groups.set(group, G = new Set()); G.add(name); }
-    if (L[lod] && L[lod][0].instanceMatrix.count < n) { for (const m of L[lod]) { this.group.remove(m); m.dispose(); } L[lod] = null; }
+    if (L[lod] && L[lod][0].instanceMatrix.count < n) { for (const m of L[lod]) { this.group.remove(m); m.dispose(); dropOwn(m.geometry); } L[lod] = null; }
     if (!L[lod]) {
       const cap = Math.max(16, Math.ceil(n * 1.25));
       L[lod] = this.geometry(name, lod).map(({ geo, mat }) => {
-        const m = new THREE.InstancedMesh(geo, mat, cap); m.position.set(c.cx * CH * TILE, 0, c.cz * CH * TILE); m.matrixAutoUpdate = false; m.updateMatrix();
+        const m = new THREE.InstancedMesh(ownGeo(geo), mat, cap); m.position.set(c.cx * CH * TILE, 0, c.cz * CH * TILE); m.matrixAutoUpdate = false; m.updateMatrix();
         m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); m.boundingSphere = c.sphere; m.count = 0;
         m.castShadow = lod < (name.startsWith('door') ? 1 : 2) && !mat.userData.noCast; m.receiveShadow = true; m.userData.inst = name.split('#')[0] + '@' + lod; if (mat.userData.depth) m.customDepthMaterial = mat.userData.depth;   // a door leaf past 70 m sits in its wall's shadow
         this.group.add(m); return m;

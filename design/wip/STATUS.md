@@ -438,4 +438,21 @@ Done 2026-12-02:
     roughness / metalness per material in a second table. apt 734 -> 589, apt2 873 -> 689, old 1007 -> 784, aerial 734 -> 587
     calls; renders: foliage shimmer only (apt2 street 3.1 k px). Left outside: canvas, emissive, glass, alpha / foliage, noCast
     materials and the street ground materials (own shader).
+  - 2026-12-06: CPU per frame and tile arrival (RTX 3060, Windows, headless Chrome 1280 x 720, offline). Main-thread time of a
+    frame: spawn 6.3 -> 3.4 ms, mahalla 5.0 -> 3.0 ms, city centre 9.2 -> 4.0 ms. (1) build.js pickTest scanned every
+    collision segment of the near tiles each frame for furniture (~575 k in the centre): a per-tile list, kept until the
+    segments change. (2) Instanced meshes share one geometry per part, and three.js keeps one vertex array per geometry and
+    program, so every instanced draw set up its attributes again (~7 k vertexAttribPointer calls a frame): each mesh now
+    has its own geometry over the shared attributes (inst.js ownGeo). (3) three.js re-derives the program each time one
+    material alternates between instanced and plain meshes, and for every two-pass double-sided transparent object: the
+    instance group draws after the other opaque meshes (renderOrder 1) and clear glass draws in one pass (forceSinglePass).
+    Renders: no pixel differs by more than 24 / 255 (old and new in one page, film grain only). Driving at 15 m/s for 40 s
+    through a mahalla: worst frame 1.7 s -> ~0.17 s, long tasks 7.3 s -> ~1.1 s. A tile's doors each re-sorted the whole
+    12 x 12-tile instance chunk (13.5 k sorts in the drive): `Instances.batch` sorts once; swingLeaf looked up parents
+    and wicket leaves by searching the tile's leaf list (quadratic); bounding spheres of tile, merged and stand-in meshes
+    read the position array directly (`w/bounds.js`, the same spheres). Left per tile arrival: applyGame ~50-100 ms
+    (segments, deriveGame), joinBlocks / KitMerge.merge up to ~50-120 ms, first-time car models ~80 ms.
+    GPU at 1920 x 1080 with zombies (server): centre 64 fps, mahalla 84 fps, GPU-bound (high 13.9 ms, medium 12.5, low 12.2).
+    Trees cost 6.2 of 9.5 ms of scene + shadow time in the centre, the ~400 detail-0 trees 4.2 ms, mostly leaf pixels
+    (shading, not overdraw between trees: front-to-back order changes < 1 %).
   - Next: trees lod1/lod2 (now ~1 draw per species x material x detail level; BatchedMesh would need the instanceMatrix shader code in mats.js reworked).

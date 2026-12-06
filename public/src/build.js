@@ -462,6 +462,15 @@ export class Build {
   }
 
   // ---------------------------------------------------------------------------------------------- targets and actions (main.js pick / actionsFor)
+  // a tile's furniture segments that are not containers, kept until its segments or furniture change (pickTest runs every frame
+  // and a tile has thousands of segments)
+  furnSegs(t) {
+    const c = this.fsCache || (this.fsCache = new WeakMap()), e = c.get(t);
+    if (e && e.segs === t.segs && e.n === t.segs.length && e.furn === t.furn && e.nf === t.furn.length) return e.list;
+    const cont = new Set(t.furn.map((f) => f.id)), list = t.segs.filter((s) => s.type === SEG.FURN && s.pid && !cont.has(s.pid));
+    c.set(t, { segs: t.segs, n: t.segs.length, furn: t.furn, nf: t.furn.length, list });
+    return list;
+  }
   gone(key, id) { const t = this.g.state.tiles[key]; return !!(t && t.p && t.p[id] === 0); }
   pickTest(test) {
     const G = this.g, P = G.player, W = this.W, o = G.camera.position, d = P.fwd, feet = P.pos.y || 0;
@@ -476,9 +485,9 @@ export class Build {
     const sledge = P.has('sledgehammer'), furnTool = sledge || P.has('hammer') || P.has('crowbar');
     // furniture that is not a container (containers get "Dismantle" next to "Search")
     if (furnTool) for (const t of W.nearTiles) {
-      if (W.rectDist(t, P.pos.x, P.pos.z) > 4 + W.spill(t)) continue; const cont = new Set(t.furn.map((f) => f.id));
-      for (const s of t.segs) {
-        if (s.type !== SEG.FURN || !s.pid || cont.has(s.pid) || Math.abs(s.x0 - P.pos.x) > 3.5 || Math.abs(s.z0 - P.pos.z) > 3.5 || Math.abs(s.y0 - feet) > 1) continue;
+      if (W.rectDist(t, P.pos.x, P.pos.z) > 4 + W.spill(t)) continue;
+      for (const s of this.furnSegs(t)) {
+        if (Math.abs(s.x0 - P.pos.x) > 3.5 || Math.abs(s.z0 - P.pos.z) > 3.5 || Math.abs(s.y0 - feet) > 1) continue;
         test((s.x0 + s.x1) / 2, s.y0 + Math.min(0.6, (s.y1 - s.y0) / 2), (s.z0 + s.z1) / 2, 0.55, () => ({ type: 'cfurn', build: true, pid: s.pid, tile: t.key, title: furnName(s.pid) }));
       }
     }

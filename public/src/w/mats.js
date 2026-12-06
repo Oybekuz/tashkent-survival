@@ -47,7 +47,8 @@ export class Mats {
     // glass: clear panes are see-through (you can look out of a window, and into lit shops); every pane is two-sided,
     // since many pieces draw only the outer face. Curtained and lit panes stay opaque: the curtain blocks the view.
     if (base.startsWith('glass')) { m.side = THREE.DoubleSide; m.userData.noCast = true;
-      if (base === 'glass' || base === 'glass_warm') { m.transparent = true; m.opacity = 0.22; m.depthWrite = false; m.roughness = 0.04; m.metalness = 0.9; m.envMapIntensity = 1.4; } }
+      // both faces in one pass: two-pass double-sided transparency re-derives the program for each pane every frame (three.js)
+      if (base === 'glass' || base === 'glass_warm') { m.transparent = true; m.opacity = 0.22; m.depthWrite = false; m.forceSinglePass = true; m.roughness = 0.04; m.metalness = 0.9; m.envMapIntensity = 1.4; } }
     if (d.alpha) { m.alphaTest = 0.4; m.alphaToCoverage = true; }
     if (d.noCast) m.userData.noCast = true;
     if (d.emissive) { m.emissive = new THREE.Color(d.emissiveColor ?? (d.emissive === 'lamps' ? 0xffb060 : d.emissive === 'fixtures' ? 0xffbd7a : 0xffffff)); m.emissiveIntensity = 0; m.userData.emissive = d.emissive; m.userData.tag = tag; if (d.emissiveCanvas) m.emissiveMap = this.canvas(d.emissiveCanvas); }

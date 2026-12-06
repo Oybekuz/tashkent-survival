@@ -5,6 +5,7 @@ import { districtAt } from './power.js';
 import { Instances } from './inst.js';
 import { KitMerge } from './kitmerge.js';
 import { standIns, castsVia, installShadowPass, STAND_ON } from './shadowproxy.js';
+import { fastSphere } from './bounds.js';
 const FAR_MARKS = [{ part: 'tvtower_complete', tile: '1_-15', x: 420.6, y: 16.95, z: -3812.1 }];   // world position of the part's origin (src/kit/fam_tvtower.js)
 
 const LOD_STRIDE = [1, 2, 4, 8, 16];
@@ -118,7 +119,7 @@ export class World {
       const s = dict[name]; const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(s.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(s.nor, 3));
       g.setAttribute('uv', new THREE.BufferAttribute(s.uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(s.col, 3, true)); g.setIndex(new THREE.BufferAttribute(s.idx, 1));
-      g.computeBoundingSphere(); if (s.runs) g.userData.runs = s.runs;       // piece tags (hidePieces)
+      fastSphere(g); if (s.runs) g.userData.runs = s.runs;       // piece tags (hidePieces)
       const bar = name.indexOf('|'); const blk = bar > 0 ? name.slice(bar + 1) : null;
       const mn = bar > 0 ? name.slice(0, bar) : name, A = mn.startsWith('k:') ? this.mats.arrayMat(mn.slice(2)) : null;   // texture-array material: the vertices carry the material's number
       if (A) g.setAttribute('kmat', new THREE.BufferAttribute(new Uint8Array(s.pos.length / 3).fill(A.id), 1));
@@ -152,7 +153,7 @@ export class World {
             v += n; i += I.length; g.dispose(); this.group.remove(m);
           }
           const g = new THREE.BufferGeometry(); for (const k in out) g.setAttribute(k, new THREE.BufferAttribute(out[k], a0[k].itemSize, a0[k].normalized));
-          g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere(); g.userData.runs = runs;
+          g.setIndex(new THREE.BufferAttribute(idx, 1)); fastSphere(g); g.userData.runs = runs;
           const m = new THREE.Mesh(g, mat), m0 = L[0]; m.position.copy(m0.position); m.matrixAutoUpdate = false; m.updateMatrix();
           m.castShadow = m0.castShadow; m.receiveShadow = m0.receiveShadow; m.visible = m0.visible; m.userData.blk = 1;
           const gone = new Set(L); b.sets[s] = b.sets[s].filter((x) => !gone.has(x)); b.sets[s].push(m);
@@ -252,11 +253,13 @@ export class World {
     const k = this.key(t.tx, t.tz); if (!t.inst || !t.inst[leaf.name]) return;
     leaf.open = angle; this.tileState(k).doors[leaf.id] = angle;
     const L = t.parts ? t.parts.leaves : [];
-    if (leaf._par === undefined) leaf._par = leaf.parent ? L.find((l) => l.id === leaf.parent) || null : null;
-    if (!leaf._kids) leaf._kids = L.filter((l) => l.parent === leaf.id);
+    // leaves by id and by parent, made once per tile (searching the list for every leaf was quadratic in its doors)
+    let X = t.leafIx; if (!X || X.L !== L) { X = t.leafIx = { L, byId: new Map(), kids: new Map() }; for (const l of L) { if (!X.byId.has(l.id)) X.byId.set(l.id, l); if (l.parent) { let K = X.kids.get(l.parent); if (!K) X.kids.set(l.parent, K = []); K.push(l); } } }
+    if (leaf._par === undefined) leaf._par = leaf.parent ? X.byId.get(leaf.parent) || null : null;
+    if (!leaf._kids) leaf._kids = X.kids.get(leaf.id) || [];
     for (const l of [leaf, ...leaf._kids]) {
       const a = t.inst[l.name]; if (!a || l.idx === undefined) continue;
-      if (l._par === undefined) l._par = l.parent ? L.find((q) => q.id === l.parent) || null : null;
+      if (l._par === undefined) l._par = l.parent ? X.byId.get(l.parent) || null : null;
       const [x, z, yaw] = leafPose(l, l._par); a[l.idx * 8] = x; a[l.idx * 8 + 2] = z; a[l.idx * 8 + 3] = yaw;
     }
     this.inst.refresh(k, [leaf, ...leaf._kids].map((l) => l.name));

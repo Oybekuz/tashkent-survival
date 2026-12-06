@@ -99,12 +99,12 @@ export class GameWorld {
     this.city.update({ x: px, y: cam.y, z: pz });
     const gy = this.city.ground(px, pz); if (gy !== null) this.lastGround = gy;
     // door swings
-    for (let i = this.animDoors.length - 1; i >= 0; i--) {
+    if (this.animDoors.length) this.city.inst.batch(() => { for (let i = this.animDoors.length - 1; i >= 0; i--) {
       const a = this.animDoors[i], d = a.t.nd && a.t.nd.doors[a.i]; if (!d) { this.animDoors.splice(i, 1); continue; }
       const target = d.open ? 1 : 0; d.sw += Math.sign(target - d.sw) * dt * 4.5;
       if ((target === 1 && d.sw >= 1) || (target === 0 && d.sw <= 0)) { d.sw = target; this.animDoors.splice(i, 1); }
       this.showDoor(a.t, d);
-    }
+    } });
     if (this.planksDirty) this.rebuildPlanks();
     // power and real lights follow the game clock
     const g = this.game, td = g.time.day + g.time.hour / 24, sec = g.clock;
@@ -160,7 +160,7 @@ export class GameWorld {
     gt.nd = { doors: D.doors, wins: D.wins, buildings: D.buildings, zout: D.zout, zin: D.zin, cars: D.cars, streets: D.streets, switches: D.switches, links: D.links || [] };
     if (removed.size) this.city.hidePieces(key, removed);
     gt.D = D; gt.furn = D.furn; gt.base = { pop: D.pop, water: D.water, bins: [], fuel: [], signs: [], cols: [] };
-    for (const d of D.doors) this.showDoor(gt, d);
+    this.city.inst.batch(() => { for (const d of D.doors) this.showDoor(gt, d); });   // one sort of the instance chunk, not one per door
     // windows the player broke earlier: make the new kit draw them broken
     let rebuild = false;
     for (const w of D.wins) if (w.state >= 2 && !w.rec.broken) { const [bid, ...rest] = w.id.split(':'), st = this.city.tileState(key); (st.windows[bid] || (st.windows[bid] = {}))[rest.join(':')] = { broken: true, cleared: w.state === 3 }; rebuild = true; }
