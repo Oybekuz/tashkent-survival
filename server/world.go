@@ -98,7 +98,8 @@ type World struct {
 	up         websocket.Upgrader
 	sim        *game.Sim // the game simulation (zombies, doors, containers ...)
 	gtick      int
-	ptick      int64 // position broadcasts sent (broadcastPositions)
+	simAcc     float64 // real time the simulation still has to step through (simStep)
+	ptick      int64   // position broadcasts sent (broadcastPositions)
 	gbuf       []*client
 	contOpen   map[string]int64       // container being searched -> by whom
 	corpseLoot map[int64][]*game.Item // what is on each searched body

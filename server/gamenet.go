@@ -69,6 +69,7 @@ type gstate struct {
 
 func (w *World) simStep(dt float64) {
 	if w.sim == nil || len(w.gclients()) == 0 {
+		w.simAcc = 0
 		return
 	}
 	h := w.clock.Hours
@@ -79,8 +80,14 @@ func (w *World) simStep(dt float64) {
 		dark = 1
 	}
 	w.sim.Day, w.sim.Hour = w.clock.Day, h
-	w.sim.Step(0.05, dark)
-	w.sim.Step(0.05, dark)
+	// fixed 0.05 s steps that keep up with real time: a tick that came late or was dropped (the loop was busy, e.g. loading a
+	// tile) is made up, else the simulation clock falls behind and Accept takes a normal run for one that is too fast.
+	// At most 0.3 s at once, so an overloaded server slows down instead of falling further behind.
+	w.simAcc = math.Min(w.simAcc+dt, 0.3)
+	for w.simAcc >= 0.05-1e-9 {
+		w.sim.Step(0.05, dark)
+		w.simAcc -= 0.05
+	}
 	w.sim.Respawn(dt * w.rate) // new zombies outside the city (server config "zombies")
 	w.gtick++
 	full := w.gtick%4 == 0
