@@ -238,8 +238,10 @@ export function furnishLevel(bp, k, y, rm, PIECES, stairCells = () => 3) {
       const [w, d] = FURN[name]; const cand = [];
       for (const c of room.cells) { const i = c % nx, j = (c - i) / nx; for (const [ox, oz] of [[0.75, 0.75], [1.5, 1.5], [0.75, 1.5], [1.5, 0.75]]) cand.push([i * CELL + ox, j * CELL + oz]); }
       let cx = 0, cz = 0; for (const [x, z] of cand) { cx += x; cz += z; } cx /= cand.length; cz /= cand.length;
-      cand.sort((a, b) => Math.hypot(a[0] - cx, a[1] - cz) - Math.hypot(b[0] - cx, b[1] - cz) + (R() - 0.5) * 0.6);
-      for (const [x, z] of cand.slice(0, 40)) for (const yaw of R.chance(0.5) ? [0, Math.PI / 2] : [Math.PI / 2, 0]) if (place(name, x, z, yaw, w, d)) return true;
+      // nearest to the room's middle first, a little shuffled: the jitter is drawn once per spot, because a comparator that draws
+      // random numbers sorts (and uses up the RNG) differently in each JavaScript engine
+      const near = cand.map((p) => [Math.hypot(p[0] - cx, p[1] - cz) + (R() - 0.5) * 0.3, p]).sort((a, b) => a[0] - b[0]).map((e) => e[1]);
+      for (const [x, z] of near.slice(0, 40)) for (const yaw of R.chance(0.5) ? [0, Math.PI / 2] : [Math.PI / 2, 0]) if (place(name, x, z, yaw, w, d)) return true;
       return false;
     };
     const tryFloor = (name) => {                                                                       // carpets: under everything, never block walking
