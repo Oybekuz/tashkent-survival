@@ -4,13 +4,14 @@
 // sunken plaza, across it and on to the station vestibule doorway. The server checks every move: the walk must end where it
 // was aimed (no invisible wall stops it), at the right floor height, without corrections from the server.
 import puppeteer from 'puppeteer-core';
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
-const base = process.argv[2] || 'http://localhost:8090', out = process.argv[3] || new URL('../design/progress/olmazor_underpass', import.meta.url).pathname;
+const base = process.argv[2] || 'http://localhost:8090', out = process.argv[3] || fileURLToPath(new URL('../design/progress/olmazor_underpass', import.meta.url));
 fs.mkdirSync(out, { recursive: true });
 // the route as the game builds it (same code): stair head, stair direction, corridor points, plaza
-const R = JSON.parse(execFileSync(process.execPath, [new URL('./tests/olmazor_route.mjs', import.meta.url).pathname]).toString().trim().split('\n').pop());
+const R = JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL('./tests/olmazor_route.mjs', import.meta.url))]).toString().trim().split('\n').pop());
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let fails = 0;
 const check = (what, ok, info) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${info !== undefined ? '  ' + JSON.stringify(info) : ''}`); if (!ok) fails++; };
@@ -25,6 +26,10 @@ await page.goto(`${base}/index.html?auto=1&x=${start[0].toFixed(2)}&z=${start[1]
 await page.waitForFunction('window.__game && window.__game.running && window.__game.mp && window.__game.mp.ready', { timeout: 180000 });
 await page.evaluate(() => { const g = window.__game; g.ui.locked = () => true; });
 await wait(4000);
+// the server takes moves only on tiles it has generated (Sim.Ready) and corrects the rest; on a busy machine it is behind the
+// browser: wait until it stops correcting the player (the client reports its place every 0.1 s, also standing still)
+const settle = () => page.evaluate(async () => { const g = window.__game, sleep = (ms) => new Promise((r) => setTimeout(r, ms)); let f = g.mp.fixes || 0, quiet = 0; for (let t = 0; t < 360 && quiet < 6; t++) { await sleep(500); const n = g.mp.fixes || 0; quiet = n === f ? quiet + 1 : 0; f = n; } });
+await settle();
 const state = () => page.evaluate(() => { const g = window.__game, P = g.player; return { x: +P.pos.x.toFixed(2), y: +P.pos.y.toFixed(2), z: +P.pos.z.toFixed(2), fixes: g.mp.fixes || 0 }; });
 // walk like a player: small steps toward each point, the game's own collision and floor following decide where we end up
 const walk = (pts) => page.evaluate(async (pts) => {

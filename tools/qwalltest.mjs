@@ -13,10 +13,13 @@ const spots = [[0, 0.2247], [5, 0.5]].map(([e, t]) => {                       //
 });
 const r0 = await fetch(`${base}/api/register`, { method: 'POST', body: JSON.stringify({ name: 'qk' + Date.now().toString(36).slice(-5), password: 'secret123' }) }); const sess = await r0.json();
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new', protocolTimeout: 600000, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=vulkan', '--enable-features=Vulkan', '--mute-audio'] });
-const page = await browser.newPage(); await page.setViewport({ width: 1280, height: 720 }); const errs = []; page.on('pageerror', (e) => errs.push(e.message));
+const errs = [], newPage = async () => { const p = await browser.newPage(); await p.setViewport({ width: 1280, height: 720 }); p.on('pageerror', (e) => errs.push(e.message)); return p; };
+let page = await newPage();
 await page.goto(base + '/index.html'); await page.evaluate((s) => localStorage.setItem('tashkent.session', JSON.stringify(s)), sess);
 let fail = 0;
 for (const [i, s] of spots.entries()) {
+  // a fresh tab for each spot: loading the game a third time in the same tab can stall in Chrome (a module request never sent)
+  if (i > 0) { const old = page; page = await newPage(); await old.close(); }
   // which side is inside: decided in the page (insideBoundary)
   await page.goto(`${base}/index.html?auto=1&x=${s.P[0].toFixed(1)}&z=${s.P[1].toFixed(1)}&occ=builder`);
   await page.waitForFunction('window.__game && window.__game.running && window.__game.mp && window.__game.mp.ready && window.__game.testReady()', { timeout: 180000, polling: 500 });

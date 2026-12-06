@@ -5,10 +5,11 @@
 // ladder and back down, then rides the lift down again. Every arrival is checked against the server (no fix back afterwards),
 // plus screenshots on the way. Containers of the tower are searchable.
 import puppeteer from 'puppeteer-core';
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 await import('../public/src/kit/all.js');
 const { TOWER } = await import('../public/src/kit/fam_tvtower.js');
-const base = process.argv[2] || 'http://localhost:8090', out = process.argv[3] || new URL('../design/progress/tvtower_game', import.meta.url).pathname;
+const base = process.argv[2] || 'http://localhost:8090', out = process.argv[3] || fileURLToPath(new URL('../design/progress/tvtower_game', import.meta.url));
 fs.mkdirSync(out, { recursive: true });
 const [AX, AZ] = TOWER.anchor.world; let AY = 16.95; const W = (p) => [AX + p[0], AY + p[1], AZ + p[2]], RAD = Math.PI / 180;
 const pol = (r, a, y) => W([r * Math.cos(a * RAD), y, r * Math.sin(a * RAD)]);
@@ -27,6 +28,10 @@ await page.goto(`${base}/index.html?auto=1&x=${sp[0].toFixed(2)}&z=${sp[2].toFix
 await page.waitForFunction('window.__game && window.__game.running && window.__game.mp && window.__game.mp.ready', { timeout: 180000 });
 await page.evaluate(() => { const g = window.__game; g.ui.locked = () => true; window.__msgs = []; const om = g.msg.bind(g); g.msg = (t, c) => { window.__msgs.push(t); return om(t, c); }; });
 await wait(4000);
+// the server takes moves only on tiles it has generated (Sim.Ready) and corrects the rest; on a busy machine it is behind the
+// browser: wait until it stops correcting the player (the client reports its place every 0.1 s, also standing still)
+const settle = () => page.evaluate(async () => { const g = window.__game, sleep = (ms) => new Promise((r) => setTimeout(r, ms)); let f = g.mp.fixes || 0, quiet = 0; for (let t = 0; t < 360 && quiet < 6; t++) { await sleep(500); const n = g.mp.fixes || 0; quiet = n === f ? quiet + 1 : 0; f = n; } });
+await settle();
 const state = () => page.evaluate(() => { const g = window.__game, P = g.player; return { x: +P.pos.x.toFixed(2), y: +P.pos.y.toFixed(2), z: +P.pos.z.toFixed(2), fixes: g.mp.fixes || 0, climb: !!P.climb }; });
 const walk = (pts) => page.evaluate(async (pts) => {
   const P = window.__game.player, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -37,7 +42,12 @@ const ride = async (id, to) => {
     const g = window.__game, P = g.player, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     let l = null; for (const t of g.world.nearTiles) for (const q of (t.nd && t.nd.links) || []) if (q.id.endsWith(':' + id)) l = q;
     if (!l) return { found: false };
-    g.links.go(l, to); for (let k = 0; k < 30 && !P.climb; k++) await sleep(100);
+    // the server answers "nothing to climb" until it has generated the tile (the tower's takes a while on a busy machine): ask again
+    for (let tries = 0; tries < 90; tries++) {
+      window.__msgs.length = 0; g.links.go(l, to); for (let k = 0; k < 30 && !P.climb; k++) await sleep(100);
+      if (P.climb || !window.__msgs.some((m) => /nothing to climb/.test(m))) break;
+      await sleep(1000);
+    }
     const started = !!P.climb, dur = P.climb && P.climb.dur;
     for (let k = 0; k < 900 && P.climb; k++) await sleep(100);
     return { found: true, started, dur, last: window.__msgs.slice(-2) };

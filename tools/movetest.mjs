@@ -3,19 +3,25 @@
 // Sprint speed against the server (no corrections), a vault over a low wall when one is near, the melee swing phases and the
 // health status with its hint (screenshots).
 import puppeteer from 'puppeteer-core';
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
-const base = process.argv[2] || 'http://localhost:8090', out = process.argv[3] || new URL('../design/progress/movement', import.meta.url).pathname;
+const base = process.argv[2] || 'http://localhost:8090', out = process.argv[3] || fileURLToPath(new URL('../design/progress/movement', import.meta.url));
 fs.mkdirSync(out, { recursive: true });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let fails = 0; const check = (what, ok, info) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${info !== undefined ? '  ' + JSON.stringify(info) : ''}`); if (!ok) fails++; };
 const r0 = await fetch(`${base}/api/register`, { method: 'POST', body: JSON.stringify({ name: 'mv' + Date.now().toString(36).slice(-5), password: 'secret123' }) }); const sess = await r0.json();
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new', protocolTimeout: 900000, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=vulkan', '--enable-features=Vulkan', '--window-size=1280,720', '--mute-audio'] });
-const errs = [], page = await browser.newPage(); await page.setViewport({ width: 1280, height: 720 }); page.on('pageerror', (e) => errs.push(e.message));
+const errs = [], newPage = async () => { const p = await browser.newPage(); await p.setViewport({ width: 1280, height: 720 }); p.on('pageerror', (e) => errs.push(e.message)); return p; };
+let page = await newPage();
 await page.goto(base + '/index.html'); await page.evaluate((s) => localStorage.setItem('tashkent.session', JSON.stringify(s)), sess);
 // an open street: the City Centre spawn's street (Amir Timur area), outdoors
 await page.goto(`${base}/index.html?auto=1&x=360&z=700&occ=builder&time=11`);
 await page.waitForFunction('window.__game && window.__game.running && window.__game.mp && window.__game.mp.ready', { timeout: 180000 });
 await page.evaluate(() => { const g = window.__game; g.ui.locked = () => true; }); await wait(4000);
+// the server takes moves only on tiles it has generated (Sim.Ready) and corrects the rest; on a busy machine it is behind the
+// browser: wait until it stops correcting the player (the client reports its place every 0.1 s, also standing still)
+const settle = () => page.evaluate(async () => { const g = window.__game, sleep = (ms) => new Promise((r) => setTimeout(r, ms)); let f = g.mp.fixes || 0, quiet = 0; for (let t = 0; t < 360 && quiet < 6; t++) { await sleep(500); const n = g.mp.fixes || 0; quiet = n === f ? quiet + 1 : 0; f = n; } });
+await settle();
 // 1. sprint: hold W + Shift for 2.5 s along a clear direction; measure the speed; the server must accept it
 const sp = await page.evaluate(async () => {
   const g = window.__game, P = g.player, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -41,9 +47,11 @@ check('a wound shows its status and a hint with the key to press', /Bleeding/.te
 // 4. over a yard wall (2.3 m, a courtyard near Olmazor): run into it from one side; the client climbs, the server accepts
 {
   const A = [-6892.31, 5623.62], C = [-6891.40, 5622.06];
+  // a fresh tab: loading the game a third time in the same tab can stall in Chrome (a module request never sent)
+  { const old = page; page = await newPage(); await old.close(); }
   await page.goto(`${base}/index.html?auto=1&x=${A[0]}&z=${A[1]}&occ=builder&time=11`);
   await page.waitForFunction('window.__game && window.__game.running && window.__game.mp && window.__game.mp.ready', { timeout: 180000 });
-  await page.evaluate(() => { window.__game.ui.locked = () => true; }); await wait(4000);
+  await page.evaluate(() => { window.__game.ui.locked = () => true; }); await wait(4000); await settle();
   const r = await page.evaluate(async (A, C) => {
     const g = window.__game, P = g.player, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const f0 = g.mp.fixes || 0, d0 = Math.hypot(P.pos.x - C[0], P.pos.z - C[1]);

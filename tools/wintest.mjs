@@ -10,9 +10,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let fails = 0; const check = (what, ok, info) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${info !== undefined ? '  ' + JSON.stringify(info) : ''}`); if (!ok) fails++; };
 const r0 = await fetch(`${base}/api/register`, { method: 'POST', body: JSON.stringify({ name: 'wn' + Date.now().toString(36).slice(-5), password: 'secret123' }) }); const sess = await r0.json();
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new', protocolTimeout: 900000, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=vulkan', '--enable-features=Vulkan', '--mute-audio'] });
-const errs = [], page = await browser.newPage(); await page.setViewport({ width: 1280, height: 720 }); page.on('pageerror', (e) => errs.push(e.message));
+const errs = [], newPage = async () => { const p = await browser.newPage(); await p.setViewport({ width: 1280, height: 720 }); p.on('pageerror', (e) => errs.push(e.message)); return p; };
+let page = await newPage(), loads = 0;
 await page.goto(base + '/index.html'); await page.evaluate((s) => localStorage.setItem('tashkent.session', JSON.stringify(s)), sess);
 const enter = async (x, z) => {
+  // a fresh tab for each visit: loading the game a third time in the same tab can stall in Chrome (a module request never sent)
+  if (loads++) { const old = page; page = await newPage(); await old.close(); }
   await page.goto(`${base}/index.html?auto=1&x=${x}&z=${z}&occ=builder&time=11`);
   await page.waitForFunction('window.__game && window.__game.running && window.__game.mp && window.__game.mp.ready && window.__game.testReady()', { timeout: 180000, polling: 500 });
   await page.evaluate(() => { window.__game.ui.locked = () => true; }); await wait(3000);

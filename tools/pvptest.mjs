@@ -5,11 +5,13 @@
 // settings the saved zombies of unloaded tiles move toward the centre and new ones appear on the outskirts (read from the
 // database), then the settings go back.
 import puppeteer from 'puppeteer-core';
+import { fileURLToPath } from 'node:url';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
+const sqlite = await import('node:sqlite').catch(() => null);   // Node 22.5+; older: the sqlite3 command
 const [out = '.', base = 'http://localhost:8080', confArg] = process.argv.slice(2);
 (await import('node:fs')).mkdirSync(out, { recursive: true });
-const conf = confArg || new URL('../data/game.json', import.meta.url).pathname, db = process.env.DB || new URL('../data/server.db', import.meta.url).pathname;
+const conf = confArg || fileURLToPath(new URL('../data/game.json', import.meta.url)), db = process.env.DB || fileURLToPath(new URL('../data/server.db', import.meta.url));
 const acct = async (name) => { const r = await fetch(`${base}/api/register`, { method: 'POST', body: JSON.stringify({ name, password: 'secret123' }) }); return r.json(); };
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=vulkan', '--enable-features=Vulkan', '--window-size=800,450', '--mute-audio'] });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -78,10 +80,15 @@ try {
   } else console.log('skip  no unlocked car near');
 
   // migration where nobody is: fast settings for a moment, read the saved zombies
+  // the saved zombie lists: with Node's own SQLite (Node 22.5+), else the sqlite3 command
+  const popLists = () => {
+    if (!sqlite) return execSync(`sqlite3 -separator '|' ${db} "select tile, zombies from game_pop"`, { maxBuffer: 1 << 28 }).toString().trim().split('\n').map((row) => row.slice(row.indexOf('|') + 1));
+    const d = new sqlite.DatabaseSync(db, { readOnly: true });
+    try { return d.prepare('select zombies from game_pop').all().map((r) => (r.zombies == null ? '' : typeof r.zombies === 'string' ? r.zombies : Buffer.from(r.zombies).toString())); } finally { d.close(); }
+  };
   const sample = () => {
-    const rows = execSync(`sqlite3 -separator '|' ${db} "select tile, zombies from game_pop"`, { maxBuffer: 1 << 28 }).toString().trim().split('\n');
     const C = [339.75, 757.43]; let n = 0, dsum = 0; const pos = {};
-    for (const row of rows) { const i = row.indexOf('|'); const l = JSON.parse(row.slice(i + 1) || '[]') || []; for (const r of l) { if (r.Dead) continue; n++; dsum += Math.hypot(r.X - C[0], r.Z - C[1]); pos[r.Seed] = [r.X, r.Z]; } }
+    for (const z of popLists()) { const l = JSON.parse(z || '[]') || []; for (const r of l) { if (r.Dead) continue; n++; dsum += Math.hypot(r.X - C[0], r.Z - C[1]); pos[r.Seed] = [r.X, r.Z]; } }
     return { n, meanD: n ? dsum / n : 0, pos };
   };
   const m0 = sample();
@@ -92,11 +99,12 @@ try {
   await setConf((c) => { const o = JSON.parse(orig).zombies; Object.assign(c.zombies, o); c.zombies.respawnOutsidePerHour = 3000; });
   const r0 = sample(); await wait(10000); const r1 = sample();
   await setConf((c) => { const o = JSON.parse(orig).zombies; Object.assign(c.zombies, o); });
+  // most of those saved in both samples moved (how many are saved depends on the tiles earlier tests left)
   // they wander everywhere; only outside the city (beyond ~9 km here) are they pulled toward the centre (server/game/zombies.go)
   let moved = 0, both = 0, outMoved = 0, outCloser = 0;
   for (const k in m1.pos) if (m0.pos[k]) { both++; const a = m0.pos[k], b = m1.pos[k]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 5) { moved++; const da = Math.hypot(a[0] - 339.75, a[1] - 757.43);
     if (da > 9000) { outMoved++; if (Math.hypot(b[0] - 339.75, b[1] - 757.43) < da) outCloser++; } } }
-  check('saved zombies of unloaded tiles walked on (outside the city mostly toward the centre)', moved > 20 && (outMoved < 20 || outCloser > outMoved * 0.6), { both, moved, outMoved, outCloser });
+  check('saved zombies of unloaded tiles walked on (outside the city mostly toward the centre)', both >= 10 && moved > Math.min(20, both * 0.8) && (outMoved < 20 || outCloser > outMoved * 0.6), { both, moved, outMoved, outCloser });
   check('new zombies appeared outside the city', r1.n > r0.n + 50, { before: r0.n, after: r1.n });
 } finally {
   writeFileSync(conf, orig);
