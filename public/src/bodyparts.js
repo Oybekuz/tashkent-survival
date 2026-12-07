@@ -29,7 +29,7 @@ const Zr = (z, rx, ry, cy, sq = 2) => ({ c: [0, cy, z], u: [1, 0, 0], v: [0, 1, 
 // smooth pseudo-noise from a few sines (deterministic, cheap; for cloth drape)
 const wob = (a, b, s) => Math.sin(a * 1.7 + s) * 0.5 + Math.sin(a * 3.1 + b * 2.3 + s * 1.3) * 0.3 + Math.sin(b * 5.3 - a * 0.7 + s * 2.1) * 0.2;
 const bendW = (y) => sm(BEND.y0, BEND.y1, y);
-const torsoSq = (y) => 2 + 0.6 * sm(0.5, 0.42, y);               // boxier chest, round neck (blended: no sheared rings)
+const torsoSq = (y) => 2 + 0.38 * sm(0.42, 0.3, y);               // a little boxy at the chest, round at the neck and shoulders (blended: no sheared rings)
 
 // Catmull-Rom resample of a profile table to m rows (ends kept)
 const cr = (a, b, c, d, t) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
@@ -199,15 +199,17 @@ function headShape(q, v, shell = 0, o = {}) {
   let out = 0;
   for (const s of [-1, 1]) {
     const dx = x - s * 0.37;
-    out -= (0.0095 + 0.0035 * zom) * gs((dx / 0.2) ** 2 + ((y - 0.08) / 0.14) ** 2) * fz;                       // eye socket
-    out += (0.0055 - 0.0025 * zom + 0.001 * fem) * gs(((x - s * 0.6) / 0.2) ** 2 + ((y + 0.03) / 0.12) ** 2) * sm(0, 0.5, z);   // cheekbone
+    out -= (0.0115 + 0.0035 * zom) * gs((dx / 0.2) ** 2 + ((y - 0.08) / 0.14) ** 2) * fz;                       // eye socket
+    out -= 0.003 * gs(((x - s * 0.22) / 0.08) ** 2 + ((y - 0.15) / 0.08) ** 2) * fz;                            // its inner corner, beside the bridge of the nose
+    out += (0.0072 - 0.0035 * zom - 0.0007 * fem) * gs(((x - s * 0.6) / 0.2) ** 2 + ((y + 0.05) / 0.11) ** 2) * sm(0, 0.5, z);   // cheekbone
+    out -= (fem ? 0.0006 : 0.0016) * (1 - zom) * gs(((x - s * 0.55) / 0.15) ** 2 + ((y + 0.3) / 0.11) ** 2) * sm(0, 0.5, z);   // under it, a slight hollow
     out -= 0.0012 * zom * gs(((x - s * 0.56) / 0.17) ** 2 + ((y + 0.33) / 0.13) ** 2) * sm(0, 0.5, z);           // a trace of hollow in the cheek
     out += 0.0072 * gs(((x - s * 0.112) / 0.07) ** 2 + ((y + 0.235) / 0.058) ** 2) * fz;                       // nostril wings
     // nasolabial fold: from the nostril wing to the mouth corner
     const t = Math.min(1, Math.max(0, ((ax - 0.2) * 0.13 + (-(y) - 0.25) * 0.25) / (0.13 * 0.13 + 0.25 * 0.25))), fx = 0.2 + 0.13 * t, fy = -0.25 - 0.25 * t;
     if (s * x > 0) out -= (0.0012 + 0.001 * zom) * gs(((ax - fx) ** 2 + (y - fy) ** 2) / 0.0012) * fz;
   }
-  out += (fem ? 0.0028 : 0.0058) * gs(((y - 0.275) / 0.085) ** 2) * sm(0.55, 0.8, z) * (1 - 0.6 * x * x);       // brow ridge
+  out += (fem ? 0.0032 : 0.0068) * gs(((y - 0.275) / 0.085) ** 2) * sm(0.55, 0.8, z) * (1 - 0.6 * x * x);       // brow ridge
   // nose: bridge between the eyes to the tip, then a short underside back to the lip
   const nw = 0.048 + 0.09 * sm(0.08, -0.22, y);
   let nh = y > -0.19 ? 0.0035 + 0.0185 * Math.pow(Math.min(1, Math.max(0, (0.2 - y) / 0.39)), 1.35) : 0.022 * sm(-0.3, -0.19, y);
@@ -218,7 +220,8 @@ function headShape(q, v, shell = 0, o = {}) {
   const lm = gs((x / 0.25) ** 4) * fz;
   out += lm * ((0.0018 + 0.0008 * fem) * gs(((y + 0.43) / 0.03) ** 2) + (0.0024 + 0.0008 * fem) * gs(((y + 0.508) / 0.036) ** 2));
   out -= 0.0012 * gs((x / 0.035) ** 2) * gs(((y + 0.355) / 0.05) ** 2) * fz;
-  out += (fem ? 0.0035 : 0.0055) * gs((x / 0.36) ** 2 + ((y + 0.8) / 0.13) ** 2) * fz;
+  out += (fem ? 0.0038 : 0.0064) * gs((x / 0.34) ** 2 + ((y + 0.79) / 0.12) ** 2) * fz;                         // chin
+  out -= 0.0014 * gs((x / 0.16) ** 2 + ((y + 0.62) / 0.04) ** 2) * fz;                                       // the groove under the lower lip
   out += (fem ? 0.001 : 0.0035) * gs(((ax - 0.72) / 0.16) ** 2 + ((y + 0.6) / 0.16) ** 2) * sm(-0.3, 0.2, z);   // angle of the jaw
   if (inMouth) out -= (0.0012 + zom * 0.0008) * Math.pow(Math.max(0, 1 - m2), 0.6);                      // a closed line
   out += 0.0025 * sm(-0.06, 0.06, hairDist(x, y, z, fem));
@@ -323,7 +326,7 @@ function hairPieces(lv, long, v = {}, fall = false) {
 
 // ---------------------------------------------------------------------------------------------------------- torso
 const TORSO = [[-0.05, .150, .100, 0], [0.02, .152, .102, 0], [0.10, .158, .106, .002], [0.18, .168, .112, .006], [0.26, .180, .119, .010], [0.33, .190, .121, .010],
-  [0.39, .192, .114, .004], [0.43, .180, .104, 0], [0.455, .15, .093, -.004], [0.468, .108, .08, -.004], [0.48, .082, .072, -.004], [0.495, .07, .066, 0],
+  [0.385, .198, .114, .004], [0.41, .203, .108, .002], [0.432, .19, .1, -.001], [0.449, .162, .092, -.003], [0.462, .125, .083, -.004], [0.474, .095, .076, -.004], [0.485, .078, .07, -.003], [0.495, .07, .066, 0],
   [0.505, .061, .06, 0], [0.54, .0545, .0555, .004], [0.575, .05, .0515, .006]];
 // torso surface offset: shape the cross-sections (fem morph, chest, back, neck); `shell` pushes outward (clothing over it)
 function torsoShape(q, v, hi, shell = 0, loose = 0) {
@@ -352,7 +355,7 @@ function torsoShape(q, v, hi, shell = 0, loose = 0) {
 }
 function torsoPieces(lv, v) {
   const hi = lv === 'hi', mid = lv === 'mid';
-  const rows = rowsFor(TORSO, lv, 40, () => true, (i) => i % 2 === 0 || i >= 9);
+  const rows = rowsFor(TORSO, lv, 40, (i) => i !== 1, (i) => i % 2 === 0 || i >= 10);
   const base = loft(rows.map(([y, rx, rz, z]) => Y(y, rx, rz, z, torsoSq(y))), hi ? 44 : mid ? 20 : 8, (q) => {
     const y = q[1];
     torsoShape(q, v, hi);
@@ -452,7 +455,7 @@ function skirtPieces(lv) {
 // round the same centre, so the two meet in one smooth surface at any bend (flat caps of the same size cut through each other
 // in a jagged line). ball(yj, rx, rz, r, dir): rows of a half ball below (dir -1) or above (+1) the joint at yj
 const ball = (yj, rx, rz, r, dir, z) => [30, 60, 80].map((d) => { const t = d * Math.PI / 180, c = Math.cos(t); const row = [yj + dir * r * Math.sin(t), rx * c, rz * c]; if (z !== undefined) row.push(z); return row; });
-const UPPER = [[0.035, .026, .028], [0.022, .043, .046], [0, .052, .054], [-0.05, .052, .053], [-0.12, .048, .049], [-0.2, .045, .046], [-0.26, .042, .044], [-0.29, .04, .042], ...ball(-0.29, .04, .042, .04, -1)];
+const UPPER = [[0.022, .024, .026], [0.013, .041, .044], [0, .051, .053], [-0.05, .052, .053], [-0.12, .048, .049], [-0.2, .045, .046], [-0.26, .042, .044], [-0.29, .04, .042], ...ball(-0.29, .04, .042, .04, -1)];
 const FORE = [...ball(0, .0385, .0405, .039, 1).reverse(), [0, .0385, .0405], [-0.06, .045, .042], [-0.12, .04, .036], [-0.19, .032, .028], [-0.205, .031, .027], [-0.24, .027, .0225], [-0.255, .0262, .022], ...ball(-0.255, .0262, .022, .02, -1)];
 const lerpRow = (rows, y) => { for (let i = 0; i < rows.length - 1; i++) { const a = rows[i], b = rows[i + 1]; if (y <= a[0] && y >= b[0]) { const t = (y - a[0]) / (b[0] - a[0]); return a.map((v, k) => v + (b[k] - v) * t); } } return y > rows[0][0] ? rows[0] : rows[rows.length - 1]; };
 // a sleeve shell from y0 down to y1 around a limb profile; thickness d, flare at the end, a turned-in hem
@@ -491,14 +494,14 @@ function armPieces(lv) {
     push(q, 0.006 * gs(((y + 0.06) / 0.055) ** 2) * (0.4 + 0.6 * cx) + 0.0025 * gs(((y + 0.05) / 0.05) ** 2) * Math.max(0, cz) - 0.003 * sm(-0.15, -0.22, y) * Math.abs(cz));
     return reg;
   };
-  const upper = [loft(rowsFor(UPPER, lv, 22, (i) => i !== 3 && i !== 6, (i) => i % 2 === 0).map(([y, rx, rz]) => Y(y, rx, rz)), hi ? 28 : mid ? 8 : 5, upperShape, { cap0: [0, 0.04, 0], cap1: [0, -0.331, 0] })];
+  const upper = [loft(rowsFor(UPPER, lv, 22, (i) => i !== 3 && i !== 6, (i) => i % 2 === 0).map(([y, rx, rz]) => Y(y, rx, rz)), hi ? 28 : mid ? 8 : 5, upperShape, { cap0: [0, 0.026, 0], cap1: [0, -0.331, 0] })];
   upper[0].flatBelow = -0.292;
   const fore = [loft(rowsFor(FORE, lv, 24, (i) => i !== 4 && i !== 7 && i !== 10 && i !== 11, (i) => i % 2 === 1 || i === 12).map(([y, rx, rz]) => Y(y, rx, rz)), hi ? 28 : mid ? 8 : 5, foreShape, { cap0: [0, 0.04, 0], cap1: [0, -0.276, 0] })];
   fore[0].flatAbove = -0.002; fore[0].flatBelow = -0.257;
   if (hi) {
-    upper.push(lay(sleeve(UPPER, 0.035, -0.135, 0.011, 0.006, 22, 8, SLEEVE, 0.0015, true, upperShape), LAY.short));
-    upper.push(lay(sleeve(UPPER, 0.035, -0.3, 0.008, 0, 22, 14, SLEEVE, 0.0015, false, upperShape), LAY.long));
-    upper.push(lay(sleeve(UPPER, 0.035, -0.305, 0.016, 0, 22, 14, JACKET, 0.002, false, upperShape), LAY.jacket));
+    upper.push(lay(sleeve(UPPER, 0.022, -0.135, 0.011, 0.006, 22, 8, SLEEVE, 0.0015, true, upperShape), LAY.short));
+    upper.push(lay(sleeve(UPPER, 0.022, -0.3, 0.008, 0, 22, 14, SLEEVE, 0.0015, false, upperShape), LAY.long));
+    upper.push(lay(sleeve(UPPER, 0.022, -0.305, 0.016, 0, 22, 14, JACKET, 0.002, false, upperShape), LAY.jacket));
     fore.push(lay(sleeve(FORE, 0.025, -0.228, 0.0075, 0.0025, 22, 12, SLEEVE, 0.0015, true, foreShape), LAY.long));
     fore.push(lay(sleeve(FORE, 0.025, -0.218, 0.0145, 0.002, 22, 12, JACKET, 0.002, true, foreShape), LAY.jacket));
   }

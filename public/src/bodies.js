@@ -160,7 +160,10 @@ float bodyFolds(vec3 L, int seg, float ang, float w, float w2) {
   }
   return h;
 }
-vec2 bFoldW(vec3 L) { return vec2(bNoise(L * 14.0 + vInfo.x * 11.0), bNoise(L * 31.0 + vInfo.x * 5.0)); }
+// the wobble of the folds: crossed sine waves (value noise has square cells, which showed as blocks on light cloth)
+vec2 bFoldW(vec3 L) { vec3 p = L + vInfo.x * 3.7;
+  float a = sin(dot(p, vec3(11.0, 7.3, 13.1)) + 1.6 * sin(dot(p, vec3(-6.1, 15.2, 4.7)))), b = sin(dot(p, vec3(23.0, -17.5, 29.1)) + 1.6 * sin(dot(p, vec3(19.7, 31.3, -13.9))));
+  return 0.5 + 0.5 * vec2(a, b); }
 // hair combed back: strands run along great circles through the front and the back of the head; x = across, y = along
 vec2 bHairUV(vec3 L) { vec3 d = normalize((L - HEAD_C) / HEAD_S); return vec2(atan(d.x, d.y + 0.3), d.z); }
 float bHairStrands(vec3 L) { vec2 u = bHairUV(L); float n = bNoise(vec3(u.x * 7.0, u.y * 2.5, 3.1)); float m = bNoise(vec3(u.x * 40.0, u.y * 6.0, 0.0)); return (0.5 + 0.5 * sin(u.x * 260.0 + n * 9.0 + m * 3.0)) * (0.35 + 0.65 * bNoise(vec3(u.x * 120.0, u.y * 9.0, 2.0))) * 0.6 + 0.4 * bNoise(vec3(u.x * 420.0, u.y * 14.0, 5.0)); }
@@ -211,6 +214,7 @@ vec3 bodyColour() {
     else if (outfit == O_SHIRT || outfit == O_POLICE || outfit == O_SMART || outfit == O_SMARTF || (outfit == O_JACKET && bWorn(1))) y0 -= (fem ? 0.045 : 0.062) * front * max(0.0, 1.0 - ax / 0.045);
     else if (outfit == O_DRESS || outfit == O_BLOUSE || outfit == O_DOCTOR || outfit == O_TUNIC || outfit == O_POLO) y0 -= 0.045 * front * max(0.0, 1.0 - ax / 0.085);
     else if (outfit == O_TRACK || outfit == O_WORK || outfit == O_HAZMAT || outfit == O_COOK || outfit == O_COURIER) y0 += 0.04;
+    else y0 -= 0.022 * front * max(0.0, 1.0 - pow(ax / 0.08, 2.0)) - 0.006 * (1.0 - front);   // a round crew neck
     if (L.y > y0) { c = sk; skin = true; }
     else if (L.y > y0 - 0.007 && outfit != O_SHIRT && outfit != O_POLICE && outfit != O_SMART && outfit != O_SMARTF) c *= 0.82;
   }
@@ -384,7 +388,12 @@ vec3 bodyColour() {
     c *= 1.0 - 0.65 * smoothstep(1.0, 0.5, ns) * step(0.75, d.z);                                                   // nostrils
     float m2 = pow(d.x / 0.25, 2.0) + pow((d.y + 0.468) / 0.042, 2.0), l2 = pow(d.x / 0.265, 2.0) * 0.85 + pow((d.y + 0.47) / 0.095, 2.0);
     vec3 lip = sk * (zom ? vec3(0.86, 0.76, 0.78) : fem ? vec3(0.95, 0.66, 0.66) : vec3(0.93, 0.74, 0.71));
-    c = mix(c, lip * (d.y > -0.468 ? 0.84 : 1.03), smoothstep(1.0, 0.6, l2) * front);              // the upper lip faces down: darker
+    // the lips' outline: a bow on the upper lip, a fuller lower lip, both thinning to the corners
+    float lu = max(0.0, 1.0 - pow(ax / 0.25, 2.0));
+    float yt = -0.468 + 0.034 * pow(lu, 0.6) + 0.009 * exp(-pow((ax - 0.065) / 0.035, 2.0)) * lu - 0.007 * exp(-pow(ax / 0.022, 2.0));
+    float yb = -0.468 - (fem ? 0.056 : 0.05) * pow(max(0.0, 1.0 - pow(ax / 0.235, 2.0)), 0.6);
+    float lipM = smoothstep(-0.007, 0.005, yt - d.y) * smoothstep(-0.008, 0.006, d.y - yb) * smoothstep(0.27, 0.23, ax);
+    c = mix(c, lip * (d.y > -0.468 ? 0.84 : 1.03), lipM * front);                                  // the upper lip faces down: darker
     c *= 1.0 - (0.28 * exp(-pow((ax - 0.25) / 0.045, 2.0) - pow((d.y + 0.47) / 0.03, 2.0))          // mouth corners
       + 0.13 * exp(-pow(d.x / 0.24, 2.0) - pow((d.y + 0.59) / 0.035, 2.0))                           // under the lower lip
       + 0.12 * exp(-pow(d.x / 0.12, 2.0) - pow((d.y + 0.3) / 0.03, 2.0))) * front;                  // under the nose
