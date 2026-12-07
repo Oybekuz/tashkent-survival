@@ -157,10 +157,10 @@ export class Multi {
   }
   zSnapshot(list) {
     const Z = this.g.zombies, now = performance.now();
-    for (const [id, x, y, zz, yaw, st, ty, look, pitch] of list) {
+    for (const [id, x, y, zz, yaw, st, ty, look, pitch, vs] of list) {
       let z = this.zById.get(id);
       if (!z) {
-        z = Z.make(x, zz, mulberry32(look * 2654435761 >>> 0), { y }); if (!z) continue;
+        z = Z.make(x, zz, mulberry32(look * 2654435761 >>> 0), { y, vs }); if (!z) continue;   // vs: what it wears (variant * 2 + 1 for a woman)
         z.sid = id; z.type = ZTYPE[ty] || 'walk'; z.yaw = yaw; this.zById.set(id, z);
       }
       z.nx = x; z.ny = y; z.nz = zz; z.nyaw = yaw; z.seen = now;

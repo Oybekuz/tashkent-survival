@@ -424,7 +424,7 @@ const VESTC = [0xe8641c, 0xd8e030, 0xf07820];
 const pickW = (r, list) => { let s = 0; for (const [, w] of list) s += w; let x = r() * s; for (const [v, w] of list) { x -= w; if (x <= 0) return v; } return list[0][0]; };
 // a body's colours and outfit as the shader wants them (colours 0xrrggbb). hat: 0 none, 1 doppi, 2 scarf, 3 cap, 4 police cap.
 // outfit (index into OUTFITS), alt (second clothing colour) and fem are picked from the seed when not given.
-export function makeLook({ skin, shirt, pants, hair, hat = 0, hatCol = 0, seed = 0, gore = 0, flags = 0, outfit, alt, fem }) {
+export function makeLook({ skin, shirt, pants, hair, hat = 0, hatCol = 0, seed = 0, gore = 0, flags = 0, outfit, alt, fem, sub }) {
   const r = mulberry32(((seed >>> 0) ^ 0x5bd1e995) >>> 0), zombie = gore > 0.01 && !(flags & F_PLAYER);
   if (fem === undefined) fem = flags & F_DRESS || hat === 2 ? 1 : flags & (F_BALD | F_POLICE | F_PLAYER) || hat === 1 ? 0 : r() < 0.5 ? 1 : 0;   // about half the people are women
   const long = !!(flags & F_LONG);
@@ -466,7 +466,7 @@ export function makeLook({ skin, shirt, pants, hair, hat = 0, hatCol = 0, seed =
     shirt = pants = [0xd4b42c, 0x5a6638, 0xdcdcd4][Math.floor(u * 3)]; a ??= u2 < 0.6 ? 0x1c1c1e : 0x2e4a2a;
     mask = bit('long'); hat = 2; hatCol = shirt; gasmask = true;
   } else if (k === 'doctor') {
-    if (u < 0.55 || flags & F_DRESS) {                               // a white coat, open, over a shirt (or a dress)
+    if (sub === 'coat' || (sub !== 'scrubs' && (u < 0.55 || flags & F_DRESS))) {   // a white coat, open, over a shirt (or a dress)
       a = flags & F_DRESS ? shirt : alt ?? INNER[Math.floor(u2 * INNER.length)]; shirt = 0xe6e6e2;
       mask = bit('jacket') | bit('long') | (!(flags & F_DRESS) && u2 < 0.5 ? bit('collar') : 0) | (flags & F_DRESS ? 0 : bit('belt')); coat = true;
     } else {                                                         // scrubs, often a scrub cap

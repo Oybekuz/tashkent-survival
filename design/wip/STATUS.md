@@ -438,4 +438,9 @@ Done 2026-12-02:
     roughness / metalness per material in a second table. apt 734 -> 589, apt2 873 -> 689, old 1007 -> 784, aerial 734 -> 587
     calls; renders: foliage shimmer only (apt2 street 3.1 k px). Left outside: canvas, emissive, glass, alpha / foliage, noCast
     materials and the street ground materials (own shader).
+  - 2026-12-07: the infected redone (owner: "not ugly, just infected, black eyes; no blood"): pale natural skin, all-black
+    eyes, closed mouths, no blood / bite wounds; women clearly smaller with long hair and dresses. Zombie variants picked by
+    the server (HANDOFF "What the infected wear"): 29 outfits, their clothes on the corpse (protective suit, lab coat, army
+    jacket, hi-vis, ...); 21 new clothing items; clothes rip into rags. Left: worn clothes do not change the player's look
+    yet (needs equipment in the player snapshots and playerLook from it).
   - Next: trees lod1/lod2 (now ~1 draw per species x material x detail level; BatchedMesh would need the instanceMatrix shader code in mats.js reworked).

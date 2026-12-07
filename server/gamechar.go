@@ -259,6 +259,9 @@ func (w *World) contGet(r *contRef) []*game.Item {
 			seed = uint32(z.Seed)
 		}
 		l := game.RollLoot(typ, 0, seed, w.clock.Day, game.LootOpts{})
+		if z != nil {
+			l = append(l, game.VariantDrops(z.Var, seed, w.clock.Day)...) // the clothes it still has on
+		}
 		if l == nil {
 			l = []*game.Item{}
 		}

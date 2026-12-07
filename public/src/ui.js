@@ -325,7 +325,7 @@ export class UI {
     el.innerHTML = '';
     for (const r of RECIPES) {
       const miss = [];
-      const parts = r.needs.map(([id, q]) => { const have = P.count(id), nm = ITEMS[id.replace(':u', '')].n + (id.endsWith(':u') ? ' (uses)' : ''); const ok = have >= q; if (!ok) miss.push(nm); return `<span class="${ok ? '' : 'miss'}">${q}× ${nm}</span>`; });
+      const parts = r.needs.map(([id, q, label]) => { const have = P.count(id), nm = label || ITEMS[id.replace(':u', '')].n + (id.endsWith(':u') ? ' (uses)' : ''); const ok = have >= q; if (!ok) miss.push(nm); return `<span class="${ok ? '' : 'miss'}">${q}× ${nm}</span>`; });
       for (const t of r.tools || []) { const ok = P.has(t), nm = t.split('|').map((x) => ITEMS[x].n).join(' or '); if (!ok) miss.push(nm); parts.push(`<span class="${ok ? '' : 'miss'}">tool: ${nm}</span>`); }
       if (r.heat) { if (!heat) miss.push('heat'); parts.push(`<span class="${heat ? '' : 'miss'}">needs heat</span>`); }
       const d = document.createElement('div');

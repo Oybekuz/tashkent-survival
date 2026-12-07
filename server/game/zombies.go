@@ -53,6 +53,7 @@ type Zombie struct {
 	Target                *Player
 	Pitch                 float64 // lying direction for clients: 1.5 on the back, -1.5 on the face
 	Look                  int     // appearance seed for clients
+	Var                   int     // what it wears: index into ZombieVariants (PickVariant, from the seed)
 	DriftA                float64 // heading of its slow wandering (Migration.Drift)
 	left                  bool    // walked off the simulated ground (removed on the next step)
 }
@@ -109,6 +110,7 @@ func (s *Sim) AddRec(r ZombieRec) *Zombie {
 	zb := s.makeZombie(r.X, r.Z, r.Y, s.rng, r.Police)
 	zb.HP, zb.Speed, zb.Type, zb.Seed = r.HP, r.Speed, r.Type, r.Seed
 	zb.Look = int(zb.Seed % 100000)
+	zb.Var = PickVariant(zb.Seed, zb.Police)
 	if r.Drift != 0 {
 		zb.DriftA = r.Drift
 	}
@@ -221,6 +223,7 @@ func (s *Sim) makeZombie(x, z, y float64, rnd *rand.Rand, police bool) *Zombie {
 		zb.State = "idle"
 	}
 	zb.Look = int(zb.Seed % 100000)
+	zb.Var = PickVariant(zb.Seed, zb.Police)
 	zb.DriftA = float64(zb.Seed%6283) / 1000 // its own direction (from its seed: no extra random numbers, parity with the browser)
 	if police {
 		zb.HP *= 1.2

@@ -1,7 +1,8 @@
 // The infected as this browser draws them: puppets of the server's zombies (server/game/zombies.go owns their AI; public/src/mp.js
 // feeds them from its snapshots), my hits proposed to the server, instanced animated rendering, corpses.
 import { TILE, clamp, angDiff } from './util.js';
-import { Bodies, makeLook, newPose, walk, F_LONG, F_DRESS, F_POLICE, F_BALD } from './bodies.js';
+import { Bodies, makeLook, newPose, walk, OUTFITS, F_LONG, F_DRESS, F_POLICE, F_BALD } from './bodies.js';
+import { ZOMBIE_VARIANTS } from './items.js';
 
 const MAX = 280;
 // skin of the infected: the city's own tones, drained pale and grey (no green: they are sick people, not corpses)
@@ -54,6 +55,11 @@ export class Zombies {
     else if (hr < 0.03) { zb.hat = 1; zb.hatCol = 0x14140f; }             // skullcap (an older man, now and then)
     else if (hr < 0.12) { zb.hat = 2; zb.hatCol = SCARF[Math.floor(rnd() * SCARF.length)]; }   // headscarf
     else if (hr < 0.3) { zb.hat = 3; zb.hatCol = SHIRT[Math.floor(rnd() * SHIRT.length)]; }   // cap
+    if (o.vs !== undefined && ZOMBIE_VARIANTS[o.vs >> 1]) {              // the server says what it wears (server/game/zombievar.go)
+      zb.vari = ZOMBIE_VARIANTS[o.vs >> 1]; zb.fem = o.vs & 1;
+      if (zb.fem && zb.hat === 1) zb.hat = 0;                           // a skullcap on a man only, a headscarf on a woman only
+      if (!zb.fem && zb.hat === 2) zb.hat = 3;
+    }
     this.list.push(zb);
     this.paint(zb);
     return zb;
@@ -63,10 +69,18 @@ export class Zombies {
     const h = (k) => (Math.imul(z.seed + Math.imul(k, 0x9e3779b9), 2654435761) >>> 24) / 255;   // one hashed byte per k (seeds are < 2^30: their own high bytes were nearly constant)
     let flags = 0;
     if (z.hat === 2 || z.police || z.seed % 3) flags |= F_LONG;
-    if ((z.hat === 2 && h(23) < 0.5) || (!z.hat && h(27) < 0.1)) flags |= F_DRESS;   // a dress: some of the women
-    if (z.police) flags |= F_POLICE;
-    if (!z.hat && h(19) < 0.12) flags |= F_BALD;
-    z.look = makeLook({ skin: z.skin, shirt: z.shirt, pants: z.pants, hair: z.hair, hat: z.hat, hatCol: z.hat ? z.hatCol : SCARF[z.seed % SCARF.length], seed: z.seed, gore: 0.25 + h(11) * 0.45, flags });
+    const V = z.vari;
+    if (V) {                                                           // dressed as the server's variant
+      if (V.dress) flags |= F_DRESS | F_LONG;
+      if (z.police) flags |= F_POLICE;
+      if (!z.fem && !z.hat && h(19) < 0.12) flags |= F_BALD;
+    } else {                                                           // (no variant from the server: the old look)
+      if ((z.hat === 2 && h(23) < 0.5) || (!z.hat && h(27) < 0.1)) flags |= F_DRESS;   // a dress: some of the women
+      if (z.police) flags |= F_POLICE;
+      if (!z.hat && h(19) < 0.12) flags |= F_BALD;
+    }
+    z.look = makeLook({ skin: z.skin, shirt: z.shirt, pants: z.pants, hair: z.hair, hat: z.hat, hatCol: z.hat ? z.hatCol : SCARF[z.seed % SCARF.length], seed: z.seed, gore: 0.25 + h(11) * 0.45, flags,
+      ...(V ? { fem: z.fem, outfit: OUTFITS.indexOf(V.outfit), sub: V.sub } : {}) });
   }
 
   dropTile(t) {

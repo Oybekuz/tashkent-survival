@@ -324,6 +324,15 @@ moving player dodges some. Population per tile: `(2 + min(150, pop) * 0.15) * de
 dayGrowth * landmarkBoost`, capped at 46, minus `state.tiles[key].k` kills (which decay
 x0.82 per day). Nothing spawns within 34 m of the player during the first game hour, 20 m afterwards.
 
+**What the infected wear** (`ZOMBIE_VARIANTS` in `public/src/items.js`, `server/game/zombievar.go`): the server picks each
+zombie's variant from its seed (half women, then by weight among that sex's variants; police zombies the police uniform) and
+sends `variant * 2 + 1 for a woman` as the 10th field of the `z` snapshot; `zombies.js` dresses the body as that outfit
+(`makeLook` fem / outfit / sub). A corpse carries the variant's `drops` (each by its chance) on top of the corpse loot, so a
+dead hazmat zombie has the protective suit and respirator, a builder the hi-vis vest and hard hat. Clothes in the bag
+(not worn) rip into rags (recipe `ripcloth`: items with `rip >= 2`). The look: sick people, not corpses; pale natural skin,
+all-black eyes, no blood or wounds (owner, 2026-12-07); women smaller, narrower in the shoulders, often in long dresses,
+about half with long hair (`hairF`). Players still look the same whatever they wear (`playerLook`).
+
 **Vehicles** (`vehicles.js`): 7 types, mostly white. Per car: fuel, engine hp, key
 (0 none, 1 in ignition, 2 in glovebox), locked, alarm, wreck. Arcade model with three
 collision circles along the body; running zombies over damages the engine. Saved to

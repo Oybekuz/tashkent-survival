@@ -14,6 +14,7 @@
 // Headless shots: SOFTGL=1 node tools/cshot.mjs out.jpg "body.html?view=near&t=0.4"  (the GPU path loses its context here)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { ZOMBIE_VARIANTS } from './src/items.js';
 import { Bodies, makeLook, newPose, walk, crouch, playerLook, playerPose, OUTFITS, F_LONG, F_DRESS, F_PLAYER, F_POLICE, F_BALD } from './src/bodies.js';
 const q = new URLSearchParams(location.search), view = q.get('view') || 'line', T = +(q.get('t') || 0.4);
 const r = new THREE.WebGLRenderer({ antialias: !q.has('noaa'), preserveDrawingBuffer: true, powerPreference: 'high-performance' }); r.setPixelRatio(1); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = !q.has('nosh'); r.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -55,10 +56,14 @@ const ZSC = [0xa8322c, 0x2f6a8a, 0xd8c8a0, 0x6a3a7a, 0x2f7a52, 0xc88a2a];
 const crowd = () => { const out = [], side = Math.ceil(Math.sqrt(crowdN)); let s = 12345;
   const rnd = () => ((s = (s * 1103515245 + 12345) >>> 0) / 4294967296);
   for (let i = 0; i < crowdN; i++) {
-    const seed = Math.floor(rnd() * 1e9), hr = rnd(), hat = hr < 0.03 ? 1 : hr < 0.12 ? 2 : hr < 0.3 ? 3 : 0, h = (k) => (Math.imul(seed + Math.imul(k, 0x9e3779b9), 2654435761) >>> 24) / 255;   // (as src/zombies.js paint())
-    let flags = 0; if (hat === 2 || seed % 3) flags |= F_LONG; if ((hat === 2 && h(23) < 0.5) || (!hat && h(27) < 0.1)) flags |= F_DRESS; if (!hat && h(19) < 0.12) flags |= F_BALD;
+    const seed = Math.floor(rnd() * 1e9), hr = rnd(); let hat = hr < 0.03 ? 1 : hr < 0.12 ? 2 : hr < 0.3 ? 3 : 0; const h = (k) => (Math.imul(seed + Math.imul(k, 0x9e3779b9), 2654435761) >>> 24) / 255;   // (as src/zombies.js paint())
+    // a variant as the server picks them (server/game/zombievar.go: half women, then by weight)
+    const fem = rnd() < 0.5 ? 1 : 0, VL = ZOMBIE_VARIANTS.filter((v) => v.w > 0 && (!v.sex || v.sex === (fem ? 'f' : 'm')));
+    let vx = rnd() * VL.reduce((a, v) => a + v.w, 0), V = VL[0]; for (const v of VL) { if ((vx -= v.w) <= 0) { V = v; break; } }
+    if (fem && hat === 1) hat = 0; if (!fem && hat === 2) hat = 3;
+    let flags = 0; if (hat === 2 || seed % 3) flags |= F_LONG; if (V.dress) flags |= F_DRESS | F_LONG; if (!fem && !hat && h(19) < 0.12) flags |= F_BALD;
     const look = makeLook({ skin: SK[Math.floor(rnd() * SK.length)], shirt: ZSH[Math.floor(rnd() * ZSH.length)], pants: ZPA[Math.floor(rnd() * ZPA.length)], hair: ZHA[Math.floor(rnd() * ZHA.length)],
-      hat, hatCol: hat === 2 ? ZSC[seed % ZSC.length] : ZSH[Math.floor(rnd() * ZSH.length)], seed, gore: 0.25 + h(11) * 0.45, flags });
+      hat, hatCol: hat === 2 ? ZSC[seed % ZSC.length] : ZSH[Math.floor(rnd() * ZSH.length)], seed, gore: 0.25 + h(11) * 0.45, flags, fem, outfit: OUTFITS.indexOf(V.outfit), sub: V.sub });
     out.push({ look, z: true, cx: ((i % side) - side / 2) * 2.2 + (rnd() - 0.5), cz: -Math.floor(i / side) * 2.2 - 1 + (rnd() - 0.5), yaw: rnd() * 6.28, ph: rnd() * 6.28, s: (1.62 + rnd() * 0.22) / 1.75, w: 0.9 + rnd() * 0.3 });
   }
   return out; };

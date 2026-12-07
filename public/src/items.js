@@ -90,16 +90,37 @@ export const ITEMS = {
   // ---- clothing: slot, protection % vs scratch / bite, on zones
   doppi: { n: 'Embroidered skullcap', ic: '🧢', t: 'wear', w: 0.1, slot: 'head', zones: ['head'], ps: 12, pb: 4 },
   cap: { n: 'Cap', ic: '🧢', t: 'wear', w: 0.1, slot: 'head', zones: ['head'], ps: 10, pb: 3 },
+  headscarf: { n: 'Headscarf', ic: '🧣', t: 'wear', w: 0.1, slot: 'head', zones: ['head'], ps: 4, pb: 1, rip: 1 },
+  hardhat: { n: 'Hard hat', ic: '⛑️', t: 'wear', w: 0.4, slot: 'head', zones: ['head'], ps: 45, pb: 40 },
+  armyhelmet: { n: 'Army helmet', ic: '🪖', t: 'wear', w: 1.3, slot: 'head', zones: ['head'], ps: 80, pb: 70 },
+  respirator: { n: 'Respirator', ic: '😷', t: 'wear', w: 0.5, slot: 'head', zones: ['head', 'neck'], ps: 20, pb: 8, d: 'A full-face rubber mask with a filter.' },
   helmet: { n: 'Motorcycle helmet', ic: '⛑️', t: 'wear', w: 1.2, slot: 'head', zones: ['head', 'neck'], ps: 90, pb: 75 },
-  tshirt: { n: 'T-shirt', ic: '👕', t: 'wear', w: 0.2, slot: 'torso', zones: ['torso'], ps: 6, pb: 2 },
-  hoodie: { n: 'Hoodie', ic: '🧥', t: 'wear', w: 0.6, slot: 'torso', zones: ['torso', 'arms'], ps: 20, pb: 8 },
+  tshirt: { n: 'T-shirt', ic: '👕', t: 'wear', w: 0.2, slot: 'torso', zones: ['torso'], ps: 6, pb: 2, rip: 2 },
+  hoodie: { n: 'Hoodie', ic: '🧥', t: 'wear', w: 0.6, slot: 'torso', zones: ['torso', 'arms'], ps: 20, pb: 8, rip: 3 },
+  shirt: { n: 'Shirt', ic: '👔', t: 'wear', w: 0.25, slot: 'torso', zones: ['torso', 'arms'], ps: 8, pb: 3, rip: 3 },
+  tracktop: { n: 'Track jacket', ic: '🧥', t: 'wear', w: 0.4, slot: 'torso', zones: ['torso', 'arms'], ps: 12, pb: 5, rip: 2 },
+  sweater: { n: 'Sweater', ic: '🧶', t: 'wear', w: 0.5, slot: 'torso', zones: ['torso', 'arms'], ps: 16, pb: 6, rip: 3 },
+  jacket: { n: 'Jacket', ic: '🧥', t: 'wear', w: 0.8, slot: 'torso', zones: ['torso', 'arms'], ps: 28, pb: 12 },
+  coat: { n: 'Winter coat', ic: '🧥', t: 'wear', w: 1.6, slot: 'torso', zones: ['torso', 'arms', 'neck'], ps: 50, pb: 22, d: 'Long and heavy. Warm, and hard to bite through.' },
+  dress: { n: 'Long dress', ic: '👗', t: 'wear', w: 0.5, slot: 'torso', zones: ['torso', 'arms', 'legs'], ps: 10, pb: 4, rip: 4 },
+  labcoat: { n: "Doctor's coat", ic: '🥼', t: 'wear', w: 0.6, slot: 'torso', zones: ['torso', 'arms'], ps: 12, pb: 4, rip: 4, d: 'A long white hospital coat.' },
+  scrubs: { n: 'Hospital scrubs', ic: '🩺', t: 'wear', w: 0.3, slot: 'torso', zones: ['torso'], ps: 6, pb: 2, rip: 3 },
+  hazmat: { n: 'Protective suit', ic: '🦺', t: 'wear', w: 1.8, slot: 'torso', zones: ['torso', 'arms', 'legs', 'neck'], ps: 62, pb: 26, d: 'A sealed chemical suit with a hood. Bites slide off the rubber.' },
+  armyjacket: { n: 'Army jacket', ic: '🪖', t: 'wear', w: 1.0, slot: 'torso', zones: ['torso', 'arms'], ps: 36, pb: 16 },
+  hivis: { n: 'Hi-vis vest', ic: '🦺', t: 'wear', w: 0.2, slot: 'torso', zones: ['torso'], ps: 6, pb: 2 },
+  uniform: { n: 'Uniform shirt', ic: '👔', t: 'wear', w: 0.3, slot: 'torso', zones: ['torso', 'arms'], ps: 10, pb: 4, rip: 3 },
+  apron: { n: 'Apron', ic: '🧑‍🍳', t: 'wear', w: 0.3, slot: 'torso', zones: ['torso'], ps: 8, pb: 3, rip: 2 },
   denim: { n: 'Denim jacket', ic: '🧥', t: 'wear', w: 0.9, slot: 'torso', zones: ['torso', 'arms'], ps: 34, pb: 14 },
   puffer: { n: 'Puffer jacket', ic: '🧥', t: 'wear', w: 1.2, slot: 'torso', zones: ['torso', 'arms', 'neck'], ps: 46, pb: 20, d: 'Thick padding. Teeth struggle to get through.' },
   leather: { n: 'Leather jacket', ic: '🧥', t: 'wear', w: 1.5, slot: 'torso', zones: ['torso', 'arms'], ps: 58, pb: 32 },
   vest: { n: 'Police vest', ic: '🦺', t: 'wear', w: 2.6, slot: 'torso', zones: ['torso'], ps: 85, pb: 70 },
-  trackpants: { n: 'Track pants', ic: '👖', t: 'wear', w: 0.3, slot: 'legs', zones: ['legs'], ps: 8, pb: 3 },
-  jeans: { n: 'Jeans', ic: '👖', t: 'wear', w: 0.6, slot: 'legs', zones: ['legs'], ps: 26, pb: 10 },
+  trackpants: { n: 'Track pants', ic: '👖', t: 'wear', w: 0.3, slot: 'legs', zones: ['legs'], ps: 8, pb: 3, rip: 2 },
+  trousers: { n: 'Trousers', ic: '👖', t: 'wear', w: 0.45, slot: 'legs', zones: ['legs'], ps: 14, pb: 6, rip: 2 },
+  skirt: { n: 'Long skirt', ic: '👗', t: 'wear', w: 0.35, slot: 'legs', zones: ['legs'], ps: 8, pb: 3, rip: 3 },
+  armypants: { n: 'Army trousers', ic: '👖', t: 'wear', w: 0.8, slot: 'legs', zones: ['legs'], ps: 34, pb: 14 },
+  jeans: { n: 'Jeans', ic: '👖', t: 'wear', w: 0.6, slot: 'legs', zones: ['legs'], ps: 26, pb: 10, rip: 2 },
   workpants: { n: 'Work trousers', ic: '👖', t: 'wear', w: 0.9, slot: 'legs', zones: ['legs'], ps: 40, pb: 18 },
+  shoes: { n: 'Shoes', ic: '👞', t: 'wear', w: 0.6, slot: 'feet', zones: ['feet'], ps: 18, pb: 6 },
   kalish: { n: 'Rubber galoshes', ic: '🥿', t: 'wear', w: 0.4, slot: 'feet', zones: ['feet'], ps: 20, pb: 8, d: 'Slip-ons for the yard. Better than nothing.' },
   sneakers: { n: 'Trainers', ic: '👟', t: 'wear', w: 0.6, slot: 'feet', zones: ['feet'], ps: 26, pb: 10, speed: 0.03 },
   boots: { n: 'Army boots', ic: '🥾', t: 'wear', w: 1.3, slot: 'feet', zones: ['feet'], ps: 70, pb: 50 },
@@ -300,10 +321,49 @@ export function itemName(it, day) {
   return n;
 }
 
+// ------------------------------------------------------------------------------------------ the infected: what they wear
+// The server picks each zombie's variant (server/game/zombievar.go: sex first, then by weight among that sex's variants; police
+// zombies always 'police') and sends it with the zombie; the browser dresses the body as `outfit` (public/src/bodies.js
+// makeLook), and the corpse carries `drops` ([item, chance]) besides the usual corpse loot. sex: 'm', 'f' or '' (either).
+// dress: a woman's long dress; sub: 'coat' / 'scrubs' for the hospital staff.
+export const ZOMBIE_VARIANTS = [
+  { id: 'tee', outfit: 'tee', sex: 'm', w: 12, drops: [['tshirt', 0.8], ['jeans', 0.5], ['sneakers', 0.4]] },
+  { id: 'shirt', outfit: 'shirt', sex: 'm', w: 10, drops: [['shirt', 0.8], ['trousers', 0.6], ['shoes', 0.4]] },
+  { id: 'polo', outfit: 'polo', sex: 'm', w: 6, drops: [['shirt', 0.7], ['trousers', 0.5], ['shoes', 0.4]] },
+  { id: 'smart', outfit: 'smart', sex: 'm', w: 5, drops: [['shirt', 0.8], ['trousers', 0.7], ['shoes', 0.5]] },
+  { id: 'jacket', outfit: 'jacket', sex: '', w: 9, drops: [['jacket', 0.7], ['jeans', 0.5], ['shoes', 0.4]] },
+  { id: 'track', outfit: 'track', sex: '', w: 8, drops: [['tracktop', 0.8], ['trackpants', 0.7], ['sneakers', 0.5]] },
+  { id: 'hoodie', outfit: 'hoodie', sex: '', w: 7, drops: [['hoodie', 0.8], ['jeans', 0.5], ['sneakers', 0.5]] },
+  { id: 'sweater', outfit: 'sweater', sex: '', w: 5, drops: [['sweater', 0.8], ['trousers', 0.5]] },
+  { id: 'puffer', outfit: 'puffer', sex: '', w: 4, drops: [['puffer', 0.7], ['jeans', 0.5]] },
+  { id: 'leather', outfit: 'leather', sex: 'm', w: 3, drops: [['leather', 0.6], ['jeans', 0.6]] },
+  { id: 'denim', outfit: 'denim', sex: '', w: 3, drops: [['denim', 0.7], ['jeans', 0.6]] },
+  { id: 'flannel', outfit: 'flannel', sex: 'm', w: 4, drops: [['shirt', 0.8], ['jeans', 0.6]] },
+  { id: 'coat', outfit: 'wintercoat', sex: '', w: 4, drops: [['coat', 0.7], ['trousers', 0.5], ['boots', 0.3]] },
+  { id: 'work', outfit: 'work', sex: 'm', w: 5, drops: [['hivis', 0.8], ['workpants', 0.7], ['boots', 0.5], ['workgloves', 0.4]] },
+  { id: 'builder', outfit: 'builder', sex: 'm', w: 4, drops: [['hivis', 0.8], ['hardhat', 0.7], ['workpants', 0.7], ['boots', 0.6]] },
+  { id: 'guard', outfit: 'guard', sex: 'm', w: 2, drops: [['uniform', 0.8], ['trousers', 0.6], ['boots', 0.5]] },
+  { id: 'cook', outfit: 'cook', sex: '', w: 2, drops: [['apron', 0.6], ['trousers', 0.5]] },
+  { id: 'driver', outfit: 'driver', sex: 'm', w: 3, drops: [['uniform', 0.7], ['trousers', 0.6], ['shoes', 0.5]] },
+  { id: 'dress', outfit: 'dress', sex: 'f', w: 16, dress: true, drops: [['dress', 0.85], ['headscarf', 0.4], ['shoes', 0.4]] },
+  { id: 'tunic', outfit: 'tunic', sex: 'f', w: 10, drops: [['dress', 0.6], ['trousers', 0.6], ['shoes', 0.4]] },
+  { id: 'blouse', outfit: 'blouse', sex: 'f', w: 9, drops: [['shirt', 0.8], ['skirt', 0.5], ['shoes', 0.4]] },
+  { id: 'smartF', outfit: 'smartF', sex: 'f', w: 5, drops: [['shirt', 0.8], ['skirt', 0.7], ['shoes', 0.5]] },
+  { id: 'cardigan', outfit: 'cardigan', sex: 'f', w: 5, drops: [['sweater', 0.7], ['skirt', 0.5]] },
+  { id: 'trench', outfit: 'trench', sex: 'f', w: 3, drops: [['coat', 0.7], ['trousers', 0.5]] },
+  { id: 'doctor', outfit: 'doctor', sex: '', w: 2, sub: 'coat', drops: [['labcoat', 0.9], ['trousers', 0.5], ['bandage', 0.5]] },
+  { id: 'scrubs', outfit: 'doctor', sex: '', w: 1.5, sub: 'scrubs', drops: [['scrubs', 0.9], ['bandage', 0.5], ['disinfectant', 0.3]] },
+  { id: 'hazmat', outfit: 'hazmat', sex: '', w: 1.2, drops: [['hazmat', 1], ['respirator', 0.8], ['boots', 0.6], ['workgloves', 0.6]] },
+  { id: 'military', outfit: 'military', sex: 'm', w: 2, drops: [['armyjacket', 0.9], ['armypants', 0.9], ['boots', 0.8], ['armyhelmet', 0.3]] },
+  { id: 'police', outfit: 'police', sex: '', w: 0, drops: [['uniform', 0.7], ['trousers', 0.5]] },
+];
+
 // ------------------------------------------------------------------------------------------ recipes
 // needs: consumed items [id, qty]; tools: required but kept; heat: needs stove/campfire nearby
 export const RECIPES = [
   { id: 'rip', n: 'Rip sheet into bandages', needs: [['sheet', 1]], out: [['rag', 4]], time: 3, skill: 'firstaid', xp: 4 },
+  // clothes carried in the bag (not worn) rip into rags: thin cloth only (see `rip` on the item)
+  { id: 'ripcloth', n: 'Rip clothes into rags', needs: [[Object.keys(ITEMS).filter((k) => ITEMS[k].rip >= 2).join('|'), 1, 'any thin clothes']], out: [['rag', 3]], time: 3, skill: 'firstaid', xp: 3 },
   { id: 'spear', n: 'Craft spear', needs: [['plank', 1]], tools: ['pichoq|kitchenknife'], out: [['spear', 1]], time: 8, skill: 'carpentry', xp: 12 },
   { id: 'spiked', n: 'Nail a bat', needs: [['bat', 1], ['nails', 6]], tools: ['hammer'], out: [['spikedbat', 1]], time: 6, skill: 'carpentry', xp: 15 },
   { id: 'campfire', n: 'Build campfire kit', needs: [['plank', 2]], out: [['campfirekit', 1]], time: 6, skill: 'carpentry', xp: 8 },

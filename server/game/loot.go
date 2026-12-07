@@ -113,6 +113,7 @@ func init() {
 		Loot     map[string]*lootTab `json:"loot"`
 		KindMult map[string]float64  `json:"kindMult"`
 		Recipes  []*Recipe           `json:"recipes"`
+		ZVar     []*ZombieVariant    `json:"zombieVariants"`
 		Occ      []*Occupation       `json:"occupations"`
 		Skills   map[string]string   `json:"skills"`
 		XPLevels []float64           `json:"xpLevels"`
@@ -126,6 +127,7 @@ func init() {
 		Recipes[r.ID] = r
 	}
 	Occupations, SkillNames, XPLevels = raw.Occ, raw.Skills, raw.XPLevels
+	ZombieVariants = raw.ZVar
 }
 
 // mulberry32, as in public/src/util.js
