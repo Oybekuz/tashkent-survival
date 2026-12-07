@@ -195,7 +195,13 @@ vec3 bodyBump(vec3 n, float faceDir) {
   vec3 G = (normalize(vTx) * g.x + normalize(vTy) * g.y + normalize(vTz) * g.z) * fade;
   return normalize(n - (G - n * dot(n, G)));
 }
+// pixel-aware lines: how much of this pixel a band |d| < w covers (a line thinner than a pixel fades to its share
+// instead of breaking into dots), and a fade for fine repeating patterns once a pixel spans a good part of one period
+float bPx;
+float bBand(float d, float w) { float p = max(bPx, 1e-5); return clamp((w - abs(d)) / p + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / p); }
+float bFine(float period) { return smoothstep(period * 0.5, period * 0.2, bPx); }
 vec3 bodyColour() {
+  bPx = length(fwidth(vLoc)) * 0.7;
   vec3 c = vCol, sk = vSkin; int r = vReg, seg = bSegK(); float side = bSide(), seed = vInfo.x, gore = vInfo.y, fl = vInfo.z;
   int outfit = vOut >> 16; bool zom = gore > 0.01, fem = mod(floor(fl / 32.0), 2.0) > 0.5, player = mod(floor(fl / 4.0), 2.0) > 0.5;
   bool longS = bWorn(3), jk = bWorn(2), vest = bWorn(6);
@@ -226,34 +232,34 @@ vec3 bodyColour() {
     }
     bool front = seg == 8 && L.z > 0.0, shirtLike = r == 1 || r == 27;
     if (front && shirtLike && (outfit == O_SHIRT || outfit == O_POLICE || outfit == O_SMART || outfit == O_SMARTF || (outfit == O_JACKET && bWorn(1) && r == 1))) {   // placket and buttons
-      if (abs(L.x) < 0.012) c *= abs(L.x) < 0.0015 ? 0.72 : 0.94;
-      if (abs(L.x) < 0.004 && fract(L.y / 0.072) < 0.1) c = mix(c, vec3(0.75, 0.73, 0.68), 0.6);
+      c *= 1.0 - 0.06 * bBand(L.x, 0.012) - 0.22 * bBand(L.x, 0.0015);
+      c = mix(c, vec3(0.75, 0.73, 0.68), 0.6 * bBand(L.x, 0.004) * bBand((fract(L.y / 0.072 + 0.45) - 0.5) * 0.072, 0.0036));   // buttons
       if (outfit == O_POLICE && L.y > 0.29 && L.y < 0.335 && abs(L.x - 0.085) < 0.022) c = vec3(0.55, 0.42, 0.12);
-      if (abs(abs(L.x) - 0.075) < 0.03 && L.y > 0.27 && L.y < 0.33 && abs(L.y - 0.325) < 0.003) c *= 0.75;   // chest pocket
+      if (abs(abs(L.x) - 0.075) < 0.03 && L.y > 0.27 && L.y < 0.33) c *= 1.0 - 0.25 * bBand(L.y - 0.325, 0.003);   // chest pocket
     }
     if (front && outfit == O_SMART && shirtLike) {
       if (h2 < 0.55 && L.y > 0.17 && L.y < 0.485) {                   // a tie: knot at the collar, widening down
         float w = L.y > 0.455 ? 0.011 : 0.007 + 0.016 * smoothstep(0.44, 0.2, L.y);
-        if (abs(L.x) < w && L.y > 0.17 + abs(L.x) * 0.9) c = vAlt * (abs(L.x) < 0.0012 ? 0.8 : 1.0);
+        if (abs(L.x) < w && L.y > 0.17 + abs(L.x) * 0.9) c = vAlt * (1.0 - 0.2 * bBand(L.x, 0.0012));
       }
       if (h3 > 0.5) {                                                   // a lanyard and its card
         float lx = mix(0.045, 0.012, smoothstep(0.45, 0.3, L.y));
-        if (abs(abs(L.x) - lx) < 0.003 && L.y > 0.29 && L.y < 0.47) c = vec3(0.12, 0.2, 0.42);
+        if (L.y > 0.29 && L.y < 0.47) c = mix(c, vec3(0.12, 0.2, 0.42), bBand(abs(L.x) - lx, 0.003));
         if (abs(L.x) < 0.024 && L.y > 0.235 && L.y < 0.295) c = abs(L.y - 0.27) < 0.012 && abs(L.x) < 0.015 ? vec3(0.4, 0.42, 0.45) : vec3(0.8, 0.8, 0.78);
       }
     }
-    if (front && (outfit == O_TRACK || outfit == O_WORK || outfit == O_HAZMAT || outfit == O_PUFFER || outfit == O_LEATHER || outfit == O_COURIER) && abs(L.x) < 0.0025) c = mix(c, vec3(0.6, 0.6, 0.58), 0.7);   // zip
+    if (front && (outfit == O_TRACK || outfit == O_WORK || outfit == O_HAZMAT || outfit == O_PUFFER || outfit == O_LEATHER || outfit == O_COURIER) ) c = mix(c, vec3(0.6, 0.6, 0.58), 0.7 * bBand(L.x, 0.0025));   // zip
     if (front && outfit == O_HOODIE && shirtLike) {
       float pw = 0.1 - (L.y - 0.0) * 0.25;
-      if (L.y > -0.0 && L.y < 0.15 && abs(L.x) < pw) { if (abs(abs(L.x) - pw) < 0.004 || abs(L.y - 0.15) < 0.004) c *= 0.75; }   // pocket
-      if (abs(abs(L.x) - 0.032) < 0.0022 && L.y > 0.34 && L.y < 0.47) c = vec3(0.78, 0.77, 0.74);   // drawstrings
+      if (L.y > -0.0 && L.y < 0.155 && abs(L.x) < pw + 0.004) c *= 1.0 - 0.25 * max(bBand(abs(L.x) - pw, 0.004), bBand(L.y - 0.15, 0.004) * step(abs(L.x), pw));   // pocket
+      if (L.y > 0.34 && L.y < 0.47) c = mix(c, vec3(0.78, 0.77, 0.74), bBand(abs(L.x) - 0.032, 0.0022));   // drawstrings
     }
-    if (outfit == O_TEE && h1 < 0.3 && (shirtLike || r == 12 || r == 26)) { if (fract(L.y / 0.05 + 0.3) < 0.38) c = vAlt; }   // stripes
+    if (outfit == O_TEE && h1 < 0.3 && (shirtLike || r == 12 || r == 26)) c = mix(c, vAlt, bBand((fract(L.y / 0.05 + 0.61) - 0.5) * 0.05, 0.0095));   // stripes
     if (outfit == O_TEE && h1 > 0.72 && front && shirtLike && abs(L.x) < 0.065 && L.y > 0.22 && L.y < 0.34) c = mix(c, vAlt, 0.85);   // a print
     if ((outfit == O_SHIRT && h1 < 0.45) || (outfit == O_BLOUSE && h1 < 0.3)) {   // checks
       vec2 q = seg == 8 ? L.xy : vec2(atan(L.z, L.x) * 0.045, L.y);
       float gx = step(0.62, fract(q.x / 0.028)), gy = step(0.62, fract(q.y / 0.028));
-      c = mix(c, vAlt, 0.45 * max(gx, gy) + 0.2 * gx * gy);
+      c = mix(c, vAlt, mix(0.3, 0.45 * max(gx, gy) + 0.2 * gx * gy, bFine(0.028)));
     }
     if (outfit == O_TRACK && (seg == 1 || seg == 2)) { float a = abs(atan(L.z, L.x * side)); if ((a > 0.05 && a < 0.11) || (a > 0.16 && a < 0.22)) c = vAlt; }
     if (outfit == O_DRESS) {
@@ -270,10 +276,10 @@ vec3 bodyColour() {
   if (r == 2) {
     float a = abs(atan(L.z, L.x * side));
     if (outfit == O_TRACK && (seg == 3 || seg == 4)) { if (a > 0.04 && a < 0.1) c = vAlt; }
-    else if (seg == 3 || seg == 4) { if (a < 0.02) c *= 0.82; if (h2 < 0.5 && a > 0.025 && a < 0.04) c = mix(c, vec3(0.5, 0.36, 0.16), 0.5); }   // outer seam (jeans: stitching)
+    else if (seg == 3 || seg == 4) { float rr = length(L.xz); c *= 1.0 - 0.18 * bBand(a * rr, 0.02 * rr); if (h2 < 0.5) c = mix(c, vec3(0.5, 0.36, 0.16), 0.5 * bBand((a - 0.0325) * rr, 0.0075 * rr)); }   // outer seam (jeans: stitching)
     if (outfit == O_WORK && seg == 3 && L.y < -0.12 && L.y > -0.27 && a < 0.5) c *= (a > 0.47 || L.y > -0.135 || L.y < -0.265) ? 0.7 : 0.95;   // cargo pocket
     if (seg == 0) {
-      if (L.y < 0.0 && L.z > 0.0 && abs(L.x) < 0.004 && L.y > -0.1) c *= 0.7;                   // fly
+      if (L.y < 0.0 && L.z > 0.0 && L.y > -0.1) c *= 1.0 - 0.3 * bBand(L.x, 0.004);                   // fly
       if (L.z < 0.0 && abs(abs(L.x) - 0.075) < 0.045 && L.y < -0.005 && L.y > -0.085 && (abs(abs(L.x) - 0.075) > 0.04 || L.y > -0.01 || L.y < -0.08)) c *= 0.72;   // back pockets
     }
   }
@@ -293,29 +299,29 @@ vec3 bodyColour() {
   }
   if (outfit == O_DOCTOR && seg == 8 && h3 < 0.6) {                    // a stethoscope round the neck
     float fx = mix(0.062, 0.032, smoothstep(0.47, 0.34, L.y));
-    if ((L.z > 0.0 && abs(abs(L.x) - fx) < 0.0032 && L.y > 0.33 && L.y < 0.48) || (L.z < 0.0 && abs(L.y - 0.483) < 0.004)) c = vec3(0.05);
+    c = mix(c, vec3(0.05), L.z > 0.0 ? bBand(abs(L.x) - fx, 0.0032) * step(0.33, L.y) * step(L.y, 0.48) : bBand(L.y - 0.483, 0.004));
     if (L.z > 0.0 && length(vec2(L.x - 0.032, L.y - 0.322)) < 0.011) c = vec3(0.35, 0.36, 0.38);
   }
   if (cl && seg == 8 && L.z > 0.0) {
     float ax = abs(L.x);
-    if (outfit == O_POLO && ax < 0.011 && L.y > 0.38) c *= ax < 0.0015 ? 0.7 : 0.92;                   // polo placket
-    if (outfit == O_COOK && (r == 1 || r == 27) && abs(ax - 0.045) < 0.004 && fract(L.y / 0.06) < 0.25 && L.y > 0.12) c = vec3(0.6);   // two rows of buttons
+    if (outfit == O_POLO && L.y > 0.38) c *= 1.0 - 0.08 * bBand(ax, 0.011) - 0.22 * bBand(ax, 0.0015);                   // polo placket
+    if (outfit == O_COOK && (r == 1 || r == 27) && L.y > 0.12) c = mix(c, vec3(0.6), bBand(ax - 0.045, 0.004) * bBand((fract(L.y / 0.06 + 0.375) - 0.5) * 0.06, 0.0075));   // two rows of buttons
     if (outfit == O_DENIM && r == 21 && L.y > 0.28 && L.y < 0.34 && abs(ax - 0.09) < 0.035) c *= (L.y > 0.33 || abs(ax - 0.09) > 0.032) ? 0.7 : 0.92;   // chest pockets
     if (outfit == O_TRENCH && r == 21 && abs(L.y - 0.03) < 0.018) c *= 0.8;                               // the belt
     if (outfit == O_GUARD && (r == 1 || r == 27) && L.x < -0.05 && L.x > -0.11 && L.y > 0.27 && L.y < 0.32) c = vec3(0.42, 0.42, 0.4);   // a plain patch
-    if (outfit == O_DRIVER && (r == 1 || r == 27) && abs(ax - 0.08) < 0.03 && abs(L.y - 0.33) < 0.003) c *= 0.7;                       // pockets
+    if (outfit == O_DRIVER && (r == 1 || r == 27) && abs(ax - 0.08) < 0.03) c *= 1.0 - 0.3 * bBand(L.y - 0.33, 0.003);                       // pockets
   }
   if (outfit == O_DRIVER && cl && seg == 8 && abs(L.x) > 0.12 && L.y > 0.39) c = vAlt;                         // shoulder straps
   if ((outfit == O_GUARD) && cl && seg == 1 && L.y < -0.05 && L.y > -0.11 && abs(atan(L.z, L.x * side)) < 0.45) c = vec3(0.4, 0.4, 0.38);   // sleeve patch
   if ((outfit == O_SWEATER || outfit == O_CARDIGAN) && cl) {           // knit: fine ribs, ribbed hem and cuffs
     float a = atan(L.z, L.x);
-    c *= 0.93 + 0.07 * step(0.5, fract(L.y * 260.0 + sin(a * 40.0) * 0.4));
-    if ((seg == 8 && L.y < 0.03) || (seg == 2 && L.y < -0.2)) c *= 0.85 + 0.15 * step(0.5, fract(a * 30.0));
+    c *= mix(0.965, 0.93 + 0.07 * step(0.5, fract(L.y * 260.0 + sin(a * 40.0) * 0.4)), bFine(0.0038));
+    if ((seg == 8 && L.y < 0.03) || (seg == 2 && L.y < -0.2)) c *= mix(0.925, 0.85 + 0.15 * step(0.5, fract(a * 30.0)), bFine(0.2 * length(L.xz)));
   }
   if (outfit == O_FLANNEL && cl && r != 2) {                            // bold checks
     vec2 q = seg == 8 ? L.xy : vec2(atan(L.z, L.x) * 0.045, L.y);
     float gx = step(0.55, fract(q.x / 0.04)), gy = step(0.55, fract(q.y / 0.04));
-    c = mix(c, vAlt, 0.55 * max(gx, gy) + 0.25 * gx * gy);
+    c = mix(c, vAlt, mix(0.37, 0.55 * max(gx, gy) + 0.25 * gx * gy, bFine(0.04)));
   }
   if (outfit == O_FOOTBALL) {
     if (cl && (seg == 8 || seg == 1) && r != 2) { if ((seg == 1 && L.y < -0.11) || (seg == 8 && abs(L.x) < 0.09 && L.y > 0.43)) c = vAlt; }   // contrast trims
@@ -340,7 +346,7 @@ vec3 bodyColour() {
     if (e < 1.0) c = mix(vec3(0.05, 0.065, 0.07), vec3(0.2, 0.22, 0.22), smoothstep(0.3, 0.9, d.x * 0.5 + d.y + 0.2) * 0.5);
     else if (e < 1.35) c = vec3(0.015);
   }
-  if (outfit == O_COOK && r == 2 && !(seg == 3 && L.z > 0.0 && L.y > -0.36) && !(seg == 0 && L.z > 0.02)) c *= 0.75 + 0.5 * step(0.5, fract(L.y / 0.01) ) * step(0.5, fract(atan(L.z, L.x) * 6.0));   // small checks
+  if (outfit == O_COOK && r == 2 && !(seg == 3 && L.z > 0.0 && L.y > -0.36) && !(seg == 0 && L.z > 0.02)) c *= mix(0.875, 0.75 + 0.5 * step(0.5, fract(L.y / 0.01)) * step(0.5, fract(atan(L.z, L.x) * 6.0)), bFine(0.01));   // small checks
   // face and hands
   if (r == 7 || r == 8) {                                             // eyeball, and the lids over it (an almond opening)
     vec2 e = vec2(abs(L.x) - EYE_X, L.y - EYE_Y); float d = length(e);
@@ -423,7 +429,7 @@ vec3 bodyColour() {
       c = mix(c, c * vec3(0.38, 0.36, 0.42), smoothstep(0.022, 0.0, v) * ((seg == 7 ? 0.0 : 0.12) * smoothstep(0.45, 0.7, bNoise(L * 18.0 + seed * 7.0)) + 0.3 * near));    // faint dark veins, most round the eyes
     }
   }
-  if (r == 24) c *= 0.55 + 0.45 * smoothstep(0.3, 0.5, abs(fract(L.z / 0.012 + abs(L.x) * 40.0) - 0.5) * 2.0);   // crossed laces
+  if (r == 24) c *= mix(0.78, 0.55 + 0.45 * smoothstep(0.3, 0.5, abs(fract(L.z / 0.012 + abs(L.x) * 40.0) - 0.5) * 2.0), bFine(0.012));   // crossed laces
   if (r == 4 || r == 5 || r == 24) c *= 0.9 + 0.1 * bNoise(L * 60.0);
   else if (r == 3) { vec2 u = bHairUV(L); c *= (0.86 + 0.22 * mix(0.5, bHairStrands(L), smoothstep(12.0, 4.0, length(vViewPosition)))) * (0.88 + 0.24 * bNoise(vec3(u.x * 22.0, u.y * 5.0, 7.0))); }   // lighter and darker strands
   else if (!skin) c *= 0.94 + 0.06 * bNoise(L * 24.0 + seed * 17.0);                                                // cloth

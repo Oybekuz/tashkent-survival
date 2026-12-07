@@ -499,9 +499,9 @@ function armPieces(lv) {
   const fore = [loft(rowsFor(FORE, lv, 24, (i) => i !== 4 && i !== 7 && i !== 10 && i !== 11, (i) => i % 2 === 1 || i === 12).map(([y, rx, rz]) => Y(y, rx, rz)), hi ? 28 : mid ? 8 : 5, foreShape, { cap0: [0, 0.04, 0], cap1: [0, -0.276, 0] })];
   fore[0].flatAbove = -0.002; fore[0].flatBelow = -0.257;
   if (hi) {
-    upper.push(lay(sleeve(UPPER, 0.022, -0.135, 0.011, 0.006, 22, 8, SLEEVE, 0.0015, true, upperShape), LAY.short));
-    upper.push(lay(sleeve(UPPER, 0.022, -0.3, 0.008, 0, 22, 14, SLEEVE, 0.0015, false, upperShape), LAY.long));
-    upper.push(lay(sleeve(UPPER, 0.022, -0.305, 0.016, 0, 22, 14, JACKET, 0.002, false, upperShape), LAY.jacket));
+    upper.push(lay(sleeve(UPPER, 0.03, -0.135, 0.011, 0.006, 22, 8, SLEEVE, 0.0015, true, upperShape), LAY.short));
+    upper.push(lay(sleeve(UPPER, 0.03, -0.3, 0.008, 0, 22, 14, SLEEVE, 0.0015, false, upperShape), LAY.long));
+    upper.push(lay(sleeve(UPPER, 0.03, -0.305, 0.016, 0, 22, 14, JACKET, 0.002, false, upperShape), LAY.jacket));
     fore.push(lay(sleeve(FORE, 0.025, -0.228, 0.0075, 0.0025, 22, 12, SLEEVE, 0.0015, true, foreShape), LAY.long));
     fore.push(lay(sleeve(FORE, 0.025, -0.218, 0.0145, 0.002, 22, 12, JACKET, 0.002, true, foreShape), LAY.jacket));
   }

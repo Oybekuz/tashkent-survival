@@ -70,8 +70,8 @@ class Game {
     this.opts.auto = q.has('auto');
     if (q.has('rb')) this.opts.viewTiles = Number(q.get('rb'));
     const canvas = document.getElementById('c');
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: this.opts.auto });
-    this.renderer.setPixelRatio(1);
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: this.opts.auto });
+    this.renderer.setPixelRatio(1);   // (the world is drawn into a 4x MSAA target in w/post.js; antialias above covers the hands and weapon drawn on top)
     this.renderer.setSize(innerWidth, innerHeight);
     this.renderer.toneMapping = THREE.NoToneMapping;                 // the post stack grades the image
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
