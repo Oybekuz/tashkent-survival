@@ -131,6 +131,15 @@ function build(pieces, bias, bend) {
   for (const P of pieces) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P.p, 3)); g.setIndex(P.idx); g.computeVertexNormals();
     const N = g.attributes.normal.array;
+    if (P.flatAbove !== undefined || P.flatBelow !== undefined) {   // joint balls shaded like the limb's side (see `ball`)
+      for (let i = 0; i < N.length; i += 3) {
+        const y = P.p[i + 1]; if (!(y > (P.flatAbove ?? 1e9) || y < (P.flatBelow ?? -1e9))) continue;
+        const x = P.p[i], z = P.p[i + 2], l = Math.hypot(x, z); if (l < 1e-6) continue;
+        const t = y > (P.flatAbove ?? 1e9) ? sm(P.flatAbove, P.flatAbove + 0.012, y) : sm(P.flatBelow, P.flatBelow - 0.012, y);
+        const nx = N[i] + (x / l - N[i]) * t, ny = N[i + 1] * (1 - t), nz = N[i + 2] + (z / l - N[i + 2]) * t, nl = Math.hypot(nx, ny, nz) || 1;
+        N[i] = nx / nl; N[i + 1] = ny / nl; N[i + 2] = nz / nl;
+      }
+    }
     for (let i = 0; i < P.p.length; i++) { pos.push(P.p[i]); nor.push(N[i]); }
     for (let i = 0; i < P.r.length; i++) {
       const x = P.p[i * 3], y = P.p[i * 3 + 1], z = P.p[i * 3 + 2];
@@ -170,7 +179,7 @@ function hairDist(x, y, z, fem) {
   return y - hairY - 0.3 * side;
 }
 // width factor of the lower face (the shader undoes it to find the face's features: public/src/bodies.js)
-export const jawK = (y, z, fem) => (1 + (fem ? 0.25 : 0.4) * sm(-0.3, -0.92, y) * sm(-0.1, 0.5, z)) * (1 - (fem ? 0.22 : 0.15) * sm(-0.05, -0.92, y));
+export const jawK = (y, z, fem) => (1 + (fem ? 0.1 : 0.2) * sm(-0.3, -0.92, y) * sm(-0.1, 0.5, z)) * (1 - (fem ? 0.25 : 0.2) * sm(-0.05, -0.92, y));   // (the same numbers in bodies.js bodyColour)
 // unit-sphere direction q → head surface point (mutates q), returns the region. v: { fem, zom }; shell: extra radius (m);
 // o.noOpen: no eye openings (used to seat the eyeballs)
 function headShape(q, v, shell = 0, o = {}) {
@@ -294,9 +303,9 @@ function hairPieces(lv, long, v = {}, fall = false) {
   const P = [loft(sphereRings(nh, hi ? 0.38 : mid ? 0.2 : 0), nl, (q) => {
     const [x, y, z] = q, ax = Math.abs(x);
     const hv = hairDist(x, y, z, long ? 1 : 0) / 0.2;
-    if (hv < 0.02) return -1;
+    if (hv < -0.7) return -1;                                      // (cut well under the skin: the visible edge is where it leaves the scalp)
     let t = long ? 0.006 + 0.009 * sm(-0.3, 0.8, y) : 0.003 + 0.008 * sm(-0.2, 0.9, y) - 0.002 * sm(0.3, 0.9, z) * sm(0.6, 0.9, y);
-    t = t * sm(0.15, 1.0, hv) + 0.0012 * sm(0.15, 0.35, hv) - 0.001;   // the thin edge lies under the scalp
+    t = t * sm(0.15, 1.0, hv) + 0.0012 * sm(0.15, 0.35, hv) - 0.001 - 0.003 * sm(0.0, -0.4, hv);   // the thin edge lies under the scalp
     const w = hi ? 0.0005 * Math.sin(Math.atan2(x, z) * 17 + y * 7 + Math.sin(y * 13) * 1.5) * sm(0, 1, hv) : 0;   // clumps
     headShape(q, v, t + w);
     return HAIR;
@@ -315,7 +324,7 @@ function hairPieces(lv, long, v = {}, fall = false) {
 // ---------------------------------------------------------------------------------------------------------- torso
 const TORSO = [[-0.05, .150, .100, 0], [0.02, .152, .102, 0], [0.10, .158, .106, .002], [0.18, .168, .112, .006], [0.26, .180, .119, .010], [0.33, .190, .121, .010],
   [0.39, .192, .114, .004], [0.43, .180, .104, 0], [0.455, .15, .093, -.004], [0.468, .108, .08, -.004], [0.48, .082, .072, -.004], [0.495, .07, .066, 0],
-  [0.505, .064, .062, 0], [0.54, .058, .058, .004], [0.575, .052, .053, .006]];
+  [0.505, .061, .06, 0], [0.54, .0545, .0555, .004], [0.575, .05, .0515, .006]];
 // torso surface offset: shape the cross-sections (fem morph, chest, back, neck); `shell` pushes outward (clothing over it)
 function torsoShape(q, v, hi, shell = 0, loose = 0) {
   const [x, y, z] = q, ax = Math.abs(x), fem = v.fem || 0;
@@ -406,6 +415,8 @@ function torsoPieces(lv, v) {
   P.push(lay(loft([Y(0.04, .155, .104), Y(0.0, .163, .11), Y(-0.04, .172, .117), Y(-0.078, .178, .121), Y(-0.08, .174, .117), Y(-0.068, .17, .113)], 48, (q, k) => {
     if (v.fem) q[0] *= 1 + 0.06 * sm(0.02, -0.08, q[1]);
     torsoShape(q, v, true, 0.002, k < 4 ? 0.003 : 0);
+    // clear of the hips when the body leans forward (the torso turns about the waist: the hem's front swings back into them)
+    { const a = Math.atan2(q[0], q[2]), l = Math.hypot(q[0], q[2]) || 1, d = (0.004 + 0.007 * Math.max(0, Math.cos(a))) * sm(0.045, 0.0, q[1]); q[0] += q[0] / l * d; q[2] += q[2] / l * d; }
     return SHIRT;
   }, { open0: true, open1: true }), LAY.untuck));
   return P;
@@ -437,11 +448,15 @@ function skirtPieces(lv) {
 }
 
 // ---------------------------------------------------------------------------------------------------------- arms, hands
-const UPPER = [[0.035, .026, .028], [0.022, .043, .046], [0, .052, .054], [-0.05, .052, .053], [-0.12, .048, .049], [-0.2, .045, .046], [-0.26, .042, .044], [-0.29, .04, .042], [-0.31, .03, .032]];
-const FORE = [[0.025, .032, .034], [0, .043, .045], [-0.06, .045, .042], [-0.12, .04, .036], [-0.19, .032, .028], [-0.205, .033, .029], [-0.24, .028, .023], [-0.255, .026, .022]];
+// Elbows and knees: the upper piece ends in a half ball round the joint, the lower one starts in a slightly smaller half ball
+// round the same centre, so the two meet in one smooth surface at any bend (flat caps of the same size cut through each other
+// in a jagged line). ball(yj, rx, rz, r, dir): rows of a half ball below (dir -1) or above (+1) the joint at yj
+const ball = (yj, rx, rz, r, dir, z) => [30, 60, 80].map((d) => { const t = d * Math.PI / 180, c = Math.cos(t); const row = [yj + dir * r * Math.sin(t), rx * c, rz * c]; if (z !== undefined) row.push(z); return row; });
+const UPPER = [[0.035, .026, .028], [0.022, .043, .046], [0, .052, .054], [-0.05, .052, .053], [-0.12, .048, .049], [-0.2, .045, .046], [-0.26, .042, .044], [-0.29, .04, .042], ...ball(-0.29, .04, .042, .04, -1)];
+const FORE = [...ball(0, .0385, .0405, .039, 1).reverse(), [0, .0385, .0405], [-0.06, .045, .042], [-0.12, .04, .036], [-0.19, .032, .028], [-0.205, .031, .027], [-0.24, .027, .0225], [-0.255, .0262, .022], ...ball(-0.255, .0262, .022, .02, -1)];
 const lerpRow = (rows, y) => { for (let i = 0; i < rows.length - 1; i++) { const a = rows[i], b = rows[i + 1]; if (y <= a[0] && y >= b[0]) { const t = (y - a[0]) / (b[0] - a[0]); return a.map((v, k) => v + (b[k] - v) * t); } } return y > rows[0][0] ? rows[0] : rows[rows.length - 1]; };
 // a sleeve shell from y0 down to y1 around a limb profile; thickness d, flare at the end, a turned-in hem
-function sleeve(rows, y0, y1, d, flare, n, m, reg, wr = 0.0015, hem = true) {
+function sleeve(rows, y0, y1, d, flare, n, m, reg, wr = 0.0015, hem = true, shape = null) {
   const R = [], top = rows[0][0] + 0.005 + d;
   for (let i = 0; i <= m; i++) {
     const y = y0 + (y1 - y0) * i / m, [, rx, rz] = lerpRow(rows, y), f = d + flare * sm(0.55, 1, i / m);
@@ -451,6 +466,7 @@ function sleeve(rows, y0, y1, d, flare, n, m, reg, wr = 0.0015, hem = true) {
   if (hem) R.push(Y(y1 - 0.003, rx + f - 0.002, rz + f - 0.002), Y(y1 + 0.008, rx + f - 0.005, rz + f - 0.005));
   else R.push(Y(y1 - 0.012, rx * 0.85, rz * 0.85));
   return loft(R, n, (q, k) => {
+    if (shape) shape(q);                                            // over the muscles of the arm under it
     if (k >= 0 && k <= m && wr) {
       const a = Math.atan2(q[0], q[2]), w = wr * (hem ? 1 : 1 - sm(0.7, 1, k / m)) * wob(a * 2, q[1] * 40, 2.3), l = Math.hypot(q[0], q[2]) || 1; q[0] += q[0] / l * w; q[2] += q[2] / l * w; }
     return reg;
@@ -458,14 +474,33 @@ function sleeve(rows, y0, y1, d, flare, n, m, reg, wr = 0.0015, hem = true) {
 }
 function armPieces(lv) {
   const hi = lv === 'hi', mid = lv === 'mid', reg = hi ? SKIN : ARM;
-  const upper = [loft(rowsFor(UPPER, lv, 22, (i) => i !== 3 && i !== 6, (i) => i % 2 === 0).map(([y, rx, rz]) => Y(y, rx, rz)), hi ? 16 : mid ? 8 : 5, () => reg, { cap0: [0, 0.04, 0], cap1: [0, -0.315, 0] })];
-  const fore = [loft(rowsFor(FORE, lv, 20, (i) => i !== 2 && i !== 5, (i) => i % 2 === 0 || i === 7).map(([y, rx, rz]) => Y(y, rx, rz)), hi ? 14 : mid ? 8 : 5, () => reg, { cap0: [0, 0.03, 0], cap1: [0, -0.265, 0] })];
+  // muscles (both arms share these meshes, so the shape is the same on either side in x): biceps in front, triceps behind,
+  // the elbow narrow with its point behind; the forearm full below the elbow and flat at the wrist
+  const push = (q, d) => { const l = Math.hypot(q[0], q[2]) || 1; q[0] += q[0] / l * d; q[2] += q[2] / l * d; };
+  const upperShape = (q) => {
+    if (lv === 'lo') return reg;
+    const [x, y, z] = q, l = Math.hypot(x, z) || 1, cz = z / l, cx = Math.abs(x) / l;
+    push(q, 0.0065 * gs(((y + 0.13) / 0.06) ** 2) * Math.max(0, cz) ** 1.5 + 0.005 * gs(((y + 0.1) / 0.07) ** 2) * Math.max(0, -cz) ** 1.5
+      + 0.004 * gs(((y + 0.02) / 0.04) ** 2) * cx - 0.002 * gs(((y + 0.23) / 0.035) ** 2) * cx);
+    if (z < 0) push(q, 0.004 * gs(((y + 0.285) / 0.02) ** 2) * gs((x / 0.02) ** 2));             // the point of the elbow
+    return reg;
+  };
+  const foreShape = (q) => {
+    if (lv === 'lo') return reg;
+    const [x, y, z] = q, l = Math.hypot(x, z) || 1, cz = z / l, cx = Math.abs(x) / l;
+    push(q, 0.006 * gs(((y + 0.06) / 0.055) ** 2) * (0.4 + 0.6 * cx) + 0.0025 * gs(((y + 0.05) / 0.05) ** 2) * Math.max(0, cz) - 0.003 * sm(-0.15, -0.22, y) * Math.abs(cz));
+    return reg;
+  };
+  const upper = [loft(rowsFor(UPPER, lv, 22, (i) => i !== 3 && i !== 6, (i) => i % 2 === 0).map(([y, rx, rz]) => Y(y, rx, rz)), hi ? 28 : mid ? 8 : 5, upperShape, { cap0: [0, 0.04, 0], cap1: [0, -0.331, 0] })];
+  upper[0].flatBelow = -0.292;
+  const fore = [loft(rowsFor(FORE, lv, 24, (i) => i !== 4 && i !== 7 && i !== 10 && i !== 11, (i) => i % 2 === 1 || i === 12).map(([y, rx, rz]) => Y(y, rx, rz)), hi ? 28 : mid ? 8 : 5, foreShape, { cap0: [0, 0.04, 0], cap1: [0, -0.276, 0] })];
+  fore[0].flatAbove = -0.002; fore[0].flatBelow = -0.257;
   if (hi) {
-    upper.push(lay(sleeve(UPPER, 0.035, -0.135, 0.011, 0.006, 18, 8, SLEEVE), LAY.short));
-    upper.push(lay(sleeve(UPPER, 0.035, -0.3, 0.008, 0, 18, 14, SLEEVE, 0.0015, false), LAY.long));
-    upper.push(lay(sleeve(UPPER, 0.035, -0.305, 0.016, 0, 18, 14, JACKET, 0.002, false), LAY.jacket));
-    fore.push(lay(sleeve(FORE, 0.025, -0.228, 0.0075, 0.0025, 16, 12, SLEEVE), LAY.long));
-    fore.push(lay(sleeve(FORE, 0.025, -0.218, 0.0145, 0.002, 16, 12, JACKET, 0.002), LAY.jacket));
+    upper.push(lay(sleeve(UPPER, 0.035, -0.135, 0.011, 0.006, 22, 8, SLEEVE, 0.0015, true, upperShape), LAY.short));
+    upper.push(lay(sleeve(UPPER, 0.035, -0.3, 0.008, 0, 22, 14, SLEEVE, 0.0015, false, upperShape), LAY.long));
+    upper.push(lay(sleeve(UPPER, 0.035, -0.305, 0.016, 0, 22, 14, JACKET, 0.002, false, upperShape), LAY.jacket));
+    fore.push(lay(sleeve(FORE, 0.025, -0.228, 0.0075, 0.0025, 22, 12, SLEEVE, 0.0015, true, foreShape), LAY.long));
+    fore.push(lay(sleeve(FORE, 0.025, -0.218, 0.0145, 0.002, 22, 12, JACKET, 0.002, true, foreShape), LAY.jacket));
   }
   return { upper, fore };
 }
@@ -480,12 +515,13 @@ function handPieces(lv) {
     return hand;
   }
   // palm: wrist → knuckles, flatter than wide, with the thumb's ball
-  const palm = loft(resample([[0.012, .0175, .024], [-0.005, .0185, .03], [-0.025, .0175, .037], [-0.05, .0158, .041], [-0.072, .0145, .0425], [-0.082, .0135, .041], [-0.088, .011, .036]], 14).map(([y, rx, rz]) => Y(y, rx, rz, 0, 2.3)), 20, (q) => {
+  const palm = loft(resample([[0.026, .009, .012], [0.019, .016, .02], [0.008, .0185, .025], [-0.005, .019, .03], [-0.025, .018, .036], [-0.05, .0162, .0395], [-0.072, .015, .0405], [-0.082, .014, .039], [-0.088, .0115, .034]], 16).map(([y, rx, rz]) => Y(y, rx, rz, 0, 2.1)), 22, (q) => {
     const [x, y, z] = q;
     if (x < 0) q[0] -= 0.004 * gs(((z - 0.022) / 0.014) ** 2 + ((y + 0.028) / 0.02) ** 2);    // thenar (ball of the thumb)
     if (x > 0 && y < -0.07) q[0] += 0.0025 * (0.5 + 0.5 * Math.cos(z * 175));              // knuckles
     return SKIN;
-  }, { cap1: [0, -0.092, 0] });
+  }, { cap0: [0, 0.028, 0], cap1: [0, -0.092, 0] });
+  palm.flatAbove = 0.006;                                            // the wrist shaded as the forearm (no ledge)
   const hand = [palm];
   // fingers: three phalanges, knuckle bulges, nails on the back (+x)
   const finger = (zo, len, r, curl, spread) => {
@@ -503,33 +539,35 @@ function handPieces(lv) {
     const nP = pts.length;
     return tube(pts, rad, 8, [0, 0, 1], SKIN, (q, k, t) => (k >= nP - 3 && k < nP && Math.cos(t) > 0.35 ? NAIL : SKIN), 0.88);
   };
-  [[0.026, 0.074, .0085, 0.85, 0.06], [0.009, 0.082, .0088, 0.95, 0.01], [-0.009, 0.078, .0084, 1.05, -0.02], [-0.026, 0.062, .0074, 1.2, -0.07]].forEach(([zo, l, r, c, sp]) => hand.push(finger(zo, l, r, c, sp)));
+  [[0.024, 0.072, .0093, 1.05, 0.012], [0.008, 0.08, .0096, 1.18, 0.0], [-0.008, 0.076, .0092, 1.3, -0.008], [-0.0235, 0.06, .0082, 1.45, -0.02]].forEach(([zo, l, r, c, sp]) => hand.push(finger(zo, l, r, c, sp)));
   // thumb: from the palm's side, two joints, curling towards the fingers
-  const tp = [[-0.004, -0.008, 0.022], [-0.009, -0.022, 0.035], [-0.015, -0.036, 0.046], [-0.02, -0.048, 0.052], [-0.025, -0.058, 0.054], [-0.029, -0.067, 0.053], [-0.032, -0.074, 0.05]];
-  hand.push(tube(tp, [0.0125, 0.0118, 0.0105, 0.0098, 0.0092, 0.0086, 0.0078], 9, [1, 0, 0], SKIN, (q, k, t) => (k >= 5 && k < 7 && Math.cos(t) < -0.3 ? NAIL : SKIN)));
+  const tp = [[-0.004, -0.008, 0.02], [-0.009, -0.022, 0.031], [-0.015, -0.036, 0.04], [-0.021, -0.048, 0.045], [-0.027, -0.058, 0.046], [-0.032, -0.067, 0.044], [-0.035, -0.074, 0.04]];
+  hand.push(tube(tp, [0.0118, 0.011, 0.0098, 0.0092, 0.0087, 0.0082, 0.0074], 12, [1, 0, 0], SKIN, (q, k, t) => (k >= 5 && k < 7 && Math.cos(t) < -0.3 ? NAIL : SKIN)));
   return hand;
 }
 
 // ---------------------------------------------------------------------------------------------------------- legs, shoes
-const THIGH = [[0.04, .07, .075], [0, .088, .09], [-0.06, .088, .088], [-0.16, .08, .082], [-0.28, .068, .07], [-0.38, .058, .06], [-0.43, .052, .054], [-0.46, .04, .042]];
-const SHIN = [[0.03, .045, .047, 0], [0, .054, .056, 0], [-0.06, .053, .058, -0.004], [-0.14, .051, .06, -0.008], [-0.24, .046, .05, -0.004], [-0.33, .045, .047, 0], [-0.37, .048, .05, 0], [-0.4, .052, .054, 0.003]];
+const THIGH = [[0.04, .07, .075], [0, .088, .09], [-0.06, .088, .088], [-0.16, .08, .082], [-0.28, .068, .07], [-0.38, .058, .06], [-0.42, .053, .055], ...ball(-0.42, .053, .055, .053, -1)];
+const SHIN = [...ball(0, .0515, .0535, .052, 1, 0).reverse(), [0, .0515, .0535, 0], [-0.06, .0525, .057, -0.003], [-0.14, .0515, .0565, -0.005], [-0.24, .05, .054, -0.003], [-0.33, .0495, .052, 0], [-0.37, .051, .053, 0], [-0.4, .053, .055, 0.003]];   // a straight trouser cut (the calf under it)
 function legPieces(lv) {
   const hi = lv === 'hi', mid = lv === 'mid';
-  const thigh = [loft(rowsFor(THIGH, lv, 26, (i) => true, (i) => i % 2 === 1 || i === 7).map(([y, rx, rz]) => Y(y, rx, rz)), hi ? 22 : mid ? 9 : 5, (q) => {
+  const thigh = [loft(rowsFor(THIGH, lv, 26, (i) => true, (i) => i % 2 === 1 || i === 7).map(([y, rx, rz]) => Y(y, rx, rz)), hi ? 30 : mid ? 9 : 5, (q) => {
     if (hi) { const [x, y, z] = q, a = Math.atan2(x, z), l = Math.hypot(x, z) || 1, w = 0.0018 * wob(a * 1.5, y * 14, 0.7) + 0.003 * gs(((y + 0.42) / 0.035) ** 2) * Math.max(0, Math.cos(a)); q[0] += x / l * w; q[2] += z / l * w; }
     return PANTS;
-  }, { cap0: [0, 0.05, 0], cap1: [0, -0.47, 0] })];
+  }, { cap0: [0, 0.05, 0], cap1: [0, -0.474, 0] })];
+  thigh[0].flatBelow = -0.422;
   let shinRows = rowsFor(SHIN, lv, 26, (i) => true, (i) => i % 2 === 1 || i === 7);
   if (hi) shinRows = [...shinRows, [-0.404, .05, .052, 0.003], [-0.39, .047, .049, 0.002]];
   const n = shinRows.length;
-  const shin = [loft(shinRows.map(([y, rx, rz, z]) => Y(y, rx, rz, z)), hi ? 22 : mid ? 9 : 5, (q, k) => {
+  const shin = [loft(shinRows.map(([y, rx, rz, z]) => Y(y, rx, rz, z)), hi ? 30 : mid ? 9 : 5, (q, k) => {
     if (hi && k < n - 2) {                                            // drape, and the trouser leg bunching over the shoe
       const [x, y, z] = q, a = Math.atan2(x, z - 0.0), l = Math.hypot(x, z) || 1;
       const w = 0.0015 * wob(a * 1.5, y * 12, 3.1) + 0.0024 * sm(-0.3, -0.38, y) * Math.sin(y * 230 + Math.sin(a * 2) * 2) + 0.002 * gs(((y - 0.0) / 0.04) ** 2) * Math.max(0, Math.cos(a));
       q[0] += x / l * w; q[2] += z / l * w;
     }
     return PANTS;
-  }, hi ? { cap0: [0, 0.035, 0], open1: true } : { cap0: [0, 0.035, 0], cap1: [0, -0.4, 0] })];
+  }, hi ? { cap0: [0, 0.053, 0], open1: true } : { cap0: [0, 0.053, 0], cap1: [0, -0.4, 0] })];
+  shin[0].flatAbove = -0.002;
   return { thigh, shin };
 }
 const FOOT = [[-0.075, .028, .03, -0.045], [-0.068, .037, .043, -0.036], [-0.045, .042, .054, -0.026], [0.0, .044, .06, -0.02], [0.05, .047, .045, -0.035], [0.10, .047, .034, -0.046], [0.145, .041, .026, -0.053], [0.178, .031, .021, -0.057], [0.198, .017, .014, -0.059]];

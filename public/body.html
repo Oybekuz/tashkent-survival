@@ -21,14 +21,23 @@ const q = new URLSearchParams(location.search), view = q.get('view') || 'line', 
 const r = new THREE.WebGLRenderer({ antialias: !q.has('noaa'), preserveDrawingBuffer: true, powerPreference: 'high-performance' }); r.setPixelRatio(1); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = !q.has('nosh'); r.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(r.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9aa6ad);
-scene.add(new THREE.HemisphereLight(0xdfe8f0, 0x5a5048, 1.1));
+// daylight as the game has it (src/w/env.js CONDITIONS.day): sky / ground fill, a sky environment for reflections, the sun
+scene.add(new THREE.HemisphereLight(new THREE.Color(0.55, 0.70, 1.0), new THREE.Color(1.0, 0.82, 0.58), 1.5));
+{ // the environment: a sky dome as the game's (zenith, horizon, ground colours of CONDITIONS.day), as src/w/env.js renders it to a cube
+  const es = new THREE.Scene(), g = new THREE.SphereGeometry(50, 32, 16), P = g.attributes.position, C = [];
+  const zen = new THREE.Color(0.04, 0.135, 0.5), hor = new THREE.Color(0.5, 0.6, 0.7), gnd = new THREE.Color(0.34, 0.29, 0.22), c = new THREE.Color();
+  for (let i = 0; i < P.count; i++) { const y = P.getY(i) / 50; if (y >= 0) c.copy(hor).lerp(zen, Math.pow(y, 0.42)); else c.copy(gnd); C.push(c.r * 1.6, c.g * 1.6, c.b * 1.6); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  es.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  scene.environment = new THREE.PMREMGenerator(r).fromScene(es, 0.02).texture; scene.environmentIntensity = 1.45; }
 const sun = new THREE.DirectionalLight(0xfff2e0, 2.4); sun.position.set(4, 7, 6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.02;   // as the game sets them (src/w/env.js)
 Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 }); scene.add(sun);
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshLambertMaterial({ color: 0x8a8478 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 const cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.05, 200);
 const hi = +(q.get('i') || 2) - 3, ha = +(q.get('a') || 0), hd = +(q.get('d') || 0.75), ty = +(q.get('ty') || 1.62);
 const crowdN = +(q.get('crowd') || 0);
-const V = { back: [[hi - Math.sin(ha) * 0.9, 1.5, -1.6], [hi, 1.2, 0]], crowd: [[0, 1.7, 6], [0, 1.0, -12]], head: [[hi + Math.sin(ha) * hd, ty + 0.04, Math.cos(ha) * hd], [hi, ty, 0]], line: [[0, 1.4, 7.5], [0, 1.0, 0]], face: [[-1.5, 1.66, 1.0], [-1.5, 1.6, 0]], near: [[-0.6, 1.5, 3.2], [-0.6, 1.0, 0]], far: [[0, 4, 40], [0, 1, 0]] }[crowdN ? 'crowd' : view];
+let V = { back: [[hi - Math.sin(ha) * 0.9, 1.5, -1.6], [hi, 1.2, 0]], crowd: [[0, 1.7, 6], [0, 1.0, -12]], head: [[hi + Math.sin(ha) * hd, ty + 0.04, Math.cos(ha) * hd], [hi, ty, 0]], line: [[0, 1.4, 7.5], [0, 1.0, 0]], face: [[-1.5, 1.66, 1.0], [-1.5, 1.6, 0]], near: [[-0.6, 1.5, 3.2], [-0.6, 1.0, 0]], far: [[0, 4, 40], [0, 1, 0]] }[crowdN ? 'crowd' : view];
+if (q.has('cam')) { const c = q.get('cam').split(',').map(Number); V[0] = c.slice(0, 3); V[1] = c.slice(3, 6); }   // cam=x,y,z,tx,ty,tz: any camera
 cam.position.set(...V[0]); const ctl = new OrbitControls(cam, r.domElement); ctl.target.set(...V[1]); ctl.update();
 const lod = q.get('lod') || 'hi', LODS = { hi: [1e9, 1e9], mid: [-1, 1e9], lo: [-1, -1], game: [11, 30] };
 const B = crowdN ? new Bodies(scene, { max: crowdN + 8, maxNear: 32, near: 30, close: 11, maxClose: 16 }) : new Bodies(scene, { max: 40, maxNear: 40, maxClose: 40 });

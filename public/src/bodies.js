@@ -130,7 +130,38 @@ float bDigit(vec2 p, int d) {
   if ((m & 64) != 0 && abs(p.y - 0.5) < w * 0.5) on = 1.0;
   return on;
 }
-float bodyHeight(vec3 L) {                                             // (continuous everywhere: any jump would draw a line)
+// cloth folds (metres of relief): soft ridges with sharper valleys where cloth gathers — under the arms, inside the elbows,
+// behind the knees, across the waist and the crotch, bunched above the shoes — bent by noise and different on every body
+float bRidge(float x) { float s = sin(x); return s - 0.35 * s * s * s - 0.2; }   // flatter tops, narrower valleys
+// (w, w2: the slow noise that bends the folds, worked out once per pixel by the caller)
+float bodyFolds(vec3 L, int seg, float ang, float w, float w2) {
+  float sd = bSide(), inn = -L.x * sd, h = 0.0;
+  if (seg == 1) {                                                       // upper arm: drape from the armpit, gathered above the elbow
+    h += 0.003 * bRidge(L.y * 55.0 - L.z * 30.0 + w * 5.0) * smoothstep(-0.13, -0.01, L.y) * smoothstep(-0.015, 0.03, inn);
+    h += 0.0028 * bRidge(L.y * 80.0 + ang + w * 6.0) * smoothstep(-0.17, -0.27, L.y) * (0.35 + 0.65 * smoothstep(-0.02, 0.03, L.z));
+  } else if (seg == 2) {                                                 // forearm: the elbow's inside, the cuff bunched at the wrist
+    h += 0.0032 * bRidge(L.y * 85.0 + L.x * sd * 25.0 + w * 6.0) * smoothstep(-0.09, 0.0, L.y) * (0.3 + 0.7 * smoothstep(-0.02, 0.03, L.z));
+    h += 0.002 * bRidge(L.y * 110.0 + ang + w2 * 6.0) * smoothstep(-0.17, -0.23, L.y);
+  } else if (seg == 3) {                                                 // thigh: folds from the crotch, behind the knee
+    h += 0.003 * bRidge(L.y * 45.0 + inn * 60.0 + w * 5.0) * smoothstep(-0.14, -0.01, L.y) * smoothstep(-0.01, 0.04, inn) * smoothstep(-0.03, 0.03, L.z);
+    h += 0.003 * bRidge(L.y * 75.0 + ang + w * 5.0) * smoothstep(-0.3, -0.4, L.y) * (0.3 + 0.7 * smoothstep(0.02, -0.03, L.z));
+    h += 0.0015 * bRidge(L.y * 28.0 + L.x * 20.0 + w2 * 7.0) * smoothstep(-0.05, -0.15, L.y) * smoothstep(-0.38, -0.28, L.y);   // long, loose
+  } else if (seg == 4) {                                                 // shin: the knee, the trouser leg bunched above the shoe
+    h += 0.0025 * bRidge(L.y * 70.0 + ang + w * 5.0) * smoothstep(-0.08, 0.0, L.y);
+    h += 0.004 * bRidge(L.y * 70.0 + ang * 2.0 + w * 7.0 + w2 * 3.0) * smoothstep(-0.24, -0.34, L.y);
+    h += 0.0015 * bRidge(L.y * 25.0 + L.x * 25.0 + w2 * 6.0) * smoothstep(-0.03, -0.12, L.y) * smoothstep(-0.3, -0.22, L.y);
+  } else if (seg == 8) {                                                 // torso: across the waist, diagonals from the armpits, the back
+    float ax = abs(L.x);
+    h += 0.003 * bRidge(L.y * 60.0 + ax * 18.0 + w * 5.0) * smoothstep(0.17, 0.03, L.y) * smoothstep(0.0, 0.07, ax + 0.03);
+    h += 0.0028 * bRidge((L.y - ax * 1.3) * 70.0 + w * 6.0) * smoothstep(0.24, 0.31, L.y) * smoothstep(0.4, 0.33, L.y) * smoothstep(0.08, 0.15, ax);
+    h += 0.0018 * bRidge(L.x * 45.0 + L.y * 12.0 + w2 * 6.0) * smoothstep(0.02, -0.04, L.z) * smoothstep(0.1, 0.2, L.y) * smoothstep(0.42, 0.3, L.y);
+  } else if (seg == 0) {                                                 // pelvis: the crotch, the seat
+    h += 0.0025 * bRidge((abs(L.x) * 70.0 - L.y * 60.0) + w * 5.0) * smoothstep(-0.02, -0.09, L.y);
+  }
+  return h;
+}
+vec2 bFoldW(vec3 L) { return vec2(bNoise(L * 14.0 + vInfo.x * 11.0), bNoise(L * 31.0 + vInfo.x * 5.0)); }
+float bodyHeight(vec3 L, vec2 fw) {                                             // (continuous everywhere: any jump would draw a line)
   int r = vReg, seg = bSegK(); float h = 0.0;
   if (bCloth(r)) {
     float a = atan(L.z, L.x) * 2.0;                                     // whole turns only: no seam at the branch cut
@@ -141,6 +172,7 @@ float bodyHeight(vec3 L) {                                             // (conti
     if (seg == 8) h += 0.0006 * sin(L.y * 150.0 + a + bNoise(L * 35.0) * 2.5) * smoothstep(0.14, 0.0, L.y) - 0.0004 * smoothstep(0.005, 0.0, abs(L.z)) * smoothstep(0.1, 0.13, abs(L.x));
     if (seg == 0) h += 0.0006 * sin((L.y + abs(L.x) * 0.8) * 160.0) * smoothstep(-0.04, -0.08, L.y) * smoothstep(-0.01, 0.02, L.z);
     if (seg == 3 || seg == 4) { float s = abs(atan(L.z, L.x * bSide())); h -= 0.0005 * (smoothstep(0.035, 0.0, s) + smoothstep(0.035, 0.0, abs(s - 3.14159))); }
+    h += 2.2 * bodyFolds(L, seg, a * 0.5, fw.x, fw.y);
   }
   if (r == 3) h += 0.00022 * bNoise(vec3(L.x * 260.0, L.y * 90.0, L.z * 260.0));
   if (r == 21 && (vOut >> 16) == O_PUFFER) h += 0.003 * abs(sin(L.y * (bSegK() == 8 ? 42.0 : 55.0)));   // quilting
@@ -151,8 +183,9 @@ vec3 bodyBump(vec3 n, float faceDir) {
   float fade = 1.0 - smoothstep(7.0, 16.0, length(vViewPosition));
   if (fade <= 0.0) return n;
   const float e = 0.0006;
-  float h = bodyHeight(vLoc);
-  vec3 g = vec3(bodyHeight(vLoc + vec3(e, 0.0, 0.0)) - h, bodyHeight(vLoc + vec3(0.0, e, 0.0)) - h, bodyHeight(vLoc + vec3(0.0, 0.0, e)) - h) / e;
+  vec2 fw = bFoldW(vLoc);
+  float h = bodyHeight(vLoc, fw);
+  vec3 g = vec3(bodyHeight(vLoc + vec3(e, 0.0, 0.0), fw) - h, bodyHeight(vLoc + vec3(0.0, e, 0.0), fw) - h, bodyHeight(vLoc + vec3(0.0, 0.0, e), fw) - h) / e;
   vec3 G = (normalize(vTx) * g.x + normalize(vTy) * g.y + normalize(vTz) * g.z) * fade;
   return normalize(n - (G - n * dot(n, G)));
 }
@@ -304,7 +337,8 @@ vec3 bodyColour() {
   // face and hands
   if (r == 7 || r == 8) {                                             // eyeball, and the lids over it (an almond opening)
     vec2 e = vec2(abs(L.x) - EYE_X, L.y - EYE_Y); float d = length(e);
-    float ox = e.x / 0.0112, oy = (e.y + 0.0004) / (0.0056 * max(0.2, 1.0 - 0.55 * ox * ox)), oa = ox * ox + oy * oy;
+    // a relaxed opening: the upper lid over the top of the iris, the lower one at its edge
+    float ox = e.x / 0.0112, oy0 = e.y + 0.0006, oy = oy0 / ((oy0 > 0.0 ? 0.0047 : 0.0058) * max(0.2, 1.0 - 0.55 * ox * ox)), oa = ox * ox + oy * oy;
     if (oa > 1.0 || L.z < EYE_Z) {
       vec3 lid = sk * (zom ? vec3(0.9, 0.86, 0.88) : vec3(0.96, 0.92, 0.9));
       return mix(zom ? vec3(0.025, 0.02, 0.024) : sk * (oy > 0.0 ? 0.2 : 0.55), lid, smoothstep(1.0, oy > 0.0 ? 1.3 : 1.15, oa)) * (oy > 0.0 ? 0.9 : 1.0);
@@ -319,13 +353,14 @@ vec3 bodyColour() {
     vec3 iris = mix(vec3(0.14, 0.08, 0.035), vec3(0.32, 0.24, 0.12), h2);
     if (d < 0.0059) c = mix(iris, iris * 0.6, smoothstep(0.004, 0.0059, d));
     if (d < 0.0026) c = vec3(0.015);
+    c *= 1.0 - 0.38 * smoothstep(-0.1, 0.95, oy);                     // in the upper lid's shade
     return c;
   }
   if (r == 10) c = zom ? vec3(0.66, 0.62, 0.52) * (0.8 + 0.2 * step(0.18, fract(L.x / 0.0042))) : vec3(0.82, 0.8, 0.72);
   if (r == 23) { c = zom ? mix(sk, vec3(0.3, 0.26, 0.2), 0.5) : mix(sk * vec3(1.0, 0.86, 0.84), vec3(0.85, 0.8, 0.74), 0.35); }
   if (skin && seg == 7) {                                              // the face, drawn on the head's skin
     vec3 u = (L - HEAD_C) / HEAD_S;
-    u.x /= (1.0 + (fem ? 0.25 : 0.4) * smoothstep(-0.3, -0.92, u.y) * smoothstep(-0.1, 0.5, u.z)) * (1.0 - (fem ? 0.22 : 0.15) * smoothstep(-0.05, -0.92, u.y));
+    u.x /= (1.0 + (fem ? 0.1 : 0.2) * smoothstep(-0.3, -0.92, u.y) * smoothstep(-0.1, 0.5, u.z)) * (1.0 - (fem ? 0.25 : 0.2) * smoothstep(-0.05, -0.92, u.y));   // (bodyparts.js jawK)
     vec3 d = normalize(u);
     if (mod(floor(fl / 64.0), 2.0) < 0.5) {                             // scalp: hair colour up to the hairline (not under a headscarf)
       float hy = -0.42 + 1.18 * smoothstep(-0.55, 0.78, d.z) + (fem ? -0.05 : 0.06 * abs(d.x) * step(0.3, d.z));
@@ -345,8 +380,11 @@ vec3 bodyColour() {
     float ns = pow((ax - 0.06) / 0.034, 2.0) + pow((d.y + 0.262) / 0.028, 2.0);
     c *= 1.0 - 0.65 * smoothstep(1.0, 0.5, ns) * step(0.75, d.z);                                                   // nostrils
     float m2 = pow(d.x / 0.25, 2.0) + pow((d.y + 0.468) / 0.042, 2.0), l2 = pow(d.x / 0.265, 2.0) * 0.85 + pow((d.y + 0.47) / 0.095, 2.0);
-    vec3 lip = sk * (zom ? vec3(0.86, 0.76, 0.78) : fem ? vec3(0.95, 0.7, 0.7) : vec3(0.95, 0.8, 0.77));
-    c = mix(c, lip, smoothstep(1.0, 0.6, l2) * front);
+    vec3 lip = sk * (zom ? vec3(0.86, 0.76, 0.78) : fem ? vec3(0.95, 0.66, 0.66) : vec3(0.93, 0.74, 0.71));
+    c = mix(c, lip * (d.y > -0.468 ? 0.84 : 1.03), smoothstep(1.0, 0.6, l2) * front);              // the upper lip faces down: darker
+    c *= 1.0 - (0.28 * exp(-pow((ax - 0.25) / 0.045, 2.0) - pow((d.y + 0.47) / 0.03, 2.0))          // mouth corners
+      + 0.13 * exp(-pow(d.x / 0.24, 2.0) - pow((d.y + 0.59) / 0.035, 2.0))                           // under the lower lip
+      + 0.12 * exp(-pow(d.x / 0.12, 2.0) - pow((d.y + 0.3) / 0.03, 2.0))) * front;                  // under the nose
     c *= 1.0 - 0.4 * smoothstep(0.012, 0.0, abs(d.y + 0.468)) * smoothstep(1.0, 0.55, pow(d.x / 0.25, 2.0)) * front;
     if (outfit == O_DOCTOR && h2 > 0.55 && d.z > -0.2 && d.y < -0.62 + 0.15 * smoothstep(0.5, 0.9, ax)) {   // a surgical mask pulled under the chin
       c = vec3(0.4, 0.56, 0.66) * (0.9 + 0.1 * step(0.5, fract(d.y * 40.0))); skin = false;
@@ -377,6 +415,7 @@ vec3 bodyColour() {
   if (r == 4 || r == 5 || r == 24) c *= 0.9 + 0.1 * bNoise(L * 60.0);
   else if (r == 3) c *= 0.9 + 0.1 * bNoise(L * 300.0);
   else if (!skin) c *= 0.94 + 0.06 * bNoise(L * 24.0 + seed * 17.0);                                                // cloth
+  if (bCloth(r) && !skin && length(vViewPosition) < 16.0) { vec2 fw = bFoldW(L); c *= 1.0 + 0.16 * clamp(bodyFolds(L, seg, atan(L.z, L.x), fw.x, fw.y) / 0.003, -1.3, 1.0); }           // fold valleys in shade
   // wear: dust low on the legs and on the shoes, knees
   if (r == 2 || r == 4 || r == 5 || r == 24) {
     float dust = (seg == 4 ? smoothstep(-0.2, -0.4, L.y) * 0.5 : 0.0) + (seg == 6 ? 0.35 : 0.0) + (seg == 4 && L.z > 0.0 ? exp(-pow(L.y / 0.05, 2.0)) * 0.3 : 0.0);
@@ -394,20 +433,47 @@ vec3 bodyColour() {
   return c;
 }
 `;
+// how rough / metallic each surface is (PBR, as the rest of the world): skin a soft sheen, cloth matt, leather and rubber
+// with a gloss, wet eyes, metal buckles and badges
+const ROUGH = /* glsl */`
+vec2 bodyRough() {
+  int r = vReg, outfit = vOut >> 16; bool zom = vInfo.y > 0.01;
+  if (r == 7 || r == 8) return vec2(zom ? 0.12 : 0.08, 0.0);                    // eyes
+  if (r == 13) return vec2(zom ? 0.6 : 0.42, 0.0);                              // lips
+  if (r == 0 || r == 25 || r == 29) return vec2(zom ? 0.66 : 0.52, 0.0);      // skin
+  if (r == 3 || r == 20) return vec2(0.5, 0.0);                                 // hair: a soft sheen
+  if (r == 10) return vec2(0.35, 0.0);  if (r == 23) return vec2(0.38, 0.0);    // teeth, nails
+  if (r == 18 || r == 19) return vec2(0.32, 0.85);                              // badge, buckle
+  if (r == 31) return vec2(0.5, 0.0);  if (r == 32) return vec2(0.45, 0.35);    // respirator, filter
+  if (r == 4) return vec2(fract(vInfo.x * 13.7) < 0.45 ? 0.4 : 0.75, 0.0);     // shoes: leather or trainers
+  if (r == 5) return vec2(0.85, 0.0);
+  if (r == 16 || r == 11) return vec2(0.7, 0.0);                                // pack, belt
+  if (r == 17) return vec2(0.45, 0.0);                                          // visor
+  if (r == 6 || r == 15) return vec2(0.82, 0.0);
+  if (outfit == O_LEATHER && (r == 21 || r == 27)) return vec2(0.42, 0.0);
+  if (outfit == O_HAZMAT) return vec2(0.48, 0.0);
+  if (outfit == O_PUFFER && (r == 21 || r == 27)) return vec2(0.55, 0.0);
+  if (r == 22) return vec2(0.7, 0.0);
+  return vec2(0.9, 0.0);                                                        // cloth
+}
+`;
 function patchVert(s, colour) {
   return VERT_HEAD + (colour ? '#define BODY_MAIN\n' + VARY : '') + glslDefs() + s
     .replace('#include <beginnormal_vertex>', colour ? '#include <beginnormal_vertex>\n' + VERT_NORMAL : '#include <beginnormal_vertex>')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_DEFORM + (colour ? VERT_COLOUR : ''));
 }
-function bodyMaterial(double) {
-  const m = new THREE.MeshLambertMaterial({ color: 0xffffff, side: double ? THREE.DoubleSide : THREE.FrontSide });
+// pbr: the close-up and medium models (roughness per surface, the sky's reflections); the far crowd keeps the cheaper Lambert
+function bodyMaterial(double, pbr = true) {
+  const side = double ? THREE.DoubleSide : THREE.FrontSide;
+  const m = pbr ? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, side }) : new THREE.MeshLambertMaterial({ color: 0xffffff, side });
   m.onBeforeCompile = (s) => {
     s.vertexShader = patchVert(s.vertexShader, true);
-    s.fragmentShader = s.fragmentShader.replace('void main() {', VARY + glslDefs() + FRAG + 'void main() {')
+    s.fragmentShader = s.fragmentShader.replace('void main() {', VARY + glslDefs() + FRAG + ROUGH + 'void main() {')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n{ vec2 bR = bodyRough(); roughnessFactor = bR.x; metalnessFactor = bR.y; }')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = bodyBump(normal, faceDirection);')
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= bodyColour();');
   };
-  m.customProgramCacheKey = () => 'body2' + (double ? 'd' : '');
+  m.customProgramCacheKey = () => 'body3' + (double ? 'd' : '') + (pbr ? 'p' : '');
   return m;
 }
 // shadows: the same deformation (layers not worn must not cast shadows)
@@ -500,6 +566,7 @@ export function makeLook({ skin, shirt, pants, hair, hat = 0, hatCol = 0, seed =
   else if (k === 'tunic') { a ??= _mix(shirt, 0xd8c8a0, 0.5); mask = (long ? bit('long') : bit('short')); tunic = true; }
   else if (k === 'hoodie') { mask = bit('hood') | bit('long') | bit('untuck'); a ??= 0xd8d6d0; }
   else { mask = (long ? bit('long') : bit('short')) | bit('untuck'); a ??= _mix(shirt, 0xffffff, 0.4); }
+  if (mask & bit('untuck')) mask &= ~bit('belt');                     // a belt under a loose top is not seen (and would show through)
   if (fem) flags |= F_FEM;
   if (hat === 2) flags |= F_SCARF;
   if (pack) flags |= F_PACK;
@@ -535,15 +602,15 @@ export class Bodies {
   constructor(scene, { max = 300, maxNear = 48, near = 34, close = 11, maxClose = 16, shadow = true } = {}) {
     this.near = near; this.close = close; this.sets = [];
     const geos = LEVELS.map((lv) => buildParts(lv));                // (builds EYE_POS used by the shader)
-    const mat = bodyMaterial(false), matD = bodyMaterial(true), depth = depthMaterial();
-    this.materials = [mat, matD];                                   // (the world adds its sky occlusion to them: public/src/vehicles.js)
+    const mat = bodyMaterial(false), matD = bodyMaterial(true), matL = bodyMaterial(false, false), matLD = bodyMaterial(true, false), depth = depthMaterial();
+    this.materials = [mat, matD, matL, matLD];                                   // (the world adds its sky occlusion to them: public/src/vehicles.js)
     for (const [li, n] of [[0, maxClose], [1, maxNear], [2, max]].map(([i, n]) => [i, Math.max(0, n)])) {
       // the medium set also carries the close-up bodies' shadow casters (cheaper shadows; the close-up meshes cast none)
       const geo = geos[li], set = { name: LEVELS[li], n, used: 0, m: {} }, extra = li === 1 ? Math.max(0, maxClose) : 0;
       for (const k in SEGS) {
         const g = geo[k], cap = Math.max(1, (n + extra) * SEGS[k]);
         for (const a of ATTR) g.setAttribute(a, new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage));
-        const m = new THREE.InstancedMesh(g, k === 'skirt' || k === 'coat' ? matD : mat, cap);
+        const m = new THREE.InstancedMesh(g, k === 'skirt' || k === 'coat' ? (li === 2 ? matLD : matD) : (li === 2 ? matL : mat), cap);
         m.customDepthMaterial = depth;
         m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = shadow && li !== 0; m.receiveShadow = true; m.count = 0; m.visible = false;
         m.name = 'body:' + k + ':' + LEVELS[li];

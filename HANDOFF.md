@@ -333,6 +333,15 @@ dead hazmat zombie has the protective suit and respirator, a builder the hi-vis 
 all-black eyes, no blood or wounds (owner, 2026-12-07); women smaller, narrower in the shoulders, often in long dresses,
 about half with long hair (`hairF`).
 
+**Body detail** (owner, 2026-12-07: "they look cheap next to the trees and cars"; owner chose improving our own code-built bodies,
+and "simpler models for far ones, better for close ones"). Close-up and medium bodies use PBR (MeshStandardMaterial) with
+roughness/metalness per region (`bodyRough` in bodies.js: wet eyes, leather, rubber, cloth...); the distant level keeps Lambert.
+Cloth folds (`bodyFolds`) are a bump in the shader, with the noise worked out once per pixel. Elbows, knees and wrists end
+in ball caps, and `flatAbove`/`flatBelow` in bodyparts.js `build()` bend the normals there, so the joint shows no seam. Sleeves
+follow the arm muscles (`sleeve(..., shape)`). Faces have relaxed lids and soft shade at the mouth corners. Look-dev:
+`body.html?who=players&wear=<head,torso,legs,feet,hands,back;...>&cam=x,y,z,tx,ty,tz`. Budgets in tools/tests/bodies_test.mjs
+(close-up 42k triangles: only the nearest 16 use it); crowd bench `body.html?crowd=200&bench=1` ~3.5 ms.
+
 **What players wear** (owner, 2026-12-07): others see you in your clothes. Twice a second the server works out each player's
 `wearKey` (head, torso, legs, feet, hands, back item ids) and sends `{t:"pwear", id, w}` to every client near them that has
 not had it yet; `playerLook(id, wear)` (bodies.js) draws the torso item as an outfit (`WEAR_TORSO`: hazmat -> the suit with
