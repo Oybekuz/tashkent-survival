@@ -337,7 +337,8 @@ about half with long hair (`hairF`).
 `wearKey` (head, torso, legs, feet, hands, back item ids) and sends `{t:"pwear", id, w}` to every client near them that has
 not had it yet; `playerLook(id, wear)` (bodies.js) draws the torso item as an outfit (`WEAR_TORSO`: hazmat -> the suit with
 its hood, labcoat -> doctor's coat, armyjacket -> camouflage, hivis -> builder's vest ...), trousers from the legs item, the
-hat from the head item, a respirator as the gas mask, the pack only with a bag on the back. A dead player's body keeps
+hat from the head item, a respirator as the gas mask, the pack only with a bag on the back. Never naked (owner,
+2026-12-07): nothing on the torso is a plain white t-shirt, nothing on the legs plain black shorts (`F_SHORTS`). A dead player's body keeps
 what it wore (`pbody.wear`). Every character is a man for now: women's clothes (`fem: 1` in items.js: dress, skirt,
 headscarf) cannot be put on (`Char.Wear` refuses; the inventory offers no Wear), they rip into rags.
 `body.html?who=players&wear=<head,torso,legs,feet,hands,back>;..` shows players in given clothes.

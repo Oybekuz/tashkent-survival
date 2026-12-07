@@ -11,7 +11,7 @@ import { mulberry32 } from './util.js';
 import { buildParts, LAY, BEND, HEAD_C, HS, EYE_POS } from './bodyparts.js';
 
 // look flags (F_FEM is set by makeLook)
-export const F_LONG = 1, F_DRESS = 2, F_PLAYER = 4, F_POLICE = 8, F_BALD = 16, F_FEM = 32, F_SCARF = 64, F_PACK = 128;
+export const F_LONG = 1, F_DRESS = 2, F_PLAYER = 4, F_POLICE = 8, F_BALD = 16, F_FEM = 32, F_SCARF = 64, F_PACK = 128, F_SHORTS = 256;
 export const HATS = ['', 'doppi', 'scarf', 'cap', 'police', 'helmet', 'scrubcap'];
 // outfits: which clothing layers they wear
 export const OUTFITS = ['tee', 'shirt', 'jacket', 'track', 'work', 'dress', 'police', 'hoodie', 'blouse', 'smart', 'smartF', 'hazmat', 'doctor', 'military',
@@ -284,6 +284,7 @@ vec3 bodyColour() {
     if (r == 2 && seg == 3 && L.y < -0.2) { c = sk; skin = true; }                                                    // shorts
     if (r == 2 && seg == 4) c = L.y < -0.33 ? vAlt * 0.9 : vAlt;                                                    // long socks
   }
+  if (mod(floor(fl / 256.0), 2.0) > 0.5 && r == 2 && (seg == 4 || (seg == 3 && L.y < -0.2))) { c = sk; skin = true; }   // plain shorts (a player with no trousers on)
   if ((outfit == O_OVERALLS) && (r == 1 || r == 27 || r == 30) && seg == 8) {   // bib and straps
     float ax = abs(L.x);
     if ((L.z > 0.0 && ax < 0.085 && L.y < 0.34) || L.y < 0.05 || (abs(ax - 0.075) < 0.016 && L.y > 0.28)) c = vAlt;
@@ -674,10 +675,13 @@ export function playerLook(id, wear) {
   const skin = pick(PSKIN), shirt = pick(PJACKET), pants = pick(PPANTS), hair = pick(PHAIR), pack = pick(PPACK), hr = r(), seed = Math.floor(r() * 1e9);
   if (wear === undefined) return makeLook({ skin, shirt, pants, hair, hat: hr < 0.3 ? 3 : 0, hatCol: hr < 0.3 ? pack : 0x14140f, seed, gore: 0, flags: F_LONG | F_PLAYER });
   const [head, torso, legs, , , back] = wear.split(','), T = WEAR_TORSO[torso], H = WEAR_HEAD[head];
-  const look = makeLook({ skin, shirt: torso ? shirt : 0xd8d4c8, pants: WEAR_LEGS[legs] ?? 0x8a8478, hair, seed, gore: 0, flags: F_LONG | F_PLAYER, fem: 0,
+  // never naked: with nothing on the torso a plain white t-shirt, with nothing on the legs plain black shorts
+  const WHITE = 0xeeeeea, BLACK = 0x161618, pantsC = legs ? WEAR_LEGS[legs] ?? 0x3a3f48 : BLACK;
+  const look = makeLook({ skin, shirt: torso ? shirt : WHITE, alt: torso ? undefined : WHITE, pants: pantsC, hair, seed, gore: 0, flags: F_LONG | F_PLAYER, fem: 0,
     outfit: OUTFITS.indexOf(T ? T[0] : 'tee'), sub: T && T[1] });
   const A = look.a, suit = T && T[0] === 'hazmat';
-  if (!suit) A[2] = WEAR_LEGS[legs] ?? 0x8a8478;                          // the trousers worn, whatever the outfit would pick
+  if (!suit) { A[2] = pantsC; if (!legs) A[8] = A[8] | F_SHORTS; }          // the trousers worn, whatever the outfit would pick
+  if (!torso) A[9] = (A[9] & ~0xffff) | bit('short');                       // a plain tee: short sleeves, tucked in, no belt
   if ((H && H[0]) || !suit) {                                            // the hat worn (a protective suit keeps its hood when none is)
     look.hat = H ? H[0] : 0; if (H && H[0]) A[4] = H[1] ?? pack;
     A[8] = (A[8] & ~F_SCARF);
