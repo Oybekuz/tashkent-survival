@@ -1,6 +1,7 @@
 // Looks of a zombie population dressed as public/src/zombies.js paint() does it: about half women, dresses and headscarves only
 // on women's bodies, dresses on a minority.   node tools/tests/bodies_mix_test.mjs
-import { makeLook, hemHeight, KNEE_Y, SHORTS, F_LONG, F_DRESS, F_BALD } from '../../public/src/bodies.js';
+import { makeLook, playerLook, hemHeight, KNEE_Y, SHORTS, OUTFITS, F_LONG, F_DRESS, F_BALD, F_SHORTS } from '../../public/src/bodies.js';
+import { ZOMBIE_VARIANTS } from '../../public/src/items.js';
 import { LAY } from '../../public/src/bodyparts.js';
 const SLEEVES = (1 << (LAY.short - 1)) | (1 << (LAY.long - 1)) | (1 << (LAY.jacket - 1));
 let immodest = 0; const why = new Set();
@@ -21,6 +22,20 @@ console.log(`women ${(fem / n * 100).toFixed(1)}%, dresses or skirts ${(dress / 
 console.log(Object.entries(out).map(([k, v]) => `${k} ${(v / n * 100).toFixed(1)}%`).join(', '));
 const share = (k) => (out[k] || 0) / n, top = Math.max(...Object.values(out)) / n;
 console.log(`outfits ${Object.keys(out).length}; largest share ${(top * 100).toFixed(1)}%; protective suits ${(share('hazmat') * 100).toFixed(1)}%, hospital ${(share('doctor') * 100).toFixed(1)}%, soldiers ${(share('military') * 100).toFixed(1)}%`);
+// never naked: every variant the server dresses a zombie in (both sexes, many seeds) is a known outfit with sleeves, and
+// every player look (whatever is taken off) has a top with sleeves and trousers or plain shorts
+const check = (L, who) => {
+  const hem = hemHeight(L), mask = L.a[9] & 0xffff;
+  if (!OUTFITS.includes(L.outfit)) { immodest++; why.add('no outfit ' + who); }
+  if (!(mask & SLEEVES)) { immodest++; why.add('no sleeves ' + who); }
+  if (hem !== null && hem > KNEE_Y + 0.005) { immodest++; why.add('hem ' + who); }
+  if (L.fem && (SHORTS.includes(L.outfit) || (L.a[8] & F_SHORTS))) { immodest++; why.add('shorts on a woman ' + who); }
+};
+for (const V of ZOMBIE_VARIANTS) for (const f of V.sex === 'f' ? [1] : V.sex === 'm' ? [0] : [0, 1]) for (let s = 0; s < 40; s++) {
+  if (!OUTFITS.includes(V.outfit)) { immodest++; why.add('unknown outfit ' + V.id); break; }
+  check(makeLook({ skin: 0, shirt: 0x7a2f2a, pants: 0, hair: 0, seed: s * 7919 + 1, gore: 0.6, flags: V.dress ? F_DRESS | F_LONG : F_LONG, fem: f, outfit: OUTFITS.indexOf(V.outfit), sub: V.sub }), 'variant ' + V.id);
+}
+for (const w of [',,,,,', ',hoodie,,,,', ',,jeans,,,', 'respirator,hazmat,,boots,,', 'cap,,,sneakers,,schoolbag', undefined]) check(playerLook(3, w), `player "${w}"`);
 console.log(`modest wear: ${immodest} looks break it ${[...why].join(', ')}`);
 const ok = immodest === 0 && share('hazmat') > 0.008 && share('hazmat') < 0.025 && share('doctor') > 0.02 && share('doctor') < 0.06 && share('military') > 0.015 && share('military') < 0.05 && top < 0.15 &&
   fem / n > 0.4 && fem / n < 0.62 && (out.dress || 0) / n < 0.16 && dress / n < 0.22 && maleDress === 0 && maleScarf === 0 && Object.keys(out).length >= 30;
