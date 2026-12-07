@@ -10,13 +10,14 @@
 //   body.html?who=players&pose=stand|walk|run|crouch|sneak|torch|dead|mix&acct=<first account id>: other players, drawn by the game's own code
 //     &wear=<head,torso,legs,feet,hands,back>;..: one player per list, in those clothes (items.js ids, as the server's "pwear")
 //   body.html?show=<outfit>,..: those outfits (src/bodies.js OUTFITS) on a man's and a woman's look, in the zombie poses
+//   body.html?vars=<variant id>,..[&vlook=N]: zombie variants dressed as in the game (clothes, hats, gloves, bags they can drop); &fem=1: women players
 //   body.html?crowd=<n>[&bench=1]: n of the infected walking about in a square, seen from a few metres (the detail levels as
 //     in the game: close-up within 11 m, medium within 30 m); bench=1 times 120 frames (window.__stats.ms per frame)
 // Headless shots: SOFTGL=1 node tools/cshot.mjs out.jpg "body.html?view=near&t=0.4"  (the GPU path loses its context here)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ZOMBIE_VARIANTS } from './src/items.js';
-import { Bodies, makeLook, newPose, walk, crouch, playerLook, playerPose, OUTFITS, F_LONG, F_DRESS, F_PLAYER, F_POLICE, F_BALD } from './src/bodies.js';
+import { Bodies, makeLook, variantLook, newPose, walk, crouch, playerLook, playerPose, OUTFITS, F_LONG, F_DRESS, F_PLAYER, F_POLICE, F_BALD } from './src/bodies.js';
 const q = new URLSearchParams(location.search), view = q.get('view') || 'line', T = +(q.get('t') || 0.4);
 const r = new THREE.WebGLRenderer({ antialias: !q.has('noaa'), preserveDrawingBuffer: true, powerPreference: 'high-performance' }); r.setPixelRatio(1); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = !q.has('nosh'); r.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(r.domElement);
@@ -61,7 +62,8 @@ const PPOSE = { stand: [0, 0], walk: [1.4, 0], run: [5, 0], crouch: [0, 1], snea
 const PMIX = ['stand', 'walk', 'run', 'crouch', 'sneak', 'torch', 'dead'];
 // wear=<head,torso,legs,feet,hands,back>;<...>: each player in those clothes (the server's "pwear"), standing
 const WEAR = q.has('wear') ? q.get('wear').split(';') : null;
-const players = () => (WEAR || PMIX).map((_, i) => ({ look: playerLook(acct + i, WEAR ? WEAR[i] : undefined), z: false }));
+const PFEM = +(q.get('fem') || 0);   // fem=1: the players are women
+const players = () => (WEAR || PMIX).map((_, i) => ({ look: playerLook(acct + i, WEAR ? WEAR[i] : undefined, PFEM), z: false }));
 // a crowd: the infected as src/zombies.js dresses them (palettes and flags), on a jittered grid
 const ZSH = [0x6b6f76, 0x7a2f2a, 0x2f4a6b, 0x566b3a, 0xb0a78f, 0x3a3a40, 0x8a6a3a, 0xc8c2b4, 0x4f3a5a, 0x2f5a58, 0xa35a2a], ZPA = [0x2e3440, 0x3d3a34, 0x4a4f5a, 0x27303a, 0x5a5046, 0x1f1f24], ZHA = [0x16120e, 0x2a2018, 0x3a3a3a, 0x0c0c0c];
 const ZSC = [0xa8322c, 0x2f6a8a, 0xd8c8a0, 0x6a3a7a, 0x2f7a52, 0xc88a2a];
@@ -72,10 +74,8 @@ const crowd = () => { const out = [], side = Math.ceil(Math.sqrt(crowdN)); let s
     // a variant as the server picks them (server/game/zombievar.go: half women, then by weight)
     const fem = rnd() < 0.5 ? 1 : 0, VL = ZOMBIE_VARIANTS.filter((v) => v.w > 0 && (!v.sex || v.sex === (fem ? 'f' : 'm')));
     let vx = rnd() * VL.reduce((a, v) => a + v.w, 0), V = VL[0]; for (const v of VL) { if ((vx -= v.w) <= 0) { V = v; break; } }
-    if (fem && hat === 1) hat = 0; if (!fem && hat === 2) hat = 3;
-    let flags = 0; if (hat === 2 || seed % 3) flags |= F_LONG; if (V.dress) flags |= F_DRESS | F_LONG; if (!fem && !hat && h(19) < 0.12) flags |= F_BALD;
-    const look = makeLook({ skin: SK[Math.floor(rnd() * SK.length)], shirt: ZSH[Math.floor(rnd() * ZSH.length)], pants: ZPA[Math.floor(rnd() * ZPA.length)], hair: ZHA[Math.floor(rnd() * ZHA.length)],
-      hat, hatCol: hat === 2 ? ZSC[seed % ZSC.length] : ZSH[Math.floor(rnd() * ZSH.length)], seed, gore: 0.25 + h(11) * 0.45, flags, fem, outfit: OUTFITS.indexOf(V.outfit), sub: V.sub });
+    const look = variantLook(V, seed % 100000, fem, { skin: SK[Math.floor(rnd() * SK.length)], shirt: ZSH[Math.floor(rnd() * ZSH.length)], pants: ZPA[Math.floor(rnd() * ZPA.length)], hair: ZHA[Math.floor(rnd() * ZHA.length)],
+      hatCol: ZSH[Math.floor(rnd() * ZSH.length)], seed, gore: 0.25 + h(11) * 0.45 });   // (as src/zombies.js paint(): clothes and hats from the variant)
     out.push({ look, z: true, cx: ((i % side) - side / 2) * 2.2 + (rnd() - 0.5), cz: -Math.floor(i / side) * 2.2 - 1 + (rnd() - 0.5), yaw: rnd() * 6.28, ph: rnd() * 6.28, s: (1.62 + rnd() * 0.22) / 1.75, w: 0.9 + rnd() * 0.3 });
   }
   return out; };
@@ -83,7 +83,11 @@ const crowd = () => { const out = [], side = Math.ceil(Math.sqrt(crowdN)); let s
 const showList = (q.get('show') || '').split(',').filter((k) => OUTFITS.includes(k));
 const showcase = () => showList.flatMap((k, i) => [0, 1].map((fem) => ({ z: true, look: makeLook({ skin: SK[(i * 2 + fem) % SK.length], shirt: ZSH[(i * 3 + fem) % ZSH.length], pants: ZPA[i % ZPA.length], hair: ZHA[(i + fem) % ZHA.length],
   seed: 1000 + i * 77 + fem * 31, gore: 0.7, flags: F_LONG, fem, outfit: OUTFITS.indexOf(k) }) }))).slice(0, 8);
-let shown = crowdN ? crowd() : showList.length ? showcase() : who === 'p' ? players() : people;
+// vars=<variant id>,..: those zombie variants (items.js ZOMBIE_VARIANTS) as the game dresses them, a man and/or a woman each; vlook=N shifts the look numbers (other hats, bags)
+const varList = (q.get('vars') || '').split(',').map((k) => ZOMBIE_VARIANTS.find((v) => v.id === k)).filter(Boolean), vlook = +(q.get('vlook') || 0);
+const varShow = () => varList.flatMap((V, i) => [0, 1].filter((f) => !V.sex || V.sex === (f ? 'f' : 'm')).map((fem) => ({ z: true, look: variantLook(V, 1000 + vlook + i * 37 + fem * 11, fem,
+  { skin: SK[(i * 2 + fem) % SK.length], shirt: ZSH[(i * 3 + fem) % ZSH.length], pants: ZPA[i % ZPA.length], hair: ZHA[(i + fem) % ZHA.length], hatCol: ZSH[(i * 5 + 2) % ZSH.length], seed: 1000 + i * 77 + fem * 31, gore: 0.5 }) }))).slice(0, 8);
+let shown = crowdN ? crowd() : varList.length ? varShow() : showList.length ? showcase() : who === 'p' ? players() : people;
 // on-screen controls: zombies / players, pose, detail level, pause; drag to orbit, wheel to zoom
 const ui = document.getElementById('ui');
 function btns(list, get, set, into = ui) {

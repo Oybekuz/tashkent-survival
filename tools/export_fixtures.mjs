@@ -1,7 +1,7 @@
 // Parity fixtures for the Go tests (run after changing public/src/items.js or public/src/cartypes.js):
 //   node tools/export_fixtures.mjs
 import { writeFileSync } from 'node:fs';
-import { rollLoot } from '../public/src/items.js';
+import { rollLoot, ZOMBIE_VARIANTS, variantRoll } from '../public/src/items.js';
 import { rollCar } from '../public/src/cartypes.js';
 import { Power } from '../public/src/w/power.js';
 import { readFileSync } from 'node:fs';
@@ -28,6 +28,10 @@ for (const [seed, o] of [[987654321, { first: 3, last: 21 }], [12345, { first: 1
 }
 writeFileSync(new URL('../server/game/testdata/power.json', import.meta.url), JSON.stringify({ names, power }));
 writeFileSync(new URL('../server/game/testdata/loot.json', import.meta.url), JSON.stringify(loot));
+// what a dead zombie drops = what the browser drew on it (bodies.js variantWorn): [variant index, look number, fem, ids rolled]
+const zv = [];
+ZOMBIE_VARIANTS.forEach((V, i) => { for (const lk of [1, 777, 4242, 31337, 99999]) for (const fem of [0, 1]) zv.push([i, lk, fem, variantRoll(V, lk, fem).filter((d) => d.got).map((d) => d.id).join(',')]); });
+writeFileSync(new URL('../server/game/testdata/zombievar.json', import.meta.url), JSON.stringify(zv));
 writeFileSync(new URL('../server/game/testdata/cars.json', import.meta.url), JSON.stringify(cars));
 const n = {}; for (const c of cars) n[c[1]] = (n[c[1]] || 0) + 1;
 console.log(loot.length, 'loot rows,', cars.length, 'cars:', JSON.stringify(n));

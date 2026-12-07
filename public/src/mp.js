@@ -161,7 +161,7 @@ export class Multi {
     for (const [id, x, y, zz, yaw, st, ty, look, pitch, vs] of list) {
       let z = this.zById.get(id);
       if (!z) {
-        z = Z.make(x, zz, mulberry32(look * 2654435761 >>> 0), { y, vs }); if (!z) continue;   // vs: what it wears (variant * 2 + 1 for a woman)
+        z = Z.make(x, zz, mulberry32(look * 2654435761 >>> 0), { y, vs, look }); if (!z) continue;   // vs: what it wears (variant * 2 + 1 for a woman); look: also rolls its hat, gloves, bag (bodies.js variantWorn)
         z.sid = id; z.type = ZTYPE[ty] || 'walk'; z.yaw = yaw; this.zById.set(id, z);
       }
       z.nx = x; z.ny = y; z.nz = zz; z.nyaw = yaw; z.seen = now;

@@ -67,8 +67,10 @@ func VariantSex(seed int64, i int) int {
 	return 0
 }
 
-// VariantDrops: the clothes a dead zombie of variant i still has on (each by its chance, from the seed).
-func VariantDrops(i int, seed uint32, day int) []*Item {
+// VariantDrops: the clothes a dead zombie of variant i still has on (each by its chance). seed is the zombie's look number
+// (Zombie.Look, which the browsers get too): public/src/bodies.js variantWorn rolls the same numbers to draw the hat, gloves, bag
+// and vest it can drop. fem: 1 for a woman (VariantSex); a drop marked "f" or "m" only on that sex (the roll is still taken).
+func VariantDrops(i int, seed uint32, day int, fem int) []*Item {
 	if i < 0 || i >= len(ZombieVariants) {
 		return nil
 	}
@@ -78,7 +80,13 @@ func VariantDrops(i int, seed uint32, day int) []*Item {
 		if len(d) < 2 {
 			continue
 		}
-		if r() < rawNum(d[1]) {
+		x := r()
+		if len(d) > 2 {
+			if s := rawStr(d[2]); (s == "f" && fem != 1) || (s == "m" && fem == 1) {
+				continue
+			}
+		}
+		if x < rawNum(d[1]) {
 			if it := MakeItem(rawStr(d[0]), 1, day); it != nil {
 				out = append(out, it)
 			}

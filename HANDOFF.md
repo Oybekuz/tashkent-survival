@@ -333,6 +333,19 @@ dead hazmat zombie has the protective suit and respirator, a builder the hi-vis 
 all-black eyes, no blood or wounds (owner, 2026-12-07); women smaller, narrower in the shoulders, often in long dresses,
 about half with long hair (`hairF`).
 
+**Clothes are items, both ways** (owner, 2026-12-07: "make all items inter wearable"; "prevent men wearing women's headscarf").
+Every zombie look is made of real items and every wearable item can be drawn: `applyWorn` in `public/src/bodies.js` dresses a
+look from worn item ids (hat, respirator, gloves, shoe kind, bag, body armour, camouflage on the army jacket / army trousers
+separately, a long skirt in the trousers' colour). Players: `playerLook(id, pwear, fem)`. Zombies: `variantLook` — the first top,
+trousers and shoes in the variant's `drops` (items.js `ZOMBIE_VARIANTS`) are always drawn; a hat, gloves, bag or vest only when
+the roll gives it, and the roll (`variantRoll`) is the server's `VariantDrops` from the zombie's look number, so what you see on a
+zombie is what its corpse can drop (`TestVariantDropParity`, fixture from `node tools/export_fixtures.mjs`). A drop with a third
+field `'f'`/`'m'` is for that sex only (headscarf never on a man, doppi never on a woman). Women's items (`fem: 1`) are refused
+by the server for men and ignored by `applyWorn` on a man's look; they are ready for when players can choose to be a woman
+(`body.html?who=players&fem=1&wear=...`). The protective suit is one piece (hood, gloves, boot covers); the respirator is a
+separate head item. Look-dev: `body.html?vars=military,hazmat,police,...&vlook=N`. Flags in the shader are decoded from
+`floor(vInfo.z + 0.5)`: interpolation can leave the big flag number a hair below a whole number and flip bits.
+
 **Body detail** (owner, 2026-12-07: "they look cheap next to the trees and cars"; owner chose improving our own code-built bodies,
 and "simpler models for far ones, better for close ones"). Close-up and medium bodies use PBR (MeshStandardMaterial) with
 roughness/metalness per region (`bodyRough` in bodies.js: wet eyes, leather, rubber, cloth...); the distant level keeps Lambert.

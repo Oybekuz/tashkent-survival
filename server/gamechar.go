@@ -260,7 +260,7 @@ func (w *World) contGet(r *contRef) []*game.Item {
 		}
 		l := game.RollLoot(typ, 0, seed, w.clock.Day, game.LootOpts{})
 		if z != nil {
-			l = append(l, game.VariantDrops(z.Var, seed, w.clock.Day)...) // the clothes it still has on
+			l = append(l, game.VariantDrops(z.Var, uint32(z.Look), w.clock.Day, game.VariantSex(z.Seed, z.Var))...) // the clothes it still has on (rolled as the browsers drew them)
 		}
 		if l == nil {
 			l = []*game.Item{}

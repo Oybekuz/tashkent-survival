@@ -8,10 +8,14 @@
 // position, so no textures are needed.
 import * as THREE from 'three';
 import { mulberry32 } from './util.js';
+import { ITEMS, variantRoll } from './items.js';
 import { buildParts, LAY, BEND, HEAD_C, HS, EYE_POS } from './bodyparts.js';
 
 // look flags (F_FEM is set by makeLook)
 export const F_LONG = 1, F_DRESS = 2, F_PLAYER = 4, F_POLICE = 8, F_BALD = 16, F_FEM = 32, F_SCARF = 64, F_PACK = 128, F_SHORTS = 256;
+// worn items (applyWorn): camouflage on the top / on the trousers, a skirt in the trousers' colour, gloves (2 bits: 1 work,
+// 2 leather) and shoes (3 bits: 1 leather shoes, 2 trainers, 3 boots, 4 rubber galoshes; 0: picked from the seed)
+export const F_CAMOT = 512, F_CAMOL = 1024, F_SKIRT = 2048, F_GLOVE1 = 4096, F_SHOE1 = 16384;
 export const HATS = ['', 'doppi', 'scarf', 'cap', 'police', 'helmet', 'scrubcap'];
 // outfits: which clothing layers they wear
 export const OUTFITS = ['tee', 'shirt', 'jacket', 'track', 'work', 'dress', 'police', 'hoodie', 'blouse', 'smart', 'smartF', 'hazmat', 'doctor', 'military',
@@ -73,10 +77,12 @@ vec3 iSkin = bRGB(iA.x), iShirt = bRGB(iA.y), iPants = bRGB(iA.z), iHair = bRGB(
 vLoc = position; vReg = int(rb.x + 0.5); vOut = bMask; vInfo = vec4(iB.z, iB.w, iC.x, rb.y); vAlt = iAlt; vSkin = iSkin; vHair = iHair; vSeg = iC.w;
 bool bJk = ((bMask >> 1) & 1) == 1, bVest = ((bMask >> 5) & 1) == 1, bBelt = ((bMask >> 7) & 1) == 1;
 int bOutf = bMask >> 16;
-float bSh = bOutf == O_SMART || bOutf == O_SMARTF ? 0.1 : bOutf == O_MILITARY ? 0.32 + 0.1 * step(0.5, fract(iB.z * 7.0)) : fract(iB.z * 13.7);                                  // shoe kind: leather black / brown, sneakers white / dark / grey
+float bShK = mod(floor(iC.x / 16384.0 + 0.001), 8.0), bShR = fract(iB.z * 13.7);   // the shoes worn (F_SHOE1), else from the seed
+float bSh = bShK > 3.5 ? 0.05 : bShK > 2.5 ? 0.12 + 0.3 * step(0.6, bShR) : bShK > 1.5 ? (bShR < 0.45 ? 0.55 : bShR < 0.75 ? 0.75 : 0.9) : bShK > 0.5 ? (bShR < 0.6 ? 0.1 : 0.35)
+  : bOutf == O_SMART || bOutf == O_SMARTF ? 0.1 : bOutf == O_MILITARY ? 0.32 + 0.1 * step(0.5, fract(iB.z * 7.0)) : bShR;                                  // shoe kind: leather black / brown, sneakers white / dark / grey
 vec3 c = iSkin;
 if (vReg == 1 || vReg == 12 || vReg == 30) c = bJk ? iAlt : iShirt;      // shirt (under a jacket: the second colour)
-else if (vReg == 14) c = bOutf == O_SMARTF ? iPants : bOutf == O_DOCTOR ? iAlt : iShirt;   // (a tunic's hem: the top's colour)          // dress, or a knee-length skirt
+else if (vReg == 14) c = bOutf == O_SMARTF || mod(floor(iC.x / 2048.0 + 0.001), 2.0) > 0.5 ? iPants : bOutf == O_DOCTOR ? iAlt : iShirt;   // (a tunic's hem: the top's colour)          // dress, or a knee-length skirt
 else if (vReg == 21 || vReg == 26) c = iShirt;    // jacket, dress, painted sleeves
 else if (vReg == 22) c = iAlt;                                  // hi-vis vest
 else if (vReg == 27) c = bVest ? iAlt : iShirt;             // the outermost layer (painted levels)
@@ -202,14 +208,16 @@ float bBand(float d, float w) { float p = max(bPx, 1e-5); return clamp((w - abs(
 float bFine(float period) { return smoothstep(period * 0.5, period * 0.2, bPx); }
 vec3 bodyColour() {
   bPx = length(fwidth(vLoc)) * 0.7;
-  vec3 c = vCol, sk = vSkin; int r = vReg, seg = bSegK(); float side = bSide(), seed = vInfo.x, gore = vInfo.y, fl = vInfo.z;
+  vec3 c = vCol, sk = vSkin; int r = vReg, seg = bSegK(); float side = bSide(), seed = vInfo.x, gore = vInfo.y, fl = floor(vInfo.z + 0.5);   // (flags: whole numbers, interpolation can leave them a hair below)
   int outfit = vOut >> 16; bool zom = gore > 0.01, fem = mod(floor(fl / 32.0), 2.0) > 0.5, player = mod(floor(fl / 4.0), 2.0) > 0.5;
   bool longS = bWorn(3), jk = bWorn(2), vest = bWorn(6);
   vec3 L = vLoc;
   float h1 = fract(seed * 7.31), h2 = fract(seed * 3.17 + 0.3), h3 = fract(seed * 11.9 + 0.7);
   bool skin = r == 0;
-  bool packed = mod(floor(fl / 128.0), 2.0) > 0.5;
-  if (outfit == O_HAZMAT && seg == 5) { c = vAlt * 1.2; skin = false; }   // rubber gloves
+  bool packed = mod(floor(fl / 128.0), 2.0) > 0.5, skirtP = mod(floor(fl / 2048.0), 2.0) > 0.5;   // skirtP: a skirt of its own (not the dress)
+  int glove = int(mod(floor(fl / 4096.0), 4.0) + 0.5);
+  if (seg == 5 && glove > 0) { c = glove == 1 ? vec3(0.4, 0.34, 0.22) : vec3(0.06, 0.045, 0.035); skin = false; }   // work gloves (suede), leather gloves
+  else if (outfit == O_HAZMAT && seg == 5) { c = vAlt * 1.2; skin = false; }   // the suit's rubber gloves
   // painted sleeves (lighter levels): bare below the hem
   if (r == 26) { bool sl = seg == 1 ? (longS || L.y > -0.13) : (longS && L.y > -0.228); if (!sl) { c = sk; skin = true; } else if (seg == 2 && L.y < -0.205) c *= 0.88; }
   // necklines
@@ -256,7 +264,7 @@ vec3 bodyColour() {
     }
     if (outfit == O_TEE && h1 < 0.3 && (shirtLike || r == 12 || r == 26)) c = mix(c, vAlt, bBand((fract(L.y / 0.05 + 0.61) - 0.5) * 0.05, 0.0095));   // stripes
     if (outfit == O_TEE && h1 > 0.72 && front && shirtLike && abs(L.x) < 0.065 && L.y > 0.22 && L.y < 0.34) c = mix(c, vAlt, 0.85);   // a print
-    if ((outfit == O_SHIRT && h1 < 0.45) || (outfit == O_BLOUSE && h1 < 0.3)) {   // checks
+    if (((outfit == O_SHIRT && h1 < 0.45) || (outfit == O_BLOUSE && h1 < 0.3)) && !(r == 14 && skirtP)) {   // checks (not on a separate skirt)
       vec2 q = seg == 8 ? L.xy : vec2(atan(L.z, L.x) * 0.045, L.y);
       float gx = step(0.62, fract(q.x / 0.028)), gy = step(0.62, fract(q.y / 0.028));
       c = mix(c, vAlt, mix(0.3, 0.45 * max(gx, gy) + 0.2 * gx * gy, bFine(0.028)));
@@ -285,7 +293,9 @@ vec3 bodyColour() {
   }
   // uniforms and work clothes
   bool cl = !skin && (bCloth(r) || r == 6);
-  if (outfit == O_MILITARY && cl && !(r == 22 || (r == 27 && vest && L.y > 0.06 && L.y < 0.44))) {   // digital camouflage
+  bool camo = r == 11 ? false : r == 2 ? mod(floor(fl / 1024.0), 2.0) > 0.5 : mod(floor(fl / 512.0), 2.0) > 0.5;   // army jacket / army trousers worn
+  if (!player && outfit == O_MILITARY && gore > 0.01 && fl < 512.0) camo = true;                              // (an old-style soldier look)
+  if (camo && cl && !(r == 22 || (r == 27 && vest && L.y > 0.06 && L.y < 0.44))) {   // digital camouflage
     vec3 q = floor(L * 95.0 + seed * 31.0) / 95.0;
     float n = bNoise(q * 14.0 + seed * 3.0) * 0.7 + bNoise(q * 40.0) * 0.3;
     c = n < 0.4 ? vec3(0.1, 0.105, 0.065) : n < 0.53 ? vec3(0.17, 0.15, 0.1) : n < 0.64 ? vec3(0.055, 0.058, 0.042) : vec3(0.13, 0.11, 0.075);
@@ -327,8 +337,6 @@ vec3 bodyColour() {
     if (cl && (seg == 8 || seg == 1) && r != 2) { if ((seg == 1 && L.y < -0.11) || (seg == 8 && abs(L.x) < 0.09 && L.y > 0.43)) c = vAlt; }   // contrast trims
     if (cl && seg == 8 && L.z < 0.0) { vec2 p = vec2(L.x, L.y - 0.2) / vec2(0.05, 0.1); int nm = 2 + int(fract(seed * 17.3) * 97.0);
       if (bDigit(p + vec2(1.15, 0.0), nm / 10) + bDigit(p - vec2(0.15, 0.0), nm - (nm / 10) * 10) > 0.5) c = vAlt; }   // a plain number on the back
-    if (r == 2 && seg == 3 && L.y < -0.2) { c = sk; skin = true; }                                                    // shorts
-    if (r == 2 && seg == 4) c = L.y < -0.33 ? vAlt * 0.9 : vAlt;                                                    // long socks
   }
   if (mod(floor(fl / 256.0), 2.0) > 0.5 && r == 2 && (seg == 4 || (seg == 3 && L.y < -0.2))) { c = sk; skin = true; }   // plain shorts (a player with no trousers on)
   if ((outfit == O_OVERALLS) && (r == 1 || r == 27 || r == 30) && seg == 8) {   // bib and straps
@@ -537,9 +545,9 @@ export function makeLook({ skin, shirt, pants, hair, hat = 0, hatCol = 0, seed =
   else if (k === 'shirt') { mask = bit('collar') | (long ? bit('long') : bit('short')) | bit('belt') | (u < 0.2 ? bit('untuck') : 0); a ??= _mix(shirt, u2 < 0.5 ? 0xffffff : 0x000000, 0.35); }
   else if (k === 'jacket') { mask = bit('jacket') | bit('long') | (u < 0.5 ? bit('collar') : 0) | bit('belt'); a ??= INNER[Math.floor(u2 * INNER.length)]; }
   else if (k === 'track') { mask = bit('stand') | bit('long') | bit('untuck'); a ??= STRIPE[Math.floor(u2 * 3)]; if (u < 0.7) pants = _mix(shirt, 0x000000, 0.25); }
-  else if (k === 'work') { mask = (flags & F_PLAYER ? 0 : bit('vest')) | bit('long') | bit('stand') | bit('belt'); a ??= VESTC[Math.floor(u2 * VESTC.length)]; }
+  else if (k === 'work') { mask = bit('vest') | bit('long') | bit('stand') | bit('belt'); a ??= VESTC[Math.floor(u2 * VESTC.length)]; }
   else if (k === 'dress') { mask = long ? bit('long') : bit('short'); a ??= _mix(shirt, 0xd8c8a0, 0.6); }
-  else if (k === 'police') { mask = bit('collar') | bit('long') | bit('belt'); a ??= 0x2a3442; }
+  else if (k === 'police') { if (!(flags & F_PLAYER)) { shirt = u2 < 0.6 ? 0x3a4f6a : 0x34465e; pants = 0x2a3442; } mask = bit('collar') | bit('long') | bit('belt'); a ??= 0x2a3442; }
   else if (k === 'smart') {                                         // a white or light-blue shirt, dark trousers, sometimes a tie and a lanyard badge
     shirt = u < 0.6 ? 0xe4e4e0 : 0xb4c8dc; pants = u2 < 0.5 ? 0x1f2024 : 0x2a2e38;
     mask = bit('collar') | (long ? bit('long') : bit('short')) | bit('belt'); a ??= u2 < 0.5 ? 0x2a3550 : 0x5a1e22;
@@ -746,34 +754,87 @@ export function crouch(P, d) {
 const PSKIN = [0xd9b08c, 0xc89a78, 0xb5835e, 0xe3c0a0, 0x9a6a4a, 0xc08a68], PPANTS = [0x2f3f5a, 0x3a3f48, 0x2a2a2e, 0x4a4436, 0x3c4a36], PHAIR = [0x16120e, 0x2a2018, 0x3a2a1c, 0x0c0c0c, 0x5a4630];
 const PJACKET = [0x4a5a3a, 0x2f3f52, 0x6a3a2a, 0x5a5a5e, 0x8a6a3a, 0x2e4a4a, 0x7a2a2a, 0x3a3440];
 const PPACK = [0x2a3a2a, 0x3a2a1e, 0x1e2a3a, 0x4a4a42, 0x6a4a1e];
-// what each worn item looks like on a player (items.js ids): the torso item picks the outfit ([outfit, sub]), the legs item the
-// trousers' colour, the head item the hat ([HATKEY index, colour]). Every character is a man for now (no women's clothes).
+// what each worn item (items.js ids) looks like: a top is an outfit (+ its sub-kind), trousers a colour, a head item a hat
+// ([HATKEY index, colour or null for the body's own, colour when none]).
 const WEAR_TORSO = { tshirt: ['tee'], hoodie: ['hoodie'], shirt: ['shirt'], tracktop: ['track'], sweater: ['sweater'], jacket: ['jacket'], coat: ['wintercoat'],
   labcoat: ['doctor', 'coat'], scrubs: ['doctor', 'scrubs'], hazmat: ['hazmat'], armyjacket: ['military'], hivis: ['builder'], uniform: ['guard'], apron: ['apron'],
-  denim: ['denim'], puffer: ['puffer'], leather: ['leather'], vest: ['police'] };
-const WEAR_LEGS = { jeans: 0x2f3f5a, trackpants: 0x26272e, trousers: 0x3a3f48, armypants: 0x5a5e44, workpants: 0x4a4436 };
-const WEAR_HEAD = { doppi: [1, 0x14140f], cap: [3, null], hardhat: [5, 0xd8b830], armyhelmet: [5, 0x4f5440], helmet: [5, 0x1e1e22], respirator: [0, 0] };
+  denim: ['denim'], puffer: ['puffer'], leather: ['leather'], vest: ['police'], policeshirt: ['police'], polo: ['polo'], longtee: ['longtee'], footballshirt: ['football'],
+  flannel: ['flannel'], officeshirt: ['smart'], blouse: ['blouse'], officeblouse: ['smartF'], tunic: ['tunic'], cardigan: ['cardigan'], trench: ['trench'],
+  workjacket: ['work'], chefjacket: ['cook'], drivershirt: ['driver'], courierjacket: ['courier'], overalls: ['overalls'], dress: ['dress'] };
+const WEAR_LEGS = { jeans: 0x2f3f5a, trackpants: 0x26272e, trousers: 0x3a3f48, armypants: 0x5a5e44, workpants: 0x4a4436, skirt: 0x2a2c34 };
+const WEAR_HEAD = { doppi: [1, 0x14140f], cap: [3, null], headscarf: [2, null], hardhat: [5, null, 0xd8b830], armyhelmet: [5, 0x4f5440], helmet: [5, 0x1e1e22],
+  beanie: [6, null], scrubcap: [6, null], chefcap: [6, 0xe8e8e4], policecap: [4, 0x2a3a52], respirator: [0, 0] };
+const SUITS = new Set(['hazmat', 'scrubs', 'overalls', 'dress']);           // tops that are the trousers too
+const SHOEK = { shoes: 1, sneakers: 2, boots: 3, kalish: 4 }, GLOVEK = { workgloves: 1, leathergloves: 2 };
+const SCARFC = [0xa8322c, 0x2f6a8a, 0xd8c8a0, 0x6a3a7a, 0x2f7a52, 0xc88a2a];
+const JEANS = [0x2f3f5a, 0x3a4c6a, 0x26344a, 0x48566a];
+// dress a look (makeLook) in worn items w = { head, torso, legs, feet, hands, back, vest } (the top must be the look's outfit):
+// the hat, respirator, gloves, shoes, bag, body armour, camouflage, skirt and the trousers' colour. Women's items only on a woman.
+// o.hatCol: a cap's or knit hat's colour; o.pants: the trousers' colour (players: none means plain shorts).
+export function applyWorn(look, w, { fem = 0, hatCol = 0x303030, player = false } = {}) {
+  const A = look.a, fit = (id) => id && ITEMS[id] && (!ITEMS[id].fem || fem) ? id : undefined;
+  const head = fit(w.head), legs = fit(w.legs), torso = w.torso, suit = SUITS.has(torso);
+  let fl = A[8] & ~(F_SCARF | F_PACK | F_CAMOT | F_CAMOL | F_SKIRT | 3 * F_GLOVE1 | 7 * F_SHOE1 | F_SHORTS);
+  const H = WEAR_HEAD[head];
+  if (H && H[0]) { const own = look.hat === H[0] ? A[4] : null; look.hat = H[0]; A[4] = H[1] ?? own ?? (H[0] === 2 ? SCARFC[Math.floor(A[6] * 6) % 6] : H[0] === 6 && torso === 'scrubs' ? A[1] : H[0] === 6 ? _mix(A[1], 0x202024, 0.55) : H[0] === 3 && look.outfit === 'military' ? 0x5a5e44 : H[2] ?? hatCol); }
+  else if (torso !== 'hazmat') look.hat = 0;                                // (a protective suit keeps its hood)
+  if (look.hat === 2) fl |= F_SCARF;
+  look.gasmask = head === 'respirator';
+  const vest = w.vest === 'vest' || torso === 'vest';                      // body armour: over a police shirt, or a plate carrier on a soldier
+  if (look.outfit === 'police' || look.outfit === 'military') { A[9] = vest ? A[9] | bit('vest') : A[9] & ~bit('vest'); if (vest && look.outfit === 'police') A[5] = 0x1c2230; }
+  if (torso === 'armyjacket') fl |= F_CAMOT;
+  if (!suit) {
+    if (legs) A[2] = player ? WEAR_LEGS[legs] ?? 0x3a3f48 : legs === 'jeans' ? JEANS[Math.floor(A[6] * 4) % 4] : legs === 'workpants' || legs === 'armypants' ? WEAR_LEGS[legs] : A[2];
+    else if (player) { A[2] = 0x161618; fl |= F_SHORTS; }                    // never naked: plain black shorts
+    if (legs === 'armypants') fl |= F_CAMOL;
+  }
+  if (legs === 'skirt' && !suit) { look.dress = true; look.skirt = 0; fl |= F_SKIRT; }   // a long skirt in the trousers' colour
+  else if (look.outfit === 'tunic') { look.dress = true; look.skirt = 2; }
+  else if (torso !== 'dress' && !(fl & F_DRESS)) { look.dress = false; look.skirt = 0; }
+  if (SHOEK[w.feet]) fl += SHOEK[w.feet] * F_SHOE1;
+  if (GLOVEK[w.hands]) fl += GLOVEK[w.hands] * F_GLOVE1;
+  look.pack = !!w.back; if (w.back) fl |= F_PACK;
+  A[8] = fl;
+  return look;
+}
+// an infected's clothes from its server variant (items.js ZOMBIE_VARIANTS): the first top, trousers and shoes always; a hat,
+// gloves, a bag or a vest when the roll gives it — the same roll as server/game/zombievar.go VariantDrops (from the look number),
+// so a zombie drawn with a cap drops a cap
+export function variantWorn(V, lookNo, fem) {
+  const w = {};
+  for (const { id, got } of variantRoll(V, lookNo, fem)) {
+    const d = ITEMS[id], s = id === 'vest' ? 'vest' : d && d.slot;      // (body armour goes over the top)
+    if (!s || w[s]) continue;
+    if (s === 'torso' || s === 'legs' || s === 'feet' || got) w[s] = id;
+  }
+  return w;
+}
+// an infected in its server variant: colours from the caller (o: skin, shirt, pants, hair, hatCol, seed, gore), clothes by variantWorn
+export function variantLook(V, lookNo, fem, o) {
+  const w = variantWorn(V, lookNo, fem), h = (k) => (Math.imul(o.seed + Math.imul(k, 0x9e3779b9), 2654435761) >>> 24) / 255;
+  let flags = 0;
+  if (w.head === 'headscarf' || o.seed % 3) flags |= F_LONG;
+  if (V.dress) flags |= F_DRESS | F_LONG;
+  if (!fem && !w.head && h(19) < 0.12) flags |= F_BALD;
+  const look = makeLook({ ...o, hat: 0, hatCol: 0, flags, fem, outfit: OUTFITS.indexOf(V.outfit), sub: V.sub });
+  look.worn = w;
+  return applyWorn(look, w, { fem, hatCol: o.hatCol });
+}
 // a player's look: face, skin and hair from the account id (the same on every screen); with `wear` (the server's "pwear":
-// head,torso,legs,feet,hands,back item ids) the clothes are what they wear, otherwise clothes picked from the id
-export function playerLook(id, wear) {
+// head,torso,legs,feet,hands,back item ids) the clothes are what they wear, otherwise clothes picked from the id.
+// fem: a woman (every character is a man for now; women's items are only drawn on a woman)
+export function playerLook(id, wear, fem = 0) {
   const r = mulberry32((id * 2654435761) >>> 0), pick = (a) => a[Math.floor(r() * a.length)];
   const skin = pick(PSKIN), shirt = pick(PJACKET), pants = pick(PPANTS), hair = pick(PHAIR), pack = pick(PPACK), hr = r(), seed = Math.floor(r() * 1e9);
-  if (wear === undefined) return makeLook({ skin, shirt, pants, hair, hat: hr < 0.3 ? 3 : 0, hatCol: hr < 0.3 ? pack : 0x14140f, seed, gore: 0, flags: F_LONG | F_PLAYER });
-  const [head, torso, legs, , , back] = wear.split(','), T = WEAR_TORSO[torso], H = WEAR_HEAD[head];
-  // never naked: with nothing on the torso a plain white t-shirt, with nothing on the legs plain black shorts
-  const WHITE = 0xeeeeea, BLACK = 0x161618, pantsC = legs ? WEAR_LEGS[legs] ?? 0x3a3f48 : BLACK;
-  const look = makeLook({ skin, shirt: torso ? shirt : WHITE, alt: torso ? undefined : WHITE, pants: pantsC, hair, seed, gore: 0, flags: F_LONG | F_PLAYER, fem: 0,
+  if (wear === undefined) return makeLook({ skin, shirt, pants, hair, hat: hr < 0.3 ? 3 : 0, hatCol: hr < 0.3 ? pack : 0x14140f, seed, gore: 0, flags: F_LONG | F_PLAYER, fem });
+  let [head, torso, legs, feet, hands, back] = wear.split(',');
+  if (torso && ITEMS[torso] && ITEMS[torso].fem && !fem) torso = '';      // women's clothes only on a woman
+  const T = WEAR_TORSO[torso], WHITE = 0xeeeeea;
+  // never naked: with nothing on the torso a plain white t-shirt
+  const look = makeLook({ skin, shirt: T ? shirt : WHITE, alt: T ? undefined : WHITE, pants, hair, seed, gore: 0, flags: F_LONG | F_PLAYER, fem,
     outfit: OUTFITS.indexOf(T ? T[0] : 'tee'), sub: T && T[1] });
-  const A = look.a, suit = T && T[0] === 'hazmat';
-  if (!suit) { A[2] = pantsC; if (!legs) A[8] = A[8] | F_SHORTS; }          // the trousers worn, whatever the outfit would pick
-  if (!torso) A[9] = (A[9] & ~0xffff) | bit('short');                       // a plain tee: short sleeves, tucked in, no belt
-  if ((H && H[0]) || !suit) {                                            // the hat worn (a protective suit keeps its hood when none is)
-    look.hat = H ? H[0] : 0; if (H && H[0]) A[4] = H[1] ?? pack;
-    A[8] = (A[8] & ~F_SCARF);
-  }
-  if (head === 'respirator') look.gasmask = true;
-  look.pack = !!back; A[8] = back ? A[8] | F_PACK : A[8] & ~F_PACK;
-  return look;
+  if (!T) look.a[9] = (look.a[9] & ~0xffff) | bit('short');                // a plain tee: short sleeves, tucked in, no belt
+  return applyWorn(look, { head, torso: T ? torso : '', legs, feet, hands, back }, { fem, hatCol: pack, player: true });
 }
 // a player's pose from what the server sends: sp ground speed (m/s), ph walk phase, fl flags (1 crouch, 2 torch, 8 dead), pitch of the view
 // P must already hold x, y, z, yaw with the other fields zeroed

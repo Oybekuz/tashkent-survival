@@ -1,7 +1,7 @@
 // The infected as this browser draws them: puppets of the server's zombies (server/game/zombies.go owns their AI; public/src/mp.js
 // feeds them from its snapshots), my hits proposed to the server, instanced animated rendering, corpses.
 import { TILE, clamp, angDiff } from './util.js';
-import { Bodies, makeLook, newPose, walk, OUTFITS, F_LONG, F_DRESS, F_POLICE, F_BALD } from './bodies.js';
+import { Bodies, makeLook, variantLook, newPose, walk, F_LONG, F_DRESS, F_POLICE, F_BALD } from './bodies.js';
 import { ZOMBIE_VARIANTS } from './items.js';
 
 const MAX = 280;
@@ -56,9 +56,8 @@ export class Zombies {
     else if (hr < 0.12) { zb.hat = 2; zb.hatCol = SCARF[Math.floor(rnd() * SCARF.length)]; }   // headscarf
     else if (hr < 0.3) { zb.hat = 3; zb.hatCol = SHIRT[Math.floor(rnd() * SHIRT.length)]; }   // cap
     if (o.vs !== undefined && ZOMBIE_VARIANTS[o.vs >> 1]) {              // the server says what it wears (server/game/zombievar.go)
-      zb.vari = ZOMBIE_VARIANTS[o.vs >> 1]; zb.fem = o.vs & 1;
-      if (zb.fem && zb.hat === 1) zb.hat = 0;                           // a skullcap on a man only, a headscarf on a woman only
-      if (!zb.fem && zb.hat === 2) zb.hat = 3;
+      zb.vari = ZOMBIE_VARIANTS[o.vs >> 1]; zb.fem = o.vs & 1; zb.lookNo = o.look ?? 0;
+      if (!zb.hatCol) zb.hatCol = SHIRT[zb.seed % SHIRT.length];        // (hats come from the variant: variantWorn)
     }
     this.list.push(zb);
     this.paint(zb);
@@ -67,20 +66,17 @@ export class Zombies {
 
   paint(z) {
     const h = (k) => (Math.imul(z.seed + Math.imul(k, 0x9e3779b9), 2654435761) >>> 24) / 255;   // one hashed byte per k (seeds are < 2^30: their own high bytes were nearly constant)
-    let flags = 0;
-    if (z.hat === 2 || z.police || z.seed % 3) flags |= F_LONG;
     const V = z.vari;
-    if (V) {                                                           // dressed as the server's variant
-      if (V.dress) flags |= F_DRESS | F_LONG;
-      if (z.police) flags |= F_POLICE;
-      if (!z.fem && !z.hat && h(19) < 0.12) flags |= F_BALD;
-    } else {                                                           // (no variant from the server: the old look)
-      if ((z.hat === 2 && h(23) < 0.5) || (!z.hat && h(27) < 0.1)) flags |= F_DRESS;   // a dress: some of the women
-      if (z.police) flags |= F_POLICE;
-      if (!z.hat && h(19) < 0.12) flags |= F_BALD;
+    if (V) {                                                           // dressed as the server's variant, in exactly what it can drop
+      z.look = variantLook(V, z.lookNo, z.fem, { skin: z.skin, shirt: z.shirt, pants: z.pants, hair: z.hair, hatCol: z.hatCol, seed: z.seed, gore: 0.25 + h(11) * 0.45 });
+      return;
     }
-    z.look = makeLook({ skin: z.skin, shirt: z.shirt, pants: z.pants, hair: z.hair, hat: z.hat, hatCol: z.hat ? z.hatCol : SCARF[z.seed % SCARF.length], seed: z.seed, gore: 0.25 + h(11) * 0.45, flags,
-      ...(V ? { fem: z.fem, outfit: OUTFITS.indexOf(V.outfit), sub: V.sub } : {}) });
+    let flags = 0;                                                     // (no variant from the server: the old look)
+    if (z.hat === 2 || z.police || z.seed % 3) flags |= F_LONG;
+    if ((z.hat === 2 && h(23) < 0.5) || (!z.hat && h(27) < 0.1)) flags |= F_DRESS;   // a dress: some of the women
+    if (z.police) flags |= F_POLICE;
+    if (!z.hat && h(19) < 0.12) flags |= F_BALD;
+    z.look = makeLook({ skin: z.skin, shirt: z.shirt, pants: z.pants, hair: z.hair, hat: z.hat, hatCol: z.hat ? z.hatCol : SCARF[z.seed % SCARF.length], seed: z.seed, gore: 0.25 + h(11) * 0.45, flags });
   }
 
   dropTile(t) {

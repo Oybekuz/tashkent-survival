@@ -1,6 +1,11 @@
 package game
 
-import "testing"
+import (
+	"encoding/json"
+	"os"
+	"strings"
+	"testing"
+)
 
 // Variants: about half women, every variant shows up, police zombies wear the police uniform, a dead zombie in a protective
 // suit still has the suit on.
@@ -43,7 +48,7 @@ func TestZombieVariants(t *testing.T) {
 		}
 	}
 	suit := false
-	for _, it := range VariantDrops(hz, 1234, 1) {
+	for _, it := range VariantDrops(hz, 1234, 1, 0) {
 		suit = suit || it.ID == "hazmat"
 	}
 	if !suit {
@@ -71,5 +76,26 @@ func TestWearWomensClothes(t *testing.T) {
 	}
 	if !c.Wear(it) || c.IsWorn(it) {
 		t.Error("could not take off the protective suit")
+	}
+}
+
+// A dead zombie drops the hats, gloves, bags and vests the browsers drew on it: VariantDrops rolls as variantRoll in
+// public/src/items.js (testdata/zombievar.json written by node tools/export_fixtures.mjs).
+func TestVariantDropParity(t *testing.T) {
+	b, err := os.ReadFile("testdata/zombievar.json")
+	if err != nil {
+		t.Skip("no fixture")
+	}
+	var cases [][4]any
+	json.Unmarshal(b, &cases)
+	for _, c := range cases {
+		i, lk, fem, want := int(c[0].(float64)), uint32(c[1].(float64)), int(c[2].(float64)), c[3].(string)
+		var ids []string
+		for _, it := range VariantDrops(i, lk, 1, fem) {
+			ids = append(ids, it.ID)
+		}
+		if got := strings.Join(ids, ","); got != want {
+			t.Errorf("variant %d look %d fem %d:\n go %s\n js %s", i, lk, fem, got, want)
+		}
 	}
 }
