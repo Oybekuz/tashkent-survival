@@ -590,11 +590,12 @@ function hatPieces(lv) {
   const sc = (P, k = 1.04) => { for (let i = 0; i < P.p.length; i += 3) { P.p[i] *= k; P.p[i + 1] = HEAD_C[1] + (P.p[i + 1] - HEAD_C[1]) * 1.01; P.p[i + 2] = HEAD_C[2] + (P.p[i + 2] - HEAD_C[2]) * k; } return P; };
   const rs = (rows, m) => (hi ? resample(rows, m) : rows);
   out.doppi = [sc(loft(rs([[0.146, .094, .108, 5], [0.17, .093, .107, 5], [0.2, .088, .1, 5], [0.218, .079, .09, 5], [0.226, .056, .064, 4]], 12).map(([y, a, b, q]) => Y(y, a, b, .012, q)), n(32, 12, 8), () => DOPPI, { cap1: [0, 0.228, 0.012] }))];
-  const scarf = loft(sphereRings(n(30, 12, 8)), n(40, 16, 10), (q) => {
-    const [x, y, z] = q; headShape(q, { fem: 1 }, 0.016 + 0.007 * sm(0.3, -0.5, z));
+  const scarf = loft(sphereRings(n(44, 12, 8)), n(60, 16, 10), (q) => {
+    const [x, y, z] = q, e = (x / 0.64) ** 2 + ((y + 0.1) / 0.66) ** 2, inn = sm(-0.05, 0.25, z) * sm(1.7, 0.85, e);
+    headShape(q, { fem: 1 }, 0.016 + 0.007 * sm(0.3, -0.5, z) - 0.03 * inn);   // round the face it dips under the skin: a smooth edge
     if (y < -0.3 && z < 0.5) { q[1] -= 0.075 * sm(-0.3, -1, y); q[2] -= 0.025 * sm(-0.3, -1, y); }
-    if (hi) { const w = 0.002 * Math.sin(Math.atan2(x, z) * 7 + y * 5) * sm(0, -0.8, y); q[0] += x * w * 8; q[2] += z * w * 8; }
-    return z > 0.05 && (x / 0.64) ** 2 + ((y + 0.1) / 0.66) ** 2 < 1 ? -1 : HAT;
+    if (hi) { const w = 0.002 * Math.sin(Math.atan2(x, z) * 7 + y * 5) * sm(0, -0.8, y) * (1 - inn); q[0] += x * w * 8; q[2] += z * w * 8; }
+    return z > 0.05 && e < 0.75 ? -1 : HAT;
   }, { cap0: [0, 1, 0], cap1: [0, -1, 0], cutReg: HAT });
   out.scarf = [scarf]; if (lv !== 'lo') out.scarf.push(loft([Y(0.02, .02, .016, -0.115), Y(0.0, .03, .024, -0.12), Y(-0.03, .022, .018, -0.115)], 10, () => HAT));
   const crown = loft(rs([[0.128, .1, .118, .014], [0.16, .1, .117, .012], [0.2, .091, .105, .008], [0.225, .068, .08, .006], [0.238, .034, .041, .006]], 14).map(([y, a, b, z]) => Y(y, a, b, z)), n(32, 12, 8), (q) => {

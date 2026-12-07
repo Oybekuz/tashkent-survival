@@ -161,6 +161,9 @@ float bodyFolds(vec3 L, int seg, float ang, float w, float w2) {
   return h;
 }
 vec2 bFoldW(vec3 L) { return vec2(bNoise(L * 14.0 + vInfo.x * 11.0), bNoise(L * 31.0 + vInfo.x * 5.0)); }
+// hair combed back: strands run along great circles through the front and the back of the head; x = across, y = along
+vec2 bHairUV(vec3 L) { vec3 d = normalize((L - HEAD_C) / HEAD_S); return vec2(atan(d.x, d.y + 0.3), d.z); }
+float bHairStrands(vec3 L) { vec2 u = bHairUV(L); float n = bNoise(vec3(u.x * 7.0, u.y * 2.5, 3.1)); float m = bNoise(vec3(u.x * 40.0, u.y * 6.0, 0.0)); return (0.5 + 0.5 * sin(u.x * 260.0 + n * 9.0 + m * 3.0)) * (0.35 + 0.65 * bNoise(vec3(u.x * 120.0, u.y * 9.0, 2.0))) * 0.6 + 0.4 * bNoise(vec3(u.x * 420.0, u.y * 14.0, 5.0)); }
 float bodyHeight(vec3 L, vec2 fw) {                                             // (continuous everywhere: any jump would draw a line)
   int r = vReg, seg = bSegK(); float h = 0.0;
   if (bCloth(r)) {
@@ -174,7 +177,7 @@ float bodyHeight(vec3 L, vec2 fw) {                                             
     if (seg == 3 || seg == 4) { float s = abs(atan(L.z, L.x * bSide())); h -= 0.0005 * (smoothstep(0.035, 0.0, s) + smoothstep(0.035, 0.0, abs(s - 3.14159))); }
     h += 2.2 * bodyFolds(L, seg, a * 0.5, fw.x, fw.y);
   }
-  if (r == 3) h += 0.00022 * bNoise(vec3(L.x * 260.0, L.y * 90.0, L.z * 260.0));
+  if (r == 3) { vec2 u = bHairUV(L); h += (0.00028 * bHairStrands(L) + 0.0007 * bNoise(vec3(u.x * 22.0, u.y * 5.0, 7.0))) * smoothstep(9.0, 3.0, length(vViewPosition)); }   // strands and clumps
   if (r == 21 && (vOut >> 16) == O_PUFFER) h += 0.003 * abs(sin(L.y * (bSegK() == 8 ? 42.0 : 55.0)));   // quilting
   return h;
 }
@@ -413,7 +416,7 @@ vec3 bodyColour() {
   }
   if (r == 24) c *= 0.55 + 0.45 * smoothstep(0.3, 0.5, abs(fract(L.z / 0.012 + abs(L.x) * 40.0) - 0.5) * 2.0);   // crossed laces
   if (r == 4 || r == 5 || r == 24) c *= 0.9 + 0.1 * bNoise(L * 60.0);
-  else if (r == 3) c *= 0.9 + 0.1 * bNoise(L * 300.0);
+  else if (r == 3) { vec2 u = bHairUV(L); c *= (0.86 + 0.22 * mix(0.5, bHairStrands(L), smoothstep(12.0, 4.0, length(vViewPosition)))) * (0.88 + 0.24 * bNoise(vec3(u.x * 22.0, u.y * 5.0, 7.0))); }   // lighter and darker strands
   else if (!skin) c *= 0.94 + 0.06 * bNoise(L * 24.0 + seed * 17.0);                                                // cloth
   if (bCloth(r) && !skin && length(vViewPosition) < 16.0) { vec2 fw = bFoldW(L); c *= 1.0 + 0.16 * clamp(bodyFolds(L, seg, atan(L.z, L.x), fw.x, fw.y) / 0.003, -1.3, 1.0); }           // fold valleys in shade
   // wear: dust low on the legs and on the shoes, knees
