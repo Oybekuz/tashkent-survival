@@ -660,11 +660,31 @@ export function crouch(P, d) {
 const PSKIN = [0xd9b08c, 0xc89a78, 0xb5835e, 0xe3c0a0, 0x9a6a4a, 0xc08a68], PPANTS = [0x2f3f5a, 0x3a3f48, 0x2a2a2e, 0x4a4436, 0x3c4a36], PHAIR = [0x16120e, 0x2a2018, 0x3a2a1c, 0x0c0c0c, 0x5a4630];
 const PJACKET = [0x4a5a3a, 0x2f3f52, 0x6a3a2a, 0x5a5a5e, 0x8a6a3a, 0x2e4a4a, 0x7a2a2a, 0x3a3440];
 const PPACK = [0x2a3a2a, 0x3a2a1e, 0x1e2a3a, 0x4a4a42, 0x6a4a1e];
-// a player's clothes, picked from the account id: the same on every screen
-export function playerLook(id) {
+// what each worn item looks like on a player (items.js ids): the torso item picks the outfit ([outfit, sub]), the legs item the
+// trousers' colour, the head item the hat ([HATKEY index, colour]). Every character is a man for now (no women's clothes).
+const WEAR_TORSO = { tshirt: ['tee'], hoodie: ['hoodie'], shirt: ['shirt'], tracktop: ['track'], sweater: ['sweater'], jacket: ['jacket'], coat: ['wintercoat'],
+  labcoat: ['doctor', 'coat'], scrubs: ['doctor', 'scrubs'], hazmat: ['hazmat'], armyjacket: ['military'], hivis: ['builder'], uniform: ['guard'], apron: ['apron'],
+  denim: ['denim'], puffer: ['puffer'], leather: ['leather'], vest: ['police'] };
+const WEAR_LEGS = { jeans: 0x2f3f5a, trackpants: 0x26272e, trousers: 0x3a3f48, armypants: 0x5a5e44, workpants: 0x4a4436 };
+const WEAR_HEAD = { doppi: [1, 0x14140f], cap: [3, null], hardhat: [5, 0xd8b830], armyhelmet: [5, 0x4f5440], helmet: [5, 0x1e1e22], respirator: [0, 0] };
+// a player's look: face, skin and hair from the account id (the same on every screen); with `wear` (the server's "pwear":
+// head,torso,legs,feet,hands,back item ids) the clothes are what they wear, otherwise clothes picked from the id
+export function playerLook(id, wear) {
   const r = mulberry32((id * 2654435761) >>> 0), pick = (a) => a[Math.floor(r() * a.length)];
-  const skin = pick(PSKIN), shirt = pick(PJACKET), pants = pick(PPANTS), hair = pick(PHAIR), pack = pick(PPACK), hr = r();
-  return makeLook({ skin, shirt, pants, hair, hat: hr < 0.3 ? 3 : 0, hatCol: hr < 0.3 ? pack : 0x14140f, seed: Math.floor(r() * 1e9), gore: 0, flags: F_LONG | F_PLAYER });
+  const skin = pick(PSKIN), shirt = pick(PJACKET), pants = pick(PPANTS), hair = pick(PHAIR), pack = pick(PPACK), hr = r(), seed = Math.floor(r() * 1e9);
+  if (wear === undefined) return makeLook({ skin, shirt, pants, hair, hat: hr < 0.3 ? 3 : 0, hatCol: hr < 0.3 ? pack : 0x14140f, seed, gore: 0, flags: F_LONG | F_PLAYER });
+  const [head, torso, legs, , , back] = wear.split(','), T = WEAR_TORSO[torso], H = WEAR_HEAD[head];
+  const look = makeLook({ skin, shirt: torso ? shirt : 0xd8d4c8, pants: WEAR_LEGS[legs] ?? 0x8a8478, hair, seed, gore: 0, flags: F_LONG | F_PLAYER, fem: 0,
+    outfit: OUTFITS.indexOf(T ? T[0] : 'tee'), sub: T && T[1] });
+  const A = look.a, suit = T && T[0] === 'hazmat';
+  if (!suit) A[2] = WEAR_LEGS[legs] ?? 0x8a8478;                          // the trousers worn, whatever the outfit would pick
+  if ((H && H[0]) || !suit) {                                            // the hat worn (a protective suit keeps its hood when none is)
+    look.hat = H ? H[0] : 0; if (H && H[0]) A[4] = H[1] ?? pack;
+    A[8] = (A[8] & ~F_SCARF);
+  }
+  if (head === 'respirator') look.gasmask = true;
+  look.pack = !!back; A[8] = back ? A[8] | F_PACK : A[8] & ~F_PACK;
+  return look;
 }
 // a player's pose from what the server sends: sp ground speed (m/s), ph walk phase, fl flags (1 crouch, 2 torch, 8 dead), pitch of the view
 // P must already hold x, y, z, yaw with the other fields zeroed

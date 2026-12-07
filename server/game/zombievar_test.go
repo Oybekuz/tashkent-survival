@@ -50,3 +50,26 @@ func TestZombieVariants(t *testing.T) {
 		t.Error("no protective suit on a dead hazmat zombie")
 	}
 }
+
+// Women's clothes cannot be worn (every character is a man for now); other clothes can, and come off again.
+func TestWearWomensClothes(t *testing.T) {
+	c := NewChar("", 0)
+	for _, id := range []string{"dress", "skirt", "headscarf"} {
+		if Items[id] == nil || Items[id].Fem == 0 {
+			t.Fatalf("%s is not marked as women's clothing", id)
+		}
+		it := &Item{UID: int64(len(c.Inv) + 100), ID: id}
+		c.Inv = append(c.Inv, it)
+		if c.Wear(it) || c.IsWorn(it) {
+			t.Errorf("a man put on %s", id)
+		}
+	}
+	it := &Item{UID: 999, ID: "hazmat"}
+	c.Inv = append(c.Inv, it)
+	if !c.Wear(it) || !c.IsWorn(it) {
+		t.Error("could not put on the protective suit")
+	}
+	if !c.Wear(it) || c.IsWorn(it) {
+		t.Error("could not take off the protective suit")
+	}
+}

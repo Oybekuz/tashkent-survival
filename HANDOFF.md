@@ -331,7 +331,22 @@ sends `variant * 2 + 1 for a woman` as the 10th field of the `z` snapshot; `zomb
 dead hazmat zombie has the protective suit and respirator, a builder the hi-vis vest and hard hat. Clothes in the bag
 (not worn) rip into rags (recipe `ripcloth`: items with `rip >= 2`). The look: sick people, not corpses; pale natural skin,
 all-black eyes, no blood or wounds (owner, 2026-12-07); women smaller, narrower in the shoulders, often in long dresses,
-about half with long hair (`hairF`). Players still look the same whatever they wear (`playerLook`).
+about half with long hair (`hairF`).
+
+**What players wear** (owner, 2026-12-07): others see you in your clothes. Twice a second the server works out each player's
+`wearKey` (head, torso, legs, feet, hands, back item ids) and sends `{t:"pwear", id, w}` to every client near them that has
+not had it yet; `playerLook(id, wear)` (bodies.js) draws the torso item as an outfit (`WEAR_TORSO`: hazmat -> the suit with
+its hood, labcoat -> doctor's coat, armyjacket -> camouflage, hivis -> builder's vest ...), trousers from the legs item, the
+hat from the head item, a respirator as the gas mask, the pack only with a bag on the back. A dead player's body keeps
+what it wore (`pbody.wear`). Every character is a man for now: women's clothes (`fem: 1` in items.js: dress, skirt,
+headscarf) cannot be put on (`Char.Wear` refuses; the inventory offers no Wear), they rip into rags.
+`body.html?who=players&wear=<head,torso,legs,feet,hands,back>;..` shows players in given clothes.
+
+**Close combat** (owner, 2026-12-07): a zombie must get right up to you to bite: it lunges at `bite` = 0.85 m centre to
+centre (`server/game/zombies.go`) and the bite lands only if you are still within 1.05 m when the lunge ends (in a car the
+reach is 1.4 m more). Your reach is the weapon's `range` + the zombie's radius (0.34), so every weapon outreaches a bite.
+Keys: Space jumps (about 0.6 m; against a low wall it vaults or climbs, crouching it stands up); shove / stomp is V or
+the right mouse button when no gun is in hand (a gun aims with it); bare hands shove with the left button too.
 
 **Vehicles** (`vehicles.js`): 7 types, mostly white. Per car: fuel, engine hp, key
 (0 none, 1 in ignition, 2 in glovebox), locked, alarm, wreck. Arcade model with three

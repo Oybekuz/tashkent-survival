@@ -443,6 +443,8 @@ func (c *Char) Wear(it *Item) bool {
 	}
 	if c.Worn[d.Slot] == it.UID {
 		c.Worn[d.Slot] = 0
+	} else if d.Fem > 0 {
+		return false
 	} else {
 		c.Worn[d.Slot] = it.UID
 	}

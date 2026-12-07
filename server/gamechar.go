@@ -718,3 +718,21 @@ func (w *World) moveXP(c *client, dist float64) {
 		w.charAfter(c)
 	}
 }
+
+// wearKey: what a player wears, for how others draw them: item ids of head, torso, legs, feet, hands, back joined by ","
+// ("" for nothing in that slot); "" when the player has no character in the world
+func (c *client) wearKey() string {
+	if c.g == nil || c.g.ch == nil {
+		return ""
+	}
+	ch, k := c.g.ch, ""
+	for i, s := range []string{"head", "torso", "legs", "feet", "hands", "back"} {
+		if i > 0 {
+			k += ","
+		}
+		if it := ch.Item(ch.Worn[s]); it != nil {
+			k += it.ID
+		}
+	}
+	return k
+}

@@ -25,6 +25,9 @@ type thumpT struct {
 }
 type climbT struct{ T, X0, Z0, X1, Z1 float64 }
 
+// bite: how close (m, centre to centre) a zombie gets before it lunges to bite; a weapon reaches further
+const bite = 0.85
+
 type Zombie struct {
 	ID                    int64
 	X, Y, Z, Yaw          float64
@@ -812,7 +815,9 @@ func (s *Sim) updateZombie(z *Zombie, dt, dark float64) {
 		s.doThump(z, dt)
 		return
 	}
-	// --- attack
+	// --- attack: it has to get right up to the player to grab and bite (bite: centre to centre, the two bodies nearly touch);
+	// a weapon reaches further (items.js range + the zombie's radius), so a player who keeps the distance hits first.
+	// Away from the car the bite lands only if the player is still within bite+0.2 when the lunge ends.
 	if z.State == "attack" {
 		z.Yaw += angDiff(math.Atan2(dx, dz), z.Yaw) * clamp(dt*8, 0, 1)
 		if z.T <= 0 {
@@ -827,7 +832,7 @@ func (s *Sim) updateZombie(z *Zombie, dt, dark float64) {
 				if P.atkN > 1 {
 					dodge += 0.5
 				}
-				if d < 1.35 && math.Abs(z.Y-P.Y) < 1.2 && s.rng.Float64() > dodge && (d < 0.9 || col.LOS(z.X, z.Z, px, pz, z.Y+1.5)) {
+				if d < bite+0.2 && math.Abs(z.Y-P.Y) < 1.2 && s.rng.Float64() > dodge && (d < 0.75 || col.LOS(z.X, z.Z, px, pz, z.Y+1.5)) {
 					P.atkN++
 					behind := math.Abs(angDiff(math.Atan2(-dx, -dz), math.Atan2(-math.Sin(P.Yaw), -math.Cos(P.Yaw)))) > 2.0
 					e := Event{T: "zhit", ID: z.ID, X: z.X, Y: z.Y, Z: z.Z}
@@ -843,9 +848,9 @@ func (s *Sim) updateZombie(z *Zombie, dt, dark float64) {
 		}
 		return
 	}
-	reach := 1.05
+	reach := bite
 	if P != nil && P.InCar {
-		reach += 1.2
+		reach += 1.4
 	}
 	if z.State == "chase" && z.Sees && d < reach && z.AtkCool <= 0 && P != nil {
 		z.State, z.T = "attack", 0.48

@@ -8,7 +8,7 @@ const $ = (id) => document.getElementById(id);
 const CATS = [['melee', 'Weapons'], ['gun', 'Firearms'], ['ammo', 'Ammunition'], ['food', 'Food'], ['drink', 'Drink'], ['med', 'Medical'], ['wear', 'Clothing & bags'], ['tool', 'Tools'], ['mat', 'Materials'], ['book', 'Reading'], ['misc', 'Other']];
 const MONTH_DAYS = [[30, 'September'], [31, 'October'], [30, 'November'], [31, 'December'], [31, 'January'], [28, 'February'], [31, 'March'], [30, 'April'], [31, 'May'], [30, 'June'], [31, 'July'], [31, 'August']];
 export function dateStr(day) { let d = day; for (let i = 0; i < 48; i++) { const m = MONTH_DAYS[i % 12]; if (d < m[0]) return `${d + 1} ${m[1]}`; d -= m[0]; } return ''; }
-const TIPS = ['Close doors behind you. They cannot open them — only break them.', 'A crowbar opens locked doors without a sound.', 'Salted food keeps for ever, but it will make you thirsty.', 'Look down and press Space to stomp a fallen one.', 'Sneak (C) past the ones that have not seen you.', 'A blade in the back of an unaware infected kills instantly.', 'Gunshots carry for hundreds of metres.', 'Sleep behind barricaded windows.', 'Plov is worth the trouble: rice, mutton, carrot, onion, water, a pot and a fire.'];
+const TIPS = ['Close doors behind you. They cannot open them — only break them.', 'A crowbar opens locked doors without a sound.', 'Salted food keeps for ever, but it will make you thirsty.', 'Too close? Shove it back with V or the right mouse button.', 'Look down and press V to stomp a fallen one.', 'Sneak (C) past the ones that have not seen you.', 'A blade in the back of an unaware infected kills instantly.', 'Gunshots carry for hundreds of metres.', 'Sleep behind barricaded windows.', 'Plov is worth the trouble: rice, mutton, carrot, onion, water, a pot and a fire.'];
 
 export class UI {
   constructor(game) {
@@ -219,7 +219,7 @@ export class UI {
     const use = (label) => A.push([label, () => { if (side === 'loot') this.move(it, 'loot', 1e9); const own = P.inv.find((i) => i.uid === it.uid) || P.inv.find((i) => i.id === it.id); if (own) P.useItem(own); this.refresh(); }]);
     if (d.t === 'food') use('Eat'); else if (d.t === 'drink') use('Drink');
     else if (d.t === 'melee' || d.t === 'gun') use(P.primary === it.uid ? 'Put away' : 'Equip');
-    else if (d.t === 'wear') use(P.isWorn(it) ? 'Take off' : 'Wear');
+    else if (d.t === 'wear' && (!d.fem || P.isWorn(it))) use(P.isWorn(it) ? 'Take off' : 'Wear');
     else if (d.t === 'book') use('Read');
     else if (['painkillers', 'calmers', 'charcoal', 'antibiotics', 'battery', 'ducttape', 'campfirekit', 'radio', 'bottle', 'bandage', 'rag', 'disinfectant', 'suture'].includes(it.id)) use(it.id === 'campfirekit' ? 'Place' : it.id === 'bottle' ? 'Fill' : 'Use');
     if (side === 'inv') {

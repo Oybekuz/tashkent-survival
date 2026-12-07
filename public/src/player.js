@@ -131,6 +131,7 @@ export class Player {
   }
   wear(it, silent) {
     const d = ITEMS[it.id];
+    if (d.fem && this.worn[d.slot] !== it.uid) { this.game.msg(`${d.n}: women's clothing. Rip it into rags instead (crafting, B).`, 'warn'); return; }   // every character is a man for now (server Char.Wear)
     if (!silent) this.game.mp.op({ t: 'wear', uid: it.uid });     // silent: dressing a new character (the server dresses its own)
     if (this.worn[d.slot] === it.uid) this.worn[d.slot] = null; else this.worn[d.slot] = it.uid;
     if (!silent) this.game.audio.play('equip');
@@ -279,7 +280,7 @@ export class Player {
     if (inp.pressed.has('KeyF') && locked) this.toggleLight();
     this.fwd.set(-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch));
 
-    this.cool -= dt; this.shoveCool -= dt; this.slowT -= dt; this.vaultCool = (this.vaultCool || 0) - dt; this.grab = Math.max(0, this.grab - dt * 1.5);
+    this.cool -= dt; this.shoveCool -= dt; this.slowT -= dt; this.vaultCool = (this.vaultCool || 0) - dt; this.jumpCool = (this.jumpCool || 0) - dt; this.grab = Math.max(0, this.grab - dt * 1.5);
     if (this.vehicle) { this.tickNeeds(dt, 0, false); this.updateAction(dt, false); this.applyCamera(dt); return; }
     if (this.climb && this.climb.kind) {                  // on a ladder (slide along it) or in a lift (held until the server moves me); windows and vaults are below
       const c = this.climb; c.t += dt; this.vy = 0;
@@ -326,14 +327,15 @@ export class Player {
       const cur = Math.hypot(this.vel.x, this.vel.z), want = (mx || mz) ? sp : 0, acc = want > cur + 0.05 ? (wantSprint ? 10 : 12) : 15;
       this.vel.x = lerp(this.vel.x, mx * sp, clamp(dt * acc, 0, 1)); this.vel.z = lerp(this.vel.z, mz * sp, clamp(dt * acc, 0, 1));
       const blocker = g.world.col.move(this.pos, R, this.vel.x * dt, this.vel.z * dt);
-      this.tryVault(blocker, mx, mz, wantSprint || inp.pressed.has('Space'));
+      const vaulted = this.tryVault(blocker, mx, mz, wantSprint || inp.pressed.has('Space'));
+      if (!vaulted && locked && !g.sleeping && inp.pressed.has('Space')) this.jump();
       this.eye = lerp(this.eye, this.crouch ? 1.08 : 1.66, dt * 9);
       if (g.world.floorAt) {                                        // floors, stairs and terrain: step up, fall down
         // unknown ground (tile still loading): stay put. A new character whose height was not known yet (settle) is put on the
         // ground once it loads, instead of falling there from the placeholder height.
         let fy = g.world.floorAt(this.pos.x, this.pos.z, this.settle ? null : this.pos.y);
         if (fy == null) fy = this.pos.y; else if (this.settle) { this.settle = false; this.pos.y = fy; this.vy = 0; }
-        if (fy >= this.pos.y - 0.04) { this.pos.y = fy; if (this.vy < -2.5) this.landDipV = Math.min(3, -this.vy * 0.28); if (this.vy < -9) this.landHard(this.vy); this.vy = 0; }
+        if (this.vy <= 0 && fy >= this.pos.y - 0.04) { this.pos.y = fy; if (this.vy < -2.5) this.landDipV = Math.min(3, -this.vy * 0.28); if (this.vy < -9) this.landHard(this.vy); this.vy = 0; }
         else { this.vy -= 9.8 * dt; this.pos.y = Math.max(fy, this.pos.y + this.vy * dt); if (this.pos.y === fy) { if (this.vy < -2.5) this.landDipV = Math.min(3, -this.vy * 0.28); if (this.vy < -9) this.landHard(this.vy); this.vy = 0; } }
       }
     }
@@ -367,6 +369,20 @@ export class Player {
     if (a.loop) { a.sT += dt; if (a.sT > a.loop) { a.sT = 0; this.game.audio.play(a.sound, this.pos.x, this.pos.z); if (a.noise) this.game.noise(this.pos.x, this.pos.z, a.noise, 'work'); } }
     if (a.t >= a.dur) { this.action = null; a.fn(); }
     void moving;
+  }
+
+  // Space: a short hop (about half a metre) from the ground; crouching, Space stands up first. Against a wall it vaults instead
+  // (tryVault). The server allows a body up to 3 m over the floor, so no check is needed there.
+  jump() {
+    const g = this.game;
+    if (this.crouch) { this.crouch = false; return; }
+    if (this.vy !== 0 || this.climb || this.vehicle || this.inWater || this.endur < 4 || (this.jumpCool || 0) > 0) return;
+    const fy = g.world.floorAt ? g.world.floorAt(this.pos.x, this.pos.z, this.pos.y) : this.pos.y;
+    if (fy == null || this.pos.y > fy + 0.05) return;                           // in the air already
+    const k = (this.hasLegInjury() ? 0.7 : 1) * (this.weight() > this.capacity() ? 0.75 : 1);
+    this.vy = 3.5 * k; this.pos.y += 0.01; this.jumpCool = 0.45;
+    this.endur = Math.max(0, this.endur - 2.5);
+    g.noise(this.pos.x, this.pos.z, 4, 'step');
   }
 
   // Over a wall: running into it (or Space against it) vaults a low wall or fence (top up to 1 m above the feet) and climbs a
@@ -421,7 +437,10 @@ export class Player {
       const ws = this.inv.filter((i) => ['melee', 'gun'].includes(ITEMS[i.id].t));
       if (ws.length) { const ix = ws.findIndex((i) => i.uid === this.primary); const nx = ((ix + (inp.wheel > 0 ? 1 : -1)) % (ws.length + 1) + ws.length + 1) % (ws.length + 1); const n = ws[nx]; g.mp.op({ t: 'equip', uid: n ? n.uid : this.primary }); this.primary = n ? n.uid : null; g.view.setWeapon(this.weapon); g.audio.play('equip'); this.cool = 0.25; this.swing = null; }
     }
-    if ((inp.pressed.has('Space') || (!w && inp.mpressed.has(0))) && this.shoveCool <= 0 && !this.swing) { this.tryStompOrShove(); }
+    // shove / stomp: V (the usual melee key), or the right mouse button when no gun is in hand (a gun aims with it); bare hands
+    // shove with the left button too
+    const gun = d && d.t === 'gun';
+    if ((inp.pressed.has('KeyV') || (!gun && inp.mpressed.has(2)) || (!w && inp.mpressed.has(0))) && this.shoveCool <= 0 && !this.swing) { this.tryStompOrShove(); }
     if (this.swing) {
       const s = this.swing; s.t += dt;
       if (!s.done && s.t >= s.hitAt) { s.done = true; this.meleeHit(w, d); }
