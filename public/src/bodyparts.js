@@ -369,7 +369,7 @@ function torsoPieces(lv, v) {
   const ring = (a, y, d) => { const [, rx, rz, zc] = lerpRow(TORSO, y), e = 2 / torsoSq(y), s = Math.sin(a), c = Math.cos(a); return [Math.sign(s) * Math.abs(s) ** e * (rx + d), y, Math.sign(c) * Math.abs(c) ** e * (rz + d) + zc]; };
   // jacket: open in front, lapels, a hem below the waist (hangs over the belt)
   {
-    const nu = 36, rws = resample([[-0.125, .162, .112, 0], [-0.08, .158, .108, 0], ...TORSO.slice(1, 10)], 26), nr = rws.length;
+    const nu = 36, rws = resample([[-0.125, .162, .112, 0], [-0.08, .158, .108, 0], ...TORSO.filter(([y]) => y > 0 && y < 0.465)], 26), nr = rws.length;
     P.push(lay(sheet(nu + 2, nr + 2, (i, j) => {
       const jj = Math.min(nr - 1, Math.max(0, j - 1)), [y, rx, rz, zc] = rws[jj];
       const open = 0.16 + 0.26 * sm(0.18, 0.42, y);                              // half-angle of the front opening (rad)
@@ -419,7 +419,7 @@ function torsoPieces(lv, v) {
     if (v.fem) q[0] *= 1 + 0.06 * sm(0.02, -0.08, q[1]);
     torsoShape(q, v, true, 0.002, k < 4 ? 0.003 : 0);
     // clear of the hips when the body leans forward (the torso turns about the waist: the hem's front swings back into them)
-    { const a = Math.atan2(q[0], q[2]), l = Math.hypot(q[0], q[2]) || 1, d = (0.004 + 0.007 * Math.max(0, Math.cos(a))) * sm(0.045, 0.0, q[1]); q[0] += q[0] / l * d; q[2] += q[2] / l * d; }
+    { const a = Math.atan2(q[0], q[2]), l = Math.hypot(q[0], q[2]) || 1, d = (0.006 + 0.007 * Math.max(0, Math.cos(a)) + 0.005 * Math.max(0, -Math.cos(a))) * sm(0.045, 0.0, q[1]); q[0] += q[0] / l * d; q[2] += q[2] / l * d; }
     return SHIRT;
   }, { open0: true, open1: true }), LAY.untuck));
   return P;
@@ -457,7 +457,11 @@ function skirtPieces(lv) {
 const ball = (yj, rx, rz, r, dir, z) => [30, 60, 80].map((d) => { const t = d * Math.PI / 180, c = Math.cos(t); const row = [yj + dir * r * Math.sin(t), rx * c, rz * c]; if (z !== undefined) row.push(z); return row; });
 const UPPER = [[0.022, .024, .026], [0.013, .041, .044], [0, .051, .053], [-0.05, .052, .053], [-0.12, .048, .049], [-0.2, .045, .046], [-0.26, .042, .044], [-0.29, .04, .042], ...ball(-0.29, .04, .042, .04, -1)];
 const FORE = [...ball(0, .0385, .0405, .039, 1).reverse(), [0, .0385, .0405], [-0.06, .045, .042], [-0.12, .04, .036], [-0.19, .032, .028], [-0.205, .031, .027], [-0.24, .027, .0225], [-0.255, .0262, .022], ...ball(-0.255, .0262, .022, .02, -1)];
-const lerpRow = (rows, y) => { for (let i = 0; i < rows.length - 1; i++) { const a = rows[i], b = rows[i + 1]; if (y <= a[0] && y >= b[0]) { const t = (y - a[0]) / (b[0] - a[0]); return a.map((v, k) => v + (b[k] - v) * t); } } return y > rows[0][0] ? rows[0] : rows[rows.length - 1]; };
+// a profile row at height y, by linear interpolation (tables run top-down, as UPPER, or bottom-up, as TORSO); clamped at the ends
+const lerpRow = (rows, y) => {
+  for (let i = 0; i < rows.length - 1; i++) { const a = rows[i], b = rows[i + 1]; if ((y - a[0]) * (y - b[0]) <= 0 && a[0] !== b[0]) { const t = (y - a[0]) / (b[0] - a[0]); return a.map((v, k) => v + (b[k] - v) * t); } }
+  const f = rows[0], l = rows[rows.length - 1]; return Math.abs(y - f[0]) < Math.abs(y - l[0]) ? f : l;
+};
 // a sleeve shell from y0 down to y1 around a limb profile; thickness d, flare at the end, a turned-in hem
 function sleeve(rows, y0, y1, d, flare, n, m, reg, wr = 0.0015, hem = true, shape = null) {
   const R = [], top = rows[0][0] + 0.005 + d;
@@ -499,7 +503,7 @@ function armPieces(lv) {
   const fore = [loft(rowsFor(FORE, lv, 24, (i) => i !== 4 && i !== 7 && i !== 10 && i !== 11, (i) => i % 2 === 1 || i === 12).map(([y, rx, rz]) => Y(y, rx, rz)), hi ? 28 : mid ? 8 : 5, foreShape, { cap0: [0, 0.04, 0], cap1: [0, -0.276, 0] })];
   fore[0].flatAbove = -0.002; fore[0].flatBelow = -0.257;
   if (hi) {
-    upper.push(lay(sleeve(UPPER, 0.03, -0.135, 0.011, 0.006, 22, 8, SLEEVE, 0.0015, true, upperShape), LAY.short));
+    upper.push(lay(sleeve(UPPER, 0.03, -0.135, 0.011, 0.003, 22, 8, SLEEVE, 0.0015, true, upperShape), LAY.short));
     upper.push(lay(sleeve(UPPER, 0.03, -0.3, 0.008, 0, 22, 14, SLEEVE, 0.0015, false, upperShape), LAY.long));
     upper.push(lay(sleeve(UPPER, 0.03, -0.305, 0.016, 0, 22, 14, JACKET, 0.002, false, upperShape), LAY.jacket));
     fore.push(lay(sleeve(FORE, 0.025, -0.228, 0.0075, 0.0025, 22, 12, SLEEVE, 0.0015, true, foreShape), LAY.long));

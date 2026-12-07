@@ -163,7 +163,7 @@ float bodyFolds(vec3 L, int seg, float ang, float w, float w2) {
 // the wobble of the folds: crossed sine waves (value noise has square cells, which showed as blocks on light cloth)
 vec2 bFoldW(vec3 L) { vec3 p = L + vInfo.x * 3.7;
   float a = sin(dot(p, vec3(11.0, 7.3, 13.1)) + 1.6 * sin(dot(p, vec3(-6.1, 15.2, 4.7)))), b = sin(dot(p, vec3(23.0, -17.5, 29.1)) + 1.6 * sin(dot(p, vec3(19.7, 31.3, -13.9))));
-  return 0.5 + 0.5 * vec2(a, b); }
+  return 0.5 + 0.22 * vec2(a, b); }                                  // (a gentle wobble: more bends the folds into marble swirls)
 // hair combed back: strands run along great circles through the front and the back of the head; x = across, y = along
 vec2 bHairUV(vec3 L) { vec3 d = normalize((L - HEAD_C) / HEAD_S); return vec2(atan(d.x, d.y + 0.3), d.z); }
 float bHairStrands(vec3 L) { vec2 u = bHairUV(L); float n = bNoise(vec3(u.x * 7.0, u.y * 2.5, 3.1)); float m = bNoise(vec3(u.x * 40.0, u.y * 6.0, 0.0)); return (0.5 + 0.5 * sin(u.x * 260.0 + n * 9.0 + m * 3.0)) * (0.35 + 0.65 * bNoise(vec3(u.x * 120.0, u.y * 9.0, 2.0))) * 0.6 + 0.4 * bNoise(vec3(u.x * 420.0, u.y * 14.0, 5.0)); }
