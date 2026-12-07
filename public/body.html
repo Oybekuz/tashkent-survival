@@ -33,13 +33,13 @@ const B = crowdN ? new Bodies(scene, { max: crowdN + 8, maxNear: 32, near: 30, c
 if (!crowdN) [B.close, B.near] = LODS[lod];
 if (q.has('close')) B.close = +q.get('close');   // (timing: move the close-up switch)
 if (crowdN) { sun.shadow.camera.left = sun.shadow.camera.bottom = -40; sun.shadow.camera.right = sun.shadow.camera.top = 40; sun.shadow.camera.far = 120; sun.shadow.camera.updateProjectionMatrix(); }
-const SK = [0x8f9a80, 0x9aa08a, 0x7f8a78, 0xa79f88, 0x868f84, 0x9c917c];
+const SK = [0xc6b2a2, 0xb5a08e, 0xa08a78, 0xd0c0b2, 0xb8a69a, 0x957f6d];   // as src/zombies.js SKIN
 const people = [
-  { look: makeLook({ skin: SK[0], shirt: 0x7a2f2a, pants: 0x2e3440, hair: 0x16120e, hat: 1, hatCol: 0x14140f, seed: 12345, gore: 0.8, flags: F_LONG }), z: true },
-  { look: makeLook({ skin: SK[3], shirt: 0x2f5a58, pants: 0x3d3a34, hair: 0x16120e, hat: 2, hatCol: 0xa8322c, seed: 777, gore: 0.6, flags: F_LONG | F_DRESS }), z: true },
-  { look: makeLook({ skin: SK[1], shirt: 0xc8c2b4, pants: 0x4a4f5a, hair: 0x2a2018, seed: 99991, gore: 1.0, flags: 0 }), z: true },
-  { look: makeLook({ skin: SK[4], shirt: 0x3a4f6a, pants: 0x2a3442, hair: 0x0c0c0c, hat: 4, hatCol: 0x2a3a52, seed: 4242, gore: 0.5, flags: F_LONG | F_POLICE }), z: true },
-  { look: makeLook({ skin: SK[5], shirt: 0x566b3a, pants: 0x1f1f24, hair: 0x3a3a3a, hat: 3, hatCol: 0x8a6a3a, seed: 31337, gore: 0.7, flags: 0 | F_BALD }), z: true },
+  { look: makeLook({ skin: SK[0], shirt: 0x7a2f2a, pants: 0x2e3440, hair: 0x16120e, hat: 1, hatCol: 0x14140f, seed: 12345, gore: 0.54, flags: F_LONG }), z: true },
+  { look: makeLook({ skin: SK[3], shirt: 0x2f5a58, pants: 0x3d3a34, hair: 0x16120e, hat: 2, hatCol: 0xa8322c, seed: 777, gore: 0.37, flags: F_LONG | F_DRESS }), z: true },
+  { look: makeLook({ skin: SK[1], shirt: 0xc8c2b4, pants: 0x4a4f5a, hair: 0x2a2018, seed: 99991, gore: 0.70, flags: 0 }), z: true },
+  { look: makeLook({ skin: SK[4], shirt: 0x3a4f6a, pants: 0x2a3442, hair: 0x0c0c0c, hat: 4, hatCol: 0x2a3a52, seed: 4242, gore: 0.29, flags: F_LONG | F_POLICE }), z: true },
+  { look: makeLook({ skin: SK[5], shirt: 0x566b3a, pants: 0x1f1f24, hair: 0x3a3a3a, hat: 3, hatCol: 0x8a6a3a, seed: 31337, gore: 0.45, flags: 0 | F_BALD }), z: true },
   { look: makeLook({ skin: 0xc89a78, shirt: 0x4a5a3a, pants: 0x2f3f5a, hair: 0x2a2018, hat: 3, hatCol: 0x3a2a1e, seed: 5, gore: 0, flags: F_LONG | F_PLAYER }), z: false },
   { look: makeLook({ skin: 0xb5835e, shirt: 0x6a3a2a, pants: 0x3a3f48, hair: 0x0c0c0c, seed: 6, gore: 0, flags: F_LONG | F_PLAYER }), z: false },
 ];
@@ -58,7 +58,7 @@ const crowd = () => { const out = [], side = Math.ceil(Math.sqrt(crowdN)); let s
     const seed = Math.floor(rnd() * 1e9), hr = rnd(), hat = hr < 0.03 ? 1 : hr < 0.12 ? 2 : hr < 0.3 ? 3 : 0, h = (k) => (Math.imul(seed + Math.imul(k, 0x9e3779b9), 2654435761) >>> 24) / 255;   // (as src/zombies.js paint())
     let flags = 0; if (hat === 2 || seed % 3) flags |= F_LONG; if ((hat === 2 && h(23) < 0.5) || (!hat && h(27) < 0.1)) flags |= F_DRESS; if (!hat && h(19) < 0.12) flags |= F_BALD;
     const look = makeLook({ skin: SK[Math.floor(rnd() * SK.length)], shirt: ZSH[Math.floor(rnd() * ZSH.length)], pants: ZPA[Math.floor(rnd() * ZPA.length)], hair: ZHA[Math.floor(rnd() * ZHA.length)],
-      hat, hatCol: hat === 2 ? ZSC[seed % ZSC.length] : ZSH[Math.floor(rnd() * ZSH.length)], seed, gore: 0.45 + h(11) * 0.55, flags });
+      hat, hatCol: hat === 2 ? ZSC[seed % ZSC.length] : ZSH[Math.floor(rnd() * ZSH.length)], seed, gore: 0.25 + h(11) * 0.45, flags });
     out.push({ look, z: true, cx: ((i % side) - side / 2) * 2.2 + (rnd() - 0.5), cz: -Math.floor(i / side) * 2.2 - 1 + (rnd() - 0.5), yaw: rnd() * 6.28, ph: rnd() * 6.28, s: (1.62 + rnd() * 0.22) / 1.75, w: 0.9 + rnd() * 0.3 });
   }
   return out; };

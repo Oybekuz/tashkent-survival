@@ -6,8 +6,8 @@
 //   mid — up to ~30 m: the same shapes with far fewer rings, clothing painted on;
 //   lo  — the crowd far away: a few hundred triangles.
 // Segments are rigid; joints overlap. Clothing shells carry a layer id (vertex attribute `rb`.z): the shader collapses the
-// layers a body does not wear, so one instanced mesh serves every outfit. Female body shapes and the infected's face (open
-// jaw, sunken eyes and cheeks) are morph deltas (`mF`/`nF`, `mZ`/`nZ`) on the same vertices. `rb`.w is how much a vertex
+// layers a body does not wear, so one instanced mesh serves every outfit. Female body shapes and the infected's face (a little
+// gaunter) are morph deltas (`mF`/`nF`, `mZ`/`nZ`) on the same vertices. `rb`.w is how much a vertex
 // follows the upper-back bend (the hunch), see BEND in public/src/bodies.js.
 import * as THREE from 'three';
 
@@ -192,7 +192,7 @@ function headShape(q, v, shell = 0, o = {}) {
     const dx = x - s * 0.37;
     out -= (0.0095 + 0.0035 * zom) * gs((dx / 0.2) ** 2 + ((y - 0.08) / 0.14) ** 2) * fz;                       // eye socket
     out += (0.0055 - 0.0025 * zom + 0.001 * fem) * gs(((x - s * 0.6) / 0.2) ** 2 + ((y + 0.03) / 0.12) ** 2) * sm(0, 0.5, z);   // cheekbone
-    out -= 0.0065 * zom * gs(((x - s * 0.56) / 0.17) ** 2 + ((y + 0.33) / 0.13) ** 2) * sm(0, 0.5, z);           // hollow cheek
+    out -= 0.0012 * zom * gs(((x - s * 0.56) / 0.17) ** 2 + ((y + 0.33) / 0.13) ** 2) * sm(0, 0.5, z);           // a trace of hollow in the cheek
     out += 0.0072 * gs(((x - s * 0.112) / 0.07) ** 2 + ((y + 0.235) / 0.058) ** 2) * fz;                       // nostril wings
     // nasolabial fold: from the nostril wing to the mouth corner
     const t = Math.min(1, Math.max(0, ((ax - 0.2) * 0.13 + (-(y) - 0.25) * 0.25) / (0.13 * 0.13 + 0.25 * 0.25))), fx = 0.2 + 0.13 * t, fy = -0.25 - 0.25 * t;
@@ -211,8 +211,7 @@ function headShape(q, v, shell = 0, o = {}) {
   out -= 0.0012 * gs((x / 0.035) ** 2) * gs(((y + 0.355) / 0.05) ** 2) * fz;
   out += (fem ? 0.0035 : 0.0055) * gs((x / 0.36) ** 2 + ((y + 0.8) / 0.13) ** 2) * fz;
   out += (fem ? 0.001 : 0.0035) * gs(((ax - 0.72) / 0.16) ** 2 + ((y + 0.6) / 0.16) ** 2) * sm(-0.3, 0.2, z);   // angle of the jaw
-  if (inMouth) out -= (0.0012 + zom * 0.011) * Math.pow(Math.max(0, 1 - m2), 0.6);                       // a closed line, or open
-  if (zom && z > 0.2) Yy -= 0.0075 * sm(-0.47, -0.53, y) * gs((x / 0.42) ** 2);   // the jaw hangs open
+  if (inMouth) out -= (0.0012 + zom * 0.0008) * Math.pow(Math.max(0, 1 - m2), 0.6);                      // a closed line
   out += 0.0025 * sm(-0.06, 0.06, hairDist(x, y, z, fem));
   const l = Math.hypot(X, Yy, Z) || 1, k = (l + out + shell) / l;
   q[0] = HEAD_C[0] + X * k; q[1] = HEAD_C[1] + Yy * k; q[2] = HEAD_C[2] + Z * k;
@@ -290,7 +289,7 @@ function headPieces(lv, v) {
   return P;
 }
 // hair: a shell over the scalp, thin at the hairline; long hair adds a low bun at the back
-function hairPieces(lv, long, v = {}) {
+function hairPieces(lv, long, v = {}, fall = false) {
   const hi = lv === 'hi', mid = lv === 'mid', [nh, nl] = hi ? [42, 58] : mid ? [15, 20] : [8, 10];
   const P = [loft(sphereRings(nh, hi ? 0.38 : mid ? 0.2 : 0), nl, (q) => {
     const [x, y, z] = q, ax = Math.abs(x);
@@ -302,7 +301,13 @@ function hairPieces(lv, long, v = {}) {
     headShape(q, v, t + w);
     return HAIR;
   }, { cap0: [0, 1, 0], cap1: [0, -1, 0], cutReg: HAIR, ang: hi ? faceAng(0.5) : mid ? faceAng(0.3) : null })];
-  if (long) P.push(loft(rowsFor([[0.04, .012, .012], [0.03, .03, .022], [0.0, .038, .03], [-0.03, .033, .026], [-0.045, .015, .012]], lv, 9, () => true, (i) => i % 2 === 0)
+  if (long && fall) {                                               // long hair falling down the back to the shoulder blades
+    const R = [[0.07, .072, .03, -0.078], [0.02, .078, .032, -0.088], [-0.04, .074, .028, -0.1], [-0.1, .07, .022, -0.118], [-0.16, .064, .016, -0.13], [-0.2, .05, .01, -0.134]];
+    P.push(loft((hi ? resample(R, 10) : R).map(([y, rx, rz, z]) => Y(y, rx, rz, z)), hi ? 24 : mid ? 10 : 6, (q) => {
+      if (hi) { const w = 0.0016 * Math.sin(q[0] * 160 + q[1] * 20); q[2] += w; }
+      return HAIR;
+    }));
+  } else if (long) P.push(loft(rowsFor([[0.04, .012, .012], [0.03, .03, .022], [0.0, .038, .03], [-0.03, .033, .026], [-0.045, .015, .012]], lv, 9, () => true, (i) => i % 2 === 0)
     .map(([y, rx, rz]) => Y(y + HEAD_C[1] - 0.035, rx, rz, -HS[2] - 0.03 + HEAD_C[2])), hi ? 16 : 6, () => HAIR));
   return P;
 }
@@ -611,6 +616,7 @@ export function buildParts(lv) {
   out.head = morph(build(headPieces(lv, V0), hb), build(headPieces(lv, VF)), build(headPieces(lv, VZ)));
   out.hairS = morph(build(hairPieces(lv, false)));
   out.hairL = morph(build(hairPieces(lv, true, VF)));
+  out.hairF = morph(build(hairPieces(lv, true, VF, true)));
   const hats = hatPieces(lv);
   for (const k in hats) out[k] = morph(build(hats[k]));
   const arms = armPieces(lv);

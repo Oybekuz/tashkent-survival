@@ -303,20 +303,24 @@ vec3 bodyColour() {
   // face and hands
   if (r == 7 || r == 8) {                                             // eyeball, and the lids over it (an almond opening)
     vec2 e = vec2(abs(L.x) - EYE_X, L.y - EYE_Y); float d = length(e);
-    float ox = e.x / 0.0112, oy = (e.y + 0.0004) / (0.0056 * max(0.2, 1.0 - 0.55 * ox * ox) * (zom ? 0.85 : 1.0)), oa = ox * ox + oy * oy;
+    float ox = e.x / 0.0112, oy = (e.y + 0.0004) / (0.0056 * max(0.2, 1.0 - 0.55 * ox * ox)), oa = ox * ox + oy * oy;
     if (oa > 1.0 || L.z < EYE_Z) {
-      vec3 lid = sk * (zom ? vec3(0.7, 0.55, 0.55) : vec3(0.96, 0.92, 0.9));
-      return mix(zom ? vec3(0.2, 0.05, 0.045) : sk * (oy > 0.0 ? 0.2 : 0.55), lid, smoothstep(1.0, oy > 0.0 ? 1.3 : 1.15, oa)) * (oy > 0.0 ? 0.9 : 1.0);
+      vec3 lid = sk * (zom ? vec3(0.9, 0.86, 0.88) : vec3(0.96, 0.92, 0.9));
+      return mix(zom ? vec3(0.025, 0.02, 0.024) : sk * (oy > 0.0 ? 0.2 : 0.55), lid, smoothstep(1.0, oy > 0.0 ? 1.3 : 1.15, oa)) * (oy > 0.0 ? 0.9 : 1.0);
     }
-    c = zom ? vec3(0.2, 0.19, 0.14) : vec3(0.5, 0.48, 0.45);
+    if (zom) {                                                        // the infected: the whole eye black and wet, a soft catchlight
+      c = vec3(0.012, 0.011, 0.013) + vec3(0.03) * smoothstep(1.0, 0.0, oa);
+      c += vec3(0.2, 0.21, 0.22) * smoothstep(0.0022, 0.0008, length(e - vec2(-0.0022, 0.0018)));
+      return c;
+    }
+    c = vec3(0.5, 0.48, 0.45);
     c *= 0.75 + 0.25 * smoothstep(1.0, 0.4, oa);
-    if (zom) c = mix(c, vec3(0.5, 0.12, 0.1), smoothstep(0.007, 0.0115, d) * 0.6);
-    vec3 iris = zom ? vec3(0.26, 0.27, 0.26) : mix(vec3(0.14, 0.08, 0.035), vec3(0.32, 0.24, 0.12), h2);
+    vec3 iris = mix(vec3(0.14, 0.08, 0.035), vec3(0.32, 0.24, 0.12), h2);
     if (d < 0.0059) c = mix(iris, iris * 0.6, smoothstep(0.004, 0.0059, d));
-    if (d < (zom ? 0.0016 : 0.0026)) c = zom ? vec3(0.55, 0.55, 0.52) : vec3(0.015);
+    if (d < 0.0026) c = vec3(0.015);
     return c;
   }
-  if (r == 10) c = zom ? vec3(0.48, 0.42, 0.28) * (0.7 + 0.3 * step(0.18, fract(L.x / 0.0042))) : vec3(0.82, 0.8, 0.72);
+  if (r == 10) c = zom ? vec3(0.66, 0.62, 0.52) * (0.8 + 0.2 * step(0.18, fract(L.x / 0.0042))) : vec3(0.82, 0.8, 0.72);
   if (r == 23) { c = zom ? mix(sk, vec3(0.3, 0.26, 0.2), 0.5) : mix(sk * vec3(1.0, 0.86, 0.84), vec3(0.85, 0.8, 0.74), 0.35); }
   if (skin && seg == 7) {                                              // the face, drawn on the head's skin
     vec3 u = (L - HEAD_C) / HEAD_S;
@@ -327,23 +331,22 @@ vec3 bodyColour() {
       float sd = fem ? 0.0 : smoothstep(0.8, 0.9, abs(d.x)) * smoothstep(0.36, 0.26, d.y) * smoothstep(-0.55, -0.4, d.z);
       c = mix(c, vHair * (0.9 + 0.1 * bNoise(L * 300.0)), smoothstep(-0.02, 0.025, d.y - hy - 0.3 * sd) * (0.85 + 0.15 * bNoise(L * 450.0)));
     }
-    if (zom && d.y < -0.47) d.y += 0.064 * smoothstep(-0.47, -0.53, d.y);   // the hanging jaw
+    if (zom && d.y < -0.47) d.y += 0.017 * smoothstep(-0.47, -0.53, d.y);   // the slack jaw
     float ax = abs(d.x), front = smoothstep(0.42, 0.6, d.z);
     float ex = (ax - 0.37) / 0.15, eyy = (d.y - 0.083) / 0.052 / max(0.25, 1.0 - 0.5 * ex * ex), ea = ex * ex + eyy * eyy;
-    c *= 1.0 - (zom ? 0.3 : 0.16) * exp(-pow((ax - 0.37) / 0.19, 2.0) - pow((d.y - 0.07) / 0.13, 2.0)) * front;   // the sockets in shade
+    c *= 1.0 - (zom ? 0.24 : 0.16) * exp(-pow((ax - 0.37) / 0.19, 2.0) - pow((d.y - 0.07) / 0.13, 2.0)) * front;   // the sockets in shade
     c *= mix(1.0, 0.8, smoothstep(0.3, 0.0, abs(ea - 1.55)) * step(0.0, eyy) * front);                            // lid crease
-    if (zom) c = mix(c, vec3(0.3, 0.09, 0.08), smoothstep(0.4, 0.0, abs(ea - 1.08)) * 0.55 * front);             // sore rims
-    if (ea < 1.0) c = mix(c, zom ? vec3(0.3, 0.12, 0.1) : sk * 0.6, front);
+    if (zom) c = mix(c, c * vec3(0.7, 0.66, 0.7), smoothstep(0.4, 0.0, abs(ea - 1.08)) * 0.4 * front);          // darker rims
+    if (ea < 1.0) c = mix(c, zom ? vec3(0.03, 0.025, 0.03) : sk * 0.6, front);
     float bx = (ax - 0.37) / 0.2, by = d.y - (0.268 + 0.035 * (1.0 - bx * bx) - 0.025 * max(0.0, bx)), bt = (fem ? 0.022 : 0.034) - 0.012 * abs(bx);
     float brow = smoothstep(1.05, 0.8, abs(bx)) * smoothstep(bt, bt * 0.45, abs(by)) * front;
     c = mix(c, mix(vHair, sk * 0.5, 0.25), brow * (0.65 + 0.35 * bNoise(vec3(L.x * 2500.0, L.y * 600.0, 0.0))));
     float ns = pow((ax - 0.06) / 0.034, 2.0) + pow((d.y + 0.262) / 0.028, 2.0);
     c *= 1.0 - 0.65 * smoothstep(1.0, 0.5, ns) * step(0.75, d.z);                                                   // nostrils
     float m2 = pow(d.x / 0.25, 2.0) + pow((d.y + 0.468) / 0.042, 2.0), l2 = pow(d.x / 0.265, 2.0) * 0.85 + pow((d.y + 0.47) / 0.095, 2.0);
-    vec3 lip = sk * (zom ? vec3(0.62, 0.57, 0.64) : fem ? vec3(0.95, 0.7, 0.7) : vec3(0.95, 0.8, 0.77));
+    vec3 lip = sk * (zom ? vec3(0.86, 0.76, 0.78) : fem ? vec3(0.95, 0.7, 0.7) : vec3(0.95, 0.8, 0.77));
     c = mix(c, lip, smoothstep(1.0, 0.6, l2) * front);
-    if (zom) c = mix(c, vec3(0.06, 0.012, 0.01), smoothstep(1.0, 0.65, m2) * front);
-    else c *= 1.0 - 0.4 * smoothstep(0.012, 0.0, abs(d.y + 0.468)) * smoothstep(1.0, 0.55, pow(d.x / 0.25, 2.0)) * front;
+    c *= 1.0 - 0.4 * smoothstep(0.012, 0.0, abs(d.y + 0.468)) * smoothstep(1.0, 0.55, pow(d.x / 0.25, 2.0)) * front;
     if (outfit == O_DOCTOR && h2 > 0.55 && d.z > -0.2 && d.y < -0.62 + 0.15 * smoothstep(0.5, 0.9, ax)) {   // a surgical mask pulled under the chin
       c = vec3(0.4, 0.56, 0.66) * (0.9 + 0.1 * step(0.5, fract(d.y * 40.0))); skin = false;
     }
@@ -357,15 +360,16 @@ vec3 bodyColour() {
   if (skin) {
     c *= 0.93 + 0.07 * bNoise(L * 90.0 + seed * 9.0);
     if (zom) {
-      c *= mix(vec3(1.0), vec3(0.84, 0.9, 0.8), smoothstep(0.4, 0.7, bNoise(L * 22.0 + seed * 5.0)));                       // blotches
-      c *= mix(vec3(1.0), vec3(0.74, 0.66, 0.8), smoothstep(0.55, 0.8, bNoise(L * 35.0 + seed * 3.0)) * gore);                // bruises
-      float v = abs(bNoise(L * 55.0 + seed * 13.0) - 0.5);
-      c = mix(c, c * vec3(0.66, 0.64, 0.8), smoothstep(0.025, 0.0, v) * 0.45 * gore * smoothstep(0.35, 0.65, bNoise(L * 18.0 + seed * 7.0)));   // veins, here and there
+      c *= mix(vec3(1.0), vec3(0.93, 0.92, 0.95), smoothstep(0.4, 0.7, bNoise(L * 22.0 + seed * 5.0)));                     // mottled
+      c *= mix(vec3(1.0), vec3(0.8, 0.74, 0.82), smoothstep(0.65, 0.88, bNoise(L * 35.0 + seed * 3.0)) * gore * 0.35);         // bruises
+      float v = abs(bNoise(L * 55.0 + seed * 13.0) - 0.5), near = 0.0;
       if (seg == 7) {
-        vec2 e = vec2(abs(L.x) - EYE_X, L.y - EYE_Y + 0.004);
-        c *= mix(vec3(0.55, 0.48, 0.55), vec3(1.0), smoothstep(0.008, 0.028, length(e * vec2(0.8, 1.15))) );                  // dark, sunken eyes
+        vec2 e = vec2(abs(L.x) - EYE_X, L.y - EYE_Y + 0.004); float el = length(e * vec2(0.8, 1.15));
+        c *= mix(vec3(0.74, 0.7, 0.75), vec3(1.0), smoothstep(0.008, 0.024, el));                                            // shadowed eyes
+        near = smoothstep(0.05, 0.012, el);
       }
-      if (seg == 5 || seg == 6) c *= mix(vec3(1.0), vec3(0.75, 0.7, 0.85), 0.5);                                              // dark hands
+      if (seg == 8) near = smoothstep(0.42, 0.5, L.y) * 0.6;                                                                 // the neck
+      c = mix(c, c * vec3(0.38, 0.36, 0.42), smoothstep(0.022, 0.0, v) * ((seg == 7 ? 0.0 : 0.12) * smoothstep(0.45, 0.7, bNoise(L * 18.0 + seed * 7.0)) + 0.3 * near));    // faint dark veins, most round the eyes
     }
   }
   if (r == 24) c *= 0.55 + 0.45 * smoothstep(0.3, 0.5, abs(fract(L.z / 0.012 + abs(L.x) * 40.0) - 0.5) * 2.0);   // crossed laces
@@ -379,27 +383,12 @@ vec3 bodyColour() {
     c = mix(c, vec3(0.36, 0.32, 0.27), dust);
   }
   if (zom) {
-    vec3 q = L * 13.0 + vec3(seed * 91.7, seed * 37.3, seed * 11.1);
     if (bCloth(r) && !skin) {                                           // tears
       float t = bFbm(L * vec3(26.0, 18.0, 26.0) + seed * 31.0);
-      float th = 0.8 - gore * 0.06 + (seg == 4 && abs(L.y) < 0.06 ? -0.08 : 0.0) + (seg == 2 || seg == 1 ? -0.03 : 0.0);
-      if (t > th) c = mix(sk * 0.55, vec3(0.05, 0.01, 0.008), smoothstep(th + 0.03, th, t) * 0.8 + 0.2 * step(t, th + 0.006));
+      float th = 0.84 - gore * 0.05 + (seg == 4 && abs(L.y) < 0.06 ? -0.08 : 0.0) + (seg == 2 || seg == 1 ? -0.03 : 0.0);
+      if (t > th) c = mix(sk * 0.6, vec3(0.05, 0.045, 0.04), smoothstep(th + 0.03, th, t) * 0.8 + 0.2 * step(t, th + 0.006));
     }
-    int ws; float wsd; vec4 W = bWound(seed, ws, wsd);
-    if (ws == seg && (seg == 8 || seg == 7 || wsd == side)) {           // the bite: raw flesh, a torn rim, blood run down from it
-      vec3 dv = L - W.xyz; dv.z *= 0.6; float d = length(dv) / W.w, n = bFbm(L * 220.0);
-      if (d < 1.0 + 0.35 * n) c = mix(vec3(0.16, 0.02, 0.02), vec3(0.32, 0.06, 0.05), n) * (0.6 + 0.4 * smoothstep(0.2, 0.9, d));
-      else if (d < 1.4 + 0.5 * n) c = mix(c, vec3(0.08, 0.01, 0.01), 0.75);
-      float run = smoothstep(0.012, 0.0, abs(L.x - W.x + sin(L.y * 60.0) * 0.004) - 0.006 * bNoise(L * 90.0)) * step(L.y, W.y) * smoothstep(0.22, 0.0, W.y - L.y);
-      c = mix(c, vec3(0.07, 0.008, 0.006), run * 0.8 * step(0.35, bNoise(vec3(L.x * 120.0, L.y * 8.0, seed))));
-    }
-    float n = bNoise(q) * 0.6 + bNoise(q * 2.7) * 0.3 + bNoise(q * 7.3) * 0.1;
-    float bl = smoothstep(0.74 - gore * 0.12, 0.8 - gore * 0.12, n);
-    float streak = bNoise(vec3(L.x * 70.0, L.y * 9.0, L.z * 70.0) + seed * 5.0);
-    bl = max(bl, vInfo.w * gore * smoothstep(0.42, 0.6, n * 0.6 + streak * 0.4));
-    vec3 blood = (skin ? vec3(0.09, 0.008, 0.006) : vec3(0.06, 0.014, 0.01)) * (0.5 + 0.8 * bNoise(q * 4.0));
-    c = mix(c, blood, bl * 0.85);
-    c *= 1.0 - gore * 0.3 * bNoise(L * 6.0 + seed * 23.0);             // grime
+    c *= 1.0 - gore * 0.12 * bNoise(L * 6.0 + seed * 23.0);            // grime
   }
   return c;
 }
@@ -517,7 +506,7 @@ export function makeLook({ skin, shirt, pants, hair, hat = 0, hatCol = 0, seed =
   // how this body holds itself (the infected: hunched, uneven; the living: upright)
   const post = zombie ? { hunch: 0.16 + r() * 0.26, side: (r() - 0.5) * 0.14, twist: (r() - 0.5) * 0.14, head: (r() - 0.5) * 0.22, knee: 0.05 + r() * 0.12, armIn: 0.08 + r() * 0.3, drop: (r() < 0.5 ? -1 : 1) * (0.008 + r() * 0.018), fwd: 0.008 + r() * 0.012 }
     : { hunch: 0.04, side: 0, twist: 0, head: 0, knee: 0, armIn: 0, drop: 0, fwd: 0 };
-  return { a: A, hat, hair: flags & F_BALD ? 0 : fem ? 2 : 1, fem: !!fem, z: zombie, outfit: k, dress: !!(flags & F_DRESS) || k === 'dress' || k === 'smartF' || tunic, skirt: k === 'smartF' ? 1 : tunic ? 2 : 0, coat, gasmask, pack, post };
+  return { a: A, hat, hair: flags & F_BALD ? 0 : fem ? ((Math.imul((seed >>> 0) ^ 0x45d9f3b, 0x9e3779b1) >>> 24) < 140 ? 3 : 2) : 1, fem: !!fem, z: zombie, outfit: k, dress: !!(flags & F_DRESS) || k === 'dress' || k === 'smartF' || tunic, skirt: k === 'smartF' ? 1 : tunic ? 2 : 0, coat, gasmask, pack, post };
 }
 function _mix(a, b, t) { const ar = a >> 16, ag = (a >> 8) & 255, ab = a & 255, br = b >> 16, bg = (b >> 8) & 255, bb = b & 255; return (Math.round(ar + (br - ar) * t) << 16) | (Math.round(ag + (bg - ag) * t) << 8) | Math.round(ab + (bb - ab) * t); }
 
@@ -529,7 +518,7 @@ export function newPose() {
 
 // ---------------------------------------------------------------------------------------------------------- renderer
 const ATTR = ['iA', 'iB', 'iC'];
-const SEGS = { pelvis: 1, torso: 1, head: 1, hairS: 1, hairL: 1, upper: 2, fore: 2, handL: 1, handR: 1, thigh: 2, shin: 2, foot: 2, doppi: 1, scarf: 1, cap: 1, police: 1, skirt: 1, pack: 1, helmet: 1, scrubcap: 1, gasmask: 1, coat: 1 };
+const SEGS = { pelvis: 1, torso: 1, head: 1, hairS: 1, hairL: 1, hairF: 1, upper: 2, fore: 2, handL: 1, handR: 1, thigh: 2, shin: 2, foot: 2, doppi: 1, scarf: 1, cap: 1, police: 1, skirt: 1, pack: 1, helmet: 1, scrubcap: 1, gasmask: 1, coat: 1 };
 const TYPICAL = { pelvis: 1, torso: 1, head: 1, hairS: 1, upper: 2, fore: 2, handL: 1, handR: 1, thigh: 2, shin: 2, foot: 2 };
 // clothing rules (checked by tools/tests/bodies_mix_test.mjs): modest everyday wear. Skirts and dresses reach the knee or
 // below (hem height above the ground, reference body), shorts only with the men's sports kit, every top has sleeves.
@@ -609,7 +598,7 @@ export class Bodies {
     }
     this._h = hunch;
     const [base, pel, tor, a, b, c, torU] = this.M, W = P.w || 1, fem = look.fem;
-    const sc = (P.s || 1) * (fem ? 0.955 : 1);
+    const sc = (P.s || 1) * (fem ? 0.93 : 1);
     this._e.set(P.pitch, P.yaw, P.roll, 'YXZ'); this._q.setFromEuler(this._e); this._v.set(P.x, P.y, P.z); this._s.set(sc, sc, sc);
     base.compose(this._v, this._q, this._s);
     this.joint(pel, base, 0, J.pelvis - (P.drop || 0), 0, 0, 0, 0);
@@ -626,19 +615,19 @@ export class Bodies {
     if (look.pack) this.put(set, 'pack', this.scaled(torU, W, 1, 1), look);
     this.joint(a, torU, 0, J.neck, 0, P.hx, P.hy, P.hz, 'YXZ');
     this.put(set, 'head', a, look, K_HEAD * 3);
-    if (look.hair && look.hat !== 2) this.put(set, look.hair === 2 ? 'hairL' : 'hairS', a, look, K_HAIR * 3);
+    if (look.hair && look.hat !== 2) this.put(set, look.hair === 3 ? 'hairF' : look.hair === 2 ? 'hairL' : 'hairS', a, look, K_HAIR * 3);
     if (look.hat) this.put(set, HATKEY[look.hat], a, look);
     if (look.gasmask) this.put(set, 'gasmask', a, look, K_HEAD * 3);
     const st = look.dress && !look.skirt ? 0.6 : 1;                                // a long dress: shorter steps
     for (const sd of [-1, 1]) {
       const L = sd < 0, dr = look.z && !lying && (T.drop < 0) === L ? -Math.abs(T.drop) : 0;
-      this.joint(a, torU, sd * J.shX * W * (fem ? 0.94 : 1), J.shY + dr, look.z && !lying ? T.fwd : 0, L ? P.aLx : P.aRx, L ? P.aLy : P.aRy, L ? P.aLz : P.aRz);
+      this.joint(a, torU, sd * J.shX * W * (fem ? 0.88 : 1), J.shY + dr, look.z && !lying ? T.fwd : 0, L ? P.aLx : P.aRx, L ? P.aLy : P.aRy, L ? P.aLz : P.aRz);
       this.put(set, 'upper', a, look, K_UPPER * 3 + sd);
       this.joint(b, a, 0, -J.upper, 0, -(L ? P.eL : P.eR), 0, 0);
       this.put(set, 'fore', b, look, K_FORE * 3 + sd);
       this.joint(c, b, 0, -J.fore, 0, L ? P.wL : P.wR, 0, 0);
       this.put(set, L ? 'handL' : 'handR', c, look, K_HAND * 3 + sd);
-      this.joint(a, pel, sd * J.hipX * W * (fem ? 1.04 : 1), J.hipY, 0, (L ? P.lLx : P.lRx) * (P.drop > 0.1 ? 1 : st), 0, L ? P.lLz : P.lRz);
+      this.joint(a, pel, sd * J.hipX * W * (fem ? 1.1 : 1), J.hipY, 0, (L ? P.lLx : P.lRx) * (P.drop > 0.1 ? 1 : st), 0, L ? P.lLz : P.lRz);
       this.put(set, 'thigh', a, look, K_THIGH * 3 + sd);
       this.joint(b, a, 0, -J.thigh, 0, L ? P.kL : P.kR, 0, 0);
       this.put(set, 'shin', b, look, K_SHIN * 3 + sd);

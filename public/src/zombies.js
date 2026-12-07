@@ -4,7 +4,8 @@ import { TILE, clamp, angDiff } from './util.js';
 import { Bodies, makeLook, newPose, walk, F_LONG, F_DRESS, F_POLICE, F_BALD } from './bodies.js';
 
 const MAX = 280;
-const SKIN = [0x8f9a80, 0x9aa08a, 0x7f8a78, 0xa79f88, 0x868f84, 0x9c917c];
+// skin of the infected: the city's own tones, drained pale and grey (no green: they are sick people, not corpses)
+const SKIN = [0xc6b2a2, 0xb5a08e, 0xa08a78, 0xd0c0b2, 0xb8a69a, 0x957f6d];
 const SHIRT = [0x6b6f76, 0x7a2f2a, 0x2f4a6b, 0x566b3a, 0xb0a78f, 0x3a3a40, 0x8a6a3a, 0xc8c2b4, 0x4f3a5a, 0x2f5a58, 0xa35a2a];
 const PANTS = [0x2e3440, 0x3d3a34, 0x4a4f5a, 0x27303a, 0x5a5046, 0x1f1f24];
 const HAIR = [0x16120e, 0x2a2018, 0x3a3a3a, 0x0c0c0c];
@@ -65,7 +66,7 @@ export class Zombies {
     if ((z.hat === 2 && h(23) < 0.5) || (!z.hat && h(27) < 0.1)) flags |= F_DRESS;   // a dress: some of the women
     if (z.police) flags |= F_POLICE;
     if (!z.hat && h(19) < 0.12) flags |= F_BALD;
-    z.look = makeLook({ skin: z.skin, shirt: z.shirt, pants: z.pants, hair: z.hair, hat: z.hat, hatCol: z.hat ? z.hatCol : SCARF[z.seed % SCARF.length], seed: z.seed, gore: 0.45 + h(11) * 0.55, flags });
+    z.look = makeLook({ skin: z.skin, shirt: z.shirt, pants: z.pants, hair: z.hair, hat: z.hat, hatCol: z.hat ? z.hatCol : SCARF[z.seed % SCARF.length], seed: z.seed, gore: 0.25 + h(11) * 0.45, flags });
   }
 
   dropTile(t) {
