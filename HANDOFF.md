@@ -336,7 +336,8 @@ about half with long hair (`hairF`).
 **Body detail** (owner, 2026-12-07: "they look cheap next to the trees and cars"; owner chose improving our own code-built bodies,
 and "simpler models for far ones, better for close ones"). Close-up and medium bodies use PBR (MeshStandardMaterial) with
 roughness/metalness per region (`bodyRough` in bodies.js: wet eyes, leather, rubber, cloth...); the distant level keeps Lambert.
-Cloth folds (`bodyFolds`) are a bump in the shader, with the noise worked out once per pixel. Elbows, knees and wrists end
+Cloth folds (`bodyFolds`) are a bump in the shader; their wobble (`bFoldW`) is crossed sine waves, because value noise has
+square cells that showed as blocks on white shirts. Elbows, knees and wrists end
 in ball caps, and `flatAbove`/`flatBelow` in bodyparts.js `build()` bend the normals there, so the joint shows no seam. Sleeves
 follow the arm muscles (`sleeve(..., shape)`). Faces have relaxed lids and soft shade at the mouth corners. Look-dev:
 `body.html?who=players&wear=<head,torso,legs,feet,hands,back;...>&cam=x,y,z,tx,ty,tz`. Budgets in tools/tests/bodies_test.mjs
