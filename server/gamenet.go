@@ -111,7 +111,7 @@ func (w *World) simStep(dt float64) {
 			if z.Thump != nil {
 				st = 5
 			}
-			zs = append(zs, []float64{float64(z.ID), r2(z.X), r2(z.Y), r2(z.Z), r2(z.Yaw), float64(st), float64(ztype[z.Type]), float64(z.Look), z.Pitch})
+			zs = append(zs, []float64{float64(z.ID), r2(z.X), r2(z.Y), r2(z.Z), r2(z.Yaw), float64(st), float64(ztype[z.Type]), float64(z.Look), z.Pitch, float64(z.Var*2 + game.VariantSex(z.Seed, z.Var))}) // what it wears: variant * 2 + 1 for a woman
 		}
 		w.send(c, msg{"t": "z", "z": zs, "full": full})
 		var mine []game.Event

@@ -464,4 +464,9 @@ Done 2026-12-02:
     only when the arrivals left time in the frame. Same drive: worst frame ~130 -> ~60 ms, long tasks 10 (0.8 s) -> 1-3
     (0.05-0.2 s). Left: a car type's first model build (~30-40 ms, carmodels.js) and the swap step of a detail-0 tile
     (~15-20 ms). Frame cost, load time and renders unchanged (leaf sway only).
+  - 2026-12-07: the infected redone (owner: "not ugly, just infected, black eyes; no blood"): pale natural skin, all-black
+    eyes, closed mouths, no blood / bite wounds; women clearly smaller with long hair and dresses. Zombie variants picked by
+    the server (HANDOFF "What the infected wear"): 29 outfits, their clothes on the corpse (protective suit, lab coat, army
+    jacket, hi-vis, ...); 21 new clothing items; clothes rip into rags. Left: worn clothes do not change the player's look
+    yet (needs equipment in the player snapshots and playerLook from it).
   - Next: trees lod1/lod2 (now ~1 draw per species x material x detail level; BatchedMesh would need the instanceMatrix shader code in mats.js reworked).

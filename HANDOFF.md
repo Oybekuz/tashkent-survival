@@ -324,6 +324,54 @@ moving player dodges some. Population per tile: `(2 + min(150, pop) * 0.15) * de
 dayGrowth * landmarkBoost`, capped at 46, minus `state.tiles[key].k` kills (which decay
 x0.82 per day). Nothing spawns within 34 m of the player during the first game hour, 20 m afterwards.
 
+**What the infected wear** (`ZOMBIE_VARIANTS` in `public/src/items.js`, `server/game/zombievar.go`): the server picks each
+zombie's variant from its seed (half women, then by weight among that sex's variants; police zombies the police uniform) and
+sends `variant * 2 + 1 for a woman` as the 10th field of the `z` snapshot; `zombies.js` dresses the body as that outfit
+(`makeLook` fem / outfit / sub). A corpse carries the variant's `drops` (each by its chance) on top of the corpse loot, so a
+dead hazmat zombie has the protective suit and respirator, a builder the hi-vis vest and hard hat. Clothes in the bag
+(not worn) rip into rags (recipe `ripcloth`: items with `rip >= 2`). The look: sick people, not corpses; pale natural skin,
+all-black eyes, no blood or wounds (owner, 2026-12-07); women smaller, narrower in the shoulders, often in long dresses,
+about half with long hair (`hairF`).
+
+**Clothes are items, both ways** (owner, 2026-12-07: "make all items inter wearable"; "prevent men wearing women's headscarf").
+Every zombie look is made of real items and every wearable item can be drawn: `applyWorn` in `public/src/bodies.js` dresses a
+look from worn item ids (hat, respirator, gloves, shoe kind, bag, body armour, camouflage on the army jacket / army trousers
+separately, a long skirt in the trousers' colour). Players: `playerLook(id, pwear, fem)`. Zombies: `variantLook` — the first top,
+trousers and shoes in the variant's `drops` (items.js `ZOMBIE_VARIANTS`) are always drawn; a hat, gloves, bag or vest only when
+the roll gives it, and the roll (`variantRoll`) is the server's `VariantDrops` from the zombie's look number, so what you see on a
+zombie is what its corpse can drop (`TestVariantDropParity`, fixture from `node tools/export_fixtures.mjs`). A drop with a third
+field `'f'`/`'m'` is for that sex only (headscarf never on a man, doppi never on a woman). Women's items (`fem: 1`) are refused
+by the server for men and ignored by `applyWorn` on a man's look; they are ready for when players can choose to be a woman
+(`body.html?who=players&fem=1&wear=...`). The protective suit is one piece (hood, gloves, boot covers); the respirator is a
+separate head item. Look-dev: `body.html?vars=military,hazmat,police,...&vlook=N`. Flags in the shader are decoded from
+`floor(vInfo.z + 0.5)`: interpolation can leave the big flag number a hair below a whole number and flip bits.
+
+**Body detail** (owner, 2026-12-07: "they look cheap next to the trees and cars"; owner chose improving our own code-built bodies,
+and "simpler models for far ones, better for close ones"). Close-up and medium bodies use PBR (MeshStandardMaterial) with
+roughness/metalness per region (`bodyRough` in bodies.js: wet eyes, leather, rubber, cloth...); the distant level keeps Lambert.
+Cloth folds (`bodyFolds`) are a bump in the shader; their wobble (`bFoldW`) is crossed sine waves, because value noise has
+square cells that showed as blocks on white shirts. Elbows, knees and wrists end
+in ball caps, and `flatAbove`/`flatBelow` in bodyparts.js `build()` bend the normals there, so the joint shows no seam. Sleeves
+follow the arm muscles (`sleeve(..., shape)`). Faces have relaxed lids and soft shade at the mouth corners. Look-dev:
+`body.html?who=players&wear=<head,torso,legs,feet,hands,back;...>&cam=x,y,z,tx,ty,tz`. Budgets in tools/tests/bodies_test.mjs
+(close-up 42k triangles: only the nearest 16 use it); crowd bench `body.html?crowd=200&bench=1` ~3.5 ms.
+
+**What players wear** (owner, 2026-12-07): others see you in your clothes. Twice a second the server works out each player's
+`wearKey` (head, torso, legs, feet, hands, back item ids) and sends `{t:"pwear", id, w}` to every client near them that has
+not had it yet; `playerLook(id, wear)` (bodies.js) draws the torso item as an outfit (`WEAR_TORSO`: hazmat -> the suit with
+its hood, labcoat -> doctor's coat, armyjacket -> camouflage, hivis -> builder's vest ...), trousers from the legs item, the
+hat from the head item, a respirator as the gas mask, the pack only with a bag on the back. Never naked (owner,
+2026-12-07): nothing on the torso is a plain white t-shirt, nothing on the legs plain black shorts (`F_SHORTS`). A dead player's body keeps
+what it wore (`pbody.wear`). Every character is a man for now: women's clothes (`fem: 1` in items.js: dress, skirt,
+headscarf) cannot be put on (`Char.Wear` refuses; the inventory offers no Wear), they rip into rags.
+`body.html?who=players&wear=<head,torso,legs,feet,hands,back>;..` shows players in given clothes.
+
+**Close combat** (owner, 2026-12-07): a zombie must get right up to you to bite: it lunges at `bite` = 0.85 m centre to
+centre (`server/game/zombies.go`) and the bite lands only if you are still within 1.05 m when the lunge ends (in a car the
+reach is 1.4 m more). Your reach is the weapon's `range` + the zombie's radius (0.34), so every weapon outreaches a bite.
+Keys: Space jumps (about 0.6 m; against a low wall it vaults or climbs, crouching it stands up); shove / stomp is V or
+the right mouse button when no gun is in hand (a gun aims with it); bare hands shove with the left button too.
+
 **Vehicles** (`vehicles.js`): 7 types, mostly white. Per car: fuel, engine hp, key
 (0 none, 1 in ignition, 2 in glovebox), locked, alarm, wreck. Arcade model with three
 collision circles along the body; running zombies over damages the engine. Saved to

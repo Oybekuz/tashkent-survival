@@ -25,10 +25,11 @@ type pbody struct {
 	Yaw   float64      `json:"yaw"`
 	T     float64      `json:"t"` // game time of death
 	Items []*game.Item `json:"items"`
+	Wear  string       `json:"wear,omitempty"` // what it wore when it died (wearKey): it is drawn in those clothes
 }
 
 func (b *pbody) row() msg {
-	return msg{"id": b.ID, "acct": b.Acct, "name": b.Name, "x": r2(b.X), "y": r2(b.Y), "z": r2(b.Z), "yaw": r3(b.Yaw), "n": len(b.Items)}
+	return msg{"id": b.ID, "acct": b.Acct, "name": b.Name, "x": r2(b.X), "y": r2(b.Y), "z": r2(b.Z), "yaw": r3(b.Yaw), "n": len(b.Items), "wear": b.Wear}
 }
 
 func (b *pbody) event(n float64) game.Event {
@@ -66,10 +67,11 @@ func (w *World) bodyList(tile string) []msg {
 func (w *World) playerBody(c *client, ch *game.Char) {
 	p := c.g.p
 	items := append([]*game.Item(nil), ch.Inv...)
+	wear := c.wearKey()
 	ch.Inv = []*game.Item{}
 	ch.Worn = map[string]int64{}
 	ch.Primary = 0
-	b := &pbody{ID: fmt.Sprintf("b%d_%d", c.id, int64(w.now()*1e5)), Acct: c.id, Name: c.name, X: p.X, Y: p.Y, Z: p.Z, Yaw: p.Yaw, T: w.now(), Items: items}
+	b := &pbody{ID: fmt.Sprintf("b%d_%d", c.id, int64(w.now()*1e5)), Acct: c.id, Name: c.name, X: p.X, Y: p.Y, Z: p.Z, Yaw: p.Yaw, T: w.now(), Items: items, Wear: wear}
 	if w.sim != nil {
 		b.Y = w.sim.Map.FloorAt(p.X, p.Z, p.Y+0.5)
 	}

@@ -13,6 +13,7 @@ package main
 //   {t:"welcome", id, name, seed, clock, spawn, players, gens}
 //   {t:"players", p:[[id, x, y, z, yaw, pitch, flags], ...]}    players near me (10 per second, within VIEW metres); flags: see client.flags
 //   {t:"join", id, name}  {t:"leave", id}
+//   {t:"pwear", id, w:"head,torso,legs,feet,hands,back"}   what a player near me wears (item ids; sent when it changes)
 //   {t:"tiles", states:{tile: state}}  {t:"set", tile, path, value, by}  {t:"gens", gens}
 //   {t:"clock", day, hours, rate}  {t:"chat", name, text}  {t:"kick", reason}
 import (
@@ -61,6 +62,8 @@ type client struct {
 	game                bool
 	chatB               float64 // chat lines it may still send (rate limit)
 	chatT               time.Time
+	wearK               string           // what it wears (wearKey), worked out twice a second
+	wearSent            map[int64]string // what this client was last told the others wear
 }
 
 type inbound struct {
@@ -476,6 +479,11 @@ func (c *client) flags() float64 {
 // toward the latest; far players move few pixels between reports). Who is sent on a skipped tick is staggered by id.
 func (w *World) broadcastPositions() {
 	w.ptick++
+	if w.ptick%5 == 0 {
+		for _, c := range w.clients {
+			c.wearK = c.wearKey()
+		}
+	}
 	for _, c := range w.clients {
 		list := [][]float64{}
 		for _, o := range w.clients {
@@ -490,6 +498,19 @@ func (w *World) broadcastPositions() {
 		}
 		if len(list) > 0 {
 			w.send(c, msg{"t": "players", "p": list})
+		}
+		// what the players in the list wear, when this client has not been told yet (others draw them in those clothes)
+		if w.ptick%5 == 0 {
+			if c.wearSent == nil {
+				c.wearSent = map[int64]string{}
+			}
+			for _, r := range list {
+				o := w.clients[int64(r[0])]
+				if o != nil && o.wearK != "" && c.wearSent[o.id] != o.wearK {
+					c.wearSent[o.id] = o.wearK
+					w.send(c, msg{"t": "pwear", "id": o.id, "w": o.wearK})
+				}
+			}
 		}
 	}
 }

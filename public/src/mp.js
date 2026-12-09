@@ -34,6 +34,7 @@ export async function startMulti(game) {
 export class Multi {
   constructor(game, session) {
     this.g = game; this.session = session; this.ready = false; this.zById = new Map(); this.gsubbed = new Set(); this.sendT = 0; this.pending = new Map();
+    this.wearOf = new Map();                                             // account id -> what that player wears (server "pwear")
     this.welcomed = new Promise((res) => { this.onWelcomed = res; });
     this.net = new Net(game.scene, session, {
       onWelcome: (m) => this.welcome(m), onClock: (c) => this.clock(c), onGame: (m) => this.onMsg(m),
@@ -157,10 +158,10 @@ export class Multi {
   }
   zSnapshot(list) {
     const Z = this.g.zombies, now = performance.now();
-    for (const [id, x, y, zz, yaw, st, ty, look, pitch] of list) {
+    for (const [id, x, y, zz, yaw, st, ty, look, pitch, vs] of list) {
       let z = this.zById.get(id);
       if (!z) {
-        z = Z.make(x, zz, mulberry32(look * 2654435761 >>> 0), { y }); if (!z) continue;
+        z = Z.make(x, zz, mulberry32(look * 2654435761 >>> 0), { y, vs, look }); if (!z) continue;   // vs: what it wears (variant * 2 + 1 for a woman); look: also rolls its hat, gloves, bag (bodies.js variantWorn)
         z.sid = id; z.type = ZTYPE[ty] || 'walk'; z.yaw = yaw; this.zById.set(id, z);
       }
       z.nx = x; z.ny = y; z.nz = zz; z.nyaw = yaw; z.seen = now;
@@ -231,7 +232,7 @@ export class Multi {
       if (tag) tag.visible = !(fl & 24);                                       // loading or dead: no name over their head
       if (fl & 4 && !(fl & 24) && this.drawSeated(B, o, fl, P)) { o.lx = undefined; continue; }   // in a car: sitting in their seat
       if (!g.visible || fl & 28) { o.lx = undefined; continue; }              // dead: their body is drawn below (bodies)
-      if (!o.look) o.look = playerLook(o.id);
+      if (!o.look) o.look = playerLook(o.id, this.wearOf.get(o.id));
       const x = g.position.x, z = g.position.z;
       const sp = o.lx === undefined ? 0 : Math.hypot(x - o.lx, z - o.lz) / Math.max(dt, 1e-3); o.lx = x; o.lz = z;
       o.sp = (o.sp || 0) + (Math.min(sp, 9) - (o.sp || 0)) * Math.min(1, dt * 6);
@@ -245,7 +246,7 @@ export class Multi {
     const me = this.g.player.pos;
     for (const b of this.bodies.values()) {
       if (Math.abs(b.x - me.x) + Math.abs(b.z - me.z) > 200) continue;
-      if (!b.look) b.look = playerLook(b.acct);
+      if (!b.look) b.look = playerLook(b.acct, b.wear || this.wearOf.get(b.acct));
       for (const k in P) P[k] = 0;
       P.x = b.x; P.y = b.y; P.z = b.z; P.yaw = b.yaw + Math.PI;
       playerPose(P, 0, 0, 8, 0);
@@ -258,7 +259,7 @@ export class Multi {
     let car = null, bd = 4;
     for (const c of this.g.vehicles.list) { const d = Math.hypot(c.x - o.tx, c.z - o.tz); if (d < bd) { bd = d; car = c; } }
     if (!car || !car.model) return false;
-    if (!o.look) o.look = playerLook(o.id);
+    if (!o.look) o.look = playerLook(o.id, this.wearOf.get(o.id));
     const s = this.g.vehicles.seatAt(car, seat), cy = Math.cos(car.yaw), sy = Math.sin(car.yaw);
     const sz = s.z - 0.12;                                                   // the hips sit a little behind the eye
     for (const k in P) P[k] = 0;
@@ -345,6 +346,7 @@ export class Multi {
         const what = m.type === 'deep' ? ' - a deep wound' : m.type ? ' - a cut' : '';
         G.msg(m.by + (m.gun ? ' shot you' : ' hit you') + what + '.', 'bad'); break;
       }
+      case 'pwear': { this.wearOf.set(m.id, m.w); const o = this.net.others.get(m.id); if (o) o.look = null; break; }   // others draw them in those clothes
       case 'char': this.applyChar(m.c); break;
       case 'cm': G.vehicles.netMove(m.c); break;
       case 'seat': G.vehicles.onSeat(m.id, m.seat); break;

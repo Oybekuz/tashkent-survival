@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { Bodies, makeLook, newPose, walk, crouch, playerLook, playerPose, F_LONG, F_DRESS, F_POLICE, F_BALD } from '../../public/src/bodies.js';
 
 // budgets: triangles of a typical body (trousers, short hair, no hat), counting hidden clothing layers
-const BUDGET = { hi: 36000, mid: 4000, lo: 1300 };
+const BUDGET = { hi: 42000, mid: 4000, lo: 1300 };   // close-up detail is cheap: only the nearest 16 use it
 const list = process.argv.includes('--list');
 let fail = 0;
 const bad = (m) => { console.log('FAIL', m); fail++; };

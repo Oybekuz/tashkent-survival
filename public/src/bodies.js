@@ -8,10 +8,14 @@
 // position, so no textures are needed.
 import * as THREE from 'three';
 import { mulberry32 } from './util.js';
+import { ITEMS, variantRoll } from './items.js';
 import { buildParts, LAY, BEND, HEAD_C, HS, EYE_POS } from './bodyparts.js';
 
 // look flags (F_FEM is set by makeLook)
-export const F_LONG = 1, F_DRESS = 2, F_PLAYER = 4, F_POLICE = 8, F_BALD = 16, F_FEM = 32, F_SCARF = 64, F_PACK = 128;
+export const F_LONG = 1, F_DRESS = 2, F_PLAYER = 4, F_POLICE = 8, F_BALD = 16, F_FEM = 32, F_SCARF = 64, F_PACK = 128, F_SHORTS = 256;
+// worn items (applyWorn): camouflage on the top / on the trousers, a skirt in the trousers' colour, gloves (2 bits: 1 work,
+// 2 leather) and shoes (3 bits: 1 leather shoes, 2 trainers, 3 boots, 4 rubber galoshes; 0: picked from the seed)
+export const F_CAMOT = 512, F_CAMOL = 1024, F_SKIRT = 2048, F_GLOVE1 = 4096, F_SHOE1 = 16384;
 export const HATS = ['', 'doppi', 'scarf', 'cap', 'police', 'helmet', 'scrubcap'];
 // outfits: which clothing layers they wear
 export const OUTFITS = ['tee', 'shirt', 'jacket', 'track', 'work', 'dress', 'police', 'hoodie', 'blouse', 'smart', 'smartF', 'hazmat', 'doctor', 'military',
@@ -73,10 +77,12 @@ vec3 iSkin = bRGB(iA.x), iShirt = bRGB(iA.y), iPants = bRGB(iA.z), iHair = bRGB(
 vLoc = position; vReg = int(rb.x + 0.5); vOut = bMask; vInfo = vec4(iB.z, iB.w, iC.x, rb.y); vAlt = iAlt; vSkin = iSkin; vHair = iHair; vSeg = iC.w;
 bool bJk = ((bMask >> 1) & 1) == 1, bVest = ((bMask >> 5) & 1) == 1, bBelt = ((bMask >> 7) & 1) == 1;
 int bOutf = bMask >> 16;
-float bSh = bOutf == O_SMART || bOutf == O_SMARTF ? 0.1 : bOutf == O_MILITARY ? 0.32 + 0.1 * step(0.5, fract(iB.z * 7.0)) : fract(iB.z * 13.7);                                  // shoe kind: leather black / brown, sneakers white / dark / grey
+float bShK = mod(floor(iC.x / 16384.0 + 0.001), 8.0), bShR = fract(iB.z * 13.7);   // the shoes worn (F_SHOE1), else from the seed
+float bSh = bShK > 3.5 ? 0.05 : bShK > 2.5 ? 0.12 + 0.3 * step(0.6, bShR) : bShK > 1.5 ? (bShR < 0.45 ? 0.55 : bShR < 0.75 ? 0.75 : 0.9) : bShK > 0.5 ? (bShR < 0.6 ? 0.1 : 0.35)
+  : bOutf == O_SMART || bOutf == O_SMARTF ? 0.1 : bOutf == O_MILITARY ? 0.32 + 0.1 * step(0.5, fract(iB.z * 7.0)) : bShR;                                  // shoe kind: leather black / brown, sneakers white / dark / grey
 vec3 c = iSkin;
 if (vReg == 1 || vReg == 12 || vReg == 30) c = bJk ? iAlt : iShirt;      // shirt (under a jacket: the second colour)
-else if (vReg == 14) c = bOutf == O_SMARTF ? iPants : bOutf == O_DOCTOR ? iAlt : iShirt;   // (a tunic's hem: the top's colour)          // dress, or a knee-length skirt
+else if (vReg == 14) c = bOutf == O_SMARTF || mod(floor(iC.x / 2048.0 + 0.001), 2.0) > 0.5 ? iPants : bOutf == O_DOCTOR ? iAlt : iShirt;   // (a tunic's hem: the top's colour)          // dress, or a knee-length skirt
 else if (vReg == 21 || vReg == 26) c = iShirt;    // jacket, dress, painted sleeves
 else if (vReg == 22) c = iAlt;                                  // hi-vis vest
 else if (vReg == 27) c = bVest ? iAlt : iShirt;             // the outermost layer (painted levels)
@@ -130,7 +136,44 @@ float bDigit(vec2 p, int d) {
   if ((m & 64) != 0 && abs(p.y - 0.5) < w * 0.5) on = 1.0;
   return on;
 }
-float bodyHeight(vec3 L) {                                             // (continuous everywhere: any jump would draw a line)
+// cloth folds (metres of relief): soft ridges with sharper valleys where cloth gathers — under the arms, inside the elbows,
+// behind the knees, across the waist and the crotch, bunched above the shoes — bent by noise and different on every body
+float bRidge(float x) { float s = sin(x); return s - 0.35 * s * s * s - 0.2; }   // flatter tops, narrower valleys
+// (w, w2: the slow noise that bends the folds, worked out once per pixel by the caller)
+float bodyFolds(vec3 L, int seg, float ang, float w, float w2) {
+  float sd = bSide(), inn = -L.x * sd, h = 0.0;
+  if (seg == 1) {                                                       // upper arm: drape from the armpit, gathered above the elbow
+    h += 0.003 * bRidge(L.y * 55.0 - L.z * 30.0 + w * 5.0) * smoothstep(-0.13, -0.01, L.y) * smoothstep(-0.015, 0.03, inn);
+    h += 0.0028 * bRidge(L.y * 80.0 + ang + w * 6.0) * smoothstep(-0.17, -0.27, L.y) * (0.35 + 0.65 * smoothstep(-0.02, 0.03, L.z));
+  } else if (seg == 2) {                                                 // forearm: the elbow's inside, the cuff bunched at the wrist
+    h += 0.0032 * bRidge(L.y * 85.0 + L.x * sd * 25.0 + w * 6.0) * smoothstep(-0.09, 0.0, L.y) * (0.3 + 0.7 * smoothstep(-0.02, 0.03, L.z));
+    h += 0.002 * bRidge(L.y * 110.0 + ang + w2 * 6.0) * smoothstep(-0.17, -0.23, L.y);
+  } else if (seg == 3) {                                                 // thigh: folds from the crotch, behind the knee
+    h += 0.003 * bRidge(L.y * 45.0 + inn * 60.0 + w * 5.0) * smoothstep(-0.14, -0.01, L.y) * smoothstep(-0.01, 0.04, inn) * smoothstep(-0.03, 0.03, L.z);
+    h += 0.003 * bRidge(L.y * 75.0 + ang + w * 5.0) * smoothstep(-0.3, -0.4, L.y) * (0.3 + 0.7 * smoothstep(0.02, -0.03, L.z));
+    h += 0.0015 * bRidge(L.y * 28.0 + L.x * 20.0 + w2 * 7.0) * smoothstep(-0.05, -0.15, L.y) * smoothstep(-0.38, -0.28, L.y);   // long, loose
+  } else if (seg == 4) {                                                 // shin: the knee, the trouser leg bunched above the shoe
+    h += 0.0025 * bRidge(L.y * 70.0 + ang + w * 5.0) * smoothstep(-0.08, 0.0, L.y);
+    h += 0.004 * bRidge(L.y * 70.0 + ang * 2.0 + w * 7.0 + w2 * 3.0) * smoothstep(-0.24, -0.34, L.y);
+    h += 0.0015 * bRidge(L.y * 25.0 + L.x * 25.0 + w2 * 6.0) * smoothstep(-0.03, -0.12, L.y) * smoothstep(-0.3, -0.22, L.y);
+  } else if (seg == 8) {                                                 // torso: across the waist, diagonals from the armpits, the back
+    float ax = abs(L.x);
+    h += 0.003 * bRidge(L.y * 60.0 + ax * 18.0 + w * 5.0) * smoothstep(0.17, 0.03, L.y) * smoothstep(0.0, 0.07, ax + 0.03);
+    h += 0.0028 * bRidge((L.y - ax * 1.3) * 70.0 + w * 6.0) * smoothstep(0.24, 0.31, L.y) * smoothstep(0.4, 0.33, L.y) * smoothstep(0.08, 0.15, ax);
+    h += 0.0018 * bRidge(L.x * 45.0 + L.y * 12.0 + w2 * 6.0) * smoothstep(0.02, -0.04, L.z) * smoothstep(0.1, 0.2, L.y) * smoothstep(0.42, 0.3, L.y);
+  } else if (seg == 0) {                                                 // pelvis: the crotch, the seat
+    h += 0.0025 * bRidge((abs(L.x) * 70.0 - L.y * 60.0) + w * 5.0) * smoothstep(-0.02, -0.09, L.y);
+  }
+  return h;
+}
+// the wobble of the folds: crossed sine waves (value noise has square cells, which showed as blocks on light cloth)
+vec2 bFoldW(vec3 L) { vec3 p = L + vInfo.x * 3.7;
+  float a = sin(dot(p, vec3(11.0, 7.3, 13.1)) + 1.6 * sin(dot(p, vec3(-6.1, 15.2, 4.7)))), b = sin(dot(p, vec3(23.0, -17.5, 29.1)) + 1.6 * sin(dot(p, vec3(19.7, 31.3, -13.9))));
+  return 0.5 + 0.22 * vec2(a, b); }                                  // (a gentle wobble: more bends the folds into marble swirls)
+// hair combed back: strands run along great circles through the front and the back of the head; x = across, y = along
+vec2 bHairUV(vec3 L) { vec3 d = normalize((L - HEAD_C) / HEAD_S); return vec2(atan(d.x, d.y + 0.3), d.z); }
+float bHairStrands(vec3 L) { vec2 u = bHairUV(L); float n = bNoise(vec3(u.x * 7.0, u.y * 2.5, 3.1)); float m = bNoise(vec3(u.x * 40.0, u.y * 6.0, 0.0)); return (0.5 + 0.5 * sin(u.x * 260.0 + n * 9.0 + m * 3.0)) * (0.35 + 0.65 * bNoise(vec3(u.x * 120.0, u.y * 9.0, 2.0))) * 0.6 + 0.4 * bNoise(vec3(u.x * 420.0, u.y * 14.0, 5.0)); }
+float bodyHeight(vec3 L, vec2 fw) {                                             // (continuous everywhere: any jump would draw a line)
   int r = vReg, seg = bSegK(); float h = 0.0;
   if (bCloth(r)) {
     float a = atan(L.z, L.x) * 2.0;                                     // whole turns only: no seam at the branch cut
@@ -141,8 +184,9 @@ float bodyHeight(vec3 L) {                                             // (conti
     if (seg == 8) h += 0.0006 * sin(L.y * 150.0 + a + bNoise(L * 35.0) * 2.5) * smoothstep(0.14, 0.0, L.y) - 0.0004 * smoothstep(0.005, 0.0, abs(L.z)) * smoothstep(0.1, 0.13, abs(L.x));
     if (seg == 0) h += 0.0006 * sin((L.y + abs(L.x) * 0.8) * 160.0) * smoothstep(-0.04, -0.08, L.y) * smoothstep(-0.01, 0.02, L.z);
     if (seg == 3 || seg == 4) { float s = abs(atan(L.z, L.x * bSide())); h -= 0.0005 * (smoothstep(0.035, 0.0, s) + smoothstep(0.035, 0.0, abs(s - 3.14159))); }
+    h += 2.2 * bodyFolds(L, seg, a * 0.5, fw.x, fw.y);
   }
-  if (r == 3) h += 0.00022 * bNoise(vec3(L.x * 260.0, L.y * 90.0, L.z * 260.0));
+  if (r == 3) { vec2 u = bHairUV(L); h += (0.00028 * bHairStrands(L) + 0.0007 * bNoise(vec3(u.x * 22.0, u.y * 5.0, 7.0))) * smoothstep(9.0, 3.0, length(vViewPosition)); }   // strands and clumps
   if (r == 21 && (vOut >> 16) == O_PUFFER) h += 0.003 * abs(sin(L.y * (bSegK() == 8 ? 42.0 : 55.0)));   // quilting
   return h;
 }
@@ -151,20 +195,29 @@ vec3 bodyBump(vec3 n, float faceDir) {
   float fade = 1.0 - smoothstep(7.0, 16.0, length(vViewPosition));
   if (fade <= 0.0) return n;
   const float e = 0.0006;
-  float h = bodyHeight(vLoc);
-  vec3 g = vec3(bodyHeight(vLoc + vec3(e, 0.0, 0.0)) - h, bodyHeight(vLoc + vec3(0.0, e, 0.0)) - h, bodyHeight(vLoc + vec3(0.0, 0.0, e)) - h) / e;
+  vec2 fw = bFoldW(vLoc);
+  float h = bodyHeight(vLoc, fw);
+  vec3 g = vec3(bodyHeight(vLoc + vec3(e, 0.0, 0.0), fw) - h, bodyHeight(vLoc + vec3(0.0, e, 0.0), fw) - h, bodyHeight(vLoc + vec3(0.0, 0.0, e), fw) - h) / e;
   vec3 G = (normalize(vTx) * g.x + normalize(vTy) * g.y + normalize(vTz) * g.z) * fade;
   return normalize(n - (G - n * dot(n, G)));
 }
+// pixel-aware lines: how much of this pixel a band |d| < w covers (a line thinner than a pixel fades to its share
+// instead of breaking into dots), and a fade for fine repeating patterns once a pixel spans a good part of one period
+float bPx;
+float bBand(float d, float w) { float p = max(bPx, 1e-5); return clamp((w - abs(d)) / p + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / p); }
+float bFine(float period) { return smoothstep(period * 0.5, period * 0.2, bPx); }
 vec3 bodyColour() {
-  vec3 c = vCol, sk = vSkin; int r = vReg, seg = bSegK(); float side = bSide(), seed = vInfo.x, gore = vInfo.y, fl = vInfo.z;
+  bPx = length(fwidth(vLoc)) * 0.7;
+  vec3 c = vCol, sk = vSkin; int r = vReg, seg = bSegK(); float side = bSide(), seed = vInfo.x, gore = vInfo.y, fl = floor(vInfo.z + 0.5);   // (flags: whole numbers, interpolation can leave them a hair below)
   int outfit = vOut >> 16; bool zom = gore > 0.01, fem = mod(floor(fl / 32.0), 2.0) > 0.5, player = mod(floor(fl / 4.0), 2.0) > 0.5;
   bool longS = bWorn(3), jk = bWorn(2), vest = bWorn(6);
   vec3 L = vLoc;
   float h1 = fract(seed * 7.31), h2 = fract(seed * 3.17 + 0.3), h3 = fract(seed * 11.9 + 0.7);
   bool skin = r == 0;
-  bool packed = mod(floor(fl / 128.0), 2.0) > 0.5;
-  if (outfit == O_HAZMAT && seg == 5) { c = vAlt * 1.2; skin = false; }   // rubber gloves
+  bool packed = mod(floor(fl / 128.0), 2.0) > 0.5, skirtP = mod(floor(fl / 2048.0), 2.0) > 0.5;   // skirtP: a skirt of its own (not the dress)
+  int glove = int(mod(floor(fl / 4096.0), 4.0) + 0.5);
+  if (seg == 5 && glove > 0) { c = glove == 1 ? vec3(0.4, 0.34, 0.22) : vec3(0.06, 0.045, 0.035); skin = false; }   // work gloves (suede), leather gloves
+  else if (outfit == O_HAZMAT && seg == 5) { c = vAlt * 1.2; skin = false; }   // the suit's rubber gloves
   // painted sleeves (lighter levels): bare below the hem
   if (r == 26) { bool sl = seg == 1 ? (longS || L.y > -0.13) : (longS && L.y > -0.228); if (!sl) { c = sk; skin = true; } else if (seg == 2 && L.y < -0.205) c *= 0.88; }
   // necklines
@@ -175,6 +228,7 @@ vec3 bodyColour() {
     else if (outfit == O_SHIRT || outfit == O_POLICE || outfit == O_SMART || outfit == O_SMARTF || (outfit == O_JACKET && bWorn(1))) y0 -= (fem ? 0.045 : 0.062) * front * max(0.0, 1.0 - ax / 0.045);
     else if (outfit == O_DRESS || outfit == O_BLOUSE || outfit == O_DOCTOR || outfit == O_TUNIC || outfit == O_POLO) y0 -= 0.045 * front * max(0.0, 1.0 - ax / 0.085);
     else if (outfit == O_TRACK || outfit == O_WORK || outfit == O_HAZMAT || outfit == O_COOK || outfit == O_COURIER) y0 += 0.04;
+    else y0 -= 0.022 * front * max(0.0, 1.0 - pow(ax / 0.08, 2.0)) - 0.006 * (1.0 - front);   // a round crew neck
     if (L.y > y0) { c = sk; skin = true; }
     else if (L.y > y0 - 0.007 && outfit != O_SHIRT && outfit != O_POLICE && outfit != O_SMART && outfit != O_SMARTF) c *= 0.82;
   }
@@ -186,34 +240,34 @@ vec3 bodyColour() {
     }
     bool front = seg == 8 && L.z > 0.0, shirtLike = r == 1 || r == 27;
     if (front && shirtLike && (outfit == O_SHIRT || outfit == O_POLICE || outfit == O_SMART || outfit == O_SMARTF || (outfit == O_JACKET && bWorn(1) && r == 1))) {   // placket and buttons
-      if (abs(L.x) < 0.012) c *= abs(L.x) < 0.0015 ? 0.72 : 0.94;
-      if (abs(L.x) < 0.004 && fract(L.y / 0.072) < 0.1) c = mix(c, vec3(0.75, 0.73, 0.68), 0.6);
+      c *= 1.0 - 0.06 * bBand(L.x, 0.012) - 0.22 * bBand(L.x, 0.0015);
+      c = mix(c, vec3(0.75, 0.73, 0.68), 0.6 * bBand(L.x, 0.004) * bBand((fract(L.y / 0.072 + 0.45) - 0.5) * 0.072, 0.0036));   // buttons
       if (outfit == O_POLICE && L.y > 0.29 && L.y < 0.335 && abs(L.x - 0.085) < 0.022) c = vec3(0.55, 0.42, 0.12);
-      if (abs(abs(L.x) - 0.075) < 0.03 && L.y > 0.27 && L.y < 0.33 && abs(L.y - 0.325) < 0.003) c *= 0.75;   // chest pocket
+      if (abs(abs(L.x) - 0.075) < 0.03 && L.y > 0.27 && L.y < 0.33) c *= 1.0 - 0.25 * bBand(L.y - 0.325, 0.003);   // chest pocket
     }
     if (front && outfit == O_SMART && shirtLike) {
       if (h2 < 0.55 && L.y > 0.17 && L.y < 0.485) {                   // a tie: knot at the collar, widening down
         float w = L.y > 0.455 ? 0.011 : 0.007 + 0.016 * smoothstep(0.44, 0.2, L.y);
-        if (abs(L.x) < w && L.y > 0.17 + abs(L.x) * 0.9) c = vAlt * (abs(L.x) < 0.0012 ? 0.8 : 1.0);
+        if (abs(L.x) < w && L.y > 0.17 + abs(L.x) * 0.9) c = vAlt * (1.0 - 0.2 * bBand(L.x, 0.0012));
       }
       if (h3 > 0.5) {                                                   // a lanyard and its card
         float lx = mix(0.045, 0.012, smoothstep(0.45, 0.3, L.y));
-        if (abs(abs(L.x) - lx) < 0.003 && L.y > 0.29 && L.y < 0.47) c = vec3(0.12, 0.2, 0.42);
+        if (L.y > 0.29 && L.y < 0.47) c = mix(c, vec3(0.12, 0.2, 0.42), bBand(abs(L.x) - lx, 0.003));
         if (abs(L.x) < 0.024 && L.y > 0.235 && L.y < 0.295) c = abs(L.y - 0.27) < 0.012 && abs(L.x) < 0.015 ? vec3(0.4, 0.42, 0.45) : vec3(0.8, 0.8, 0.78);
       }
     }
-    if (front && (outfit == O_TRACK || outfit == O_WORK || outfit == O_HAZMAT || outfit == O_PUFFER || outfit == O_LEATHER || outfit == O_COURIER) && abs(L.x) < 0.0025) c = mix(c, vec3(0.6, 0.6, 0.58), 0.7);   // zip
+    if (front && (outfit == O_TRACK || outfit == O_WORK || outfit == O_HAZMAT || outfit == O_PUFFER || outfit == O_LEATHER || outfit == O_COURIER) ) c = mix(c, vec3(0.6, 0.6, 0.58), 0.7 * bBand(L.x, 0.0025));   // zip
     if (front && outfit == O_HOODIE && shirtLike) {
       float pw = 0.1 - (L.y - 0.0) * 0.25;
-      if (L.y > -0.0 && L.y < 0.15 && abs(L.x) < pw) { if (abs(abs(L.x) - pw) < 0.004 || abs(L.y - 0.15) < 0.004) c *= 0.75; }   // pocket
-      if (abs(abs(L.x) - 0.032) < 0.0022 && L.y > 0.34 && L.y < 0.47) c = vec3(0.78, 0.77, 0.74);   // drawstrings
+      if (L.y > -0.0 && L.y < 0.155 && abs(L.x) < pw + 0.004) c *= 1.0 - 0.25 * max(bBand(abs(L.x) - pw, 0.004), bBand(L.y - 0.15, 0.004) * step(abs(L.x), pw));   // pocket
+      if (L.y > 0.34 && L.y < 0.47) c = mix(c, vec3(0.78, 0.77, 0.74), bBand(abs(L.x) - 0.032, 0.0022));   // drawstrings
     }
-    if (outfit == O_TEE && h1 < 0.3 && (shirtLike || r == 12 || r == 26)) { if (fract(L.y / 0.05 + 0.3) < 0.38) c = vAlt; }   // stripes
+    if (outfit == O_TEE && h1 < 0.3 && (shirtLike || r == 12 || r == 26)) c = mix(c, vAlt, bBand((fract(L.y / 0.05 + 0.61) - 0.5) * 0.05, 0.0095));   // stripes
     if (outfit == O_TEE && h1 > 0.72 && front && shirtLike && abs(L.x) < 0.065 && L.y > 0.22 && L.y < 0.34) c = mix(c, vAlt, 0.85);   // a print
-    if ((outfit == O_SHIRT && h1 < 0.45) || (outfit == O_BLOUSE && h1 < 0.3)) {   // checks
+    if (((outfit == O_SHIRT && h1 < 0.45) || (outfit == O_BLOUSE && h1 < 0.3)) && !(r == 14 && skirtP)) {   // checks (not on a separate skirt)
       vec2 q = seg == 8 ? L.xy : vec2(atan(L.z, L.x) * 0.045, L.y);
       float gx = step(0.62, fract(q.x / 0.028)), gy = step(0.62, fract(q.y / 0.028));
-      c = mix(c, vAlt, 0.45 * max(gx, gy) + 0.2 * gx * gy);
+      c = mix(c, vAlt, mix(0.3, 0.45 * max(gx, gy) + 0.2 * gx * gy, bFine(0.028)));
     }
     if (outfit == O_TRACK && (seg == 1 || seg == 2)) { float a = abs(atan(L.z, L.x * side)); if ((a > 0.05 && a < 0.11) || (a > 0.16 && a < 0.22)) c = vAlt; }
     if (outfit == O_DRESS) {
@@ -230,16 +284,18 @@ vec3 bodyColour() {
   if (r == 2) {
     float a = abs(atan(L.z, L.x * side));
     if (outfit == O_TRACK && (seg == 3 || seg == 4)) { if (a > 0.04 && a < 0.1) c = vAlt; }
-    else if (seg == 3 || seg == 4) { if (a < 0.02) c *= 0.82; if (h2 < 0.5 && a > 0.025 && a < 0.04) c = mix(c, vec3(0.5, 0.36, 0.16), 0.5); }   // outer seam (jeans: stitching)
+    else if (seg == 3 || seg == 4) { float rr = length(L.xz); c *= 1.0 - 0.18 * bBand(a * rr, 0.02 * rr); if (h2 < 0.5) c = mix(c, vec3(0.5, 0.36, 0.16), 0.5 * bBand((a - 0.0325) * rr, 0.0075 * rr)); }   // outer seam (jeans: stitching)
     if (outfit == O_WORK && seg == 3 && L.y < -0.12 && L.y > -0.27 && a < 0.5) c *= (a > 0.47 || L.y > -0.135 || L.y < -0.265) ? 0.7 : 0.95;   // cargo pocket
     if (seg == 0) {
-      if (L.y < 0.0 && L.z > 0.0 && abs(L.x) < 0.004 && L.y > -0.1) c *= 0.7;                   // fly
+      if (L.y < 0.0 && L.z > 0.0 && L.y > -0.1) c *= 1.0 - 0.3 * bBand(L.x, 0.004);                   // fly
       if (L.z < 0.0 && abs(abs(L.x) - 0.075) < 0.045 && L.y < -0.005 && L.y > -0.085 && (abs(abs(L.x) - 0.075) > 0.04 || L.y > -0.01 || L.y < -0.08)) c *= 0.72;   // back pockets
     }
   }
   // uniforms and work clothes
   bool cl = !skin && (bCloth(r) || r == 6);
-  if (outfit == O_MILITARY && cl && !(r == 22 || (r == 27 && vest && L.y > 0.06 && L.y < 0.44))) {   // digital camouflage
+  bool camo = r == 11 ? false : r == 2 ? mod(floor(fl / 1024.0), 2.0) > 0.5 : mod(floor(fl / 512.0), 2.0) > 0.5;   // army jacket / army trousers worn
+  if (!player && outfit == O_MILITARY && gore > 0.01 && fl < 512.0) camo = true;                              // (an old-style soldier look)
+  if (camo && cl && !(r == 22 || (r == 27 && vest && L.y > 0.06 && L.y < 0.44))) {   // digital camouflage
     vec3 q = floor(L * 95.0 + seed * 31.0) / 95.0;
     float n = bNoise(q * 14.0 + seed * 3.0) * 0.7 + bNoise(q * 40.0) * 0.3;
     c = n < 0.4 ? vec3(0.1, 0.105, 0.065) : n < 0.53 ? vec3(0.17, 0.15, 0.1) : n < 0.64 ? vec3(0.055, 0.058, 0.042) : vec3(0.13, 0.11, 0.075);
@@ -253,37 +309,36 @@ vec3 bodyColour() {
   }
   if (outfit == O_DOCTOR && seg == 8 && h3 < 0.6) {                    // a stethoscope round the neck
     float fx = mix(0.062, 0.032, smoothstep(0.47, 0.34, L.y));
-    if ((L.z > 0.0 && abs(abs(L.x) - fx) < 0.0032 && L.y > 0.33 && L.y < 0.48) || (L.z < 0.0 && abs(L.y - 0.483) < 0.004)) c = vec3(0.05);
+    c = mix(c, vec3(0.05), L.z > 0.0 ? bBand(abs(L.x) - fx, 0.0032) * step(0.33, L.y) * step(L.y, 0.48) : bBand(L.y - 0.483, 0.004));
     if (L.z > 0.0 && length(vec2(L.x - 0.032, L.y - 0.322)) < 0.011) c = vec3(0.35, 0.36, 0.38);
   }
   if (cl && seg == 8 && L.z > 0.0) {
     float ax = abs(L.x);
-    if (outfit == O_POLO && ax < 0.011 && L.y > 0.38) c *= ax < 0.0015 ? 0.7 : 0.92;                   // polo placket
-    if (outfit == O_COOK && (r == 1 || r == 27) && abs(ax - 0.045) < 0.004 && fract(L.y / 0.06) < 0.25 && L.y > 0.12) c = vec3(0.6);   // two rows of buttons
+    if (outfit == O_POLO && L.y > 0.38) c *= 1.0 - 0.08 * bBand(ax, 0.011) - 0.22 * bBand(ax, 0.0015);                   // polo placket
+    if (outfit == O_COOK && (r == 1 || r == 27) && L.y > 0.12) c = mix(c, vec3(0.6), bBand(ax - 0.045, 0.004) * bBand((fract(L.y / 0.06 + 0.375) - 0.5) * 0.06, 0.0075));   // two rows of buttons
     if (outfit == O_DENIM && r == 21 && L.y > 0.28 && L.y < 0.34 && abs(ax - 0.09) < 0.035) c *= (L.y > 0.33 || abs(ax - 0.09) > 0.032) ? 0.7 : 0.92;   // chest pockets
     if (outfit == O_TRENCH && r == 21 && abs(L.y - 0.03) < 0.018) c *= 0.8;                               // the belt
     if (outfit == O_GUARD && (r == 1 || r == 27) && L.x < -0.05 && L.x > -0.11 && L.y > 0.27 && L.y < 0.32) c = vec3(0.42, 0.42, 0.4);   // a plain patch
-    if (outfit == O_DRIVER && (r == 1 || r == 27) && abs(ax - 0.08) < 0.03 && abs(L.y - 0.33) < 0.003) c *= 0.7;                       // pockets
+    if (outfit == O_DRIVER && (r == 1 || r == 27) && abs(ax - 0.08) < 0.03) c *= 1.0 - 0.3 * bBand(L.y - 0.33, 0.003);                       // pockets
   }
   if (outfit == O_DRIVER && cl && seg == 8 && abs(L.x) > 0.12 && L.y > 0.39) c = vAlt;                         // shoulder straps
   if ((outfit == O_GUARD) && cl && seg == 1 && L.y < -0.05 && L.y > -0.11 && abs(atan(L.z, L.x * side)) < 0.45) c = vec3(0.4, 0.4, 0.38);   // sleeve patch
   if ((outfit == O_SWEATER || outfit == O_CARDIGAN) && cl) {           // knit: fine ribs, ribbed hem and cuffs
     float a = atan(L.z, L.x);
-    c *= 0.93 + 0.07 * step(0.5, fract(L.y * 260.0 + sin(a * 40.0) * 0.4));
-    if ((seg == 8 && L.y < 0.03) || (seg == 2 && L.y < -0.2)) c *= 0.85 + 0.15 * step(0.5, fract(a * 30.0));
+    c *= mix(0.965, 0.93 + 0.07 * step(0.5, fract(L.y * 260.0 + sin(a * 40.0) * 0.4)), bFine(0.0038));
+    if ((seg == 8 && L.y < 0.03) || (seg == 2 && L.y < -0.2)) c *= mix(0.925, 0.85 + 0.15 * step(0.5, fract(a * 30.0)), bFine(0.2 * length(L.xz)));
   }
   if (outfit == O_FLANNEL && cl && r != 2) {                            // bold checks
     vec2 q = seg == 8 ? L.xy : vec2(atan(L.z, L.x) * 0.045, L.y);
     float gx = step(0.55, fract(q.x / 0.04)), gy = step(0.55, fract(q.y / 0.04));
-    c = mix(c, vAlt, 0.55 * max(gx, gy) + 0.25 * gx * gy);
+    c = mix(c, vAlt, mix(0.37, 0.55 * max(gx, gy) + 0.25 * gx * gy, bFine(0.04)));
   }
   if (outfit == O_FOOTBALL) {
     if (cl && (seg == 8 || seg == 1) && r != 2) { if ((seg == 1 && L.y < -0.11) || (seg == 8 && abs(L.x) < 0.09 && L.y > 0.43)) c = vAlt; }   // contrast trims
     if (cl && seg == 8 && L.z < 0.0) { vec2 p = vec2(L.x, L.y - 0.2) / vec2(0.05, 0.1); int nm = 2 + int(fract(seed * 17.3) * 97.0);
       if (bDigit(p + vec2(1.15, 0.0), nm / 10) + bDigit(p - vec2(0.15, 0.0), nm - (nm / 10) * 10) > 0.5) c = vAlt; }   // a plain number on the back
-    if (r == 2 && seg == 3 && L.y < -0.2) { c = sk; skin = true; }                                                    // shorts
-    if (r == 2 && seg == 4) c = L.y < -0.33 ? vAlt * 0.9 : vAlt;                                                    // long socks
   }
+  if (mod(floor(fl / 256.0), 2.0) > 0.5 && r == 2 && (seg == 4 || (seg == 3 && L.y < -0.2))) { c = sk; skin = true; }   // plain shorts (a player with no trousers on)
   if ((outfit == O_OVERALLS) && (r == 1 || r == 27 || r == 30) && seg == 8) {   // bib and straps
     float ax = abs(L.x);
     if ((L.z > 0.0 && ax < 0.085 && L.y < 0.34) || L.y < 0.05 || (abs(ax - 0.075) < 0.016 && L.y > 0.28)) c = vAlt;
@@ -299,51 +354,64 @@ vec3 bodyColour() {
     if (e < 1.0) c = mix(vec3(0.05, 0.065, 0.07), vec3(0.2, 0.22, 0.22), smoothstep(0.3, 0.9, d.x * 0.5 + d.y + 0.2) * 0.5);
     else if (e < 1.35) c = vec3(0.015);
   }
-  if (outfit == O_COOK && r == 2 && !(seg == 3 && L.z > 0.0 && L.y > -0.36) && !(seg == 0 && L.z > 0.02)) c *= 0.75 + 0.5 * step(0.5, fract(L.y / 0.01) ) * step(0.5, fract(atan(L.z, L.x) * 6.0));   // small checks
+  if (outfit == O_COOK && r == 2 && !(seg == 3 && L.z > 0.0 && L.y > -0.36) && !(seg == 0 && L.z > 0.02)) c *= mix(0.875, 0.75 + 0.5 * step(0.5, fract(L.y / 0.01)) * step(0.5, fract(atan(L.z, L.x) * 6.0)), bFine(0.01));   // small checks
   // face and hands
   if (r == 7 || r == 8) {                                             // eyeball, and the lids over it (an almond opening)
     vec2 e = vec2(abs(L.x) - EYE_X, L.y - EYE_Y); float d = length(e);
-    float ox = e.x / 0.0112, oy = (e.y + 0.0004) / (0.0056 * max(0.2, 1.0 - 0.55 * ox * ox) * (zom ? 0.85 : 1.0)), oa = ox * ox + oy * oy;
+    // a relaxed opening: the upper lid over the top of the iris, the lower one at its edge
+    float ox = e.x / 0.0112, oy0 = e.y + 0.0006, oy = oy0 / ((oy0 > 0.0 ? 0.0047 : 0.0058) * max(0.2, 1.0 - 0.55 * ox * ox)), oa = ox * ox + oy * oy;
     if (oa > 1.0 || L.z < EYE_Z) {
-      vec3 lid = sk * (zom ? vec3(0.7, 0.55, 0.55) : vec3(0.96, 0.92, 0.9));
-      return mix(zom ? vec3(0.2, 0.05, 0.045) : sk * (oy > 0.0 ? 0.2 : 0.55), lid, smoothstep(1.0, oy > 0.0 ? 1.3 : 1.15, oa)) * (oy > 0.0 ? 0.9 : 1.0);
+      vec3 lid = sk * (zom ? vec3(0.9, 0.86, 0.88) : vec3(0.96, 0.92, 0.9));
+      return mix(zom ? vec3(0.025, 0.02, 0.024) : sk * (oy > 0.0 ? 0.2 : 0.55), lid, smoothstep(1.0, oy > 0.0 ? 1.3 : 1.15, oa)) * (oy > 0.0 ? 0.9 : 1.0);
     }
-    c = zom ? vec3(0.2, 0.19, 0.14) : vec3(0.5, 0.48, 0.45);
+    if (zom) {                                                        // the infected: the whole eye black and wet, a soft catchlight
+      c = vec3(0.012, 0.011, 0.013) + vec3(0.03) * smoothstep(1.0, 0.0, oa);
+      c += vec3(0.2, 0.21, 0.22) * smoothstep(0.0022, 0.0008, length(e - vec2(-0.0022, 0.0018)));
+      return c;
+    }
+    c = vec3(0.5, 0.48, 0.45);
     c *= 0.75 + 0.25 * smoothstep(1.0, 0.4, oa);
-    if (zom) c = mix(c, vec3(0.5, 0.12, 0.1), smoothstep(0.007, 0.0115, d) * 0.6);
-    vec3 iris = zom ? vec3(0.26, 0.27, 0.26) : mix(vec3(0.14, 0.08, 0.035), vec3(0.32, 0.24, 0.12), h2);
+    vec3 iris = mix(vec3(0.14, 0.08, 0.035), vec3(0.32, 0.24, 0.12), h2);
     if (d < 0.0059) c = mix(iris, iris * 0.6, smoothstep(0.004, 0.0059, d));
-    if (d < (zom ? 0.0016 : 0.0026)) c = zom ? vec3(0.55, 0.55, 0.52) : vec3(0.015);
+    if (d < 0.0026) c = vec3(0.015);
+    c *= 1.0 - 0.38 * smoothstep(-0.1, 0.95, oy);                     // in the upper lid's shade
     return c;
   }
-  if (r == 10) c = zom ? vec3(0.48, 0.42, 0.28) * (0.7 + 0.3 * step(0.18, fract(L.x / 0.0042))) : vec3(0.82, 0.8, 0.72);
+  if (r == 10) c = zom ? vec3(0.66, 0.62, 0.52) * (0.8 + 0.2 * step(0.18, fract(L.x / 0.0042))) : vec3(0.82, 0.8, 0.72);
   if (r == 23) { c = zom ? mix(sk, vec3(0.3, 0.26, 0.2), 0.5) : mix(sk * vec3(1.0, 0.86, 0.84), vec3(0.85, 0.8, 0.74), 0.35); }
   if (skin && seg == 7) {                                              // the face, drawn on the head's skin
     vec3 u = (L - HEAD_C) / HEAD_S;
-    u.x /= (1.0 + (fem ? 0.25 : 0.4) * smoothstep(-0.3, -0.92, u.y) * smoothstep(-0.1, 0.5, u.z)) * (1.0 - (fem ? 0.22 : 0.15) * smoothstep(-0.05, -0.92, u.y));
+    u.x /= (1.0 + (fem ? 0.1 : 0.2) * smoothstep(-0.3, -0.92, u.y) * smoothstep(-0.1, 0.5, u.z)) * (1.0 - (fem ? 0.25 : 0.2) * smoothstep(-0.05, -0.92, u.y));   // (bodyparts.js jawK)
     vec3 d = normalize(u);
     if (mod(floor(fl / 64.0), 2.0) < 0.5) {                             // scalp: hair colour up to the hairline (not under a headscarf)
       float hy = -0.42 + 1.18 * smoothstep(-0.55, 0.78, d.z) + (fem ? -0.05 : 0.06 * abs(d.x) * step(0.3, d.z));
       float sd = fem ? 0.0 : smoothstep(0.8, 0.9, abs(d.x)) * smoothstep(0.36, 0.26, d.y) * smoothstep(-0.55, -0.4, d.z);
       c = mix(c, vHair * (0.9 + 0.1 * bNoise(L * 300.0)), smoothstep(-0.02, 0.025, d.y - hy - 0.3 * sd) * (0.85 + 0.15 * bNoise(L * 450.0)));
     }
-    if (zom && d.y < -0.47) d.y += 0.064 * smoothstep(-0.47, -0.53, d.y);   // the hanging jaw
+    if (zom && d.y < -0.47) d.y += 0.017 * smoothstep(-0.47, -0.53, d.y);   // the slack jaw
     float ax = abs(d.x), front = smoothstep(0.42, 0.6, d.z);
     float ex = (ax - 0.37) / 0.15, eyy = (d.y - 0.083) / 0.052 / max(0.25, 1.0 - 0.5 * ex * ex), ea = ex * ex + eyy * eyy;
-    c *= 1.0 - (zom ? 0.3 : 0.16) * exp(-pow((ax - 0.37) / 0.19, 2.0) - pow((d.y - 0.07) / 0.13, 2.0)) * front;   // the sockets in shade
+    c *= 1.0 - (zom ? 0.24 : 0.16) * exp(-pow((ax - 0.37) / 0.19, 2.0) - pow((d.y - 0.07) / 0.13, 2.0)) * front;   // the sockets in shade
     c *= mix(1.0, 0.8, smoothstep(0.3, 0.0, abs(ea - 1.55)) * step(0.0, eyy) * front);                            // lid crease
-    if (zom) c = mix(c, vec3(0.3, 0.09, 0.08), smoothstep(0.4, 0.0, abs(ea - 1.08)) * 0.55 * front);             // sore rims
-    if (ea < 1.0) c = mix(c, zom ? vec3(0.3, 0.12, 0.1) : sk * 0.6, front);
+    if (zom) c = mix(c, c * vec3(0.7, 0.66, 0.7), smoothstep(0.4, 0.0, abs(ea - 1.08)) * 0.4 * front);          // darker rims
+    if (ea < 1.0) c = mix(c, zom ? vec3(0.03, 0.025, 0.03) : sk * 0.6, front);
     float bx = (ax - 0.37) / 0.2, by = d.y - (0.268 + 0.035 * (1.0 - bx * bx) - 0.025 * max(0.0, bx)), bt = (fem ? 0.022 : 0.034) - 0.012 * abs(bx);
     float brow = smoothstep(1.05, 0.8, abs(bx)) * smoothstep(bt, bt * 0.45, abs(by)) * front;
     c = mix(c, mix(vHair, sk * 0.5, 0.25), brow * (0.65 + 0.35 * bNoise(vec3(L.x * 2500.0, L.y * 600.0, 0.0))));
     float ns = pow((ax - 0.06) / 0.034, 2.0) + pow((d.y + 0.262) / 0.028, 2.0);
     c *= 1.0 - 0.65 * smoothstep(1.0, 0.5, ns) * step(0.75, d.z);                                                   // nostrils
     float m2 = pow(d.x / 0.25, 2.0) + pow((d.y + 0.468) / 0.042, 2.0), l2 = pow(d.x / 0.265, 2.0) * 0.85 + pow((d.y + 0.47) / 0.095, 2.0);
-    vec3 lip = sk * (zom ? vec3(0.62, 0.57, 0.64) : fem ? vec3(0.95, 0.7, 0.7) : vec3(0.95, 0.8, 0.77));
-    c = mix(c, lip, smoothstep(1.0, 0.6, l2) * front);
-    if (zom) c = mix(c, vec3(0.06, 0.012, 0.01), smoothstep(1.0, 0.65, m2) * front);
-    else c *= 1.0 - 0.4 * smoothstep(0.012, 0.0, abs(d.y + 0.468)) * smoothstep(1.0, 0.55, pow(d.x / 0.25, 2.0)) * front;
+    vec3 lip = sk * (zom ? vec3(0.86, 0.76, 0.78) : fem ? vec3(0.95, 0.66, 0.66) : vec3(0.93, 0.74, 0.71));
+    // the lips' outline: a bow on the upper lip, a fuller lower lip, both thinning to the corners
+    float lu = max(0.0, 1.0 - pow(ax / 0.25, 2.0));
+    float yt = -0.468 + 0.034 * pow(lu, 0.6) + 0.009 * exp(-pow((ax - 0.065) / 0.035, 2.0)) * lu - 0.007 * exp(-pow(ax / 0.022, 2.0));
+    float yb = -0.468 - (fem ? 0.056 : 0.05) * pow(max(0.0, 1.0 - pow(ax / 0.235, 2.0)), 0.6);
+    float lipM = smoothstep(-0.007, 0.005, yt - d.y) * smoothstep(-0.008, 0.006, d.y - yb) * smoothstep(0.27, 0.23, ax);
+    c = mix(c, lip * (d.y > -0.468 ? 0.84 : 1.03), lipM * front);                                  // the upper lip faces down: darker
+    c *= 1.0 - (0.28 * exp(-pow((ax - 0.25) / 0.045, 2.0) - pow((d.y + 0.47) / 0.03, 2.0))          // mouth corners
+      + 0.13 * exp(-pow(d.x / 0.24, 2.0) - pow((d.y + 0.59) / 0.035, 2.0))                           // under the lower lip
+      + 0.12 * exp(-pow(d.x / 0.12, 2.0) - pow((d.y + 0.3) / 0.03, 2.0))) * front;                  // under the nose
+    c *= 1.0 - 0.4 * smoothstep(0.012, 0.0, abs(d.y + 0.468)) * smoothstep(1.0, 0.55, pow(d.x / 0.25, 2.0)) * front;
     if (outfit == O_DOCTOR && h2 > 0.55 && d.z > -0.2 && d.y < -0.62 + 0.15 * smoothstep(0.5, 0.9, ax)) {   // a surgical mask pulled under the chin
       c = vec3(0.4, 0.56, 0.66) * (0.9 + 0.1 * step(0.5, fract(d.y * 40.0))); skin = false;
     }
@@ -357,21 +425,23 @@ vec3 bodyColour() {
   if (skin) {
     c *= 0.93 + 0.07 * bNoise(L * 90.0 + seed * 9.0);
     if (zom) {
-      c *= mix(vec3(1.0), vec3(0.84, 0.9, 0.8), smoothstep(0.4, 0.7, bNoise(L * 22.0 + seed * 5.0)));                       // blotches
-      c *= mix(vec3(1.0), vec3(0.74, 0.66, 0.8), smoothstep(0.55, 0.8, bNoise(L * 35.0 + seed * 3.0)) * gore);                // bruises
-      float v = abs(bNoise(L * 55.0 + seed * 13.0) - 0.5);
-      c = mix(c, c * vec3(0.66, 0.64, 0.8), smoothstep(0.025, 0.0, v) * 0.45 * gore * smoothstep(0.35, 0.65, bNoise(L * 18.0 + seed * 7.0)));   // veins, here and there
+      c *= mix(vec3(1.0), vec3(0.93, 0.92, 0.95), smoothstep(0.4, 0.7, bNoise(L * 22.0 + seed * 5.0)));                     // mottled
+      c *= mix(vec3(1.0), vec3(0.8, 0.74, 0.82), smoothstep(0.65, 0.88, bNoise(L * 35.0 + seed * 3.0)) * gore * 0.35);         // bruises
+      float v = abs(bNoise(L * 55.0 + seed * 13.0) - 0.5), near = 0.0;
       if (seg == 7) {
-        vec2 e = vec2(abs(L.x) - EYE_X, L.y - EYE_Y + 0.004);
-        c *= mix(vec3(0.55, 0.48, 0.55), vec3(1.0), smoothstep(0.008, 0.028, length(e * vec2(0.8, 1.15))) );                  // dark, sunken eyes
+        vec2 e = vec2(abs(L.x) - EYE_X, L.y - EYE_Y + 0.004); float el = length(e * vec2(0.8, 1.15));
+        c *= mix(vec3(0.74, 0.7, 0.75), vec3(1.0), smoothstep(0.008, 0.024, el));                                            // shadowed eyes
+        near = smoothstep(0.05, 0.012, el);
       }
-      if (seg == 5 || seg == 6) c *= mix(vec3(1.0), vec3(0.75, 0.7, 0.85), 0.5);                                              // dark hands
+      if (seg == 8) near = smoothstep(0.42, 0.5, L.y) * 0.6;                                                                 // the neck
+      c = mix(c, c * vec3(0.38, 0.36, 0.42), smoothstep(0.022, 0.0, v) * ((seg == 7 ? 0.0 : 0.12) * smoothstep(0.45, 0.7, bNoise(L * 18.0 + seed * 7.0)) + 0.3 * near));    // faint dark veins, most round the eyes
     }
   }
-  if (r == 24) c *= 0.55 + 0.45 * smoothstep(0.3, 0.5, abs(fract(L.z / 0.012 + abs(L.x) * 40.0) - 0.5) * 2.0);   // crossed laces
+  if (r == 24) c *= mix(0.78, 0.55 + 0.45 * smoothstep(0.3, 0.5, abs(fract(L.z / 0.012 + abs(L.x) * 40.0) - 0.5) * 2.0), bFine(0.012));   // crossed laces
   if (r == 4 || r == 5 || r == 24) c *= 0.9 + 0.1 * bNoise(L * 60.0);
-  else if (r == 3) c *= 0.9 + 0.1 * bNoise(L * 300.0);
+  else if (r == 3) { vec2 u = bHairUV(L); c *= (0.86 + 0.22 * mix(0.5, bHairStrands(L), smoothstep(12.0, 4.0, length(vViewPosition)))) * (0.88 + 0.24 * bNoise(vec3(u.x * 22.0, u.y * 5.0, 7.0))); }   // lighter and darker strands
   else if (!skin) c *= 0.94 + 0.06 * bNoise(L * 24.0 + seed * 17.0);                                                // cloth
+  if (bCloth(r) && !skin && length(vViewPosition) < 16.0) { vec2 fw = bFoldW(L); c *= 1.0 + 0.16 * clamp(bodyFolds(L, seg, atan(L.z, L.x), fw.x, fw.y) / 0.003, -1.3, 1.0); }           // fold valleys in shade
   // wear: dust low on the legs and on the shoes, knees
   if (r == 2 || r == 4 || r == 5 || r == 24) {
     float dust = (seg == 4 ? smoothstep(-0.2, -0.4, L.y) * 0.5 : 0.0) + (seg == 6 ? 0.35 : 0.0) + (seg == 4 && L.z > 0.0 ? exp(-pow(L.y / 0.05, 2.0)) * 0.3 : 0.0);
@@ -379,29 +449,38 @@ vec3 bodyColour() {
     c = mix(c, vec3(0.36, 0.32, 0.27), dust);
   }
   if (zom) {
-    vec3 q = L * 13.0 + vec3(seed * 91.7, seed * 37.3, seed * 11.1);
     if (bCloth(r) && !skin) {                                           // tears
       float t = bFbm(L * vec3(26.0, 18.0, 26.0) + seed * 31.0);
-      float th = 0.8 - gore * 0.06 + (seg == 4 && abs(L.y) < 0.06 ? -0.08 : 0.0) + (seg == 2 || seg == 1 ? -0.03 : 0.0);
-      if (t > th) c = mix(sk * 0.55, vec3(0.05, 0.01, 0.008), smoothstep(th + 0.03, th, t) * 0.8 + 0.2 * step(t, th + 0.006));
+      float th = 0.84 - gore * 0.05 + (seg == 4 && abs(L.y) < 0.06 ? -0.08 : 0.0) + (seg == 2 || seg == 1 ? -0.03 : 0.0);
+      if (t > th) c = mix(sk * 0.6, vec3(0.05, 0.045, 0.04), smoothstep(th + 0.03, th, t) * 0.8 + 0.2 * step(t, th + 0.006));
     }
-    int ws; float wsd; vec4 W = bWound(seed, ws, wsd);
-    if (ws == seg && (seg == 8 || seg == 7 || wsd == side)) {           // the bite: raw flesh, a torn rim, blood run down from it
-      vec3 dv = L - W.xyz; dv.z *= 0.6; float d = length(dv) / W.w, n = bFbm(L * 220.0);
-      if (d < 1.0 + 0.35 * n) c = mix(vec3(0.16, 0.02, 0.02), vec3(0.32, 0.06, 0.05), n) * (0.6 + 0.4 * smoothstep(0.2, 0.9, d));
-      else if (d < 1.4 + 0.5 * n) c = mix(c, vec3(0.08, 0.01, 0.01), 0.75);
-      float run = smoothstep(0.012, 0.0, abs(L.x - W.x + sin(L.y * 60.0) * 0.004) - 0.006 * bNoise(L * 90.0)) * step(L.y, W.y) * smoothstep(0.22, 0.0, W.y - L.y);
-      c = mix(c, vec3(0.07, 0.008, 0.006), run * 0.8 * step(0.35, bNoise(vec3(L.x * 120.0, L.y * 8.0, seed))));
-    }
-    float n = bNoise(q) * 0.6 + bNoise(q * 2.7) * 0.3 + bNoise(q * 7.3) * 0.1;
-    float bl = smoothstep(0.74 - gore * 0.12, 0.8 - gore * 0.12, n);
-    float streak = bNoise(vec3(L.x * 70.0, L.y * 9.0, L.z * 70.0) + seed * 5.0);
-    bl = max(bl, vInfo.w * gore * smoothstep(0.42, 0.6, n * 0.6 + streak * 0.4));
-    vec3 blood = (skin ? vec3(0.09, 0.008, 0.006) : vec3(0.06, 0.014, 0.01)) * (0.5 + 0.8 * bNoise(q * 4.0));
-    c = mix(c, blood, bl * 0.85);
-    c *= 1.0 - gore * 0.3 * bNoise(L * 6.0 + seed * 23.0);             // grime
+    c *= 1.0 - gore * 0.12 * bNoise(L * 6.0 + seed * 23.0);            // grime
   }
   return c;
+}
+`;
+// how rough / metallic each surface is (PBR, as the rest of the world): skin a soft sheen, cloth matt, leather and rubber
+// with a gloss, wet eyes, metal buckles and badges
+const ROUGH = /* glsl */`
+vec2 bodyRough() {
+  int r = vReg, outfit = vOut >> 16; bool zom = vInfo.y > 0.01;
+  if (r == 7 || r == 8) return vec2(zom ? 0.12 : 0.08, 0.0);                    // eyes
+  if (r == 13) return vec2(zom ? 0.6 : 0.42, 0.0);                              // lips
+  if (r == 0 || r == 25 || r == 29) return vec2(zom ? 0.66 : 0.52, 0.0);      // skin
+  if (r == 3 || r == 20) return vec2(0.5, 0.0);                                 // hair: a soft sheen
+  if (r == 10) return vec2(0.35, 0.0);  if (r == 23) return vec2(0.38, 0.0);    // teeth, nails
+  if (r == 18 || r == 19) return vec2(0.32, 0.85);                              // badge, buckle
+  if (r == 31) return vec2(0.5, 0.0);  if (r == 32) return vec2(0.45, 0.35);    // respirator, filter
+  if (r == 4) return vec2(fract(vInfo.x * 13.7) < 0.45 ? 0.4 : 0.75, 0.0);     // shoes: leather or trainers
+  if (r == 5) return vec2(0.85, 0.0);
+  if (r == 16 || r == 11) return vec2(0.7, 0.0);                                // pack, belt
+  if (r == 17) return vec2(0.45, 0.0);                                          // visor
+  if (r == 6 || r == 15) return vec2(0.82, 0.0);
+  if (outfit == O_LEATHER && (r == 21 || r == 27)) return vec2(0.42, 0.0);
+  if (outfit == O_HAZMAT) return vec2(0.48, 0.0);
+  if (outfit == O_PUFFER && (r == 21 || r == 27)) return vec2(0.55, 0.0);
+  if (r == 22) return vec2(0.7, 0.0);
+  return vec2(0.9, 0.0);                                                        // cloth
 }
 `;
 function patchVert(s, colour) {
@@ -409,15 +488,18 @@ function patchVert(s, colour) {
     .replace('#include <beginnormal_vertex>', colour ? '#include <beginnormal_vertex>\n' + VERT_NORMAL : '#include <beginnormal_vertex>')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_DEFORM + (colour ? VERT_COLOUR : ''));
 }
-function bodyMaterial(double) {
-  const m = new THREE.MeshLambertMaterial({ color: 0xffffff, side: double ? THREE.DoubleSide : THREE.FrontSide });
+// pbr: the close-up and medium models (roughness per surface, the sky's reflections); the far crowd keeps the cheaper Lambert
+function bodyMaterial(double, pbr = true) {
+  const side = double ? THREE.DoubleSide : THREE.FrontSide;
+  const m = pbr ? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, side }) : new THREE.MeshLambertMaterial({ color: 0xffffff, side });
   m.onBeforeCompile = (s) => {
     s.vertexShader = patchVert(s.vertexShader, true);
-    s.fragmentShader = s.fragmentShader.replace('void main() {', VARY + glslDefs() + FRAG + 'void main() {')
+    s.fragmentShader = s.fragmentShader.replace('void main() {', VARY + glslDefs() + FRAG + ROUGH + 'void main() {')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n{ vec2 bR = bodyRough(); roughnessFactor = bR.x; metalnessFactor = bR.y; }')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = bodyBump(normal, faceDirection);')
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= bodyColour();');
   };
-  m.customProgramCacheKey = () => 'body2' + (double ? 'd' : '');
+  m.customProgramCacheKey = () => 'body3' + (double ? 'd' : '') + (pbr ? 'p' : '');
   return m;
 }
 // shadows: the same deformation (layers not worn must not cast shadows)
@@ -435,7 +517,7 @@ const VESTC = [0xe8641c, 0xd8e030, 0xf07820];
 const pickW = (r, list) => { let s = 0; for (const [, w] of list) s += w; let x = r() * s; for (const [v, w] of list) { x -= w; if (x <= 0) return v; } return list[0][0]; };
 // a body's colours and outfit as the shader wants them (colours 0xrrggbb). hat: 0 none, 1 doppi, 2 scarf, 3 cap, 4 police cap.
 // outfit (index into OUTFITS), alt (second clothing colour) and fem are picked from the seed when not given.
-export function makeLook({ skin, shirt, pants, hair, hat = 0, hatCol = 0, seed = 0, gore = 0, flags = 0, outfit, alt, fem }) {
+export function makeLook({ skin, shirt, pants, hair, hat = 0, hatCol = 0, seed = 0, gore = 0, flags = 0, outfit, alt, fem, sub }) {
   const r = mulberry32(((seed >>> 0) ^ 0x5bd1e995) >>> 0), zombie = gore > 0.01 && !(flags & F_PLAYER);
   if (fem === undefined) fem = flags & F_DRESS || hat === 2 ? 1 : flags & (F_BALD | F_POLICE | F_PLAYER) || hat === 1 ? 0 : r() < 0.5 ? 1 : 0;   // about half the people are women
   const long = !!(flags & F_LONG);
@@ -463,9 +545,9 @@ export function makeLook({ skin, shirt, pants, hair, hat = 0, hatCol = 0, seed =
   else if (k === 'shirt') { mask = bit('collar') | (long ? bit('long') : bit('short')) | bit('belt') | (u < 0.2 ? bit('untuck') : 0); a ??= _mix(shirt, u2 < 0.5 ? 0xffffff : 0x000000, 0.35); }
   else if (k === 'jacket') { mask = bit('jacket') | bit('long') | (u < 0.5 ? bit('collar') : 0) | bit('belt'); a ??= INNER[Math.floor(u2 * INNER.length)]; }
   else if (k === 'track') { mask = bit('stand') | bit('long') | bit('untuck'); a ??= STRIPE[Math.floor(u2 * 3)]; if (u < 0.7) pants = _mix(shirt, 0x000000, 0.25); }
-  else if (k === 'work') { mask = (flags & F_PLAYER ? 0 : bit('vest')) | bit('long') | bit('stand') | bit('belt'); a ??= VESTC[Math.floor(u2 * VESTC.length)]; }
+  else if (k === 'work') { mask = bit('vest') | bit('long') | bit('stand') | bit('belt'); a ??= VESTC[Math.floor(u2 * VESTC.length)]; }
   else if (k === 'dress') { mask = long ? bit('long') : bit('short'); a ??= _mix(shirt, 0xd8c8a0, 0.6); }
-  else if (k === 'police') { mask = bit('collar') | bit('long') | bit('belt'); a ??= 0x2a3442; }
+  else if (k === 'police') { if (!(flags & F_PLAYER)) { shirt = u2 < 0.6 ? 0x3a4f6a : 0x34465e; pants = 0x2a3442; } mask = bit('collar') | bit('long') | bit('belt'); a ??= 0x2a3442; }
   else if (k === 'smart') {                                         // a white or light-blue shirt, dark trousers, sometimes a tie and a lanyard badge
     shirt = u < 0.6 ? 0xe4e4e0 : 0xb4c8dc; pants = u2 < 0.5 ? 0x1f2024 : 0x2a2e38;
     mask = bit('collar') | (long ? bit('long') : bit('short')) | bit('belt'); a ??= u2 < 0.5 ? 0x2a3550 : 0x5a1e22;
@@ -477,7 +559,7 @@ export function makeLook({ skin, shirt, pants, hair, hat = 0, hatCol = 0, seed =
     shirt = pants = [0xd4b42c, 0x5a6638, 0xdcdcd4][Math.floor(u * 3)]; a ??= u2 < 0.6 ? 0x1c1c1e : 0x2e4a2a;
     mask = bit('long'); hat = 2; hatCol = shirt; gasmask = true;
   } else if (k === 'doctor') {
-    if (u < 0.55 || flags & F_DRESS) {                               // a white coat, open, over a shirt (or a dress)
+    if (sub === 'coat' || (sub !== 'scrubs' && (u < 0.55 || flags & F_DRESS))) {   // a white coat, open, over a shirt (or a dress)
       a = flags & F_DRESS ? shirt : alt ?? INNER[Math.floor(u2 * INNER.length)]; shirt = 0xe6e6e2;
       mask = bit('jacket') | bit('long') | (!(flags & F_DRESS) && u2 < 0.5 ? bit('collar') : 0) | (flags & F_DRESS ? 0 : bit('belt')); coat = true;
     } else {                                                         // scrubs, often a scrub cap
@@ -510,6 +592,7 @@ export function makeLook({ skin, shirt, pants, hair, hat = 0, hatCol = 0, seed =
   else if (k === 'tunic') { a ??= _mix(shirt, 0xd8c8a0, 0.5); mask = (long ? bit('long') : bit('short')); tunic = true; }
   else if (k === 'hoodie') { mask = bit('hood') | bit('long') | bit('untuck'); a ??= 0xd8d6d0; }
   else { mask = (long ? bit('long') : bit('short')) | bit('untuck'); a ??= _mix(shirt, 0xffffff, 0.4); }
+  if (mask & bit('untuck')) mask &= ~bit('belt');                     // a belt under a loose top is not seen (and would show through)
   if (fem) flags |= F_FEM;
   if (hat === 2) flags |= F_SCARF;
   if (pack) flags |= F_PACK;
@@ -517,7 +600,7 @@ export function makeLook({ skin, shirt, pants, hair, hat = 0, hatCol = 0, seed =
   // how this body holds itself (the infected: hunched, uneven; the living: upright)
   const post = zombie ? { hunch: 0.16 + r() * 0.26, side: (r() - 0.5) * 0.14, twist: (r() - 0.5) * 0.14, head: (r() - 0.5) * 0.22, knee: 0.05 + r() * 0.12, armIn: 0.08 + r() * 0.3, drop: (r() < 0.5 ? -1 : 1) * (0.008 + r() * 0.018), fwd: 0.008 + r() * 0.012 }
     : { hunch: 0.04, side: 0, twist: 0, head: 0, knee: 0, armIn: 0, drop: 0, fwd: 0 };
-  return { a: A, hat, hair: flags & F_BALD ? 0 : fem ? 2 : 1, fem: !!fem, z: zombie, outfit: k, dress: !!(flags & F_DRESS) || k === 'dress' || k === 'smartF' || tunic, skirt: k === 'smartF' ? 1 : tunic ? 2 : 0, coat, gasmask, pack, post };
+  return { a: A, hat, hair: flags & F_BALD ? 0 : fem ? ((Math.imul((seed >>> 0) ^ 0x45d9f3b, 0x9e3779b1) >>> 24) < 140 ? 3 : 2) : 1, fem: !!fem, z: zombie, outfit: k, dress: !!(flags & F_DRESS) || k === 'dress' || k === 'smartF' || tunic, skirt: k === 'smartF' ? 1 : tunic ? 2 : 0, coat, gasmask, pack, post };
 }
 function _mix(a, b, t) { const ar = a >> 16, ag = (a >> 8) & 255, ab = a & 255, br = b >> 16, bg = (b >> 8) & 255, bb = b & 255; return (Math.round(ar + (br - ar) * t) << 16) | (Math.round(ag + (bg - ag) * t) << 8) | Math.round(ab + (bb - ab) * t); }
 
@@ -529,7 +612,7 @@ export function newPose() {
 
 // ---------------------------------------------------------------------------------------------------------- renderer
 const ATTR = ['iA', 'iB', 'iC'];
-const SEGS = { pelvis: 1, torso: 1, head: 1, hairS: 1, hairL: 1, upper: 2, fore: 2, handL: 1, handR: 1, thigh: 2, shin: 2, foot: 2, doppi: 1, scarf: 1, cap: 1, police: 1, skirt: 1, pack: 1, helmet: 1, scrubcap: 1, gasmask: 1, coat: 1 };
+const SEGS = { pelvis: 1, torso: 1, head: 1, hairS: 1, hairL: 1, hairF: 1, upper: 2, fore: 2, handL: 1, handR: 1, thigh: 2, shin: 2, foot: 2, doppi: 1, scarf: 1, cap: 1, police: 1, skirt: 1, pack: 1, helmet: 1, scrubcap: 1, gasmask: 1, coat: 1 };
 const TYPICAL = { pelvis: 1, torso: 1, head: 1, hairS: 1, upper: 2, fore: 2, handL: 1, handR: 1, thigh: 2, shin: 2, foot: 2 };
 // clothing rules (checked by tools/tests/bodies_mix_test.mjs): modest everyday wear. Skirts and dresses reach the knee or
 // below (hem height above the ground, reference body), shorts only with the men's sports kit, every top has sleeves.
@@ -545,15 +628,15 @@ export class Bodies {
   constructor(scene, { max = 300, maxNear = 48, near = 34, close = 11, maxClose = 16, shadow = true } = {}) {
     this.near = near; this.close = close; this.sets = [];
     const geos = LEVELS.map((lv) => buildParts(lv));                // (builds EYE_POS used by the shader)
-    const mat = bodyMaterial(false), matD = bodyMaterial(true), depth = depthMaterial();
-    this.materials = [mat, matD];                                   // (the world adds its sky occlusion to them: public/src/vehicles.js)
+    const mat = bodyMaterial(false), matD = bodyMaterial(true), matL = bodyMaterial(false, false), matLD = bodyMaterial(true, false), depth = depthMaterial();
+    this.materials = [mat, matD, matL, matLD];                                   // (the world adds its sky occlusion to them: public/src/vehicles.js)
     for (const [li, n] of [[0, maxClose], [1, maxNear], [2, max]].map(([i, n]) => [i, Math.max(0, n)])) {
       // the medium set also carries the close-up bodies' shadow casters (cheaper shadows; the close-up meshes cast none)
       const geo = geos[li], set = { name: LEVELS[li], n, used: 0, m: {} }, extra = li === 1 ? Math.max(0, maxClose) : 0;
       for (const k in SEGS) {
         const g = geo[k], cap = Math.max(1, (n + extra) * SEGS[k]);
         for (const a of ATTR) g.setAttribute(a, new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage));
-        const m = new THREE.InstancedMesh(g, k === 'skirt' || k === 'coat' ? matD : mat, cap);
+        const m = new THREE.InstancedMesh(g, k === 'skirt' || k === 'coat' ? (li === 2 ? matLD : matD) : (li === 2 ? matL : mat), cap);
         m.customDepthMaterial = depth;
         m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = shadow && li !== 0; m.receiveShadow = true; m.count = 0; m.visible = false;
         m.name = 'body:' + k + ':' + LEVELS[li];
@@ -609,7 +692,7 @@ export class Bodies {
     }
     this._h = hunch;
     const [base, pel, tor, a, b, c, torU] = this.M, W = P.w || 1, fem = look.fem;
-    const sc = (P.s || 1) * (fem ? 0.955 : 1);
+    const sc = (P.s || 1) * (fem ? 0.93 : 1);
     this._e.set(P.pitch, P.yaw, P.roll, 'YXZ'); this._q.setFromEuler(this._e); this._v.set(P.x, P.y, P.z); this._s.set(sc, sc, sc);
     base.compose(this._v, this._q, this._s);
     this.joint(pel, base, 0, J.pelvis - (P.drop || 0), 0, 0, 0, 0);
@@ -626,19 +709,19 @@ export class Bodies {
     if (look.pack) this.put(set, 'pack', this.scaled(torU, W, 1, 1), look);
     this.joint(a, torU, 0, J.neck, 0, P.hx, P.hy, P.hz, 'YXZ');
     this.put(set, 'head', a, look, K_HEAD * 3);
-    if (look.hair && look.hat !== 2) this.put(set, look.hair === 2 ? 'hairL' : 'hairS', a, look, K_HAIR * 3);
+    if (look.hair && look.hat !== 2) this.put(set, look.hair === 3 ? 'hairF' : look.hair === 2 ? 'hairL' : 'hairS', a, look, K_HAIR * 3);
     if (look.hat) this.put(set, HATKEY[look.hat], a, look);
     if (look.gasmask) this.put(set, 'gasmask', a, look, K_HEAD * 3);
     const st = look.dress && !look.skirt ? 0.6 : 1;                                // a long dress: shorter steps
     for (const sd of [-1, 1]) {
       const L = sd < 0, dr = look.z && !lying && (T.drop < 0) === L ? -Math.abs(T.drop) : 0;
-      this.joint(a, torU, sd * J.shX * W * (fem ? 0.94 : 1), J.shY + dr, look.z && !lying ? T.fwd : 0, L ? P.aLx : P.aRx, L ? P.aLy : P.aRy, L ? P.aLz : P.aRz);
+      this.joint(a, torU, sd * J.shX * W * (fem ? 0.88 : 1), J.shY + dr, look.z && !lying ? T.fwd : 0, L ? P.aLx : P.aRx, L ? P.aLy : P.aRy, L ? P.aLz : P.aRz);
       this.put(set, 'upper', a, look, K_UPPER * 3 + sd);
       this.joint(b, a, 0, -J.upper, 0, -(L ? P.eL : P.eR), 0, 0);
       this.put(set, 'fore', b, look, K_FORE * 3 + sd);
       this.joint(c, b, 0, -J.fore, 0, L ? P.wL : P.wR, 0, 0);
       this.put(set, L ? 'handL' : 'handR', c, look, K_HAND * 3 + sd);
-      this.joint(a, pel, sd * J.hipX * W * (fem ? 1.04 : 1), J.hipY, 0, (L ? P.lLx : P.lRx) * (P.drop > 0.1 ? 1 : st), 0, L ? P.lLz : P.lRz);
+      this.joint(a, pel, sd * J.hipX * W * (fem ? 1.1 : 1), J.hipY, 0, (L ? P.lLx : P.lRx) * (P.drop > 0.1 ? 1 : st), 0, L ? P.lLz : P.lRz);
       this.put(set, 'thigh', a, look, K_THIGH * 3 + sd);
       this.joint(b, a, 0, -J.thigh, 0, L ? P.kL : P.kR, 0, 0);
       this.put(set, 'shin', b, look, K_SHIN * 3 + sd);
@@ -671,11 +754,87 @@ export function crouch(P, d) {
 const PSKIN = [0xd9b08c, 0xc89a78, 0xb5835e, 0xe3c0a0, 0x9a6a4a, 0xc08a68], PPANTS = [0x2f3f5a, 0x3a3f48, 0x2a2a2e, 0x4a4436, 0x3c4a36], PHAIR = [0x16120e, 0x2a2018, 0x3a2a1c, 0x0c0c0c, 0x5a4630];
 const PJACKET = [0x4a5a3a, 0x2f3f52, 0x6a3a2a, 0x5a5a5e, 0x8a6a3a, 0x2e4a4a, 0x7a2a2a, 0x3a3440];
 const PPACK = [0x2a3a2a, 0x3a2a1e, 0x1e2a3a, 0x4a4a42, 0x6a4a1e];
-// a player's clothes, picked from the account id: the same on every screen
-export function playerLook(id) {
+// what each worn item (items.js ids) looks like: a top is an outfit (+ its sub-kind), trousers a colour, a head item a hat
+// ([HATKEY index, colour or null for the body's own, colour when none]).
+const WEAR_TORSO = { tshirt: ['tee'], hoodie: ['hoodie'], shirt: ['shirt'], tracktop: ['track'], sweater: ['sweater'], jacket: ['jacket'], coat: ['wintercoat'],
+  labcoat: ['doctor', 'coat'], scrubs: ['doctor', 'scrubs'], hazmat: ['hazmat'], armyjacket: ['military'], hivis: ['builder'], uniform: ['guard'], apron: ['apron'],
+  denim: ['denim'], puffer: ['puffer'], leather: ['leather'], vest: ['police'], policeshirt: ['police'], polo: ['polo'], longtee: ['longtee'], footballshirt: ['football'],
+  flannel: ['flannel'], officeshirt: ['smart'], blouse: ['blouse'], officeblouse: ['smartF'], tunic: ['tunic'], cardigan: ['cardigan'], trench: ['trench'],
+  workjacket: ['work'], chefjacket: ['cook'], drivershirt: ['driver'], courierjacket: ['courier'], overalls: ['overalls'], dress: ['dress'] };
+const WEAR_LEGS = { jeans: 0x2f3f5a, trackpants: 0x26272e, trousers: 0x3a3f48, armypants: 0x5a5e44, workpants: 0x4a4436, skirt: 0x2a2c34 };
+const WEAR_HEAD = { doppi: [1, 0x14140f], cap: [3, null], headscarf: [2, null], hardhat: [5, null, 0xd8b830], armyhelmet: [5, 0x4f5440], helmet: [5, 0x1e1e22],
+  beanie: [6, null], scrubcap: [6, null], chefcap: [6, 0xe8e8e4], policecap: [4, 0x2a3a52], respirator: [0, 0] };
+const SUITS = new Set(['hazmat', 'scrubs', 'overalls', 'dress']);           // tops that are the trousers too
+const SHOEK = { shoes: 1, sneakers: 2, boots: 3, kalish: 4 }, GLOVEK = { workgloves: 1, leathergloves: 2 };
+const SCARFC = [0xa8322c, 0x2f6a8a, 0xd8c8a0, 0x6a3a7a, 0x2f7a52, 0xc88a2a];
+const JEANS = [0x2f3f5a, 0x3a4c6a, 0x26344a, 0x48566a];
+// dress a look (makeLook) in worn items w = { head, torso, legs, feet, hands, back, vest } (the top must be the look's outfit):
+// the hat, respirator, gloves, shoes, bag, body armour, camouflage, skirt and the trousers' colour. Women's items only on a woman.
+// o.hatCol: a cap's or knit hat's colour; o.pants: the trousers' colour (players: none means plain shorts).
+export function applyWorn(look, w, { fem = 0, hatCol = 0x303030, player = false } = {}) {
+  const A = look.a, fit = (id) => id && ITEMS[id] && (!ITEMS[id].fem || fem) ? id : undefined;
+  const head = fit(w.head), legs = fit(w.legs), torso = w.torso, suit = SUITS.has(torso);
+  let fl = A[8] & ~(F_SCARF | F_PACK | F_CAMOT | F_CAMOL | F_SKIRT | 3 * F_GLOVE1 | 7 * F_SHOE1 | F_SHORTS);
+  const H = WEAR_HEAD[head];
+  if (H && H[0]) { const own = look.hat === H[0] ? A[4] : null; look.hat = H[0]; A[4] = H[1] ?? own ?? (H[0] === 2 ? SCARFC[Math.floor(A[6] * 6) % 6] : H[0] === 6 && torso === 'scrubs' ? A[1] : H[0] === 6 ? _mix(A[1], 0x202024, 0.55) : H[0] === 3 && look.outfit === 'military' ? 0x5a5e44 : H[2] ?? hatCol); }
+  else if (torso !== 'hazmat') look.hat = 0;                                // (a protective suit keeps its hood)
+  if (look.hat === 2) fl |= F_SCARF;
+  look.gasmask = head === 'respirator';
+  const vest = w.vest === 'vest' || torso === 'vest';                      // body armour: over a police shirt, or a plate carrier on a soldier
+  if (look.outfit === 'police' || look.outfit === 'military') { A[9] = vest ? A[9] | bit('vest') : A[9] & ~bit('vest'); if (vest && look.outfit === 'police') A[5] = 0x1c2230; }
+  if (torso === 'armyjacket') fl |= F_CAMOT;
+  if (!suit) {
+    if (legs) A[2] = player ? WEAR_LEGS[legs] ?? 0x3a3f48 : legs === 'jeans' ? JEANS[Math.floor(A[6] * 4) % 4] : legs === 'workpants' || legs === 'armypants' ? WEAR_LEGS[legs] : A[2];
+    else if (player) { A[2] = 0x161618; fl |= F_SHORTS; }                    // never naked: plain black shorts
+    if (legs === 'armypants') fl |= F_CAMOL;
+  }
+  if (legs === 'skirt' && !suit) { look.dress = true; look.skirt = 0; fl |= F_SKIRT; }   // a long skirt in the trousers' colour
+  else if (look.outfit === 'tunic') { look.dress = true; look.skirt = 2; }
+  else if (torso !== 'dress' && !(fl & F_DRESS)) { look.dress = false; look.skirt = 0; }
+  if (SHOEK[w.feet]) fl += SHOEK[w.feet] * F_SHOE1;
+  if (GLOVEK[w.hands]) fl += GLOVEK[w.hands] * F_GLOVE1;
+  look.pack = !!w.back; if (w.back) fl |= F_PACK;
+  A[8] = fl;
+  return look;
+}
+// an infected's clothes from its server variant (items.js ZOMBIE_VARIANTS): the first top, trousers and shoes always; a hat,
+// gloves, a bag or a vest when the roll gives it — the same roll as server/game/zombievar.go VariantDrops (from the look number),
+// so a zombie drawn with a cap drops a cap
+export function variantWorn(V, lookNo, fem) {
+  const w = {};
+  for (const { id, got } of variantRoll(V, lookNo, fem)) {
+    const d = ITEMS[id], s = id === 'vest' ? 'vest' : d && d.slot;      // (body armour goes over the top)
+    if (!s || w[s]) continue;
+    if (s === 'torso' || s === 'legs' || s === 'feet' || got) w[s] = id;
+  }
+  return w;
+}
+// an infected in its server variant: colours from the caller (o: skin, shirt, pants, hair, hatCol, seed, gore), clothes by variantWorn
+export function variantLook(V, lookNo, fem, o) {
+  const w = variantWorn(V, lookNo, fem), h = (k) => (Math.imul(o.seed + Math.imul(k, 0x9e3779b9), 2654435761) >>> 24) / 255;
+  let flags = 0;
+  if (w.head === 'headscarf' || o.seed % 3) flags |= F_LONG;
+  if (V.dress) flags |= F_DRESS | F_LONG;
+  if (!fem && !w.head && h(19) < 0.12) flags |= F_BALD;
+  const look = makeLook({ ...o, hat: 0, hatCol: 0, flags, fem, outfit: OUTFITS.indexOf(V.outfit), sub: V.sub });
+  look.worn = w;
+  return applyWorn(look, w, { fem, hatCol: o.hatCol });
+}
+// a player's look: face, skin and hair from the account id (the same on every screen); with `wear` (the server's "pwear":
+// head,torso,legs,feet,hands,back item ids) the clothes are what they wear, otherwise clothes picked from the id.
+// fem: a woman (every character is a man for now; women's items are only drawn on a woman)
+export function playerLook(id, wear, fem = 0) {
   const r = mulberry32((id * 2654435761) >>> 0), pick = (a) => a[Math.floor(r() * a.length)];
-  const skin = pick(PSKIN), shirt = pick(PJACKET), pants = pick(PPANTS), hair = pick(PHAIR), pack = pick(PPACK), hr = r();
-  return makeLook({ skin, shirt, pants, hair, hat: hr < 0.3 ? 3 : 0, hatCol: hr < 0.3 ? pack : 0x14140f, seed: Math.floor(r() * 1e9), gore: 0, flags: F_LONG | F_PLAYER });
+  const skin = pick(PSKIN), shirt = pick(PJACKET), pants = pick(PPANTS), hair = pick(PHAIR), pack = pick(PPACK), hr = r(), seed = Math.floor(r() * 1e9);
+  if (wear === undefined) return makeLook({ skin, shirt, pants, hair, hat: hr < 0.3 ? 3 : 0, hatCol: hr < 0.3 ? pack : 0x14140f, seed, gore: 0, flags: F_LONG | F_PLAYER, fem });
+  let [head, torso, legs, feet, hands, back] = wear.split(',');
+  if (torso && ITEMS[torso] && ITEMS[torso].fem && !fem) torso = '';      // women's clothes only on a woman
+  const T = WEAR_TORSO[torso], WHITE = 0xeeeeea;
+  // never naked: with nothing on the torso a plain white t-shirt
+  const look = makeLook({ skin, shirt: T ? shirt : WHITE, alt: T ? undefined : WHITE, pants, hair, seed, gore: 0, flags: F_LONG | F_PLAYER, fem,
+    outfit: OUTFITS.indexOf(T ? T[0] : 'tee'), sub: T && T[1] });
+  if (!T) look.a[9] = (look.a[9] & ~0xffff) | bit('short');                // a plain tee: short sleeves, tucked in, no belt
+  return applyWorn(look, { head, torso: T ? torso : '', legs, feet, hands, back }, { fem, hatCol: pack, player: true });
 }
 // a player's pose from what the server sends: sp ground speed (m/s), ph walk phase, fl flags (1 crouch, 2 torch, 8 dead), pitch of the view
 // P must already hold x, y, z, yaw with the other fields zeroed
