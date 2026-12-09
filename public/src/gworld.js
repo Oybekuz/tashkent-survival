@@ -43,6 +43,16 @@ class Surfaces {
   }
 }
 
+// Tops of furniture and bins low enough to climb onto (GameWorld.standAt): a rectangle over the collision capsule at its top
+// height. Taller pieces (wardrobes, shelves, bins) have none: up to 1.15 m a zombie on the floor can still bite (the server's
+// bite reach is 1.2 m of height, server/game/zombies.go)
+const FURN_TOP = 1.15;
+function furnTop(sg) {
+  if (sg.type !== SEG.FURN || sg.y1 - sg.y0 > FURN_TOP) return null;
+  const ex = sg.x1 - sg.x0, ez = sg.z1 - sg.z0, L = Math.hypot(ex, ez), ux = L > 1e-4 ? ex / L : 1, uz = L > 1e-4 ? ez / L : 0;
+  return { cx: (sg.x0 + sg.x1) / 2, cz: (sg.z0 + sg.z1) / 2, ux, uz, hx: L / 2 + sg.r + 0.04, hz: sg.r + 0.04, y: sg.y1, gx: 0, gz: 0, seg: sg };
+}
+
 // ------------------------------------------------------------------------------------------------ sky / lighting adapter
 // The game's old Sky interface (update, setWeather, weather, rain, darkness, sun) on the new environment + post stack.
 export class EnvSky {
@@ -65,7 +75,7 @@ export class EnvSky {
 
 export class GameWorld {
   constructor(game) {
-    this.game = game; this.scene = game.scene; this.col = new Collision(); this.surf = new Surfaces();
+    this.game = game; this.scene = game.scene; this.col = new Collision(); this.surf = new Surfaces(); this.fsurf = new Surfaces();   // fsurf: furniture tops (standAt)
     this.gtiles = new Map(); this.nearTiles = []; this.animDoors = []; this.planksDirty = true; this.RB = game.opts.viewTiles || 5; this.loadedBase = 0;
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._p = new THREE.Vector3(); this._s = new THREE.Vector3(); this._e = new THREE.Euler();
   }
@@ -147,15 +157,16 @@ export class GameWorld {
     // build.afterGame below)
     const col = this.col, saved0 = g.state.tiles[key] || {}, pre = [];
     const removed = new Set(Object.keys(saved0.p || {}).filter((k) => saved0.p[k] === 0));        // wall pieces knocked down (saved edits)
-    const gt = { key, world2: true, tx: ct.tx, tz: ct.tz, ct, near: true, segs: [], surfs: [], doorSeg: [], winSeg: [], signs: [] };
+    const gt = { key, world2: true, tx: ct.tx, tz: ct.tz, ct, near: true, segs: [], surfs: [], fsurfs: [], doorSeg: [], winSeg: [], signs: [] };
     const make = (o) => { const sg = col.make(o.x0, o.z0, o.x1, o.z1, o.type, o.ref); sg.y0 = o.y0; sg.y1 = o.y1; sg.block = o.block; sg.r = o.r; sg.pid = o.pid; sg.tile = gt; return sg; };
-    if (D) for (const o of D.segs) if (!(o.pid && removed.has(o.pid))) pre.push(make(o));
+    if (D) for (const o of D.segs) if (!(o.pid && removed.has(o.pid))) { const sg = make(o), top = furnTop(sg); pre.push(sg); if (top) { sg.top = top; gt.fsurfs.push(top); } }
     yield 'swap';                                                    // World.arrive: the next step swaps the kit too
     this.dropGame(key, true);
     if (!D) return;
     const saved = g.state.tiles[key] || {};                          // door and window states may have come meanwhile
     const addSeg = (o) => { if (o.pid && removed.has(o.pid)) return null; const sg = make(o); col.add(sg); gt.segs.push(sg); return sg; };
     for (const sg of pre) { col.add(sg); gt.segs.push(sg); }
+    for (const s of gt.fsurfs) this.fsurf.add(s);
     for (const s of D.surfs) this.addSurf(gt, s);
     // doors / windows: saved states by id, then their own collision segments
     D.doors.forEach((d, i) => {
@@ -194,7 +205,7 @@ export class GameWorld {
   // edit (state.tiles[key].p[pieceId] = 0), applied again whenever the tile loads. Returns false if there is no such piece.
   removePiece(t, pid, fromServer) {
     const segs = t.segs.filter((s) => s.pid === pid); if (!segs.length) return false;
-    for (const s of segs) { this.col.remove(s); t.segs.splice(t.segs.indexOf(s), 1); }
+    for (const s of segs) { this.col.remove(s); t.segs.splice(t.segs.indexOf(s), 1); if (s.top) { this.fsurf.remove(s.top); t.fsurfs.splice(t.fsurfs.indexOf(s.top), 1); } }
     this.city.hidePieces(t.key, [pid]);
     const bid = pid.split(':')[0]; for (const b of t.nd.buildings) if (b.id === bid) b.nav = null;
     const s = this.saveSlot(t); (s.p || (s.p = {}))[pid] = 0; return true;
@@ -202,7 +213,7 @@ export class GameWorld {
   dropGame(key, keepSpawned) {
     const gt = this.gtiles.get(key); if (!gt) return;
     if (!keepSpawned) { this.game.onTileFar(gt); if (gt.ct) gt.ct.gameSeen = false; }
-    for (const s of gt.segs) this.col.remove(s); for (const s of gt.surfs) this.surf.remove(s);
+    for (const s of gt.segs) this.col.remove(s); for (const s of gt.surfs) this.surf.remove(s); for (const s of gt.fsurfs || []) this.fsurf.remove(s);
     if (this.game.landmarks) this.game.landmarks.dropWall(key);
     this.gtiles.delete(key); const i = this.nearTiles.indexOf(gt); if (i >= 0) this.nearTiles.splice(i, 1); this.planksDirty = true;
   }
@@ -216,6 +227,12 @@ export class GameWorld {
     if (best > -1e8 && (terr === null || best >= terr - 0.05 || terr > yy + STEP_UP)) return best;
     if (best > -1e8 && this.buildingAt(x, z)) return best;              // below the terrain inside a building: a basement
     return terr ?? (best > -1e8 ? best : null);                       // nothing loaded here yet: unknown, not 0
+  }
+  // where the player stands at y: the floor, or the top of a piece of furniture under the feet (in reach of a step, so a jump or
+  // a climb gets there first; walking into it, its collision stops the body before the feet are over it)
+  standAt(x, z, y = null) {
+    const f = this.floorAt(x, z, y); if (f === null || y === null) return f;
+    const t = this.fsurf.top(x, z, y, STEP_UP); return t > f ? t : f;
   }
 
   // ---------------------------------------------------------------------------------------------- doors / windows

@@ -1,7 +1,7 @@
 // Movement feel and feedback in the game (public/src/player.js, public/src/viewmodel.js, public/src/ui.js; server/game/sim.go speed check):
 //   tools/testserver.sh --build --fresh; node tools/movetest.mjs [base=http://localhost:8090] [shotdir=design/progress/movement]
-// Sprint speed against the server (no corrections), a vault over a low wall when one is near, the melee swing phases and the
-// health status with its hint (screenshots).
+// Sprint speed against the server (no corrections), a vault over a low wall when one is near, the melee swing phases, the
+// health status with its hint (screenshots), and climbing onto furniture.
 import puppeteer from 'puppeteer-core';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
@@ -63,6 +63,46 @@ check('a wound shows its status and a hint with the key to press', /Bleeding/.te
   }, A, C);
   await page.screenshot({ path: `${out}/over_the_wall.jpg`, type: 'jpeg', quality: 84 });
   check('climbs over a 2.3 m yard wall and the server keeps the player there', r.climbed && r.fixes === 0 && r.past, r);
+}
+// 5. onto furniture: Space in front of a table, bed or counter climbs onto its top (player.js tryMantle), a jump up there lands
+// on it again, walking off drops to the floor; the server corrects none of it. A piece on the ground floor near here, beside free
+// floor, is looked up first; the game is then opened standing in front of it (moving there in the game would be a teleport).
+{
+  const spot = await page.evaluate(() => {
+    const g = window.__game, P = g.player, W = g.world, out = [];
+    for (const gt of W.nearTiles) for (const s of gt.fsurfs || []) {
+      const sg = s.seg, up = s.y - sg.y0; if (up < 0.5 || up > 1.0) continue;
+      const ex = sg.x1 - sg.x0, ez = sg.z1 - sg.z0, L = Math.hypot(ex, ez) || 1, nx = -ez / L, nz = ex / L;
+      for (const sgn of [1, -1]) {
+        const d = 0.3 + sg.r + 0.15, x = (sg.x0 + sg.x1) / 2 + nx * d * sgn, z = (sg.z0 + sg.z1) / 2 + nz * d * sgn, fy = W.floorAt(x, z, null);
+        if (fy == null || Math.abs(fy - sg.y0) > 0.05 || !W.col.free(x, z, 0.35, fy)) continue;
+        out.push({ x: +x.toFixed(2), z: +z.toFixed(2), yaw: +(Math.atan2(nx * sgn, nz * sgn) * 180 / Math.PI).toFixed(1), top: s.y, up, dist: Math.hypot(x - P.pos.x, z - P.pos.z) });
+      }
+    }
+    out.sort((a, b) => a.dist - b.dist); return out[0] || null;
+  });
+  if (!spot) check('onto furniture: a piece to climb near the yard wall', false, null);
+  else {
+    { const old = page; page = await newPage(); await old.close(); }
+    await page.goto(`${base}/index.html?auto=1&x=${spot.x}&z=${spot.z}&yaw=${spot.yaw}&occ=builder&time=11`);
+    await page.waitForFunction('window.__game && window.__game.running && window.__game.mp && window.__game.mp.ready', { timeout: 180000 });
+    await page.evaluate(() => { window.__game.ui.locked = () => true; }); await wait(4000); await settle();
+    const c = await page.evaluate(async (top) => {
+      const g = window.__game, P = g.player, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), f0 = g.mp.fixes || 0, y0 = P.pos.y;
+      g.input.pressed.add('Space'); let rise = 0, last = P.pos.y;
+      for (let i = 0; i < 30; i++) { await sleep(50); rise = Math.max(rise, P.pos.y - last); last = P.pos.y; }    // the biggest rise between two looks
+      const onTop = P.pos.y; P.pitch = -0.6; await sleep(400); return { f0, y0, onTop, rise };
+    }, spot.top);
+    await page.screenshot({ path: `${out}/on_furniture.jpg`, type: 'jpeg', quality: 84 });
+    const r = await page.evaluate(async (top, c) => {
+      const g = window.__game, P = g.player, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), { f0, y0, onTop, rise } = c; P.pitch = 0;
+      g.input.pressed.add('Space'); let peak = P.pos.y; for (let i = 0; i < 30; i++) { await sleep(50); peak = Math.max(peak, P.pos.y); }
+      const afterJump = P.pos.y; g.input.keys.KeyS = true; await sleep(700); g.input.keys.KeyS = false; await sleep(1200);
+      return { floor: +y0.toFixed(2), top: +top.toFixed(2), onTop: +onTop.toFixed(2), rise: +rise.toFixed(2), peak: +peak.toFixed(2), afterJump: +afterJump.toFixed(2), off: +P.pos.y.toFixed(2), fixes: (g.mp.fixes || 0) - f0 };
+    }, spot.top, c);
+    check('Space climbs onto furniture, a jump lands on it again, walking off drops to the floor; the server accepts all',
+      Math.abs(r.onTop - r.top) < 0.03 && r.peak > r.top + 0.3 && Math.abs(r.afterJump - r.top) < 0.03 && Math.abs(r.off - r.floor) < 0.05 && r.fixes === 0, { ...r, up: +spot.up.toFixed(2) });
+  }
 }
 for (const e of errs.slice(0, 5)) console.log('ERR', e);
 check('no page errors', errs.length === 0, errs.length);

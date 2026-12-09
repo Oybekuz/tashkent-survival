@@ -317,9 +317,10 @@ export class Player {
     if (this.climb) {
       // scripted move through a window
       const c = this.climb; c.t += dt / c.dur;
-      const k = clamp(c.t, 0, 1), e = k * k * (3 - 2 * k);
+      const k = clamp(c.t, 0, 1), kh = c.mantle ? clamp((k - 0.15) / 0.85, 0, 1) : k, e = kh * kh * (3 - 2 * kh);
       this.pos.x = lerp(c.x0, c.x1, e); this.pos.z = lerp(c.z0, c.z1, e);
-      this.eye = lerp(this.eye, c.vault ? 1.4 + Math.sin(k * Math.PI) * Math.max(0.3, c.vault - 0.3) : 1.15 + Math.sin(k * Math.PI) * 0.35, dt * 12);   // over a wall: the head goes over its top
+      if (c.y1 !== undefined) { const ky = clamp(k * 1.6, 0, 1); this.pos.y = lerp(c.y0, c.y1, ky * (2 - ky)); this.vy = 0; }   // onto furniture: up first, easing out
+      this.eye = lerp(this.eye, c.mantle ? 1.66 - Math.sin(k * Math.PI) * Math.min(0.45, 0.2 + c.mantle * 0.25) : c.vault ? 1.4 + Math.sin(k * Math.PI) * Math.max(0.3, c.vault - 0.3) : 1.15 + Math.sin(k * Math.PI) * 0.35, dt * 12);   // over a wall: the head goes over its top
       if (c.t >= 1) this.climb = null;
       this.vel.x = this.vel.z = 0;
     } else {
@@ -328,12 +329,12 @@ export class Player {
       this.vel.x = lerp(this.vel.x, mx * sp, clamp(dt * acc, 0, 1)); this.vel.z = lerp(this.vel.z, mz * sp, clamp(dt * acc, 0, 1));
       const blocker = g.world.col.move(this.pos, R, this.vel.x * dt, this.vel.z * dt);
       const vaulted = this.tryVault(blocker, mx, mz, wantSprint || inp.pressed.has('Space'));
-      if (!vaulted && locked && !g.sleeping && inp.pressed.has('Space')) this.jump();
+      if (!vaulted && locked && !g.sleeping && inp.pressed.has('Space') && !this.tryMantle(mx, mz)) this.jump();
       this.eye = lerp(this.eye, this.crouch ? 1.08 : 1.66, dt * 9);
       if (g.world.floorAt) {                                        // floors, stairs and terrain: step up, fall down
         // unknown ground (tile still loading): stay put. A new character whose height was not known yet (settle) is put on the
         // ground once it loads, instead of falling there from the placeholder height.
-        let fy = g.world.floorAt(this.pos.x, this.pos.z, this.settle ? null : this.pos.y);
+        let fy = g.world.standAt(this.pos.x, this.pos.z, this.settle ? null : this.pos.y);   // floors, or the top of furniture under the feet
         if (fy == null) fy = this.pos.y; else if (this.settle) { this.settle = false; this.pos.y = fy; this.vy = 0; }
         if (this.vy <= 0 && fy >= this.pos.y - 0.04) { this.pos.y = fy; if (this.vy < -2.5) this.landDipV = Math.min(3, -this.vy * 0.28); if (this.vy < -9) this.landHard(this.vy); this.vy = 0; }
         else { this.vy -= 9.8 * dt; this.pos.y = Math.max(fy, this.pos.y + this.vy * dt); if (this.pos.y === fy) { if (this.vy < -2.5) this.landDipV = Math.min(3, -this.vy * 0.28); if (this.vy < -9) this.landHard(this.vy); this.vy = 0; } }
@@ -377,12 +378,37 @@ export class Player {
     const g = this.game;
     if (this.crouch) { this.crouch = false; return; }
     if (this.vy !== 0 || this.climb || this.vehicle || this.inWater || this.endur < 4 || (this.jumpCool || 0) > 0) return;
-    const fy = g.world.floorAt ? g.world.floorAt(this.pos.x, this.pos.z, this.pos.y) : this.pos.y;
+    const fy = g.world.standAt ? g.world.standAt(this.pos.x, this.pos.z, this.pos.y) : this.pos.y;
     if (fy == null || this.pos.y > fy + 0.05) return;                           // in the air already
     const k = (this.hasLegInjury() ? 0.7 : 1) * (this.weight() > this.capacity() ? 0.75 : 1);
     this.vy = 3.5 * k; this.pos.y += 0.01; this.jumpCool = 0.45;
     this.endur = Math.max(0, this.endur - 2.5);
     g.noise(this.pos.x, this.pos.z, 4, 'step');
+  }
+
+  // Onto furniture: Space in front of a table, bed, sofa or counter (its top up to 1.15 m above the feet, 0.95 m with an
+  // injured leg or overloaded) climbs onto the top in one eased move, up first and then over the edge; a running jump lands on low
+  // ones too (GameWorld.standAt). The server takes it as an ordinary move (furniture does not block moves there).
+  tryMantle(mx, mz) {
+    const g = this.game, W = g.world;
+    if (!W.standAt || this.crouch || this.vehicle || this.climb || this.inWater || this.endur < 4 || this.vy !== 0) return false;
+    let dx = mx, dz = mz; if (!dx && !dz) { dx = -Math.sin(this.yaw); dz = -Math.cos(this.yaw); }
+    const L = Math.hypot(dx, dz); dx /= L; dz /= L;
+    const h = W.col.ray(this.pos.x, this.pos.z, this.pos.x + dx * (R + 1.1), this.pos.z + dz * (R + 1.1), BLOCK.MOVE, null, this.pos.y + 0.3);   // the piece's middle line
+    const top = h && h.seg.top; if (!top) return false;
+    const up = top.y - this.pos.y; if (up < 0.25 || up > (this.hasLegInjury() || this.weight() > this.capacity() ? 0.95 : 1.16)) return false;
+    // where to land: just past the near edge (deep beds: not across), kept inside the top
+    const back = Math.max(0, h.seg.r - 0.4), px = h.x - dx * back - top.cx, pz = h.z - dz * back - top.cz;
+    const ix = Math.max(0, top.hx - 0.22), iz = Math.max(0, top.hz - 0.22);
+    const lx = clamp(px * top.ux + pz * top.uz, -ix, ix), lz = clamp(-px * top.uz + pz * top.ux, -iz, iz);
+    const tx = top.cx + lx * top.ux - lz * top.uz, tz = top.cz + lx * top.uz + lz * top.ux;
+    if (Math.abs(W.standAt(tx, tz, top.y + 0.05) - top.y) > 0.06) return false;          // something else is the top there
+    if (!W.col.free(tx, tz, 0.26, top.y)) return false;                                    // room for the body up there
+    const w = W.col.ray(this.pos.x, this.pos.z, tx, tz, BLOCK.MOVE, h.seg, top.y + 0.9); if (w && w.seg.type !== SEG.FURN) return false;   // no wall in between
+    this.climb = { t: 0, dur: 0.26 + up * 0.32, x0: this.pos.x, z0: this.pos.z, x1: tx, z1: tz, y0: this.pos.y, y1: top.y, mantle: up };
+    this.endur = Math.max(0, this.endur - 1.5 - up * 2); this.vel.x = this.vel.z = 0;
+    g.audio.play('climb', this.pos.x, this.pos.z, 0.35); g.noise(this.pos.x, this.pos.z, 4, 'step');
+    return true;
   }
 
   // Over a wall: running into it (or Space against it) vaults a low wall or fence (top up to 1 m above the feet) and climbs a

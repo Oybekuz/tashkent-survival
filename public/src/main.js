@@ -177,7 +177,7 @@ class Game {
       tick();
     });
     this.loadAt = null;
-    { const fy = this.world.floorAt(P.pos.x, P.pos.z, P.pos.y && P.loadedY ? P.pos.y + 0.3 : null); if (fy !== null) { P.pos.y = fy; P.settle = false; } P.vy = 0; P.loadedY = false; }   // stand on the real floor now that the surroundings are loaded
+    { const fy = this.world.standAt(P.pos.x, P.pos.z, P.pos.y && P.loadedY ? P.pos.y + 0.3 : null); if (fy !== null) { P.pos.y = fy; P.settle = false; } P.vy = 0; P.loadedY = false; }   // stand on the real floor now that the surroundings are loaded
     this.rebuildPiles(); this.rebuildFires();
     this.view.setWeapon(P.weapon);
     this.running = true; this.last = performance.now();
