@@ -510,6 +510,10 @@ export class Vehicles {
     let cxs = 0, czs = 0;
     for (const k of [1, 0, -1]) {
       const p = { x: car.x + fx * h * k, z: car.z + fz * h * k, y: car.y || 0 }, bx = p.x, bz = p.z;   // (at the car's height: not the walls of an underpass below the road or of the road under a bridge)
+      // the ground under the bumper, when it is a little higher (a kerb, a few steps, a raised yard): the car drives up where a
+      // body walks up (World.floorAt, a step of 0.55 m), instead of stopping at the edge; lower ground keeps the car's height, so
+      // the railing of a bridge or a ramp still stops it
+      const fy = g.world.floorAt ? g.world.floorAt(p.x, p.z, p.y) : null; if (fy !== null && fy > p.y && fy < p.y + 0.6) p.y = fy;
       col.move(p, r, 0, 0, car);
       cxs += p.x - bx; czs += p.z - bz;
     }
