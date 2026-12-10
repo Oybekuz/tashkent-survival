@@ -122,7 +122,7 @@ export class GameWorld {
     this.power = new Power(this.meta.districts || ['Outskirts'], pm ? pm.seed || 1 : (g.state && g.state.seed) || 1, pm || {}); this.city.power = this.power;
     this.pool = new LightPool(this.scene, 8);
     this.city.onGameTile = (t, data, parts) => this.applyGame(t, data, parts);   // steps, run by the city (World.arrive)
-    this.city.precompile = this.city.merge.precompile = (obj) => this.prewarm(obj);   // a tile's new kit (and merged chunks) compile in the background before they are shown
+    this.city.precompile = this.city.merge.precompile = this.city.inst.precompile = (obj) => this.prewarm(obj);   // a tile's new kit (and merged chunks) compile in the background before they are shown
     this.city.onDropTile = (t) => this.dropGame(t.tx + '_' + t.tz);
     // barricade planks (one pool for doors and windows)
     this.planks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.17, 0.045), new THREE.MeshStandardMaterial({ color: 0x9a7650, roughness: 0.85 }), 600);
@@ -138,7 +138,10 @@ export class GameWorld {
   // froze when the first zombie came near or a tile with a new material came into view.
   prewarm(obj = this.scene) {
     const r = this.game.renderer, prev = r.getRenderTarget();
-    try { r.setRenderTarget(this.post.sceneRT); return r.compileAsync(obj, this.game.camera, this.scene); }
+    // compileAsync resolves when each material's current program is ready, but a material drawn in two variants (plain and
+    // instanced) has only one current program: the frame may draw the other first. So: until no program is still compiling.
+    const settled = () => new Promise((res) => { const t0 = performance.now(); const poll = () => { const P = r.info.programs || []; if (P.every((p) => !p.isReady || p.isReady()) || performance.now() - t0 > 10000) res(); else setTimeout(poll, 10); }; poll(); });
+    try { r.setRenderTarget(this.post.sceneRT); return r.compileAsync(obj, this.game.camera, this.scene).then(settled); }
     catch (e) { console.warn('prewarm', e); return Promise.resolve(); }
     finally { r.setRenderTarget(prev); }
   }

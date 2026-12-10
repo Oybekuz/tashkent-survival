@@ -112,10 +112,17 @@ export class Instances {
         const m = new THREE.InstancedMesh(ownGeo(geo), mat, cap); m.position.set(c.cx * CH * TILE, 0, c.cz * CH * TILE); m.matrixAutoUpdate = false; m.updateMatrix();
         m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); m.boundingSphere = c.sphere; m.count = 0;
         m.castShadow = lod < (name.startsWith('door') ? 1 : 2) && !mat.userData.noCast; m.receiveShadow = true; m.userData.inst = name.split('#')[0] + '@' + lod; if (mat.userData.depth) m.customDepthMaterial = mat.userData.depth;   // a door leaf past 70 m sits in its wall's shadow
-        this.group.add(m); return m;
+        this.group.add(m); this.warmUp(m, mat); return m;
       });
     }
     return L[lod];
+  }
+  // the first instanced mesh of a material: its instanced shader compiles in the background (precompile, set by the game) and the
+  // mesh (and any other made meanwhile) stays hidden until then; drawn at once, the compile stalls the frame (half a second on D3D11)
+  warmUp(m, mat) {
+    if (!this.precompile) return; const W = this.warm || (this.warm = new Map()); let w = W.get(mat.uuid);
+    if (!w) { w = { done: false, wait: [] }; W.set(mat.uuid, w); const fin = () => { w.done = true; for (const q of w.wait) { q.userData.cold = false; q.visible = q.count > 0; } w.wait = []; }; w.wait.push(m); m.userData.cold = true; this.precompile(m).then(fin, fin); }
+    else if (!w.done) { w.wait.push(m); m.userData.cold = true; }
   }
   // distribute a chunk's instances over the detail levels by distance from the viewer (all parts, or only those in `only`)
   sortChunk(c, cam, only = null) {
@@ -137,7 +144,7 @@ export class Instances {
         }
       }
       const G = c.groups.get(g); if (!G) continue;
-      for (const mn of G) { const L = c.meshes.get(mn); for (let l = 0; l < 3; l++) if (L[l]) { const n = cnt.get(mn + '#' + l) || 0; for (const m of L[l]) { m.count = n; m.visible = n > 0; if (n) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } } } }
+      for (const mn of G) { const L = c.meshes.get(mn); for (let l = 0; l < 3; l++) if (L[l]) { const n = cnt.get(mn + '#' + l) || 0; for (const m of L[l]) { m.count = n; m.visible = n > 0 && !m.userData.cold; if (n) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } } } }
     }
   }
   update(cam) {
