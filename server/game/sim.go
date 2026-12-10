@@ -482,6 +482,7 @@ type ZombieRec struct {
 	Drift              float64 `json:",omitempty"` // heading of its slow wandering
 	Dead               bool    `json:",omitempty"` // a body: where it lies stays the same for everyone
 	Yaw, Pitch, CT     float64 `json:",omitempty"`
+	V                  int     `json:",omitempty"` // what it wears: variant + 1 (0: from the seed)
 }
 
 // popOf: the zombies (and bodies) standing on a tile, as saved.
@@ -489,7 +490,7 @@ func (s *Sim) popOf(t *Tile) []ZombieRec {
 	keep := []ZombieRec{}
 	for _, z := range s.Zombies {
 		if int(math.Floor(z.X/TileSize)) == t.Tx && int(math.Floor(z.Z/TileSize)) == t.Tz && (!z.Dead || z.CorpseT < 600) {
-			keep = append(keep, ZombieRec{z.X, z.Y, z.Z, z.HP, z.Speed, z.Type, z.Police, z.Seed, z.DriftA, z.Dead, z.Yaw, z.Pitch, z.CorpseT})
+			keep = append(keep, ZombieRec{z.X, z.Y, z.Z, z.HP, z.Speed, z.Type, z.Police, z.Seed, z.DriftA, z.Dead, z.Yaw, z.Pitch, z.CorpseT, z.Var + 1})
 		}
 	}
 	return keep

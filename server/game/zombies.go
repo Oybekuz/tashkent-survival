@@ -114,6 +114,9 @@ func (s *Sim) AddRec(r ZombieRec) *Zombie {
 	zb.HP, zb.Speed, zb.Type, zb.Seed = r.HP, r.Speed, r.Type, r.Seed
 	zb.Look = int(zb.Seed % 100000)
 	zb.Var = PickVariant(zb.Seed, zb.Police)
+	if r.V > 0 && r.V <= len(ZombieVariants) {
+		zb.Var = r.V - 1 // what it was given where it first turned up (PickVariantAt)
+	}
 	if r.Drift != 0 {
 		zb.DriftA = r.Drift
 	}
@@ -125,7 +128,7 @@ func (s *Sim) AddRec(r ZombieRec) *Zombie {
 
 // leave: the zombie walks off the simulated ground into tile k (saved there; it moves on in the background).
 func (s *Sim) leave(z *Zombie, k string) {
-	r := ZombieRec{z.X, z.Y, z.Z, z.HP, z.Speed, z.Type, z.Police, z.Seed, z.DriftA, false, z.Yaw, 0, 0}
+	r := ZombieRec{z.X, z.Y, z.Z, z.HP, z.Speed, z.Type, z.Police, z.Seed, z.DriftA, false, z.Yaw, 0, 0, z.Var + 1}
 	if pop := s.store.LoadPop(k); pop != nil {
 		s.store.SavePop(k, append(pop, r))
 	} else {
@@ -268,7 +271,7 @@ func (s *Sim) spawnTile(t *Tile) {
 			break
 		}
 		var x, z, zy float64
-		police, haveY := false, false
+		police, haveY, kind, inside := false, false, "", false
 		if len(t.Zin) > 0 && rnd.Float64() < 0.36 {
 			j := rnd.Intn(len(t.Zin)/3) * 3
 			x, z = t.Zin[j], t.Zin[j+1]
@@ -276,10 +279,12 @@ func (s *Sim) spawnTile(t *Tile) {
 				b := t.Buildings[bi]
 				zy, haveY = s.Map.FloorAt(x, z, b.Base+0.1), true
 				police = b.Kind == "POLICE" && rnd.Float64() < 0.6
+				kind, inside = b.Kind, true
 			}
 		} else if len(t.Zout) > 0 {
 			j := rnd.Intn(len(t.Zout)/2) * 2
 			x, z = t.Zout[j]+(rnd.Float64()-0.5)*2, t.Zout[j+1]+(rnd.Float64()-0.5)*2
+			kind = t.kindNear(x, z, 12)
 		} else {
 			continue
 		}
@@ -298,7 +303,8 @@ func (s *Sim) spawnTile(t *Tile) {
 		if !s.Map.Col.Free(x, z, 0.36, zy) {
 			continue
 		}
-		s.makeZombie(x, z, zy, rnd, police)
+		zb := s.makeZombie(x, z, zy, rnd, police)
+		zb.Var = PickVariantAt(zb.Seed, zb.Police, kind, inside)
 	}
 	// the metro (owner, 2026-11-26): stations are infested when the world is first populated, tunnels very rarely; nothing respawns
 	// there afterwards (respawns and migrants only ever use the surface points above)
@@ -1193,4 +1199,17 @@ func (s *Sim) coldK(z *Zombie) float64 {
 	}
 	air := ShelterAir(s.Air, z.Bld != nil, false)
 	return 1 - 0.45*math.Max(0, math.Min(1, (5-air)/20))
+}
+
+// kindNear: the kind of the building whose outline (bounding box) is within d metres of x, z on this tile ("" none; the nearest).
+func (t *Tile) kindNear(x, z, d float64) string {
+	best, kind := d, ""
+	for _, b := range t.Buildings {
+		dx := math.Max(0, math.Max(b.MinX-x, x-b.MaxX))
+		dz := math.Max(0, math.Max(b.MinZ-z, z-b.MaxZ))
+		if e := math.Hypot(dx, dz); e < best {
+			best, kind = e, b.Kind
+		}
+	}
+	return kind
 }

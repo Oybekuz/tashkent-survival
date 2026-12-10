@@ -132,3 +132,21 @@ func TestPlantGrow(t *testing.T) {
 		t.Fatalf("never watered at 30 °C for 3 days: health %.2f", dry.Health)
 	}
 }
+
+func TestPlaceVariant(t *testing.T) {
+	med := 0
+	for i := int64(0); i < 2000; i++ {
+		v := ZombieVariants[PickVariantAt(i*7919+3, false, "MED", true)].ID
+		if v == "doctor" || v == "scrubs" {
+			med++
+		}
+	}
+	if med < 1200 || med > 1500 {
+		t.Fatalf("in a hospital: %d of 2000 in medical clothes", med)
+	}
+	for i := int64(0); i < 50; i++ {
+		if PickVariantAt(i, false, "", false) != PickVariant(i, false) {
+			t.Fatal("no place: the plain roll")
+		}
+	}
+}

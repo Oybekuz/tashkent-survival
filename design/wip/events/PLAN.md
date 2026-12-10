@@ -1,4 +1,4 @@
-# Event scenes and uniforms by place (owner, 2026-12-10) — planned, not started
+# Event scenes and uniforms by place (owner, 2026-12-10) — step 1 done
 
 Owner: "at some places, create 'events'. For example 2-3 medical cars and bunch of zombies around must be generated in medical
 clothings. somewhere national guard cars and military zombies around. somewhere bunch of zombies in chemical protection suits.
@@ -15,6 +15,12 @@ cars mirrored in Go).
   work, builder; server/game/zombievar.go `PickVariant(seed, police)`, `VariantDrops`; drawn by bodies.js `variantLook`.
 - Zombies spawn on the server (server/game/zombies.go, `PickVariant`); building kinds in the map data (MED, SCHOOL, POLICE, FIRE,
   OFFICE, INDUSTRIAL, CONSTRUCTION ...; banks among OFFICE / RETAIL sub tags).
+
+## State
+- Step 1 done (server only: the clients get each zombie's Var): zombievar.go PickVariantAt with a table by building kind (MED
+  doctors / scrubs 65 %, SCHOOL teachers and a guard, BANK / OFFICE / HOTEL smart clothes and guards, INDUSTRIAL / CONSTRUCTION
+  workers, FOOD cooks, GROCERY aprons, FUEL overalls; half the chance outside within 12 m of the building). The outfit is saved
+  with the zombie (ZombieRec.V = variant + 1). FIRE uses work clothes until the firefighter outfit exists (step 2).
 
 ## Plan
 1. Uniforms by place: a zombie spawned in / near a building gets a biased variant: MED doctor / scrubs much more often; SCHOOL

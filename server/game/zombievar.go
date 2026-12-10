@@ -94,3 +94,61 @@ func VariantDrops(i int, seed uint32, day int, fem int) []*Item {
 	}
 	return out
 }
+
+// Uniforms by place (events plan step 1): a zombie that turns up in or right next to a building of some kinds often wears that
+// place's clothes. chance: indoors (half that outside); the list: variant ids and weights. Server only (the clients get Var).
+var placeVariants = map[string]struct {
+	chance float64
+	v      []string
+	w      []float64
+}{
+	"MED":          {0.65, []string{"doctor", "scrubs"}, []float64{2, 2}},
+	"SCHOOL":       {0.4, []string{"smart", "cardigan", "blouse", "guard"}, []float64{2, 2, 2, 0.6}},
+	"BANK":         {0.55, []string{"smart", "blouse", "trench", "guard"}, []float64{3, 3, 1, 1.5}},
+	"OFFICE":       {0.35, []string{"smart", "blouse", "trench", "guard"}, []float64{3, 2.5, 1, 0.6}},
+	"INDUSTRIAL":   {0.45, []string{"work", "overalls", "builder"}, []float64{3, 2, 1}},
+	"CONSTRUCTION": {0.6, []string{"builder", "work", "overalls"}, []float64{3, 2, 1}},
+	"FOOD":         {0.35, []string{"cook", "apron"}, []float64{2, 2}},
+	"GROCERY":      {0.25, []string{"apron"}, []float64{1}},
+	"FUEL":         {0.3, []string{"work", "overalls"}, []float64{1, 1}},
+	"HOTEL":        {0.25, []string{"smart", "blouse", "guard"}, []float64{2, 2, 1}},
+	"FIRE":         {0.5, []string{"work", "overalls"}, []float64{1, 1}}, // firefighters come with their own outfit (plan step 2)
+}
+
+var variantIdx map[string]int
+
+// PickVariantAt: PickVariant with the place: kind is the building the zombie is in or next to ("" none), inside whether it is in it.
+func PickVariantAt(seed int64, police bool, kind string, inside bool) int {
+	pv, ok := placeVariants[kind]
+	if police || !ok {
+		return PickVariant(seed, police)
+	}
+	r := mulberry32(uint32(seed) ^ 0x51ed2701)
+	c := pv.chance
+	if !inside {
+		c *= 0.5
+	}
+	if r() >= c {
+		return PickVariant(seed, police)
+	}
+	if variantIdx == nil {
+		variantIdx = map[string]int{}
+		for i, v := range ZombieVariants {
+			variantIdx[v.ID] = i
+		}
+	}
+	tot := 0.0
+	for _, w := range pv.w {
+		tot += w
+	}
+	x := r() * tot
+	for i, w := range pv.w {
+		if x -= w; x <= 0 {
+			if j, ok := variantIdx[pv.v[i]]; ok {
+				return j
+			}
+			break
+		}
+	}
+	return PickVariant(seed, police)
+}
