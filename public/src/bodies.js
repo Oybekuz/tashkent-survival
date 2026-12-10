@@ -19,7 +19,7 @@ export const F_CAMOT = 512, F_CAMOL = 1024, F_SKIRT = 2048, F_GLOVE1 = 4096, F_S
 export const HATS = ['', 'doppi', 'scarf', 'cap', 'police', 'helmet', 'scrubcap'];
 // outfits: which clothing layers they wear
 export const OUTFITS = ['tee', 'shirt', 'jacket', 'track', 'work', 'dress', 'police', 'hoodie', 'blouse', 'smart', 'smartF', 'hazmat', 'doctor', 'military',
-  'polo', 'sweater', 'cardigan', 'puffer', 'trench', 'leather', 'denim', 'football', 'longtee', 'flannel', 'overalls', 'builder', 'courier', 'guard', 'cook', 'apron', 'driver', 'tunic', 'wintercoat'];
+  'polo', 'sweater', 'cardigan', 'puffer', 'trench', 'leather', 'denim', 'football', 'longtee', 'flannel', 'overalls', 'builder', 'courier', 'guard', 'cook', 'apron', 'driver', 'tunic', 'wintercoat', 'fire'];
 const O = Object.fromEntries(OUTFITS.map((k, i) => [k, i]));
 const bit = (k) => 1 << (LAY[k] - 1);
 
@@ -256,7 +256,7 @@ vec3 bodyColour() {
         if (abs(L.x) < 0.024 && L.y > 0.235 && L.y < 0.295) c = abs(L.y - 0.27) < 0.012 && abs(L.x) < 0.015 ? vec3(0.4, 0.42, 0.45) : vec3(0.8, 0.8, 0.78);
       }
     }
-    if (front && (outfit == O_TRACK || outfit == O_WORK || outfit == O_HAZMAT || outfit == O_PUFFER || outfit == O_LEATHER || outfit == O_COURIER) ) c = mix(c, vec3(0.6, 0.6, 0.58), 0.7 * bBand(L.x, 0.0025));   // zip
+    if (front && (outfit == O_TRACK || outfit == O_WORK || outfit == O_HAZMAT || outfit == O_PUFFER || outfit == O_LEATHER || outfit == O_COURIER || outfit == O_FIRE) ) c = mix(c, vec3(0.6, 0.6, 0.58), 0.7 * bBand(L.x, 0.0025));   // zip
     if (front && outfit == O_HOODIE && shirtLike) {
       float pw = 0.1 - (L.y - 0.0) * 0.25;
       if (L.y > -0.0 && L.y < 0.155 && abs(L.x) < pw + 0.004) c *= 1.0 - 0.25 * max(bBand(abs(L.x) - pw, 0.004), bBand(L.y - 0.15, 0.004) * step(abs(L.x), pw));   // pocket
@@ -279,6 +279,14 @@ vec3 bodyColour() {
       } else if (h1 < 0.6) { vec3 q = L * 38.0 + seed * 7.0; float d = length(fract(q.xy + floor(q.z) * 0.37) - 0.5); c = mix(c, vAlt, smoothstep(0.24, 0.18, d)); }   // a small print
     }
     if (packed && seg == 8 && abs(abs(L.x) - 0.088) < 0.016 && L.y > 0.12 && L.y < 0.47 && (r == 1 || r == 21 || r == 27 || r == 22)) c = vec3(0.07, 0.065, 0.06);   // backpack straps
+  }
+  if (outfit == O_FIRE && !skin && r != 5) {                         // turnout gear: reflective bands round the coat, sleeves and legs
+    float bd = 0.0;
+    if (r == 30) bd = bBand(L.y + 0.4, 0.016);
+    else if (seg == 8) bd = max(bBand(L.y - 0.3, 0.016), bBand(L.y - 0.05, 0.016));
+    else if (seg == 2) bd = bBand(L.y + 0.17, 0.014);
+    else if (seg == 4) bd = bBand(L.y + 0.3, 0.016);
+    c = mix(c, vAlt * 1.15, bd);
   }
   if ((r == 22 || (r == 27 && vest && seg == 8)) && outfit != O_MILITARY) { if (abs(L.y - 0.14) < 0.014 || abs(L.y - 0.25) < 0.014) c = vec3(0.66, 0.68, 0.64); }   // reflective bands
   if (r == 2) {
@@ -585,6 +593,10 @@ export function makeLook({ skin, shirt, pants, hair, hat = 0, hatCol = 0, seed =
   else if (k === 'overalls') { pants = pk([0x2e4466, 0x3a4a5a, 0x4a5a3a, 0x5a4a3a]); a ??= pants; mask = (long ? bit('long') : bit('short')); }
   else if (k === 'builder') { a ??= pk(VESTC); mask = bit('vest') | (long ? bit('long') : bit('short')) | bit('belt'); if (!hat || hat === 3) { hat = 5; hatCol = pk([0xe8e6e0, 0xd8b830, 0xe07020]); } }
   else if (k === 'courier') { shirt = pk([0xd8b020, 0x3a8a3a, 0xd05a20, 0xb02a2a, 0x2a6ab0]); a ??= shirt; mask = bit('jacket') | bit('long') | bit('stand'); pack = true; if (hat !== 3) hatCol = shirt; }
+  else if (k === 'fire') {                                          // turnout gear: a heavy coat and trousers with reflective bands, a helmet
+    shirt = pants = u < 0.6 ? 0x23262c : 0x7a6a48; a ??= 0xc8d040; mask = bit('long') | bit('stand'); coat = true;
+    if (!(flags & F_PLAYER) || hat === 5) { hat = 5; hatCol = pk([0xd8b020, 0xe8e6e0, 0xb0241c, 0xd8b020]); }
+  }
   else if (k === 'guard') { shirt = pk([0x1a1c22, 0x22283a, 0x2a2a2a]); pants = shirt; a ??= 0x6a6a6a; mask = bit('collar') | bit('long') | bit('belt'); }
   else if (k === 'cook') { shirt = 0xe8e8e4; pants = pk([0x2a2a2a, 0x3a3a3a]); a ??= pk([0xe8e8e4, 0x2a3a5a]); mask = bit('stand') | (long ? bit('long') : bit('short')); if (u < 0.3 && !hat) { hat = 6; hatCol = 0xe8e8e4; } }
   else if (k === 'apron') { a ??= pk([0x2a5a3a, 0x2a3a6a, 0x7a2a2a, 0x3a3a3a, 0xd8d0bc]); mask = (long ? bit('collar') | bit('long') : bit('short')) | bit('belt'); }
@@ -760,9 +772,9 @@ const WEAR_TORSO = { tshirt: ['tee'], hoodie: ['hoodie'], shirt: ['shirt'], trac
   labcoat: ['doctor', 'coat'], scrubs: ['doctor', 'scrubs'], hazmat: ['hazmat'], armyjacket: ['military'], hivis: ['builder'], uniform: ['guard'], apron: ['apron'],
   denim: ['denim'], puffer: ['puffer'], leather: ['leather'], vest: ['police'], policeshirt: ['police'], polo: ['polo'], longtee: ['longtee'], footballshirt: ['football'],
   flannel: ['flannel'], officeshirt: ['smart'], blouse: ['blouse'], officeblouse: ['smartF'], tunic: ['tunic'], cardigan: ['cardigan'], trench: ['trench'],
-  workjacket: ['work'], chefjacket: ['cook'], drivershirt: ['driver'], courierjacket: ['courier'], overalls: ['overalls'], dress: ['dress'] };
-const WEAR_LEGS = { jeans: 0x2f3f5a, trackpants: 0x26272e, trousers: 0x3a3f48, armypants: 0x5a5e44, workpants: 0x4a4436, skirt: 0x2a2c34 };
-const WEAR_HEAD = { doppi: [1, 0x14140f], cap: [3, null], headscarf: [2, null], hardhat: [5, null, 0xd8b830], armyhelmet: [5, 0x4f5440], helmet: [5, 0x1e1e22],
+  workjacket: ['work'], firecoat: ['fire'], chefjacket: ['cook'], drivershirt: ['driver'], courierjacket: ['courier'], overalls: ['overalls'], dress: ['dress'] };
+const WEAR_LEGS = { firepants: 0x23262c, jeans: 0x2f3f5a, trackpants: 0x26272e, trousers: 0x3a3f48, armypants: 0x5a5e44, workpants: 0x4a4436, skirt: 0x2a2c34 };
+const WEAR_HEAD = { doppi: [1, 0x14140f], cap: [3, null], headscarf: [2, null], hardhat: [5, null, 0xd8b830], armyhelmet: [5, 0x4f5440], firehelmet: [5, null, 0xd8b020], helmet: [5, 0x1e1e22],
   beanie: [6, null], scrubcap: [6, null], chefcap: [6, 0xe8e8e4], policecap: [4, 0x2a3a52], respirator: [0, 0] };
 const SUITS = new Set(['hazmat', 'scrubs', 'overalls', 'dress']);           // tops that are the trousers too
 const SHOEK = { shoes: 1, sneakers: 2, boots: 3, kalish: 4 }, GLOVEK = { workgloves: 1, leathergloves: 2 };

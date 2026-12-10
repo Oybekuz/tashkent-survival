@@ -92,6 +92,7 @@ export const ITEMS = {
   doppi: { n: 'Embroidered skullcap', ic: '🧢', t: 'wear', w: 0.1, slot: 'head', warm: 1, zones: ['head'], ps: 12, pb: 4 },
   cap: { n: 'Cap', ic: '🧢', t: 'wear', w: 0.1, slot: 'head', warm: 1, zones: ['head'], ps: 10, pb: 3 },
   headscarf: { n: 'Headscarf', ic: '🧣', t: 'wear', fem: 1, w: 0.1, slot: 'head', warm: 1.5, zones: ['head'], ps: 4, pb: 1, rip: 2 },
+  firehelmet: { n: 'Firefighter helmet', ic: '⛑️', t: 'wear', w: 1.2, slot: 'head', warm: 1, zones: ['head'], ps: 60, pb: 50, d: 'A heavy fire helmet with a brim at the back.' },
   hardhat: { n: 'Hard hat', ic: '⛑️', t: 'wear', w: 0.4, slot: 'head', warm: 0.5, zones: ['head'], ps: 45, pb: 40 },
   armyhelmet: { n: 'Army helmet', ic: '🪖', t: 'wear', w: 1.3, slot: 'head', warm: 1, zones: ['head'], ps: 80, pb: 70 },
   respirator: { n: 'Respirator', ic: '😷', t: 'wear', w: 0.5, slot: 'head', warm: 1, zones: ['head', 'neck'], ps: 20, pb: 8, d: 'A full-face rubber mask with a filter.' },
@@ -129,6 +130,7 @@ export const ITEMS = {
   tunic: { n: 'Long tunic', ic: '👗', t: 'wear', fem: 1, w: 0.35, slot: 'torso', warm: 4, zones: ['torso', 'arms'], ps: 9, pb: 3, rip: 3 },
   cardigan: { n: 'Cardigan', ic: '🧶', t: 'wear', w: 0.5, slot: 'torso', warm: 6, zones: ['torso', 'arms'], ps: 16, pb: 6, rip: 3 },
   trench: { n: 'Trench coat', ic: '🧥', t: 'wear', w: 1.1, slot: 'torso', warm: 11, zones: ['torso', 'arms'], ps: 36, pb: 14 },
+  firecoat: { n: 'Turnout coat', ic: '🧥', t: 'wear', w: 2.6, slot: 'torso', warm: 13, zones: ['torso', 'arms'], ps: 55, pb: 30, d: 'A firefighter\'s heavy coat with reflective bands. Warm and hard to bite through, but heavy.' },
   workjacket: { n: 'Work jacket with hi-vis', ic: '🦺', t: 'wear', w: 1.0, slot: 'torso', warm: 9, zones: ['torso', 'arms'], ps: 34, pb: 14 },
   chefjacket: { n: "Cook's jacket", ic: '🧑‍🍳', t: 'wear', w: 0.4, slot: 'torso', warm: 4, zones: ['torso', 'arms'], ps: 10, pb: 4, rip: 3 },
   drivershirt: { n: "Driver's shirt", ic: '👔', t: 'wear', w: 0.25, slot: 'torso', warm: 3, zones: ['torso'], ps: 7, pb: 2, rip: 2 },
@@ -140,6 +142,7 @@ export const ITEMS = {
   skirt: { n: 'Long skirt', ic: '👗', t: 'wear', fem: 1, w: 0.35, slot: 'legs', warm: 2.5, zones: ['legs'], ps: 8, pb: 3, rip: 3 },
   armypants: { n: 'Army trousers', ic: '👖', t: 'wear', w: 0.8, slot: 'legs', warm: 4.5, zones: ['legs'], ps: 34, pb: 14 },
   jeans: { n: 'Jeans', ic: '👖', t: 'wear', w: 0.6, slot: 'legs', warm: 3.5, zones: ['legs'], ps: 26, pb: 10, rip: 2 },
+  firepants: { n: 'Turnout trousers', ic: '👖', t: 'wear', w: 1.8, slot: 'legs', warm: 6, zones: ['legs'], ps: 52, pb: 28, d: 'Heavy firefighter\'s trousers with reflective bands.' },
   workpants: { n: 'Work trousers', ic: '👖', t: 'wear', w: 0.9, slot: 'legs', warm: 4, zones: ['legs'], ps: 40, pb: 18 },
   shoes: { n: 'Shoes', ic: '👞', t: 'wear', w: 0.6, slot: 'feet', warm: 2, zones: ['feet'], ps: 18, pb: 6 },
   kalish: { n: 'Rubber galoshes', ic: '🥿', t: 'wear', w: 0.4, slot: 'feet', warm: 1.5, zones: ['feet'], ps: 20, pb: 8, d: 'Slip-ons for the yard. Better than nothing.' },
@@ -396,7 +399,8 @@ export const ZOMBIE_VARIANTS = [
   { id: 'scrubs', outfit: 'doctor', sex: '', w: 1.5, sub: 'scrubs', drops: [['scrubs', 0.9], ['sneakers', 0.4], ['scrubcap', 0.6], ['bandage', 0.5], ['disinfectant', 0.3]] },
   { id: 'hazmat', outfit: 'hazmat', sex: '', w: 1.2, drops: [['hazmat', 1], ['boots', 0.6], ['respirator', 0.8]] },
   { id: 'military', outfit: 'military', sex: 'm', w: 2, drops: [['armyjacket', 0.9], ['armypants', 0.9], ['boots', 0.8], ['armyhelmet', 0.45], ['vest', 0.35], ['hikingpack', 0.2], ['leathergloves', 0.2]] },
-  { id: 'police', outfit: 'police', sex: '', w: 0, drops: [['policeshirt', 0.7], ['trousers', 0.5], ['boots', 0.5], ['policecap', 0.6], ['vest', 0.25]] },
+  { id: 'police', outfit: 'police', sex: '', w: 0, drops: [['policeshirt', 0.7], ['trousers', 0.5], ['boots', 0.5], ['policecap', 0.6], ['vest', 0.25]] },  // only by place (server/game/zombievar.go placeVariants) and event scenes: weight 0 in the ordinary roll
+  { id: 'firefighter', outfit: 'fire', sex: '', w: 0, drops: [['firecoat', 0.8], ['firepants', 0.8], ['boots', 0.8], ['firehelmet', 0.6], ['workgloves', 0.4]] },
 ];
 // a variant's drops as the server rolls them for a zombie with this look number (server/game/zombievar.go VariantDrops: one
 // number per drop in order, drops for the other sex skipped): [{ id, got }]

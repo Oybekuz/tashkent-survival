@@ -20,7 +20,11 @@ cars mirrored in Go).
 - Step 1 done (server only: the clients get each zombie's Var): zombievar.go PickVariantAt with a table by building kind (MED
   doctors / scrubs 65 %, SCHOOL teachers and a guard, BANK / OFFICE / HOTEL smart clothes and guards, INDUSTRIAL / CONSTRUCTION
   workers, FOOD cooks, GROCERY aprons, FUEL overalls; half the chance outside within 12 m of the building). The outfit is saved
-  with the zombie (ZombieRec.V = variant + 1). FIRE uses work clothes until the firefighter outfit exists (step 2).
+  with the zombie (ZombieRec.V = variant + 1).
+- Step 2 done (firefighter): bodies.js outfit 'fire' (a closed heavy coat, black or tan, with a zip and lime reflective bands
+  on the chest, waist, cuffs and shins; a yellow / white / red helmet); items firecoat, firepants, firehelmet; zombie variant
+  'firefighter' (weight 0: FIRE stations 60 %, later the fire crew scene). No separate National Guard look yet (military fits).
+  Screenshot design/progress/2026-12-10-firefighter.jpg.
 
 ## Plan
 1. Uniforms by place: a zombie spawned in / near a building gets a biased variant: MED doctor / scrubs much more often; SCHOOL

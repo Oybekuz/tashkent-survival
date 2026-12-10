@@ -112,7 +112,7 @@ var placeVariants = map[string]struct {
 	"GROCERY":      {0.25, []string{"apron"}, []float64{1}},
 	"FUEL":         {0.3, []string{"work", "overalls"}, []float64{1, 1}},
 	"HOTEL":        {0.25, []string{"smart", "blouse", "guard"}, []float64{2, 2, 1}},
-	"FIRE":         {0.5, []string{"work", "overalls"}, []float64{1, 1}}, // firefighters come with their own outfit (plan step 2)
+	"FIRE":         {0.6, []string{"firefighter"}, []float64{1}},
 }
 
 var variantIdx map[string]int
