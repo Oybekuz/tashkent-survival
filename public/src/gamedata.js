@@ -82,7 +82,9 @@ export function deriveGame(G, parts, tx, tz, heights, seed, boundary) {
     if (bi >= 0) B[bi].stairs.push({ bx: s.cx - dx * run, bz: s.cz - dz * run, by: s.y - gl * run, tx: s.cx + dx * run, tz: s.cz + dz * run, ty: s.y + gl * run, dx, dz });
   }
   // doors: the kit's swinging leaves
-  const doors = [], doorIdx = new Map();
+  const doors = [], doorIdx = new Map(), nS0 = surfs.length;
+  // a floor at the level y, or a stair flight between 3 m under y and just over it, at (x, z) (not a door's step ramp, not paving below)
+  const surfNear = (x, z, y) => { for (let i = 0; i < nS0; i++) { const f = surfs[i], dx = x - f.cx, dz = z - f.cz, lx = dx * f.ux + dz * f.uz, lz = -dx * f.uz + dz * f.ux; if (Math.abs(lx) > f.hx || Math.abs(lz) > f.hz) continue; const h = f.y + dx * f.gx + dz * f.gz; if (h > (f.gx || f.gz ? y - 3 : y - 0.35) && h < y + 0.35) return true; } return false; };
   for (const l of parts.leaves) {
     const look = l.name.split('_')[1], kind = DOOR_KIND[look] ?? 0, x = l.p[0] + ox, z = l.p[2] + oz, c = Math.cos(l.yaw), s = Math.sin(l.yaw);
     const d = { id: l.id, x, z, ex: x + c * l.w, ez: z - s * l.w, w: l.w, h: 2.1, y: l.p[1], kind, nx: s, nz: c, leaf: l, hp: DOOR_HP[kind], parent: -1, wk: -1, sx: x, sz: z };
@@ -95,7 +97,11 @@ export function deriveGame(G, parts, tx, tz, heights, seed, boundary) {
       doors.push(d); continue;
     }
     doorIdx.set(l.id, doors.length);
-    const fwd = bAt(d.cx + s * 0.9, d.cz + c * 0.9), back = bAt(d.cx - s * 0.9, d.cz - c * 0.9);
+    let fwd = bAt(d.cx + s * 0.9, d.cz + c * 0.9), back = bAt(d.cx - s * 0.9, d.cz - c * 0.9);
+    if (fwd >= 0 && back >= 0) {                                       // both sides in a building's 1.5 m cells (a facade door the cells reach past):
+      const nf = !surfNear(d.cx + s * 0.9, d.cz + c * 0.9, d.y), nb = !surfNear(d.cx - s * 0.9, d.cz - c * 0.9, d.y);   // the side with no floor is outdoors
+      if (nf && !nb) fwd = -1; else if (nb && !nf) back = -1;          // (its entrance steps had no ramp: they could not be walked up)
+    }
     d.outside = fwd < 0 || back < 0;
     d.locked = d.outside && kind !== 1 && (hash2(Math.round(x * 10), Math.round(z * 10), seed || 1) % 100) < 30 ? 1 : 0;
     let bi = bAt(d.cx - s * 0.5, d.cz - c * 0.5); if (bi < 0) bi = bAt(d.cx + s * 0.5, d.cz + c * 0.5);
