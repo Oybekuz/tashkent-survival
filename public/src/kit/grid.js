@@ -410,6 +410,16 @@ function assembleLevels(g, bp, lod, part) {
   const fd = Math.max(0.6, (bp.foot || 0) + 0.15);
   if (E && m0 && y > 0.05 && !bp.basement) for (const [i0, j0, i1, j1] of rects(nx, nz, m0)) g.box(S0.plinth, i0 * CELL, -fd, j0 * CELL, i1 * CELL, y, j1 * CELL, { skip: 'yY', color: S0.plinthTint });
   if (E && m0 && bp.basement && y - 0.6 > -fd) for (const [i0, j0, i1, j1] of rects(nx, nz, m0)) g.box(S0.plinth, i0 * CELL, -fd, j0 * CELL, i1 * CELL, y - 0.58, j1 * CELL, { skip: 'yY', color: S0.plinthTint });
+  // over a canal: square columns from under the foundation down into the bed, a wider footing at the bottom, and the underside
+  // of the foundation closed (seen from the water)
+  if (E && bp.piers && bp.piers.length && !bp.basement) {
+    const pc = [0.74, 0.73, 0.7];                      // plain cast concrete, like the map's bridge piers
+    for (const [px, pz, pd] of bp.piers) {
+      g.box('concrete', px - 0.18, -pd - 0.3, pz - 0.18, px + 0.18, -fd + 0.02, pz + 0.18, { skip: 'Y', color: pc });
+      if (lod === 0) g.box('concrete', px - 0.3, -pd - 0.3, pz - 0.3, px + 0.3, -pd + 0.12, pz + 0.3, { skip: 'y', color: pc });
+    }
+    if (m0) for (const [i0, j0, i1, j1] of rects(nx, nz, m0)) g.box(S0.plinth, i0 * CELL, -fd, j0 * CELL, i1 * CELL, -fd + 0.01, j1 * CELL, { only: 'y', color: S0.plinthTint });
+  }
   for (let k = 0; k < LV.length; k++) {
     const L = LV[k], top = k === LV.length - 1; const rm = levelRooms(bp, k);
     // floor slab with ceiling below

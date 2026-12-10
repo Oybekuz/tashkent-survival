@@ -648,9 +648,13 @@ outside face only its top 0.6 m, so houses floated and showed their basements. N
 building `bp.foot`, how far the terrain round (and under) its outline drops below its level; the foundation block (grid.js
 assembleLevels, also under basements) and the yard walls (`house_yard`) reach down to it (capped at 6 m, never into a covered
 road tunnel). Ground higher than a floor (a neighbour's pad over the footprint: 2,700 buildings over 0.3 m) is pulled under the
-floor in the drawn terrain mesh (`sinkUnderFloors`; physics heights unchanged). Left: within one 2 m raster cell of a wall a
-terrain triangle can still rise above the floor; the real fix is re-baking with each footprint holding its own level (pads
-drawn first, footprints over them). Look at spots with `node tools/groundshot.mjs` (IN=1 for indoors).
+floor in the drawn terrain mesh (`sinkUnderFloors`; physics heights unchanged), and the wedges a 2 m raster still leaves at the
+walls are cut by the terrain shader: `floorClips` gives up to 32 footprint rectangles a tile (worst first) above whose floor no
+terrain is drawn (mats.js uClip*). Over canals (waterbed or bank within one raster step) the wall does not go down to the bed:
+the foundation depth counts dry ground only, and the building stands on 0.36 m concrete columns with footings (`bp.piers`, every
+3 m and at each corner and end of the canal stretch, under the house body and a plot's yard walls), the foundation's underside
+closed; no basement there. 354 buildings (205 mahalla plots), 1,504 columns. Look at spots with `node tools/groundshot.mjs`
+(IN=1 for indoors).
 
 ## 13e. Basements, guest rooms, yard gaps (2026-11-20)
 

@@ -31,12 +31,12 @@ self.onmessage = async (e) => {
       const lights = new Float32Array([...out.lights, ...lamps]); tr.push(lights.buffer);
       for (const k in inst) tr.push(inst[k].buffer);
       const game = meta.physics === false || detail >= 2 ? null : { ...out.phys, furniture: out.furniture };
-      self.postMessage({ id, tx, tz, kitOnly: true, detail, kit, lights, inst, holes: out.holes, game, parts: { leaves: out.leaves, switches: out.switches, windows: out.windows }, tags: out.tags }, tr); return;
+      self.postMessage({ id, tx, tz, kitOnly: true, detail, kit, lights, inst, holes: out.holes, clips: out.clips || [], game, parts: { leaves: out.leaves, switches: out.switches, windows: out.windows }, tags: out.tags }, tr); return;
     }
     const t = buildTile(d.bin, d.json, tx, tz, meta, detail);
     const heights = d.bin.h.slice(); const tr = [heights.buffer, t.terrain.pos.buffer, t.terrain.nor.buffer, t.terrain.wgt.buffer];
     buffers(t.meshes, tr); buffers(t.kit, tr); for (const k in t.inst) tr.push(t.inst[k].buffer); tr.push(t.lights.buffer);
-    self.postMessage({ id, tx, tz, heights, terrain: t.terrain, meshes: t.meshes, kit: t.kit, inst: t.inst, lights: t.lights, parts: t.parts, holes: t.holes, game: t.game, tags: t.tags, dz: d.json.dz || null, detail }, tr);
+    self.postMessage({ id, tx, tz, heights, terrain: t.terrain, meshes: t.meshes, kit: t.kit, inst: t.inst, lights: t.lights, parts: t.parts, holes: t.holes, clips: t.clips, game: t.game, tags: t.tags, dz: d.json.dz || null, detail }, tr);
   } catch (err) {
     self.postMessage({ id, tx, tz, error: String(err && err.stack || err) });
   }

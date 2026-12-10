@@ -195,7 +195,7 @@ export class World {
       g.setAttribute('position', new THREE.BufferAttribute(d.terrain.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(d.terrain.nor, 4, true)); g.setAttribute('wgt', new THREE.BufferAttribute(d.terrain.wgt, 4, true));
       g.setIndex(this.indices[0]);
       g.boundingBox = new THREE.Box3(new THREE.Vector3(0, d.terrain.minY, 0), new THREE.Vector3(TILE, d.terrain.maxY, TILE)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
-      const m = new THREE.Mesh(g, d.holes && d.holes.length ? this.mats.terrainHoles(d.holes) : this.mats.get('terrain')); m.position.set(d.tx * TILE, 0, d.tz * TILE); m.receiveShadow = true; m.castShadow = true; m.matrixAutoUpdate = false; m.updateMatrix();
+      const m = new THREE.Mesh(g, (d.holes && d.holes.length) || (d.clips && d.clips.length) ? this.mats.terrainHoles(d.holes || [], d.clips) : this.mats.get('terrain')); m.position.set(d.tx * TILE, 0, d.tz * TILE); m.receiveShadow = true; m.castShadow = true; m.matrixAutoUpdate = false; m.updateMatrix();
       t.terrain = m; t.lod = 0; this.group.add(m); t.objects.push(m);
       this.meshes(d.meshes, t, t.objects); this.merge.set(t, 'street', t.objects.filter((m) => m !== t.terrain));
       yield;
@@ -218,7 +218,7 @@ export class World {
     if (t.again && t.state === 'ready') { t.again = false; this.rebuildTile(k); }   // a change arrived while this tile was being built
     if (d.inst) t.inst = d.inst;
     if (d.lights) t.lights = d.lights; if (d.dz !== undefined) t.dz = d.dz; if (d.parts) t.parts = d.parts;
-    if (d.kitOnly && d.holes && t.terrain) { const old = t.terrain.material; t.terrain.material = d.holes.length ? this.mats.terrainHoles(d.holes) : this.mats.get('terrain'); if (old !== this.mats.get('terrain') && old !== t.terrain.material) old.dispose(); }
+    if (d.kitOnly && d.holes && t.terrain) { const old = t.terrain.material; t.terrain.material = d.holes.length || (d.clips && d.clips.length) ? this.mats.terrainHoles(d.holes, d.clips) : this.mats.get('terrain'); if (old !== this.mats.get('terrain') && old !== t.terrain.material) old.dispose(); }
     // far tiles carry their trees inside the static mesh; nearer ones draw them instanced
     if (d.detail >= 2) this.inst.removeTile(k); else if (t.inst && (d.inst || t.detail < 0 || t.detail >= 2)) this.inst.setTile(k, t.tx, t.tz, t.inst);
     t.detail = d.detail;

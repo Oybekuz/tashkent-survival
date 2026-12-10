@@ -10,7 +10,7 @@ const KARR = (() => { try { return new URLSearchParams(location.search).get('kar
 const arrayable = (name, d) => !d.canvas && !d.alpha && !d.emissive && !d.emissiveCanvas && !d.foliage && !d.noCast && !name.startsWith('glass');
 const FLAT = '(flat)';                 // the layer of untextured materials: white, a flat normal, arm 1 (their roughness and metalness come from the table)
 // terrain holes per tile (basement stairs, metro entrance pits and open cuts, road tunnel portals); busy tiles have ~50
-const MAX_HOLES = 64;
+const MAX_HOLES = 64, MAX_CLIPS = 32;   // clips: building footprints the terrain must not rise through (tilebuild floorClips)
 export class Mats {
   constructor(renderer) {
     this.renderer = renderer;
@@ -261,11 +261,12 @@ export class Mats {
   }
   // Terrain: four layers blended by per-vertex weights, world-space UVs, macro variation, wetness.
   // terrain with holes (basement stair openings): holes = [cx, cz, ux, uz, hx, hz] * n in world metres (u = unit axis of the rectangle)
-  terrainHoles(holes) {
-    const n = Math.min(MAX_HOLES, holes.length / 6); if (!n) return this.m.terrain;
+  terrainHoles(holes, clips) {
+    const n = Math.min(MAX_HOLES, holes.length / 6), nc = Math.min(MAX_CLIPS, clips ? clips.length / 7 : 0); if (!n && !nc) return this.m.terrain;
     const m = this.terrain(); const A = [], B = [];
     for (let i = 0; i < MAX_HOLES; i++) { const o = i * 6; A.push(i < n ? new THREE.Vector4(holes[o], holes[o + 1], holes[o + 2], holes[o + 3]) : new THREE.Vector4()); B.push(i < n ? new THREE.Vector2(holes[o + 4], holes[o + 5]) : new THREE.Vector2()); }
-    m.userData.holes = { uHoleN: { value: n }, uHoleA: { value: A }, uHoleB: { value: B } }; return this.occ(m);
+    const CA = [], CB = []; for (let i = 0; i < MAX_CLIPS; i++) { const o = i * 7; CA.push(i < nc ? new THREE.Vector4(clips[o], clips[o + 1], clips[o + 2], clips[o + 3]) : new THREE.Vector4()); CB.push(i < nc ? new THREE.Vector3(clips[o + 4], clips[o + 5], clips[o + 6]) : new THREE.Vector3()); }
+    m.userData.holes = { uHoleN: { value: n }, uHoleA: { value: A }, uHoleB: { value: B }, uClipN: { value: nc }, uClipA: { value: CA }, uClipB: { value: CB } }; return this.occ(m);
   }
   terrain() {
     const L = [['gravel_floor', 2.6, [0.78, 0.75, 0.70], 0.95], ['sparse_grass', 2.4, [0.92, 0.95, 0.74], 0.92], ['forest_leaves_02', 2.2, [0.95, 0.9, 0.8], 0.9], ['dry_ground_01', 3.0, [0.85, 0.82, 0.76], 0.95]];
@@ -273,16 +274,19 @@ export class Mats {
     L.forEach((l, i) => { uni['tA' + i] = { value: this.tex(`/assets/tex/${l[0]}_d.jpg`, true) }; uni['tN' + i] = { value: this.tex(`/assets/tex/${l[0]}_n.jpg`, false) }; });
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
     mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, uni, mat.userData.holes || { uHoleN: { value: 0 }, uHoleA: { value: Array.from({ length: MAX_HOLES }, () => new THREE.Vector4()) }, uHoleB: { value: Array.from({ length: MAX_HOLES }, () => new THREE.Vector2()) } });
+      Object.assign(s.uniforms, uni, mat.userData.holes || { uHoleN: { value: 0 }, uHoleA: { value: Array.from({ length: MAX_HOLES }, () => new THREE.Vector4()) }, uHoleB: { value: Array.from({ length: MAX_HOLES }, () => new THREE.Vector2()) },
+        uClipN: { value: 0 }, uClipA: { value: Array.from({ length: MAX_CLIPS }, () => new THREE.Vector4()) }, uClipB: { value: Array.from({ length: MAX_CLIPS }, () => new THREE.Vector3()) } });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wgt; varying vec4 vWgt; varying vec3 vWPos;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvWgt = wgt; vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         varying vec4 vWgt; varying vec3 vWPos; uniform float uWet; uniform sampler2D tA0, tA1, tA2, tA3, tN0, tN1, tN2, tN3; vec3 gTN; float gRough;
-        uniform int uHoleN; uniform vec4 uHoleA[${MAX_HOLES}]; uniform vec2 uHoleB[${MAX_HOLES}];
+        uniform int uHoleN; uniform vec4 uHoleA[${MAX_HOLES}]; uniform vec2 uHoleB[${MAX_HOLES}]; uniform int uClipN; uniform vec4 uClipA[${MAX_CLIPS}]; uniform vec3 uClipB[${MAX_CLIPS}];
         ${GLSL_NOISE}`)
         .replace('#include <map_fragment>', /* glsl */`
           for (int i = 0; i < ${MAX_HOLES}; i++) { if (i >= uHoleN) break; vec2 d = vWPos.xz - uHoleA[i].xy; vec2 u = uHoleA[i].zw;
             if (abs(dot(d, u)) < uHoleB[i].x && abs(dot(d, vec2(-u.y, u.x))) < uHoleB[i].y) discard; }     // basement stair openings
+          for (int i = 0; i < ${MAX_CLIPS}; i++) { if (i >= uClipN) break; vec2 d = vWPos.xz - uClipA[i].xy; vec2 u = uClipA[i].zw;
+            if (vWPos.y > uClipB[i].z && abs(dot(d, u)) < uClipB[i].x && abs(dot(d, vec2(-u.y, u.x))) < uClipB[i].y) discard; }     // no ground above a ground floor
           vec2 wp = vWPos.xz; float macro = fbm(wp * 0.11), mid = fbm(wp * 0.7 + 3.0), fine = fbm(wp * 2.3 + 9.0);
           vec4 w = max(vWgt, vec4(0.0)); w.y *= 0.55 + 1.2 * mid; w.z *= 0.6 + 0.9 * fine; w.w *= 0.5 + 1.3 * macro; w.x *= 0.7 + 0.6 * fbm(wp * 0.33 + 21.0);
           w = pow(w, vec4(1.6)); w /= (w.x + w.y + w.z + w.w + 1e-5);

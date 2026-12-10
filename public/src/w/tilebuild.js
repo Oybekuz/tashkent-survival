@@ -2,7 +2,7 @@
 import { Earcut } from '../../vendor/earcut.js';
 const earcut = (flat, holes, dim) => Earcut.triangulate(flat, holes, dim);
 import { getPart, FAMILIES, loadAll, GENERATORS, pickGenerator, assemble, CELL as GCELL } from '../kit/load.js';
-import { roomLights, blueprintPhysics, levelRooms, allLevels, CELL as GC } from '../kit/grid.js';
+import { roomLights, blueprintPhysics, levelRooms, allLevels, rects, CELL as GC } from '../kit/grid.js';
 import { maybeBasement } from '../kit/grid_base.js';
 import { ensureDoorPart } from '../kit/doors.js';
 import { districtAt } from './power.js';
@@ -367,21 +367,53 @@ export function buildKit(json, meta, detail, inst = null, out = null) {
   // how far below a building's ground level (its matrix y) the terrain around its outline drops: the foundation, the basement's
   // outer walls and the yard walls reach down to it (a 2 m terrain raster cannot step at a shared wall between two plots levelled
   // to different heights, so one side always lies lower; without this the house floats there or shows its basement)
-  const footDepth = (mat, mask, nx, nz) => {
-    if (!meta.h) return 0;
-    const on = (i, j) => i >= 0 && j >= 0 && i < nx && j < nz && (!mask || mask[j * nx + i]);
-    let d = 0;
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (on(i, j)) { const p = apply(mat, (i + 0.5) * GC, 0, (j + 0.5) * GC); d = Math.max(d, mat[7] - heightAt(meta.h, p[0], p[2])); }   // (a ditch under it)
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (on(i, j)) for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!on(i + di, j + dj))
-      for (const t of [0.1, 0.5, 0.9]) {
-        const p = apply(mat, (i + 0.5 + di * 0.5 + (dj ? t - 0.5 : 0)) * GC + di * 0.3, 0, (j + 0.5 + dj * 0.5 + (di ? t - 0.5 : 0)) * GC + dj * 0.3);
-        d = Math.max(d, mat[7] - heightAt(meta.h, p[0], p[2]));
+  // Over a canal (waterbed or its banks) the wall does not go down to the bed as a dam: the depth counts only dry ground, and the
+  // building stands on square columns there instead (bp.piers [x, z, depth] in building metres: under the outline, every 3 m and at
+  // every corner and end of the canal stretch).
+  const CANAL = new Set([COVER.waterbed, COVER.bank]);
+  const canalAt = (x, z) => {                         // (within one raster step of the canal: its bank slope is often mapped as earth or pad)
+    if (!meta.cover) return false; const i0 = Math.round(x / CELL) + 1, j0 = Math.round(z / CELL) + 1;
+    for (let j = Math.max(0, j0 - 1); j <= Math.min(NA - 1, j0 + 1); j++) for (let i = Math.max(0, i0 - 1); i <= Math.min(NA - 1, i0 + 1); i++) if (CANAL.has(meta.cover[j * NA + i])) return true;
+    return false;
+  };
+  const footDepth = (mat, masks, nx, nz) => {
+    if (!meta.h) return { d: 0, piers: [] };
+    let d = 0; const cand = new Map();
+    const depth = (lx, lz) => { const p = apply(mat, lx, 0, lz); return [mat[7] - heightAt(meta.h, p[0], p[2]), canalAt(p[0], p[2])]; };
+    for (const mask of masks) {
+      const on = (i, j) => i >= 0 && j >= 0 && i < nx && j < nz && (!mask || mask[j * nx + i]);
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (on(i, j)) { const [e, w] = depth((i + 0.5) * GC, (j + 0.5) * GC); if (!w) d = Math.max(d, e); }   // (a ditch under it)
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (on(i, j)) for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!on(i + di, j + dj)) {
+        let wet = false;
+        for (const t of [0.1, 0.5, 0.9]) {
+          const [e, w] = depth((i + 0.5 + di * 0.5 + (dj ? t - 0.5 : 0)) * GC + di * 0.3, (j + 0.5 + dj * 0.5 + (di ? t - 0.5 : 0)) * GC + dj * 0.3);
+          if (w) wet = true; else d = Math.max(d, e);
+        }
+        if (!wet) continue;
+        const cs = di ? [[i + (di > 0 ? 1 : 0), j], [i + (di > 0 ? 1 : 0), j + 1]] : [[i, j + (dj > 0 ? 1 : 0)], [i + 1, j + (dj > 0 ? 1 : 0)]];
+        for (const [ci, cj] of cs) {                    // column at the corner, set in under the wall (towards the inside cells)
+          let sx = 0, sz = 0, n = 0; for (const [a, b] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) if (on(ci + a, cj + b)) { sx += a ? -1 : 1; sz += b ? -1 : 1; n++; }
+          const k = ci + ',' + cj + ',' + masks.indexOf(mask); if (cand.has(k)) continue;
+          const x = ci * GC + 0.24 * Math.sign(sx), z = cj * GC + 0.24 * Math.sign(sz);
+          cand.set(k, { ci, cj, m: masks.indexOf(mask), x, z, e: depth(x, z)[0], turn: n !== 2, along: sx ? [0, 1] : [1, 0] });
+        }
       }
-    return Math.min(6, d);
+    }
+    d = Math.min(6, d); const fd = Math.max(0.6, d + 0.15), piers = [];
+    for (const c of cand.values()) {
+      if (c.e < fd + 0.35) continue;
+      const nb = (s) => cand.get((c.ci + s * c.along[0]) + ',' + (c.cj + s * c.along[1]) + ',' + c.m);
+      const end = !nb(1) || !nb(-1) || nb(1).e < fd + 0.35 || nb(-1).e < fd + 0.35;
+      if (c.turn || end || (c.ci + c.cj) % 2 === 0) piers.push([+c.x.toFixed(2), +c.z.toFixed(2), +Math.min(12, c.e).toFixed(2)]);
+    }
+    return { d, piers };
   };
   const place = (mat, bp, x, z, bid, use, mask, mnx, mnz) => {
     bp.use = use;
-    bp.foot = footDepth(mat, mask && (mnx || bp.nx) === bp.nx && (mnz || bp.nz) === bp.nz ? mask : bp.levels[0] && bp.levels[0].floor && use.struct !== 'PLOT' ? bp.levels[0].floor : null, bp.nx, bp.nz);
+    { const fl = bp.levels[0] && bp.levels[0].floor, own = mask && (mnx || bp.nx) === bp.nx && (mnz || bp.nz) === bp.nz ? mask : fl && use.struct !== 'PLOT' ? fl : null;
+      const F = footDepth(mat, own === null && fl ? [null, fl] : [own], bp.nx, bp.nz); bp.foot = F.d; bp.piers = F.piers;
+      if (F.piers.length) bp.basementTried = true; }   // (no basement standing in a canal)
+    if (globalThis.__onPlace) globalThis.__onPlace(bid, bp, mat);         // (tools: tools/groundcheck.mjs PIERS=1)
     if (json.rt && bp.foot > 0.6) { const cp = []; for (let j = 0; j < bp.nz; j++) for (let i = 0; i < bp.nx; i++) { const p = apply(mat, (i + 0.5) * GC, 0, (j + 0.5) * GC); cp.push(p[0], p[2]); }
       if (roadTunnelBelow(json, cp, mat[7] - bp.foot - 0.3)) bp.foot = 0.6; }   // (never down into a covered road tunnel)
     { const L0 = bp.levels[0]; if (L0 && L0.floor) foot.push({ m: mat.slice(), nx: bp.nx, nz: bp.nz, f: L0.floor, y: mat[7] + (bp.base ?? 0.15) }); }   // y: the ground floor's level
@@ -508,6 +540,7 @@ export function buildKit(json, meta, detail, inst = null, out = null) {
     try { const A = apronTile(json, aprons, { H: (x, z) => heightAt(meta.h, x, z), segs: mentrySegs, holes, ox: (meta.tx || 0) * TILE, oz: (meta.tz || 0) * TILE, inFoot: footTest(foot), gone: S.gone });
       furniture.push(...A.furniture); if (out) out.apron = A; } catch (e) { console.warn('aprons: ' + (e && e.stack || e)); }
   }
+  if (out && detail < 2 && meta.h) out.clips = floorClips(foot, meta.h, (meta.tx || 0) * TILE, (meta.tz || 0) * TILE);
   const part = g.part(); const meshes = {}; for (const k in part.meshes) meshes['k:' + k] = part.meshes[k];
   for (const key in sets) { const pp = sets[key].part(); for (const k in pp.meshes) meshes['k:' + k + '|' + key] = pp.meshes[k]; }
   return meshes;
@@ -539,6 +572,37 @@ function sinkUnderFloors(pos, foot) {
     }
   }
   return lo;
+}
+// The terrain is a 2 m raster: next to a wall a triangle from a higher vertex outside can still rise through the floor (a wedge of
+// ground in the room). Buildings with terrain that high round them get clip rectangles: the terrain shader drops every fragment
+// inside the footprint above the ground floor. [cx, cz, ux, uz, hx, hz, y] * n in world metres (u: unit axis), MAX_CLIPS a tile.
+const MAX_CLIPS = 32;                                    // (uniform space: the terrain shader also holds 64 holes)
+function floorClips(foot, h, ox, oz) {
+  const out = [], hits = [];
+  for (const F of foot) {
+    if (F.y === undefined) continue;
+    const m = F.m, ax = m[0], az = m[8], bx = m[2], bz = m[10], W = F.nx * GC, D = F.nz * GC;
+    const inCell = (lx, lz) => { const i = Math.floor(lx / GC), j = Math.floor(lz / GC); return i >= 0 && j >= 0 && i < F.nx && j < F.nz && F.f[j * F.nx + i]; };
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const [u, v] of [[0, 0], [W, 0], [0, D], [W, D]]) { const x = m[3] + ax * u + bx * v, z = m[11] + az * u + bz * v; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    let hit = 0;                                         // how far a raster vertex within one step of the footprint rises above its floor
+    for (let j = Math.max(0, Math.floor(z0 / CELL) - 1); j <= Math.min(NS - 1, Math.ceil(z1 / CELL) + 1); j++) for (let i = Math.max(0, Math.floor(x0 / CELL) - 1); i <= Math.min(NS - 1, Math.ceil(x1 / CELL) + 1); i++) {
+      const e = h[(j + 1) * NA + i + 1] - F.y + 0.05; if (e <= hit) continue;
+      const dx = i * CELL - m[3], dz = j * CELL - m[11], lx = dx * ax + dz * az, lz = dx * bx + dz * bz;
+      if (inCell(lx, lz) || inCell(lx - CELL, lz) || inCell(lx + CELL, lz) || inCell(lx, lz - CELL) || inCell(lx, lz + CELL)) hit = e;
+    }
+    if (hit > 0) hits.push([hit, F]);
+  }
+  hits.sort((a, b) => b[0] - a[0]);                      // the worst first when a tile has more than MAX_CLIPS rectangles
+  for (const [, F] of hits) {
+    const m = F.m, ax = m[0], az = m[8], bx = m[2], bz = m[10];
+    for (const [i0, j0, i1, j1] of rects(F.nx, F.nz, F.f)) {
+      if (out.length / 7 >= MAX_CLIPS) return out;
+      const u = (i0 + i1) / 2 * GC, v = (j0 + j1) / 2 * GC;
+      out.push(+(m[3] + ax * u + bx * v + ox).toFixed(3), +(m[11] + az * u + bz * v + oz).toFixed(3), ax, az, (i1 - i0) * GC / 2, (j1 - j0) * GC / 2, F.y - 0.03);
+    }
+  }
+  return out;
 }
 // trunk / post colliders [x, z, r] * n of the trees dropped above (same test)
 export function dropColsInside(cols, foot) {
@@ -660,7 +724,7 @@ export function outdoor(json, h, tx, tz) {
 }
 // Everything for one tile. Returns { terrain, meshes: { materialName: packed soup } }.
 export function buildTile(bin, json, tx = 0, tz = 0, meta0 = {}, detail = 1) {
-  const meta = { ...meta0, tx, tz, h: bin.h };
+  const meta = { ...meta0, tx, tz, h: bin.h, cover: bin.cover };
   const out = {}; const ox = tx * TILE, oz = tz * TILE;
   buildWater(json, out);
   let cut = null;                                                           // metro entrance pits stay open through pavements and plazas
@@ -682,5 +746,5 @@ export function buildTile(bin, json, tx = 0, tz = 0, meta0 = {}, detail = 1) {
       for (const w of json.mt.a) for (let j = 0; j < w.x.length; j++) { const dx = wx - w.x[j], dz = wz - w.z[j]; if (Math.abs(dx * w.tx[j] + dz * w.tz[j]) > 2.0) continue;   // along the tunnel: this sample's slice (twin bores sit far apart across it)
         if (Math.abs(-dx * w.tz[j] + dz * w.tx[j]) < (w.sep[j] || 0) / 2 + 3.2) top = Math.max(top, w.y[j] + (w.typ[j] === 1 ? 7.6 : 5.6)); }
       const edge = P[v * 3 + 1] + 4; if (top + 0.2 > P[v * 3 + 1] && top + 0.2 < edge) P[v * 3 + 1] = top + 0.2; } }
-  return { terrain, meshes, kit, inst, lights: new Float32Array([...kout.lights, ...lamps]), holes: kout.holes, game, tags: kout.tags, parts: { leaves: kout.leaves, switches: kout.switches, windows: kout.windows } };
+  return { terrain, meshes, kit, inst, lights: new Float32Array([...kout.lights, ...lamps]), holes: kout.holes, clips: kout.clips || [], game, tags: kout.tags, parts: { leaves: kout.leaves, switches: kout.switches, windows: kout.windows } };
 }
