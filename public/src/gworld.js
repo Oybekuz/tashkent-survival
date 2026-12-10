@@ -202,7 +202,8 @@ export class GameWorld {
     const removed = new Set(Object.keys(saved0.p || {}).filter((k) => saved0.p[k] === 0));        // wall pieces knocked down (saved edits)
     const gt = { key, world2: true, tx: ct.tx, tz: ct.tz, ct, near: true, segs: [], surfs: [], fsurfs: [], doorSeg: [], winSeg: [], signs: [] };
     const make = (o) => { const sg = col.make(o.x0, o.z0, o.x1, o.z1, o.type, o.ref); sg.y0 = o.y0; sg.y1 = o.y1; sg.block = o.block; sg.r = o.r; sg.pid = o.pid; sg.tile = gt; return sg; };
-    if (D) for (const o of D.segs) if (!(o.pid && removed.has(o.pid))) { const sg = make(o), top = furnTop(sg); pre.push(sg); if (top) { sg.top = top; gt.fsurfs.push(top); } }
+    let nseg = 0;                                                    // a big tile's segments over a few steps (one took 40 ms)
+    if (D) for (const o of D.segs) if (!(o.pid && removed.has(o.pid))) { const sg = make(o), top = furnTop(sg); pre.push(sg); if (top) { sg.top = top; gt.fsurfs.push(top); } if (++nseg % 2000 === 0) yield; }
     yield 'swap';                                                    // World.arrive: the next step swaps the kit too
     this.dropGame(key, true);
     if (!D) return;
