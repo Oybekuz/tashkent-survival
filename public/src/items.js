@@ -260,6 +260,12 @@ export const T = {          // loot tables (also exported for the server: tools/
   'locker@14': { rolls: [1, 3], it: [['axe', 6], ['helmet', 4], ['boots', 4], ['workgloves', 4], ['flashlight', 3], ['bandage', 3], ['crowbar', 3], ['workpants', 3]] },
   'desk@5': { rolls: [1, 3], it: [['a9', 5, 3, 10], ['pm', 1], ['flashlight', 3], ['radio', 2], ['newspaper', 2], ['battery', 3], ['painkillers', 2]] },
   'chest@12': { rolls: [1, 3], it: [['doppi', 1.5], ['book_aid', 1], ['candle', 5, 1, 3], ['matches', 3], ['tealeaves', 3], ['candybar', 3], ['sheet', 3]] },
+  // service vehicles' boots and gloveboxes (cartypes.js lk): National Guard (5), ambulance (4), fire engine (14)
+  'trunk@5': { rolls: [0, 3], it: [['vest', 3], ['armyhelmet', 3], ['a762', 4, 10, 30], ['a9', 3, 6, 16], ['radio', 4], ['flashlight', 3], ['bandage', 4], ['water', 3], ['boots', 2], ['armyjacket', 2], ['armypants', 2], ['ak', 0.5]] },
+  'glovebox@5': { rolls: [0, 2], it: [['radio', 3], ['a9', 3, 4, 10], ['flashlight', 3], ['bandage', 2], ['painkillers', 2], ['battery', 2]] },
+  'trunk@4': { rolls: [1, 3], it: [['bandage', 6], ['disinfectant', 4], ['painkillers', 4], ['suture', 3], ['antibiotics', 1.5], ['calmers', 2], ['water', 3], ['sheet', 2]] },
+  'glovebox@4': { rolls: [0, 2], it: [['bandage', 3], ['painkillers', 3], ['disinfectant', 2], ['radio', 1], ['flashlight', 1]] },
+  'trunk@14': { rolls: [1, 3], it: [['axe', 5], ['crowbar', 4], ['sledgehammer', 2], ['helmet', 4], ['workgloves', 4], ['boots', 3], ['flashlight', 3], ['bandage', 3], ['water', 3], ['radio', 1]] },
   'register@21': { rolls: [1, 3], it: [['a9', 5, 4, 12], ['a12', 5, 4, 10], ['a762', 3, 5, 12], ['money', 3]] },
 };
 

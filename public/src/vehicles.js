@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { TILE, clamp, lerp, rand } from './util.js';
 import { SEG } from './collide.js';
-import { CAR_TYPES, rollCar } from './cartypes.js';
+import { CAR_TYPES, rollCar, carId } from './cartypes.js';
 import { buildCar, carMaterial, tyreGeometry, rimGeometry, wheelSpots, steeringWheelGeometry } from './carmodels.js';
 export { CAR_TYPES };
 
@@ -48,10 +48,12 @@ export class Vehicles {
     const MAXW = 480;
     this.wheelMat = carMaterial();
     this.tyres = new THREE.InstancedMesh(tyreGeometry(false), this.wheelMat, MAXW);
-    this.rims = new THREE.InstancedMesh(rimGeometry(false), this.wheelMat, MAXW);
+    this.rimMat = carMaterial();                                     // its own: rims carry an instance tint (rimTint), tyres not
+    this.rims = new THREE.InstancedMesh(rimGeometry(false), this.rimMat, MAXW);
     this.tyresFar = new THREE.InstancedMesh(tyreGeometry(true), this.wheelMat, MAXW);
-    this.rimsFar = new THREE.InstancedMesh(rimGeometry(true), this.wheelMat, MAXW);
+    this.rimsFar = new THREE.InstancedMesh(rimGeometry(true), this.rimMat, MAXW);
     for (const m of [this.tyres, this.rims, this.tyresFar, this.rimsFar]) { m.count = 0; m.castShadow = true; m.frustumCulled = false; game.scene.add(m); }
+    for (const m of [this.rims, this.rimsFar]) m.setColorAt(0, new THREE.Color(0xffffff));
     // the steering wheel of the car I drive
     this.steerWheel = new THREE.Mesh(steeringWheelGeometry().build(), this.mat);
     this.m4 = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.v3 = new THREE.Vector3(); this.e = new THREE.Euler(); this.s3 = new THREE.Vector3();
@@ -99,7 +101,7 @@ export class Vehicles {
   *spawnTile(t) {
     const C = t.nd.cars, saved = this.saved();
     for (let i = 0; i < C.length; i += 4) {
-      const id = t.key + ':c' + Math.round(C[i] * 10) + '_' + Math.round(C[i + 1] * 10);     // ids from the parking position
+      const id = carId(t.key, C[i], C[i + 1], C[i + 3]);     // ids from the parking position (guard vehicles: and their type)
       if (saved[id]) continue;                         // handled below (it may have been driven elsewhere)
       if (this.list.some((c) => c.id === id)) continue;
       const r = rollCar(id), mk = modelKey(r.type, r.color, r.wreck);   // a new model: its near half one step, the rest with the car
@@ -516,7 +518,7 @@ export class Vehicles {
         if (imp > 4) {
           g.audio.play('crash', car.x, car.z, clamp(imp / 18, 0.3, 1)); g.noise(car.x, car.z, 30 + imp * 3, 'crash');
           g.fx.puff(car.x + fx * T.L * 0.5 * Math.sign(vf || 1), (car.y || 0) + 0.6, car.z + fz * T.L * 0.5 * Math.sign(vf || 1), 0xb8b0a0, 6);
-          car.hp = Math.max(0, car.hp - imp * 0.9); P.shakeAmt = Math.min(1, 0.3 + imp / 15);
+          car.hp = Math.max(0, car.hp - imp * 0.9 * (T.dmg ?? 1)); P.shakeAmt = Math.min(1, 0.3 + imp / 15);
           // injuries in a crash: the server's (a speed drop faster than brakes)
           if (car.hp <= 0) { car.on = false; g.msg('The engine is wrecked.', 'bad'); }
         } else if (imp > 1.2) { car.scrapeT = (car.scrapeT || 0) - dt; if (car.scrapeT <= 0) { car.scrapeT = 0.3; g.audio.play('scrape', car.x, car.z, 0.6); } P.shakeAmt = Math.min(1, P.shakeAmt + 0.08); }
@@ -532,7 +534,7 @@ export class Vehicles {
         if (d > r + 0.45) continue;
         g.zombies.damage(z, v * v * 0.55 + 10, { dirX: fx * sgn, dirZ: fz * sgn, knock: 1, push: v * 0.25, crit: v > 12 });
         g.audio.play('hit', z.x, z.z, 1, 0.7); P.shakeAmt = Math.min(1, P.shakeAmt + 0.35);
-        car.vx *= 0.9; car.vz *= 0.9; car.hp = Math.max(0, car.hp - 0.6 - v * 0.04); car.susp.hv += 0.25; car.susp.pv -= 0.4 * sgn;
+        car.vx *= 0.9; car.vz *= 0.9; car.hp = Math.max(0, car.hp - (0.6 + v * 0.04) * (T.dmg ?? 1)); car.susp.hv += 0.25; car.susp.pv -= 0.4 * sgn;
       }
     }
     // gears and revs (for the sound): five gears forward
@@ -600,13 +602,16 @@ export class Vehicles {
         this.e.set(right ? -(c.wroll || 0) : (c.wroll || 0), c.yaw + steer + (right ? Math.PI : 0), 0, 'YXZ'); this.q.setFromEuler(this.e);
         this.v3.set(c.x + lx * cy + lz * sy, (c.y || 0) + wr - sink, c.z - lx * sy + lz * cy);
         this.s3.set(S.tw, wr, wr); this.m4.compose(this.v3, this.q, this.s3);
-        if (far) { if (!c.wreck) TF.setMatrixAt(nf, this.m4); else { this.s3.set(0, 0, 0); this.m4.compose(this.v3, this.q, this.s3); TF.setMatrixAt(nf, this.m4); this.s3.set(S.tw, wr, wr); this.m4.compose(this.v3, this.q, this.s3); } RF.setMatrixAt(nf, this.m4); nf++; }
-        else { if (!c.wreck) T.setMatrixAt(n, this.m4); else { this.s3.set(0, 0, 0); this.m4.compose(this.v3, this.q, this.s3); T.setMatrixAt(n, this.m4); this.s3.set(S.tw, wr, wr); this.m4.compose(this.v3, this.q, this.s3); } Rm.setMatrixAt(n, this.m4); n++; }
+        if (far) { if (!c.wreck) TF.setMatrixAt(nf, this.m4); else { this.s3.set(0, 0, 0); this.m4.compose(this.v3, this.q, this.s3); TF.setMatrixAt(nf, this.m4); this.s3.set(S.tw, wr, wr); this.m4.compose(this.v3, this.q, this.s3); } RF.setMatrixAt(nf, this.m4); RF.setColorAt(nf, this.rimTint(S)); nf++; }
+        else { if (!c.wreck) T.setMatrixAt(n, this.m4); else { this.s3.set(0, 0, 0); this.m4.compose(this.v3, this.q, this.s3); T.setMatrixAt(n, this.m4); this.s3.set(S.tw, wr, wr); this.m4.compose(this.v3, this.q, this.s3); } Rm.setMatrixAt(n, this.m4); Rm.setColorAt(n, this.rimTint(S)); n++; }
       }
     }
     T.count = Rm.count = n; TF.count = RF.count = nf;
     for (const m of [T, Rm, TF, RF]) m.instanceMatrix.needsUpdate = true;
+    for (const m of [Rm, RF]) if (m.instanceColor) m.instanceColor.needsUpdate = true;
   }
+  // rims: silver, or the black steel wheels of the guard vehicles (S.rim: a tint over the rim's colours)
+  rimTint(S) { const c = this.tint || (this.tint = new THREE.Color()); return c.setHex(S.rim ?? 0xffffff); }
 
   // the driver's eye: the seat, with the head pushed by the car's motion; or the chase camera behind
   cameraFor(car, dt) {

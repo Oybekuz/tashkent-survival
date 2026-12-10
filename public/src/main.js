@@ -214,7 +214,7 @@ class Game {
   giveTaxi() {
     const P = this.player, V = this.vehicles;
     let best = null, bd = 1e9;
-    for (const c of V.list) { const d = Math.hypot(c.x - P.pos.x, c.z - P.pos.z); if (!c.wreck && d < bd) { bd = d; best = c; } }
+    for (const c of V.list) { const d = Math.hypot(c.x - P.pos.x, c.z - P.pos.z); if (!c.wreck && !c.type.special && d < bd) { bd = d; best = c; } }
     if (!best) return;
     best.key = 0; best.locked = 0; best.fuel = Math.max(best.fuel, best.type.tank * 0.5); best.hp = Math.max(best.hp, 80); best.dirty = true;
     this.mp.op({ t: 'carkey', car: best.id, label: best.type.n });       // the server gives the key

@@ -80,8 +80,8 @@ func (w *World) car(id string) *liveCar {
 	x, z := float64(x10)/10, float64(z10)/10
 	yaw, found := 0.0, false
 	if t := w.sim.Map.Tiles[tile]; t != nil {
-		for i := 0; i+2 < len(t.Cars); i += 4 {
-			if int(math.Round(t.Cars[i]*10)) == x10 && int(math.Round(t.Cars[i+1]*10)) == z10 {
+		for i := 0; i+3 < len(t.Cars); i += 4 {
+			if game.CarID(tile, t.Cars[i], t.Cars[i+1], t.Cars[i+3]) == id {
 				yaw, found = math.Pi/2-t.Cars[i+2], true
 			}
 		}
@@ -511,7 +511,7 @@ func (w *World) driveMsg(cl *client, m msg) {
 }
 
 func (w *World) carCrash(c *liveCar, imp float64) {
-	c.HP = math.Max(0, c.HP-imp*0.9)
+	c.HP = math.Max(0, c.HP-imp*0.9*c.T.DmgMult())
 	c.changed = true
 	w.sim.Noise(c.X, c.Z, 30+imp*3, "crash", c.Y)
 	if c.HP <= 0 {
@@ -552,10 +552,10 @@ func (w *World) carHitByZombie(cl *client) bool {
 	if c == nil {
 		return false
 	}
-	c.HP = math.Max(0, c.HP-0.8)
+	c.HP = math.Max(0, c.HP-0.8*c.T.DmgMult())
 	c.changed = true
 	if c.Glass > 0 {
-		if crng.Float64() < 0.3 {
+		if crng.Float64() < 0.3*c.T.DmgMult() {
 			c.Glass--
 			w.sim.Events = append(w.sim.Events, game.Event{T: "sound", S: "glass", X: c.X, Y: c.Y, Z: c.Z, V: 0.7})
 		}
@@ -695,8 +695,8 @@ func (w *World) syncCarSegs() {
 			continue
 		}
 		ids := []string{}
-		for i := 0; i+2 < len(t.Cars); i += 4 {
-			id := tk + ":c" + strconv.Itoa(int(math.Round(t.Cars[i]*10))) + "_" + strconv.Itoa(int(math.Round(t.Cars[i+1]*10)))
+		for i := 0; i+3 < len(t.Cars); i += 4 {
+			id := game.CarID(tk, t.Cars[i], t.Cars[i+1], t.Cars[i+3])
 			ids = append(ids, id)
 			if w.cars[id] == nil {
 				r := game.RollCar(id)

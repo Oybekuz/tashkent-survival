@@ -89,3 +89,18 @@ Wheels: before, 108 per wheel (one LOD). After: near 528 tyre + 718 rim, far 140
 - Looking straight back from the driver's seat puts the camera in the headrest (as before).
 - Wrecks lack missing panels or doors; they are burnt shells of the intact shape.
 - Far-version glass is opaque dark (beyond 45 m).
+
+## Service vehicles (2026-12-10)
+Owner: "add cars of milliy gvardiya" (two photos), then ambulances and fire engines. Four types at the end of `CAR_TYPES`
+(`special: 1`, weight 0, so the roll of every ordinary car id is unchanged; `col` paint, `lk` loot kind, `ins`, `dmg`):
+- `guardtruck` armoured tactical truck (6.2 m): matte navy-grey, short bonnet, ram frame with steel mesh over the front,
+  mesh grilles on the box windows, firing ports, split windscreen, roof railing, hatch and a turret with a machine gun (prop).
+- `guard4x4` armoured patrol car (5.7 m): long bonnet with a centre bulge, vertical-slot grille, round lamps in a bull-bar with
+  a winch, mesh over all side windows, roof hatches and rack, spare wheel and jerry cans at the back.
+- `ambulance` high-roof panel van: white, red band, "03" on the sides and rear doors, blue/red light bar, stretcher inside.
+- `firetruck` crew-cab fire engine: red, white stripe, locker body with roll-up shutters, roof ladder, light bar, "01".
+Guard vehicles carry a red disc in a gold ring (abstract) and a unit number; numbers are seven-segment strokes (no text, no
+logos). Black steel wheels: `S.rim` tints the instanced rims (`Vehicles.rimTint`, rims have their own material).
+Placement: `public/src/specialcars.js` (see its header), called at the end of `deriveGame`; ids end in `s<n>` (`carId`), and
+`rollCar` / Go `RollCar` read the type from that. Boots roll `trunk@<lk>` (items.js). Armour: `dmg` scales crash, run-over
+and zombie damage and the chance a zombie breaks the glass (vehicles.js, server/gamecar.go).

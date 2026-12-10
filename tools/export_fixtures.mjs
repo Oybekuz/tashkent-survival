@@ -18,6 +18,10 @@ for (let i = 0; i < 300; i++) {
   const id = `${tx}_${tz}:c${x}_${z}`, c = rollCar(id);
   cars.push([id, c.type.id, c.wreck, c.key, c.locked, c.alarm, r4(c.fuel), r4(c.hp)]);
 }
+for (let i = 0; i < 80; i++) {                                  // service vehicles (ids ending in 's<n>', public/src/specialcars.js)
+  const id = `${i % 5 - 2}_${i % 3}:c${i * 211 % 2500}_${i * 97 % 2500}s${1 + i % 4}`, c = rollCar(id);
+  cars.push([id, c.type.id, c.wreck, c.key, c.locked, c.alarm, r4(c.fuel), r4(c.hp)]);
+}
 // the power grid: levels per district over the first weeks for two configurations
 const names = JSON.parse(readFileSync(new URL('../public/world/meta.json', import.meta.url))).districts;
 const power = [];

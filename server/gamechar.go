@@ -163,8 +163,8 @@ type contRef struct {
 	withKey bool            // a glovebox rolled with the car's key in it
 }
 
-var carRe = regexp.MustCompile(`^car:((-?\d{1,3}_-?\d{1,3}):c-?\d{1,7}_-?\d{1,7}):(trunk|glove|seat)$`)
-var carIDRe = regexp.MustCompile(`^-?\d{1,3}_-?\d{1,3}:c-?\d{1,7}_-?\d{1,7}$`)
+var carRe = regexp.MustCompile(`^car:((-?\d{1,3}_-?\d{1,3}):c-?\d{1,7}_-?\d{1,7}(?:s\d{1,2})?):(trunk|glove|seat)$`)
+var carIDRe = regexp.MustCompile(`^-?\d{1,3}_-?\d{1,3}:c-?\d{1,7}_-?\d{1,7}(?:s\d{1,2})?$`)
 
 func atoi(s string) (int, error) { return strconv.Atoi(s) }
 
@@ -178,7 +178,7 @@ func (w *World) findCont(g *gstate, tileKey, id string) *contRef {
 		if t := w.sim.Map.Tiles[tk]; t != nil {
 			found := false
 			for i := 0; i+1 < len(t.Cars); i += 4 {
-				if carID == tk+":c"+strconv.Itoa(int(math.Round(t.Cars[i]*10)))+"_"+strconv.Itoa(int(math.Round(t.Cars[i+1]*10))) {
+				if i+3 < len(t.Cars) && carID == game.CarID(tk, t.Cars[i], t.Cars[i+1], t.Cars[i+3]) {
 					found = true
 				}
 			}
@@ -285,7 +285,11 @@ func (w *World) contGet(r *contRef) []*game.Item {
 			if strings.HasSuffix(r.id, ":seat") {
 				l = []*game.Item{} // seats start empty
 			} else {
-				l = game.RollLoot(typ, 0, hashStr(r.id), w.clock.Day, game.LootOpts{})
+				kind := 0 // a service vehicle's boot and glovebox roll as its service's ('trunk@5': police / National Guard gear, ...)
+				if cid := strings.TrimPrefix(r.id, "car:"); strings.LastIndexByte(cid, ':') > 0 {
+					kind = game.RollCar(cid[:strings.LastIndexByte(cid, ':')]).Type.Lk
+				}
+				l = game.RollLoot(typ, kind, hashStr(r.id), w.clock.Day, game.LootOpts{})
 			}
 			if r.withKey && typ == "glovebox" {
 				if k := game.MakeItem("carkey", 1, 0); k != nil {
@@ -612,7 +616,7 @@ func (w *World) charMsg(c *client, m msg) bool {
 			c.g.keyFor, c.g.keyT = id, 30
 		}
 		lc := w.car(str(m, "car"))
-		if ch.Occ == "driver" && !ch.CarKey && lc != nil && !lc.roll.Wreck && math.Hypot(lc.X-c.g.p.X, lc.Z-c.g.p.Z) < 120 {
+		if ch.Occ == "driver" && !ch.CarKey && lc != nil && !lc.roll.Wreck && lc.T.Spec == 0 && math.Hypot(lc.X-c.g.p.X, lc.Z-c.g.p.Z) < 120 {
 			if k := game.MakeItem("carkey", 1, 0); k != nil {
 				k.Car, k.Label = lc.ID, lc.T.N
 				ch.CarKey = true

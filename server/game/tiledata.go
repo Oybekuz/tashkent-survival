@@ -164,7 +164,7 @@ func cacheName(root string, seed int64) string {
 func genCodeHash(root string) string {
 	h := sha256.New()
 	n := 0
-	for _, pat := range []string{"public/src/kit/*.js", "public/src/w/*.js", "public/src/gamedata.js", "public/src/util.js", "tools/gamegen.mjs"} {
+	for _, pat := range []string{"public/src/kit/*.js", "public/src/w/*.js", "public/src/gamedata.js", "public/src/specialcars.js", "public/src/cartypes.js", "public/src/util.js", "tools/gamegen.mjs"} {
 		files, _ := filepath.Glob(filepath.Join(root, pat))
 		for _, f := range files { // Glob returns them sorted
 			if b, err := os.ReadFile(f); err == nil {

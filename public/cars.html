@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { carModel, CAR_TYPES } from './src/vehicles.js';
+
 import { carMaterial, tyreGeometry, rimGeometry, wheelSpots } from './src/carmodels.js';
 const q = new URLSearchParams(location.search), A = +(q.get('a') || 35) * Math.PI / 180, night = q.has('night'), far = q.has('far');
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping;
@@ -33,13 +34,13 @@ const cols = [0xe8e8e4, 0x7a1e1c, 0x2a4a7a, 0xd8b020, 0x2f5a3c, 0xb9bcc0, 0x1c1d
 const many = +(q.get('many') || 0), only = q.get('only');
 const types = only ? CAR_TYPES.filter((t) => t.id === only) : CAR_TYPES;
 const N = many || types.length;
-const tyres = new THREE.InstancedMesh(tyreGeometry(far), mat, N * 6), rims = new THREE.InstancedMesh(rimGeometry(far), mat, N * 6);
+const tyres = new THREE.InstancedMesh(tyreGeometry(far), mat, N * 6), rims = new THREE.InstancedMesh(rimGeometry(far), carMaterial(), N * 6);
 for (const m of [tyres, rims]) { m.castShadow = true; m.count = 0; scene.add(m); }
 const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
 let nw = 0;
 for (let i = 0; i < N; i++) {
   const t = types[i % types.length], wreck = q.has('wreck') || (many && i % 7 === 3);
-  const m = carModel(t, cols[(i + (many ? Math.floor(i / 8) : 0)) % cols.length], wreck), g = new THREE.Group();
+  const m = carModel(t, t.special ? t.col : cols[(i + (many ? Math.floor(i / 8) : 0)) % cols.length], wreck), g = new THREE.Group();
   const b = new THREE.Mesh(far ? m.far : m.body, mat); b.castShadow = b.receiveShadow = true; g.add(b);
   if (m.glass && !far) g.add(new THREE.Mesh(m.glass, glass));
   if (m.lamps && night && !far) g.add(new THREE.Mesh(m.lamps, glow));
@@ -52,7 +53,7 @@ for (let i = 0; i < N; i++) {
     const right = x < 0; e.set(0, (right ? Math.PI : 0), 0, 'YXZ'); qq.setFromEuler(e);
     v.set(x, S.wr - (S.sink || 0), z).applyMatrix4(g.matrixWorld); qq.premultiply(g.quaternion);
     sc.set(wreck ? 0 : S.tw, wreck ? 0 : S.wr, wreck ? 0 : S.wr); m4.compose(v, qq, sc); tyres.setMatrixAt(nw, m4);
-    sc.set(S.tw, S.wr, S.wr); m4.compose(v, qq, sc); rims.setMatrixAt(nw, m4); nw++;
+    sc.set(S.tw, S.wr, S.wr); m4.compose(v, qq, sc); rims.setMatrixAt(nw, m4); rims.setColorAt(nw, new THREE.Color(S.rim ?? 0xffffff)); nw++;
   }
 }
 tyres.count = rims.count = nw;
@@ -61,7 +62,7 @@ const d = +(q.get('d') || (many ? 60 : only ? 9 : 19)), hgt = +(q.get('h') || (m
 cam.position.set(0, hgt, d);
 const ctl = new OrbitControls(cam, r.domElement); ctl.target.set(0, only ? 0.75 : 0.8, only ? 0 : -1); ctl.update();
 if (q.has('seat') && only) {
-  const M = carModel(types[0], cols[0], q.has('wreck')), s = M.seat, lk = +(q.get('look') || 0) * Math.PI / 180;
+  const M = carModel(types[0], types[0].special ? types[0].col : cols[0], q.has('wreck')), s = M.seat, lk = +(q.get('look') || 0) * Math.PI / 180;
   const p = new THREE.Vector3(s.x, s.y, s.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), A), dir = new THREE.Vector3(Math.sin(lk), -0.12, Math.cos(lk)).applyAxisAngle(new THREE.Vector3(0, 1, 0), A);
   cam.fov = 70; cam.updateProjectionMatrix(); cam.position.copy(p); ctl.target.copy(p).add(dir); ctl.update();
 }

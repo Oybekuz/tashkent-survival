@@ -6,6 +6,7 @@ package game
 import (
 	"encoding/json"
 	"math"
+	"strconv"
 )
 
 type CarType struct {
@@ -20,9 +21,23 @@ type CarType struct {
 	Seats float64 `json:"seats"`
 	Vmax  float64 `json:"vmax"`
 	Acc   float64 `json:"acc"`
+	Dmg   float64 `json:"dmg"`     // damage taken (0 = 1, an ordinary car; armoured vehicles less)
+	Spec  float64 `json:"special"` // a service vehicle: placed on purpose (public/src/specialcars.js), never rolled at random
+	Lk    int     `json:"lk"`      // the building kind its boot rolls loot as ('trunk@<kind>')
+}
+
+// DmgMult: how much of a hit the car takes.
+func (t *CarType) DmgMult() float64 {
+	if t.Dmg > 0 {
+		return t.Dmg
+	}
+	return 1
 }
 
 var CarTypes []*CarType
+var SpecialTypes []*CarType // CarTypes with special set, in order (an id ending in 's<n>' is SpecialTypes[n-1])
+
+const SpecialCode = 20 // SPECIAL_CODE in public/src/cartypes.js: the type field of a special vehicle in a tile's cars list
 
 const carColorWeights = 58 + 12 + 9 + 5 + 4 + 4 + 2 + 3 + 3 // CAR_COLORS in public/src/cartypes.js (only one random number is drawn)
 
@@ -34,6 +49,63 @@ func init() {
 		panic("items.json cars: " + err.Error())
 	}
 	CarTypes = raw.Cars
+	for _, t := range CarTypes {
+		if t.Spec != 0 {
+			SpecialTypes = append(SpecialTypes, t)
+		}
+	}
+}
+
+// CarID: the id of a parked car, as carId in public/src/cartypes.js: the tile, where it was parked (decimetres) and for a
+// special vehicle 's<n>' (code = the 4th number of the car in the tile's cars list).
+func CarID(tile string, x, z, code float64) string {
+	id := tile + ":c" + strconv.Itoa(int(math.Round(x*10))) + "_" + strconv.Itoa(int(math.Round(z*10)))
+	if c := int(math.Round(code)); c >= SpecialCode {
+		id += "s" + strconv.Itoa(c-SpecialCode+1)
+	}
+	return id
+}
+
+// specialOf: the type of a special vehicle id ('...s<n>'), nil for an ordinary car
+func specialOf(id string) *CarType {
+	i := len(id)
+	for i > 0 && id[i-1] >= '0' && id[i-1] <= '9' {
+		i--
+	}
+	if i == len(id) || i == 0 || id[i-1] != 's' {
+		return nil
+	}
+	n, err := strconv.Atoi(id[i:])
+	if err != nil || len(SpecialTypes) == 0 {
+		return nil
+	}
+	if n < 1 || n > len(SpecialTypes) {
+		return SpecialTypes[0]
+	}
+	return SpecialTypes[n-1]
+}
+
+// rollSpecial: rollSpecial in public/src/cartypes.js (same random numbers)
+func rollSpecial(id string, typ *CarType) CarRoll {
+	rnd := mulberry32(HashStr(id))
+	c := CarRoll{Type: typ}
+	c.Wreck = rnd() < 0.08
+	if rnd() >= 0.15 {
+		c.Fuel = typ.Tank * (0.2 + rnd()*0.6)
+	}
+	c.HP = 60 + rnd()*40
+	if rnd() < 0.12 {
+		c.Key = 1
+	} else if rnd() < 0.25 {
+		c.Key = 2
+	}
+	if rnd() < 0.7 {
+		c.Locked = 1
+	}
+	if c.Wreck {
+		c.Fuel, c.HP, c.Key, c.Locked = 0, 0, 0, 0
+	}
+	return c
 }
 
 // HashStr: FNV-1a, as hashStr in public/src/util.js.
@@ -54,6 +126,9 @@ type CarRoll struct {
 }
 
 func RollCar(id string) CarRoll {
+	if t := specialOf(id); t != nil {
+		return rollSpecial(id, t)
+	}
 	rnd := mulberry32(HashStr(id))
 	tot := 0.0
 	for _, t := range CarTypes {
