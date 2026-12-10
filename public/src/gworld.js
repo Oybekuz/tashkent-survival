@@ -20,6 +20,9 @@ import { deriveGame, doorBlocks, wicketFree } from './gamedata.js';
 
 const OPEN = 1.62;                       // radians a door leaf swings open
 const STEP_UP = 0.55;                    // highest step a body walks up without climbing
+// a floor below the terrain inside a building (a basement, a metro entrance's stair or underpass) is taken only within this
+// drop of the feet: stairs lead down to it a step at a time, while the street over an underpass stays the street (server: basementDrop)
+const BASEMENT_DROP = 1.2;
 const CLIMB_HEAD = 0.9, CLIMB_BODY = 1.8;  // room a climber needs over a wall top, and to stand up where they land (climbRoom)
 
 // ------------------------------------------------------------------------------------------------ height surfaces (16 m hash)
@@ -251,7 +254,7 @@ export class GameWorld {
     const yy = y === null ? terr + 0.3 : y;
     const best = this.surf.top(x, z, yy, STEP_UP);
     if (best > -1e8 && (terr === null || best >= terr - 0.05 || terr > yy + STEP_UP)) return best;
-    if (best > -1e8 && this.buildingAt(x, z)) return best;              // below the terrain inside a building: a basement
+    if (best > -1e8 && yy - best <= BASEMENT_DROP && this.buildingAt(x, z)) return best;   // below the terrain inside a building: a basement
     return terr ?? (best > -1e8 ? best : null);                       // nothing loaded here yet: unknown, not 0
   }
   // where the player stands at y: the floor, or the top of a piece of furniture under the feet (in reach of a step, so a jump or

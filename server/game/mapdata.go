@@ -13,6 +13,11 @@ import (
 
 const stepUp = 0.55 // highest step a body walks up without climbing
 
+// basementDrop: a floor below the terrain inside a building (a basement, a metro entrance's stair or underpass) is taken only
+// within this drop of the feet: stairs lead down to it a step at a time, while the street over an underpass stays the street
+// (gworld.js BASEMENT_DROP)
+const basementDrop = 1.2
+
 type Surf struct {
 	Cx, Cz, Ux, Uz, Hx, Hz, Y, Gx, Gz float64
 	cells                             []int64
@@ -204,7 +209,7 @@ func (m *Map) FloorAt(x, z, y float64) float64 {
 	if best > -1e8 && (!ok || best >= terr-0.05 || terr > y+stepUp) {
 		return best
 	}
-	if best > -1e8 && m.BuildingAt(x, z) != nil { // below the terrain inside a building: a basement
+	if best > -1e8 && y-best <= basementDrop && m.BuildingAt(x, z) != nil { // below the terrain inside a building: a basement
 		return best
 	}
 	if ok {
