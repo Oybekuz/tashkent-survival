@@ -109,8 +109,9 @@ def grade_streets(H, cover, X0, Z0, xs, zs, n):
     bb = shapely.box(X0, Z0, xs[-1], zs[-1])
     idx = qsorted(rtree, bb, predicate='intersects')
     if not len(idx): return H, cover
-    yimg = Image.new('F', (n, n), -1e9); wimg = Image.new('F', (n, n), 0.0); bimg = Image.new('L', (n, n), 0)
-    dy, dw, db = ImageDraw.Draw(yimg), ImageDraw.Draw(wimg), ImageDraw.Draw(bimg)
+    yimg = Image.new('F', (n, n), -1e9); wimg = Image.new('F', (n, n), 0.0); bimg = Image.new('L', (n, n), 0); fimg = Image.new('L', (n, n), 0)
+    limg = Image.new('L', (n, n), 0); dl = ImageDraw.Draw(limg); ybimg = Image.new('F', (n, n), -1e9); dyb = ImageDraw.Draw(ybimg)
+    dy, dw, db, dfp = ImageDraw.Draw(yimg), ImageDraw.Draw(wimg), ImageDraw.Draw(bimg), ImageDraw.Draw(fimg)
     for i in sorted(idx, key=lambda i: (PRI.get(roads[i]['cls'], 3), i)):
         w = roads[i]; D = w['D']; y = w['y']; hw = street_half(w) + 1.0
         px = (D[:, 0] - X0) / FCELL; pz = (D[:, 1] - Z0) / FCELL
@@ -121,15 +122,31 @@ def grade_streets(H, cover, X0, Z0, xs, zs, n):
             if dr is not None and (dr[k] > 0 or dr[k + 1] > 0): continue          # tunnel or ramp: carved separately (carve_cuts)
             seg = [(px[k], pz[k]), (px[k + 1], pz[k + 1])]
             dy.line(seg, fill=float((y[k] + y[k + 1]) / 2)); dw.line(seg, fill=float(hw)); db.line(seg, fill=255 if w['bridge'] else 1)
+            if w['bridge']:                                                     # the deck's footprint, square at its ends
+                dyb.line(seg, fill=float((y[k] + y[k + 1]) / 2))
+                ex, ez = seg[1][0] - seg[0][0], seg[1][1] - seg[0][1]; el = max(1e-6, (ex * ex + ez * ez) ** 0.5); q = (hw - 1.0) / FCELL
+                qx, qz = -ez / el * q, ex / el * q
+                dfp.polygon([(seg[0][0] + qx, seg[0][1] + qz), (seg[1][0] + qx, seg[1][1] + qz), (seg[1][0] - qx, seg[1][1] - qz), (seg[0][0] - qx, seg[0][1] - qz)], fill=1)
+                if w.get('lift', 0) > 0:
+                    dl.line(seg, fill=1)
+                    dl.polygon([(seg[0][0] + qx, seg[0][1] + qz), (seg[1][0] + qx, seg[1][1] + qz), (seg[1][0] - qx, seg[1][1] - qz), (seg[0][0] - qx, seg[0][1] - qz)], fill=1)
     yl = np.asarray(yimg); on = yl > -1e8
     if not on.any(): return H, cover
     d, (iz, ix) = ndi.distance_transform_edt(~on, return_indices=True)
     d = d * FCELL
     Y = yl[iz, ix]; HW = np.asarray(wimg)[iz, ix]; bridge = np.asarray(bimg)[iz, ix] == 255
+    # under a deck, the embankment of the road leading onto it stops at the abutment line: cells nearest to that road but under
+    # the deck kept its height before (one here, one not, along the line: a sawtooth of ground under the deck's end)
+    # (only a road at the deck's own height, the one that leads onto it: not a raised road that passes under the bridge)
+    ybl = np.asarray(ybimg)
+    if (ybl > -1e8).any():
+        Yb = ybl[tuple(ndi.distance_transform_edt(ybl <= -1e8, return_distances=False, return_indices=True))]
+        bridge |= (np.asarray(fimg) > 0) & (Y - H > 1.0) & (np.abs(Y - Yb) < 1.5)
     inside = (d <= HW) & ~bridge
     # smooth the piecewise-constant target along the street, within the flat strip only
     m = inside.astype(np.float32)
     Ys = ndi.gaussian_filter(Y * m, 1.5) / np.maximum(ndi.gaussian_filter(m, 1.5), 1e-3)
+    H0 = H
     H = np.where(inside, Ys, H)
     # shoulders: fill or cut eases back to the natural ground over 1.5 m per metre of height difference
     delta = Y - H
@@ -137,6 +154,17 @@ def grade_streets(H, cover, X0, Z0, xs, zs, n):
     t = np.clip((d - HW) / Lb, 0, 1); t = t * t * (3 - 2 * t)
     sh = (~inside) & ~bridge & (t < 1) & (cover != COVER['waterbed'])
     H = np.where(sh, Y * (1 - t) + H * t, H)
+    # the ends of embankments at a raised bridge: the ground nearest the bridge got no shoulder, so the fill stopped in a cliff along
+    # the abutment line, beside the deck and under it. There the slope goes on round the end of the fill (a spill-through slope,
+    # as under the ends of Tashkent's overpasses), measured from the edge of the raised strip, and only ever fills.
+    lifted = (np.asarray(limg)[iz, ix] == 1) | (np.asarray(limg) == 1)          # nearest a raised bridge, or under its deck
+    emb = inside & (Ys - H0 > 1.0)
+    if emb.any() and (bridge & lifted).any():
+        d3, (iz3, ix3) = ndi.distance_transform_edt(~emb, return_indices=True)
+        Y3 = H[iz3, ix3]; dh = Y3 - H0
+        t3 = np.clip(d3 * FCELL / np.maximum(3.0, dh * 1.5), 0, 1); t3 = t3 * t3 * (3 - 2 * t3)
+        cone = bridge & lifted & (t3 < 1) & (dh > 0.3) & (cover != COVER['waterbed'])
+        H = np.where(cone, np.maximum(H, Y3 * (1 - t3) + H0 * t3), H)
     # street corridors that have their own surface mesh (the terrain under them is hidden)
     img = Image.new('L', (n, n), 0)
     for tx in range(int((X0 - 8) // T), int((xs[-1] + 8) // T) + 1):

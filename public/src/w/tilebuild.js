@@ -266,7 +266,12 @@ function buildBridges(json, out, ox, oz) {
     const metroRoof = (wx, wz, r) => { let top = -1e9; for (const w of (json.mt && json.mt.a) || []) for (let j = 0; j < w.x.length; j++) { const dx = wx - w.x[j], dz = wz - w.z[j]; if (dx * dx + dz * dz > 400 + r * r * 2) continue;
       const lat = Math.abs(-dx * w.tz[j] + dz * w.tx[j]), al = Math.abs(dx * w.tx[j] + dz * w.tz[j]); if (al < 1.6 + r && lat < (w.sep[j] || 0) / 2 + 3.2 + r) top = Math.max(top, w.y[j] + (w.typ[j] === 1 ? 7.6 : 5.6)); } return top; };
     const abutBot = (i) => { let b = inCut(i) ? Y[i] - DECK - 0.6 : Math.min(Gd[i], Y[i]) - 8; for (let f = -1; f <= 1; f += 0.25) b = Math.max(b, metroRoof(X[i] + ox - TZ[i] * f * (W2 + 0.4), Z[i] + oz + TX[i] * f * (W2 + 0.4), 0.8) + 0.3); return Math.min(b, Y[i] - DECK - 0.3); };
-    for (const i of [0, n - 1]) { const bot = abutBot(i); obox(S('concrete'), X[i], (Y[i] - DECK + bot) / 2, Z[i], 0.6, (Y[i] - DECK - bot) / 2, W2 + 0.4, TX[i], TZ[i]); }
+    // (a raised bridge's embankment ends at the abutment on a 2 m terrain raster: its abutment is 3.6 m thick, reaching 3 m
+    // under the deck, so the step of the ground behind it does not show)
+    for (const i of [0, n - 1]) {
+      const bot = abutBot(i), th = lift > 0 && Y[i] - Gd[i] > 2 && !inCut(i) ? 1.8 : 0.6, sh = (th - 0.6) * (i ? -1 : 1);
+      obox(S('concrete'), X[i] + TX[i] * sh, (Y[i] - DECK + bot) / 2, Z[i] + TZ[i] * sh, th, (Y[i] - DECK - bot) / 2, W2 + 0.4, TX[i], TZ[i]);
+    }
     // piers every 18 m: a cap beam on two columns (one for a narrow deck)
     const total = SL[n - 1];
     for (let sp = total > 30 ? (total % 18) / 2 + 9 : total / 2; sp < total - 7 && total > 16; sp += 18) {
