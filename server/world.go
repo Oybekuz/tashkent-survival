@@ -109,12 +109,14 @@ type World struct {
 	env        *env                   // power, water, weather (gameworld.go)
 	fires      map[string]*fire       // campfires (gamefire.go)
 	rainc      map[string]*rainc      // rain barrels (gamerain.go)
-	cars       map[string]*liveCar    // cars that moved or were changed (gamecar.go)
-	quit       chan chan struct{}     // shutdown: save everything, then answer
-	csegs      *carSegs               // cars in the server's collision (zombies bump into them)
-	bodies     map[string]*pbody      // dead players' bodies (gamebody.go)
-	mig        *migrator              // zombies moving where nobody is (gamemigrate.go)
-	leftAt     map[int64]time.Time    // when each player last disconnected
+	plants     map[string]*plantRT    // planted beds (gameplant.go)
+	plantT     float64
+	cars       map[string]*liveCar // cars that moved or were changed (gamecar.go)
+	quit       chan chan struct{}  // shutdown: save everything, then answer
+	csegs      *carSegs            // cars in the server's collision (zombies bump into them)
+	bodies     map[string]*pbody   // dead players' bodies (gamebody.go)
+	mig        *migrator           // zombies moving where nobody is (gamemigrate.go)
+	leftAt     map[int64]time.Time // when each player last disconnected
 }
 
 func newWorld(st *store, dayMinutes float64) *World {
@@ -128,6 +130,7 @@ func newWorld(st *store, dayMinutes float64) *World {
 	w.loadCars()
 	w.loadFires()
 	w.loadRainc()
+	w.loadPlants()
 	w.loadBodies()
 	var uid int64
 	if st.getWorld("uid", &uid) && uid > game.NextUID {
@@ -178,6 +181,7 @@ func (w *World) run() {
 			w.carStep(dt)
 			w.fireStep(dt)
 			w.raincStep(dt)
+			w.plantStep(dt)
 			if w.sim != nil {
 				w.bodyStep()
 			}
@@ -226,6 +230,7 @@ func (w *World) save() {
 	w.saveCars()
 	w.saveFires()
 	w.saveRainc()
+	w.savePlants()
 	w.saveBodies()
 	_ = w.st.setWorld("uid", game.NextUID+1000)
 	for k := range w.dirty {
@@ -299,6 +304,7 @@ func (w *World) onJoin(c *client) {
 	welcome["cars"] = w.carIndex()
 	welcome["fires"] = w.fireList()
 	welcome["rainc"] = w.raincList()
+	welcome["plants"] = w.plantList()
 	welcome["bodies"] = w.bodyList("")
 	if c.g != nil {
 		welcome["char"] = c.g.ch // nil: no live character

@@ -183,6 +183,19 @@ func (m *Map) Ground(x, z float64) (float64, bool) {
 	return t.Terr.At(x-float64(t.Tx)*TileSize, z-float64(t.Tz)*TileSize), true
 }
 
+// Soil: bare earth, grass, woodland, fields, yards and banks can be dug and planted (not streets, paving, pads, sand, water beds).
+func (m *Map) Soil(x, z float64) bool {
+	t := m.TileAt(x, z)
+	if t == nil || t.Terr == nil {
+		return false
+	}
+	switch t.Terr.CoverAt(x-float64(t.Tx)*TileSize, z-float64(t.Tz)*TileSize) {
+	case 0, 1, 2, 3, 9, 11: // earth, grass, wood, field, bank, yard (tilebuild.js COVER)
+		return true
+	}
+	return false
+}
+
 // FloorAt: walkable height under a body whose feet are at y (floors, stairs, entrance steps, terrain); gworld.floorAt.
 func (m *Map) FloorAt(x, z, y float64) float64 {
 	terr, ok := m.Ground(x, z)

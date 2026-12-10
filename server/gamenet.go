@@ -120,7 +120,7 @@ func (w *World) simStep(dt float64) {
 		var mine []game.Event
 		for _, e := range evs {
 			d := math.Hypot(e.X-p.X, e.Z-p.Z)
-			if d < EVR || ((e.T == "door" || e.T == "win" || e.T == "pile" || e.T == "car" || e.T == "fire" || e.T == "rainc" || e.T == "carp" || e.T == "pbody" || e.T == "gone" || e.T == "phurt" || e.T == "bp" || e.T == "bx" || e.T == "bk" || e.T == "fall") && d < STR) {
+			if d < EVR || ((e.T == "door" || e.T == "win" || e.T == "pile" || e.T == "car" || e.T == "fire" || e.T == "rainc" || e.T == "plant" || e.T == "carp" || e.T == "pbody" || e.T == "gone" || e.T == "phurt" || e.T == "bp" || e.T == "bx" || e.T == "bk" || e.T == "fall") && d < STR) {
 				mine = append(mine, e)
 			}
 		}
@@ -504,6 +504,8 @@ func (w *World) onGameMsg(c *client, m msg) {
 		w.fireMsg(c, m)
 	case "rainc":
 		w.raincMsg(c, m)
+	case "plant":
+		w.plantMsg(c, m)
 	case "phit":
 		w.pvpHit(c, m)
 	default:

@@ -19,6 +19,7 @@ import { Build } from './build.js';
 import { debugInfo, copyText } from './debuginfo.js';
 import { Links } from './links.js';
 import { ITEMS, makeItem } from './items.js';
+import { RNG } from './kit/geo.js';
 import { GATE_KIND0, wicketFree } from './gamedata.js';
 
 const OPT_KEY = 'toshkent_opts_v1';
@@ -114,7 +115,7 @@ class Game {
 
   // seed and tiles (door / window / piece states), piles and fires: what the server sent; home, spawnName, visited and flags
   // (the helicopter's day): this browser's notes for the character (save())
-  freshState() { return { seed: Math.floor(Math.random() * 1e9), tiles: {}, piles: [], fires: [], rainc: [], home: null, visited: {}, flags: { heli: 3 + Math.floor(Math.random() * 4), heliHour: 10 + Math.random() * 7 } }; }
+  freshState() { return { seed: Math.floor(Math.random() * 1e9), tiles: {}, piles: [], fires: [], rainc: [], plants: [], home: null, visited: {}, flags: { heli: 3 + Math.floor(Math.random() * 4), heliHour: 10 + Math.random() * 7 } }; }
 
   async init() {
     this.ui.showMenu('load'); this.ui.loading(0.1, 'Unrolling the map of Tashkent…');
@@ -156,6 +157,7 @@ class Game {
     for (const m of this.pileMeshes) this.scene.remove(m); this.pileMeshes = [];
     for (const f of this.fires) { this.scene.remove(f.mesh); this.scene.remove(f.light); } this.fires = [];
     for (const r of this.raincs || []) this.scene.remove(r.mesh); this.raincs = [];
+    for (const m of this.plantMeshes || []) this.scene.remove(m); this.plantMeshes = [];
     this.sleeping = false; this.ui.sleep(false); this.heli = null; this.curLm = null; this.outT = 0;
   }
 
@@ -372,6 +374,53 @@ class Game {
     }
   }
   raincLevel(r) { const f = Math.min(1, r.s.l / 60); r.lvl.visible = f > 0.01; r.lvl.position.y = 0.05 + f * 0.82; }
+  // planted beds (server/gameplant.go): dug soil, leaves that grow with the stage, fruit when ripe, brown when dying
+  sowPlant(it) {
+    const P = this.player, crop = ITEMS[it.id].crop, x = P.pos.x + P.fwd.x * 1.2, z = P.pos.z + P.fwd.z * 1.2;
+    if (!P.has('ketmon') && !P.has('shovel')) { this.msg('You need a heavy hoe or a shovel to dig a bed.', 'warn'); return; }
+    P.startAction('Digging a bed', 5, () => this.mp.op({ t: 'plant', what: 'sow', crop, x: +x.toFixed(2), z: +z.toFixed(2) }), { sound: 'rip' });
+  }
+  setPlants(list) { this.state.plants = list.map((p) => ({ id: p.id, crop: p.crop, x: p.x, y: p.y, z: p.z, stage: p.stage || 0, water: p.water || 0, health: p.health == null ? 1 : p.health })); this.rebuildPlants(); }
+  plantEvent(e) {
+    const l = this.state.plants, i = l.findIndex((p) => p.id === e.s);
+    if (e.v < 0) { if (i >= 0) { l.splice(i, 1); this.rebuildPlants(); } return; }
+    const d = e.d || [0, 1], o = { id: e.s, crop: e.s.split('_')[1], x: e.x, y: e.y, z: e.z, stage: e.v || 0, water: d[0] || 0, health: d[1] || 0 };
+    if (i < 0) l.push(o); else l[i] = o;
+    this.rebuildPlants(); this.ui.dirty = true;
+  }
+  rebuildPlants() {
+    for (const m of this.plantMeshes || []) this.scene.remove(m);
+    this.plantMeshes = [];
+    const PM = this._plantMats || (this._plantMats = {
+      soil: new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 1 }), wet: new THREE.MeshStandardMaterial({ color: 0x2e2118, roughness: 0.6 }),
+      leaf: new THREE.MeshStandardMaterial({ color: 0x4f8a2c, roughness: 0.8, side: THREE.DoubleSide }), dry: new THREE.MeshStandardMaterial({ color: 0x8a7440, roughness: 0.9, side: THREE.DoubleSide }),
+      tomato: new THREE.MeshStandardMaterial({ color: 0xc8301e, roughness: 0.4 }), watermelon: new THREE.MeshStandardMaterial({ color: 0x2f5a22, roughness: 0.5 }),
+      carrot: new THREE.MeshStandardMaterial({ color: 0xe07820, roughness: 0.7 }), onion: new THREE.MeshStandardMaterial({ color: 0xd8b880, roughness: 0.6 }), potato: new THREE.MeshStandardMaterial({ color: 0xf2f0e6, roughness: 0.8 }),
+    });
+    const leafG = this._leafG || (this._leafG = new THREE.ConeGeometry(0.05, 1, 4, 1, true)), bed = this._bedG || (this._bedG = new THREE.SphereGeometry(0.42, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2));
+    for (const p of this.state.plants) {
+      const g = new THREE.Group(), r = RNG(p.id.length * 977 + Math.round(p.x * 13 + p.z * 7));
+      const mound = new THREE.Mesh(bed, p.water > 0.3 ? PM.wet : PM.soil); mound.scale.set(1, 0.22, 0.75); g.add(mound);
+      const dead = p.health <= 0, h = 0.06 + 0.5 * Math.min(1, p.stage) * (p.crop === 'watermelon' ? 0.5 : p.crop === 'tomato' ? 1.4 : 1), n = p.crop === 'onion' || p.crop === 'carrot' ? 9 : 6;
+      const lm = dead || p.health < 0.4 ? PM.dry : PM.leaf;
+      for (let i = 0; i < n; i++) {
+        const lf = new THREE.Mesh(leafG, lm), a = r() * 6.28, d = 0.05 + r() * 0.2;
+        lf.scale.set(p.crop === 'onion' || p.crop === 'carrot' ? 0.6 : 1.6, h * (0.7 + r() * 0.5) * (dead ? 0.5 : 1), 1);
+        lf.position.set(Math.cos(a) * d, 0.08 + lf.scale.y / 2, Math.sin(a) * d * 0.7);
+        lf.rotation.set((r() - 0.5) * (dead ? 1.6 : 0.6), r() * 6, (r() - 0.5) * (dead ? 1.6 : 0.6)); g.add(lf);
+      }
+      if (p.stage >= 1 && !dead) {
+        const fm = PM[p.crop] || PM.tomato, big = p.crop === 'watermelon', k = big ? 2 : p.crop === 'tomato' ? 6 : 4;
+        for (let i = 0; i < k; i++) {
+          const a = r() * 6.28, d = big ? 0.25 : 0.12 + r() * 0.12, s = big ? 0.17 : p.crop === 'tomato' ? 0.035 : p.crop === 'potato' ? 0.02 : 0.03;
+          const f = new THREE.Mesh(this._fruitG || (this._fruitG = new THREE.SphereGeometry(1, 8, 6)), fm); f.scale.set(s * (big ? 1.4 : 1), s, s);
+          f.position.set(Math.cos(a) * d, big ? 0.1 : p.crop === 'tomato' ? 0.2 + r() * 0.35 : p.crop === 'potato' ? h + 0.08 : 0.08, Math.sin(a) * d * 0.7); g.add(f);
+        }
+      }
+      g.position.set(p.x, p.y || 0, p.z); g.rotation.y = r() * 6.28;
+      this.scene.add(g); this.plantMeshes.push(g);
+    }
+  }
   // power grid, tap water and weather as the server decides them (server/gameworld.go)
   applyEnv(m) {
     this.env = m;
@@ -449,6 +498,12 @@ class Game {
       if (P.has('plank')) A.push(['Add a plank', () => this.mp.op({ t: 'fire', what: 'feed', id: s.id })]);
       A.push(['Dismantle', () => this.mp.op({ t: 'fire', what: 'dismantle', id: s.id })]);
       return A;
+    } else if (tg.type === 'plant') {
+      const s = tg.o;                                                // the server waters, harvests and pulls it up
+      if (s.health > 0 && s.water <= 0.9) A.push(['Water', () => { if (!P.inv.some((it) => (it.id === 'water' || it.id === 'dirtywater') && it.u >= 2)) { this.msg('You need a bottle of water (two sips a bed).', 'warn'); return; } P.startAction('Watering', 2, () => this.mp.op({ t: 'plant', what: 'water', id: s.id }), { sound: 'drink' }); }]);
+      if (s.stage >= 1 && s.health > 0) A.push(['Harvest', () => P.startAction('Harvesting', 3, () => this.mp.op({ t: 'plant', what: 'harvest', id: s.id }), { sound: 'rip' })]);
+      A.push([s.health > 0 ? 'Pull it up' : 'Clear the dead plants', () => this.mp.op({ t: 'plant', what: 'pull', id: s.id })]);
+      return A;
     } else if (tg.type === 'rainc') {
       const s = tg.o;                                                // the server fills, pours and takes it apart
       if (s.l >= 1.5 || P.inv.some((it) => it.id === 'water' || it.id === 'dirtywater')) A.push(['Fill bottles', () => { if (!P.has('bottle') && !P.inv.some((it) => it.id === 'water' || it.id === 'dirtywater')) { this.msg('You have no bottle to fill.', 'warn'); return; } this.mp.op({ t: 'rainc', what: 'fill', id: s.id }); this.audio.play('drink'); }]);
@@ -460,13 +515,19 @@ class Game {
     return A;
   }
 
+  plantTitle(p) {
+    const N = { potato: 'Potatoes', carrot: 'Carrots', onion: 'Onions', tomato: 'Tomatoes', watermelon: 'Watermelons' }[p.crop] || 'Plants';
+    if (p.health <= 0) return `${N} · dead`;
+    const st = p.stage >= 1 ? 'ripe' : `growing ${Math.round(p.stage * 100)} %`;
+    return `${N} · ${st}${p.water < 0.1 ? ' · dry' : ''}${p.health < 0.5 ? ' · wilting' : ''}`;
+  }
   targetTitle(tg) {
     if (tg.build) return tg.title;
     if (tg.type === 'door') return tg.o.parent >= 0 ? 'Wicket' : tg.o.kind >= GATE_KIND0 ? (tg.o.kind === 9 ? 'Garden gate' : 'Gate') : 'Door'; if (tg.type === 'window') return 'Window'; if (tg.type === 'switch') return 'Light switch';
     if (tg.type === 'furn') return FURN_NAMES[tg.o.t] || 'Object';
     if (tg.type === 'car') return tg.o.type.n; if (tg.type === 'corpse') return 'Body'; if (tg.type === 'pump') return 'Fuel pump';
     if (tg.type === 'pbody') return tg.o.name ? `${tg.o.name}'s body` : 'Body';
-    if (tg.type === 'fire') return 'Campfire'; if (tg.type === 'rainc') return `Rain barrel · ${tg.o.l.toFixed(1)} L`; return 'Ground';
+    if (tg.type === 'fire') return 'Campfire'; if (tg.type === 'rainc') return `Rain barrel · ${tg.o.l.toFixed(1)} L`; if (tg.type === 'plant') return this.plantTitle(tg.o); return 'Ground';
   }
 
   search(t, i) {
@@ -578,6 +639,7 @@ class Game {
       for (const p of this.state.piles) if (Math.abs(p.x - P.pos.x) < 3 && Math.abs(p.z - P.pos.z) < 3) test(p.x, (p.y || 0) + 0.2, p.z, 0.6, () => ({ type: 'pile', o: p }));
       if (this.mp && this.mp.bodies) for (const b of this.mp.bodies.values()) if (Math.abs(b.x - P.pos.x) < 3 && Math.abs(b.z - P.pos.z) < 3) test(b.x, (b.y || 0) + 0.25, b.z, 0.85, () => ({ type: 'pbody', o: b }));
       for (const f of this.state.fires) if (Math.abs(f.x - P.pos.x) < 3 && Math.abs(f.z - P.pos.z) < 3) test(f.x, (f.y || 0) + 0.3, f.z, 0.8, () => ({ type: 'fire', o: f }));
+      for (const p of this.state.plants) if (Math.abs(p.x - P.pos.x) < 3 && Math.abs(p.z - P.pos.z) < 3) test(p.x, (p.y || 0) + 0.2, p.z, 0.45, () => ({ type: 'plant', o: p }));
       for (const r of this.state.rainc) if (Math.abs(r.x - P.pos.x) < 3 && Math.abs(r.z - P.pos.z) < 3) test(r.x, (r.y || 0) + 0.6, r.z, 0.7, () => ({ type: 'rainc', o: r }));
       this.build.pickTest(test);
       this.links.pickTest(test);

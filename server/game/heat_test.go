@@ -100,3 +100,35 @@ func TestFillClean(t *testing.T) {
 		t.Fatalf("the last bottle: used %.1f", used)
 	}
 }
+
+func TestPlantGrow(t *testing.T) {
+	run := func(air float64, heat bool, precip string, hours int) *Plant {
+		p := &Plant{Crop: "tomato", Water: 1, Health: 1}
+		for i := 0; i < hours*10; i++ {
+			p.Grow(air, heat, precip, false, 0.1)
+			if i%240 == 0 && precip == "" {
+				p.Water = 1 // watered once a day
+			}
+		}
+		return p
+	}
+	if p := run(24, false, "", 7*24); p.Stage < 1 || p.Dead() {
+		t.Fatalf("warm and watered, 7 days: stage %.2f health %.2f", p.Stage, p.Health)
+	}
+	if p := run(5, false, "", 3*24); p.Stage > 0 || p.Dead() {
+		t.Fatalf("cool: no growth, alive: stage %.2f health %.2f", p.Stage, p.Health)
+	}
+	if p := run(-6, false, "", 6); !p.Dead() {
+		t.Fatalf("frost kills: health %.2f", p.Health)
+	}
+	if p := run(-6, true, "", 24); p.Dead() || p.Stage <= 0 {
+		t.Fatalf("a fire beside it in winter: stage %.2f health %.2f", p.Stage, p.Health)
+	}
+	dry := &Plant{Crop: "carrot", Water: 0.3, Health: 1}
+	for i := 0; i < 72*10; i++ {
+		dry.Grow(30, false, "", false, 0.1)
+	}
+	if !dry.Dead() {
+		t.Fatalf("never watered at 30 °C for 3 days: health %.2f", dry.Health)
+	}
+}

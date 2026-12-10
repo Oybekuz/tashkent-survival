@@ -83,7 +83,10 @@ const (
 )
 
 // Terrain heights of one tile (public/world/tiles/<tx>_<tz>.bin.gz: int16 centimetre deltas with an apron), as decodeBin in tilebuild.js.
-type Terrain struct{ H []float32 }
+type Terrain struct {
+	H     []float32
+	Cover []uint8 // ground cover class per sample (tilebuild.js COVER), nil in old files
+}
 
 func LoadTerrain(root string, tx, tz int) (*Terrain, error) {
 	b, err := readGz(filepath.Join(root, "public", "world", "tiles", fmt.Sprintf("%d_%d.bin.gz", tx, tz)))
@@ -108,7 +111,11 @@ func LoadTerrain(root string, tx, tz int) (*Terrain, error) {
 			h[j*terrNA+i] = float32(q) / 100
 		}
 	}
-	return &Terrain{H: h}, nil
+	t := &Terrain{H: h}
+	if len(b) >= terrNA*terrNA*3 {
+		t.Cover = append([]uint8(nil), b[terrNA*terrNA*2:terrNA*terrNA*3]...)
+	}
+	return t, nil
 }
 
 // At returns the height at tile-local metres (bilinear), as heightAt in tilebuild.js.
@@ -120,6 +127,16 @@ func (t *Terrain) At(x, z float64) float64 {
 	o := int(j)*terrNA + int(i)
 	h := t.H
 	return (float64(h[o])*(1-a)+float64(h[o+1])*a)*(1-b) + (float64(h[o+terrNA])*(1-a)+float64(h[o+terrNA+1])*a)*b
+}
+
+// CoverAt: the ground cover class at tile-local metres (the nearest sample); -1 when unknown.
+func (t *Terrain) CoverAt(x, z float64) int {
+	if t.Cover == nil {
+		return -1
+	}
+	i := int(math.Round(math.Min(math.Max(x/terrCell, 0), terrNS-1))) + 1
+	j := int(math.Round(math.Min(math.Max(z/terrCell, 0), terrNS-1))) + 1
+	return int(t.Cover[j*terrNA+i])
 }
 
 // ---------------------------------------------------------------------------------------------------- generator pool

@@ -69,7 +69,13 @@ lower happen, not every year. Winters alternate rain and snow; snow lies only a 
   fills them in rain (3 L per game hour) and snow (1 L) when nothing is over them (Map.Covered), up to 60 L; players fill
   bottles with clean water (Char.FillClean, 1.5 L a bottle), drink from it or take it apart. main.js draws the barrel with a
   funnel and the water level.
-- Phase 7 not started. The owner: "not all this plans we will do today. add them to plans".
+- Phase 7 done: seed packets (carrot, onion, tomato, watermelon; 5 beds each) in tool shelves, shelves, crates and bazaar crates;
+  a potato plants too. Sowing needs a heavy hoe or a shovel, soil (server reads the terrain cover: earth, grass, wood, field,
+  bank, yard) and open sky. game/plants.go Plant.Grow: grows above +8 °C (full rate from +20, half above +32), needs wet soil
+  (rain fills it, a bottle of water by hand; dries faster in the heat), dies in a hard frost (below -1 °C, a few hours) or dry
+  soil (about a day and a half); a lit fire within 4 m adds 15 °C. 4-7 game days to ripe; yield by health. server/gameplant.go
+  keeps the beds (world "plants"), steps them every 2 s. main.js draws mound, leaves by stage, fruit when ripe, brown when dying.
+  Not done: indoor planters / heated rooms (no soil indoors), a farming skill.
 
 ## Phases (each its own commit, tests with --jobs 1)
 1. Calendar + climate on the server (`server/game/climate.go`, test), env message with date, temperature, snow cover; HUD date
