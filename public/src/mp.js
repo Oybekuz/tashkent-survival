@@ -12,7 +12,7 @@ const ZSTATE = ['idle', 'wander', 'alert', 'chase', 'attack', 'thump', 'stagger'
 const ZTYPE = ['walk', 'fast', 'run'];
 const SAVE = 'toshkent_mp_v2:';      // + account name: this browser's notes for the character (Game.save); the character is on the server
 const CHAR_KEYS = ['hp', 'hunger', 'thirst', 'fatigue', 'sick', 'drunk', 'painkill', 'infected', 'infT', 'infLen', 'inj', 'inv', 'skills', 'occ', 'kills', 'read', 'flashBat'];
-const VIT_KEYS = ['hp', 'hunger', 'thirst', 'fatigue', 'sick', 'drunk', 'painkill', 'infected', 'infT', 'infLen', 'inj', 'flashBat'];
+const VIT_KEYS = ['hp', 'hunger', 'thirst', 'fatigue', 'sick', 'drunk', 'painkill', 'infected', 'infT', 'infLen', 'inj', 'flashBat', 'body', 'wet', 'felt'];
 
 // Connects to the game server, logging in first when needed (again when the saved session has expired). The game is
 // multiplayer only: when there is no server or no answer this throws, with a message for the player. ?offline (tools only:

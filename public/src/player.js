@@ -1,7 +1,7 @@
 // The survivor: first-person controller, needs, injuries, inventory, combat and timed actions.
 // The server keeps the character (server/game/char.go: the rules of needs, wounds, infection, items, skills). Here actions are
 // predicted for a quick response and sent to the server (game.mp.op), which answers with the real state; health, needs,
-// wounds, skills and weapon wear come only from the server. Stamina, panic, calm and wetness stay local.
+// wounds, skills, weapon wear, body heat and wetness come only from the server. Stamina, panic and calm stay local.
 import * as THREE from 'three';
 import { clamp, lerp, rand, angDiff } from './util.js';
 import { ITEMS, SKILLS, XP_LEVELS, OCCUPATIONS, makeItem, itemWeight, itemName, LORE } from './items.js';
@@ -43,7 +43,7 @@ export class Player {
 
   reset() {
     this.hp = 100; this.hunger = 8; this.thirst = 8; this.fatigue = 6; this.endur = 100; this.panic = 0; this.sick = 0; this.drunk = 0;
-    this.painkill = 0; this.calm = 0; this.wet = 0;
+    this.painkill = 0; this.calm = 0; this.wet = 0; this.body = 37; this.felt = 20;   // wet, body (°C), felt (°C): the server's (heat.go)
     this.infected = false; this.infT = 0; this.infLen = 60;
     this.inj = [];
     this.inv = [];
@@ -433,7 +433,7 @@ export class Player {
     return true;
   }
 
-  // stamina, panic, calm, wetness: short-lived, kept here; needs, wounds, infection and the flashlight battery are the server's
+  // stamina, panic, calm: short-lived, kept here; needs, wounds, infection, body heat, wetness and the flashlight battery are the server's
   tickNeeds(dt, speed, sprint) {
     const g = this.game, fit = this.lv('fitness');
     if (sprint) this.endur = clamp(this.endur - dt * (3.8 - fit * 0.2) * (this.weight() > this.capacity() ? 1.6 : 1), 0, 100);
@@ -444,7 +444,6 @@ export class Player {
     if (near > 0 && this.calm <= 0) this.panic = clamp(this.panic + dt * near * 5.5 * des, 0, 100);
     else this.panic = clamp(this.panic - dt * (near > 0 ? 2 : 7), 0, 100);
     this.calm = Math.max(0, this.calm - dt);
-    if (g.sky.rain > 0.4 && !this.indoor && !this.vehicle) this.wet = Math.min(100, this.wet + dt * 2); else this.wet = Math.max(0, this.wet - dt * 0.8);
   }
 
   toggleLight() {

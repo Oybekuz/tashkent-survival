@@ -262,6 +262,7 @@ export class UI {
     if (d.hunger) L.push(`Hunger −${d.hunger}`);
     if (d.thirst) L.push(d.thirst < 0 ? `Thirst −${-d.thirst}` : `Makes you thirsty (+${d.thirst})`);
     if (d.fresh && it.b !== undefined) { const left = d.fresh - (g.time.day - it.b); L.push(left <= 0 ? 'Rotten' : `Keeps ${left} more day${left === 1 ? '' : 's'}`); }
+    if (d.warm) L.push(`Warmth +${d.warm} °C`);
     if (d.t === 'wear' && d.zones) L.push(`Protects ${d.zones.join(', ')}: scratch ${d.ps}% · bite ${d.pb}%`);
     if (d.cap) L.push(`+${d.cap} kg carrying capacity`);
     if (d.skill && d.xp) L.push(`Teaches ${SKILLS[d.skill]}` + (g.player.read[it.id] ? ' (already read)' : ''));
@@ -281,6 +282,7 @@ export class UI {
     if (this.tab === 'health') {
       const hp = P.hp, cond = hp >= 92 ? 'Healthy' : hp >= 70 ? 'Minor damage' : hp >= 45 ? 'Injured' : hp >= 20 ? 'Severely injured' : 'Critical';
       let h = `<div class="cond">${cond}<small>${P.bleeding > 0 ? 'bleeding' : P.pain > 30 ? 'in pain' : ''}</small></div>`;
+      h += `<div class="zone"><span class="zn">Body heat</span><div class="zi"><span>${(P.body ?? 37).toFixed(1)} °C · feels like ${Math.round(P.felt ?? 20)} °C${P.wet > 25 ? ' · clothes wet' : ''}</span></div></div>`;
       for (const z of ZONES) {
         const js = P.inj.filter((j) => j.zone === z);
         h += `<div class="zone"><span class="zn">${z === 'arms' ? 'Arms' : z === 'hands' ? 'Hands' : z === 'legs' ? 'Legs' : z === 'feet' ? 'Feet' : ZONE_NAMES[z]}</span><div class="zi">`;
@@ -461,6 +463,8 @@ export class UI {
     add('🎒', ['Heavy load', 'Overloaded', 'Badly overloaded', 'Crushed'], lvl(over, 1.0001, 1.25, 1.5, 1.8));
     add('🍶', ['Tipsy', 'Drunk', 'Very drunk', 'Wasted'], lvl(P.drunk, 15, 35, 60, 85));
     add('☔', ['Damp', 'Wet', 'Soaked', 'Drenched'], lvl(P.wet, 25, 50, 75, 95));
+    add('🥶', ['Chilly', 'Cold', 'Freezing', 'Hypothermia'], Math.max(lvl(37 - (P.body ?? 37), 0.4, 1, 1.8, 2.2), P.felt < 8 && P.body > 36.6 ? 1 : 0));
+    add('🥵', ['Warm', 'Hot', 'Overheating', 'Heatstroke'], lvl(P.felt ?? 20, 30, 34, 38, 44));
     // wounds that need care, fractures, low health: shown as well, with what to do about them
     const open = P.inj.filter((j) => !j.band && j.type !== 'fracture'), dirty = P.inj.filter((j) => j.band && j.dirty > 0.7), frac = P.inj.some((j) => j.type === 'fracture');
     if (open.length) add('🩹', ['Open wound', 'Open wounds', 'Many wounds'], Math.min(3, open.length));

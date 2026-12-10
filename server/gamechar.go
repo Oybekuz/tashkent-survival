@@ -62,7 +62,8 @@ func (w *World) sendChar(c *client) {
 func (w *World) sendVit(c *client) {
 	ch := c.g.ch
 	w.send(c, msg{"t": "vit", "hp": r2(ch.HP), "hunger": r2(ch.Hunger), "thirst": r2(ch.Thirst), "fatigue": r2(ch.Fatigue), "sick": r2(ch.Sick),
-		"drunk": r2(ch.Drunk), "painkill": r2(ch.Painkill), "infected": ch.Infected, "infT": ch.InfT, "infLen": ch.InfLen, "inj": ch.Inj, "flashBat": r2(ch.FlashBat)})
+		"drunk": r2(ch.Drunk), "painkill": r2(ch.Painkill), "infected": ch.Infected, "infT": ch.InfT, "infLen": ch.InfLen, "inj": ch.Inj, "flashBat": r2(ch.FlashBat),
+		"body": r2(ch.Body), "wet": r2(ch.Wet), "felt": r2(ch.Felt)})
 }
 
 // after anything that may change the character: notes, death, the new inventory
@@ -136,6 +137,15 @@ func (w *World) tickChars(c *client, dt float64) {
 	}
 	if !p.Ghost {
 		ch.Tick(dt*w.rate, p.Speed > 4.4 && !p.InCar, g.light, crng)
+		if g.heatT -= dt; g.heatT <= 0 {
+			g.heatT, g.heatOn = 1, w.heatNear(p) != ""
+		}
+		pr := ""
+		if w.env != nil && (w.env.weather == "rain" || w.env.weather == "snow") {
+			pr = w.env.weather
+		}
+		ch.Heat(dt*w.rate, game.HeatEnv{Air: w.OutsideTemp(), Precip: pr, Shelter: p.Indoor != nil, Car: p.InCar, Heat: g.heatOn,
+			Sprint: p.Speed > 4.4 && !p.InCar, Moving: p.Speed > 0.5 && !p.InCar})
 	}
 	if g.vitT -= dt; g.vitT <= 0 {
 		g.vitT = 1

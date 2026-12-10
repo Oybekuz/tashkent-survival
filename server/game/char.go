@@ -77,6 +77,10 @@ type Char struct {
 	Kills    int               `json:"kills"`
 	Read     map[string]int    `json:"read"`
 	FlashBat float64           `json:"flashBat"`
+	Body     float64           `json:"body"` // body temperature, °C (heat.go)
+	Wet      float64           `json:"wet"`  // clothes soaked 0..100
+	Felt     float64           `json:"-"`    // the temperature the body feels now
+	ColdMsg  int               `json:"-"`
 	Dead     bool              `json:"dead"`
 	Cause    string            `json:"deathCause"`
 	CarKey   bool              `json:"carKey,omitempty"` // a driver's starting key was given
@@ -90,13 +94,16 @@ var wornSlots = []string{"head", "torso", "legs", "feet", "hands", "back"}
 
 func blankChar() *Char {
 	c := &Char{HP: 100, Hunger: 8, Thirst: 8, Fatigue: 6, InfLen: 60, Inj: []*Injury{}, Inv: []*Item{}, Worn: map[string]int64{},
-		Skills: map[string]*Skill{}, Occ: "unemployed", Read: map[string]int{}, FlashBat: 100}
+		Skills: map[string]*Skill{}, Occ: "unemployed", Read: map[string]int{}, FlashBat: 100, Body: 37, Felt: 20}
 	c.fix()
 	return c
 }
 
 // fix fills what an older or partial record lacks, and drops items no longer in the game.
 func (c *Char) fix() {
+	if c.Body < 20 { // older records
+		c.Body = 37
+	}
 	if c.Worn == nil {
 		c.Worn = map[string]int64{}
 	}

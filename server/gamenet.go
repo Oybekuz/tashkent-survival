@@ -55,6 +55,8 @@ type gstate struct {
 	openRef *contRef
 	light   string
 	vitT    float64
+	heatT   float64 // next look for a fire / stove nearby (heatNear is not cheap)
+	heatOn  bool
 	shots   float64 // hits a recent shot may still land (pellets, piercing)
 	shotAt  time.Time
 	inCar   string    // the car this player sits in (doors were open or unlocked with its key)

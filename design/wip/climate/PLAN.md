@@ -51,7 +51,13 @@ lower happen, not every year. Winters alternate rain and snow; snow lies only a 
   env.js FROST_GLSL / FROST_APPLY on every whole-pane glass material (not shards): each window by its grid cell and storey ices
   over at its own point between 10 and 20 minutes, over 4 minutes, as crystals along the pane; ?frost=min offline.
   Not done: car windows, splashes / ripples, wet roofs dripping.
-- Phases 3-7 not started. The owner: "not all this plans we will do today. add them to plans".
+- Phase 3 done (2026-12-10): server/game/heat.go (+ heat_test.go): clothing warmth (items.js `warm`, one item per slot: T-shirt 2,
+  coat 16, beanie 3, boots 4 ...), shelter (building: air*0.6+6, car: air*0.7+4 until phase 4), fire / stove / tandoor within
+  reach +18, sprint +5, walking +1.5, asleep -2, wet clothes keep 40 % of their warmth. Below a felt 14 °C the body cools by
+  0.05 °C per degree per game hour; under 36 °C hunger and fatigue grow, under 35 °C damage ("the cold"). Wetness is the
+  server's now (rain 25 / snow 8 per game hour outside; dries by air, shelter, fire). vit sends body, wet, felt; moodles
+  Chilly .. Hypothermia and Warm .. Heatstroke; the health screen shows body heat; item info shows warmth.
+- Phases 4-7 not started. The owner: "not all this plans we will do today. add them to plans".
 
 ## Phases (each its own commit, tests with --jobs 1)
 1. Calendar + climate on the server (`server/game/climate.go`, test), env message with date, temperature, snow cover; HUD date

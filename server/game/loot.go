@@ -31,7 +31,8 @@ type ItemDef struct {
 	Zones  []string `json:"zones"`
 	Ps, Pb float64
 	Cap    float64 `json:"cap"`
-	Fem    float64 `json:"fem"` // women's clothes: every character is a man for now, so it cannot be worn (it rips into rags)
+	Warm   float64 `json:"warm"` // °C the item adds to the felt temperature (heat.go)
+	Fem    float64 `json:"fem"`  // women's clothes: every character is a man for now, so it cannot be worn (it rips into rags)
 	// weapons and tools
 	Skill   string  `json:"skill"`
 	XP      float64 `json:"xp"` // books
