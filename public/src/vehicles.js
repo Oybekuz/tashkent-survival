@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { TILE, clamp, lerp, rand } from './util.js';
 import { SEG } from './collide.js';
 import { CAR_TYPES, rollCar, carId } from './cartypes.js';
-import { buildCar, carMaterial, tyreGeometry, rimGeometry, wheelSpots, steeringWheelGeometry } from './carmodels.js';
+import { buildPainted, carMaterial, tyreGeometry, rimGeometry, wheelSpots, steeringWheelGeometry } from './carmodels.js';
 export { CAR_TYPES };
 
 const modelCache = new Map(), nearBuilt = new Map();     // nearBuilt: near models built a step ahead (spawnTile), the far one still to come
@@ -20,7 +20,7 @@ const modelKey = (type, color, wreck) => type.id + ':' + color + (wreck ? ':w' :
 function carModel(type, color, wreck) {
   const key = modelKey(type, color, wreck);
   if (modelCache.has(key)) return modelCache.get(key);
-  const m = nearBuilt.get(key) || buildCar(type, color, wreck, 0), f = buildCar(type, color, wreck, 1); nearBuilt.delete(key);
+  const m = nearBuilt.get(key) || buildPainted(type, color, wreck, 0), f = buildPainted(type, color, wreck, 1); nearBuilt.delete(key);
   m.far = f.body;
   if (wreck) m.S.sink = m.S.wr * (1 - m.S.rimR);        // burnt tyres: the wreck sits on its rims
   if (wreck) for (const g of [m.body, m.far]) g.translate(0, -m.S.sink, 0);
@@ -105,7 +105,7 @@ export class Vehicles {
       if (saved[id]) continue;                         // handled below (it may have been driven elsewhere)
       if (this.list.some((c) => c.id === id)) continue;
       const r = rollCar(id), mk = modelKey(r.type, r.color, r.wreck);   // a new model: its near half one step, the rest with the car
-      if (!modelCache.has(mk) && !nearBuilt.has(mk)) { nearBuilt.set(mk, buildCar(r.type, r.color, r.wreck, 0)); yield; }
+      if (!modelCache.has(mk) && !nearBuilt.has(mk)) { nearBuilt.set(mk, buildPainted(r.type, r.color, r.wreck, 0)); yield; }
       // my road angles are atan2(dz, dx); cars use yaw where forward = (sin, cos)
       this.makeCar(id, C[i], C[i + 1], Math.PI / 2 - C[i + 2], null); yield;
     }

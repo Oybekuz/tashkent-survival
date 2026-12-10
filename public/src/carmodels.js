@@ -449,6 +449,29 @@ function stations(sp, sh, lod) {
 
 // ------------------------------------------------------------------ building a model
 // opts: { lod: 0 near / 1 far, wreck }
+// A car that is not a wreck takes its colour only as the colour (and roughness / metalness) of its paint vertices: it is built once
+// per type and detail in a reference colour and repainted (a build is 10-35 ms, a repaint about one; parked cars of a new type and
+// colour stalled the frame they came in). Wrecks, the yellow taxi (its markings) and service vehicles are built as before.
+const REF_PAINT = 0x3d6b8a, refCars = new Map();
+export function buildPainted(type, color, wreck, lod) {
+  if (wreck || type.special || color === 0xd8b020 || color === REF_PAINT) return buildCar(type, color, wreck, lod);
+  const key = type.id + ':' + lod; let R = refCars.get(key); if (!R) refCars.set(key, R = buildCar(type, REF_PAINT, false, lod));
+  const B = R.body, C = B.attributes.color.array, M = B.attributes.rm.array, f = lin(REF_PAINT).map(Math.fround), to = lin(color);
+  const rm0 = [M[0], M[1]]; let pi = -1;                     // the paint's roughness / metalness: those of the first paint vertex
+  for (let v = 0; v < C.length / 3; v++) if (C[v * 3] === f[0] && C[v * 3 + 1] === f[1] && C[v * 3 + 2] === f[2]) { pi = v; break; }
+  if (pi < 0) return buildCar(type, color, wreck, lod);
+  rm0[0] = M[pi * 2]; rm0[1] = M[pi * 2 + 1];
+  const matte = Math.abs(rm0[0] - 0.66) < 1e-6, light = color === 0xe8e8e4 || color === 0xc8c0a8 || color === 0xeeeeea;
+  const rmTo = matte ? rm0 : light ? [0.32, 0.12] : RM.paint;
+  const c = new Float32Array(C), r = new Float32Array(M);
+  for (let v = 0; v < c.length / 3; v++) if (C[v * 3] === f[0] && C[v * 3 + 1] === f[1] && C[v * 3 + 2] === f[2] && M[v * 2] === rm0[0] && M[v * 2 + 1] === rm0[1]) {
+    c[v * 3] = to[0]; c[v * 3 + 1] = to[1]; c[v * 3 + 2] = to[2]; r[v * 2] = rmTo[0]; r[v * 2 + 1] = rmTo[1];
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', B.attributes.position); g.setAttribute('normal', B.attributes.normal);
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setAttribute('rm', new THREE.BufferAttribute(r, 2));
+  if (B.index) g.setIndex(B.index); g.boundingSphere = B.boundingSphere && B.boundingSphere.clone(); g.boundingBox = B.boundingBox && B.boundingBox.clone();
+  return { ...R, body: g, S: { ...R.S } };
+}
 export function buildCar(type, color, wreck, lod) {
   if (type.Lb) type = { ...type, L: type.Lb };            // the body's length (L also counts bumpers, racks and the spare wheel)
   const sp = specFor(type), sh = makeShape(type, sp);

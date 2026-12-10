@@ -81,7 +81,7 @@ export class KitMerge {
       const src = L[0].m, m = new THREE.Mesh(g, mat); m.position.set(ox, 0, oz); m.matrixAutoUpdate = false; m.updateMatrix();
       m.castShadow = src.castShadow; m.receiveShadow = src.receiveShadow; m.renderOrder = src.renderOrder; if (src.customDepthMaterial) m.customDepthMaterial = src.customDepthMaterial;
       out.push({ mesh: m, ranges });
-      if ((done += nv) > 150000) { done = 0; yield; if (c.ver !== ver || this.chunks.get(key) !== c) { for (const M of out) M.mesh.geometry.dispose(); return; } }
+      if ((done += nv) > 50000) { done = 0; yield; if (c.ver !== ver || this.chunks.get(key) !== c) { for (const M of out) M.mesh.geometry.dispose(); return; } }
     }
     if (this.precompile && out.length) {                       // (the game sets it: World.precompile) shaders first, in the background
       const tmp = new THREE.Group(); for (const M of out) tmp.add(M.mesh);
