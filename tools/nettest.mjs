@@ -106,7 +106,11 @@ const brake = await A.p.evaluate(async () => {
 // (expected slowing by the game's own clock: slow frames are capped at 1/20 s, so a busy page simulates less than the wall clock shows)
 check('offline, the car brakes', brake.v0 !== undefined && (brake.v1 < brake.v0 - Math.min(4, 5 * brake.game) || brake.v1 < 0.5), brake);
 // back: stop the car, then compare
-await A.p.evaluate(async () => { const g = window.__game; g.input.keys.KeyS = true; for (let i = 0; i < 60 && Math.abs(g.player.vehicle.vf || 0) > 0.3; i++) await new Promise((r) => setTimeout(r, 100)); g.input.keys.KeyS = false; });
+await A.p.evaluate(async () => {   // brake against the way it moves (S alone runs on into reverse when the car stops between two looks)
+  const g = window.__game, K = g.input.keys;
+  for (let i = 0; i < 300; i++) { const v = g.player.vehicle.vf || 0; if (Math.abs(v) < 0.3) break; K.KeyS = v > 0; K.KeyW = v < 0; await new Promise((r) => setTimeout(r, 20)); }
+  K.KeyS = false; K.KeyW = false;
+});
 const stopped = await A.p.evaluate(() => { const c = window.__game.player.vehicle; return { v: +(c.vf || 0).toFixed(2), x: c.x, z: c.z }; });
 await A.p.evaluate(() => { window.__cut = false; });
 await wait(2500);
