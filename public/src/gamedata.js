@@ -18,6 +18,7 @@ import { SEG } from './collide.js';
 import { heightAt } from './w/tilebuild.js';
 import { FURN, FURN_LOOT } from './kit/furniture.js';
 import { specialCars } from './specialcars.js';
+import { eventScene } from './events.js';
 
 export const K_INDEX = ['HOUSE', 'APT', 'GROCERY', 'FOOD', 'MED', 'POLICE', 'HARDWARE', 'INDUSTRIAL', 'SCHOOL', 'OFFICE', 'RETAIL', 'FUEL', 'RELIGIOUS', 'HOTEL', 'FIRE', 'CULTURE', 'SHED', 'TRANSPORT', 'CANOPY', 'CONSTRUCTION', 'MALL', 'GUNSHOP'];
 export const DOOR_KIND = { wood: 0, house: 0, glass: 1, pvc: 1, metal: 2, gsheet: 4, gplank: 5, gwood: 6, gped: 6, gmetal: 7, gwicket: 7, gwdoor: 7, gforged: 8, gfence: 9 };
@@ -158,6 +159,7 @@ export function deriveGame(G, parts, tx, tz, heights, seed, boundary) {
   for (let i = 0, Q = qwall.masts; i < Q.length; i += 4) segs.push(seg(Q[i], Q[i + 2], Q[i], Q[i + 2], Q[i + 1], Q[i + 1] + 8.4, SEG.ROUND, 0.2, 5, 0.2));
   const out = { buildings: B, segs, surfs, doors, wins, furn, zout, zin, cars, water, streets, pop: G.pop || 0, switches, links, zmet, qwall };
   specialCars(out, tx, tz, ground);                                    // ambulances, fire engines, National Guard: after the ordinary cars
+  out.zev = []; out.scene = eventScene(out, tx, tz, ground);           // now and then a scene: service vehicles and uniformed infected (events.js)
   return out;
 }
 

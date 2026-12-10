@@ -54,6 +54,7 @@ export function pack(D, tx, tz, seed) {
     switches: D.switches.map((s) => [s.id, q(s.x), q(s.y), q(s.z)]),
     zout: D.zout.map(q), zin: D.zin.map(q), cars: D.cars.map(q), pop: D.pop,
     zmet: (D.zmet || []).map(q),
+    zev: (D.zev || []).map(q),
     links: (D.links || []).map((l) => ({ id: l.id, type: l.type, a: l.a.map(q), b: l.b.map(q), stops: l.stops ? l.stops.map(q) : null, power: l.power })),
   };
 }

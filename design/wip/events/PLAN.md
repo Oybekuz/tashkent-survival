@@ -1,4 +1,4 @@
-# Event scenes and uniforms by place (owner, 2026-12-10) — step 1 done
+# Event scenes and uniforms by place (owner, 2026-12-10) — steps 1-3 done
 
 Owner: "at some places, create 'events'. For example 2-3 medical cars and bunch of zombies around must be generated in medical
 clothings. somewhere national guard cars and military zombies around. somewhere bunch of zombies in chemical protection suits.
@@ -25,6 +25,13 @@ cars mirrored in Go).
   on the chest, waist, cuffs and shins; a yellow / white / red helmet); items firecoat, firepants, firehelmet; zombie variant
   'firefighter' (weight 0: FIRE stations 60 %, later the fire crew scene). No separate National Guard look yet (military fits).
   Screenshot design/progress/2026-12-10-firefighter.jpg.
+- Step 3 done: public/src/events.js eventScene, called by deriveGame after specialCars (browser and tools/gamegen.mjs agree):
+  6 % of tiles with outdoor spawn points (by tile key hash) hold a scene at one of them: medical (2-3 ambulances at odd angles,
+  8-15 doctors / scrubs), guard (Guard truck + 4x4, 6-10 soldiers), hazmat (0-1 Guard truck, 6-10 in protective suits with a
+  few soldiers), fire (1-2 fire engines, 5-8 firefighters); the kind is weighted by the tile's buildings (MED, POLICE,
+  INDUSTRIAL, FIRE). Vehicles through parking(); the infected as D.zev [x, z, variant] -> tile file "zev" -> Go Tile.Zev,
+  spawned once at the tile's first population (zombies.go spawnTile, after the metro). 5 scenes in the 64 tiles round the
+  centre (e.g. 0_1 three ambulances at 114, 456). Tiles already generated keep their old data (delete data/gamedata).
 
 ## Plan
 1. Uniforms by place: a zombie spawned in / near a building gets a biased variant: MED doctor / scrubs much more often; SCHOOL

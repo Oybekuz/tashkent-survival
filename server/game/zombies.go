@@ -337,6 +337,29 @@ func (s *Sim) spawnTile(t *Tile) {
 			s.makeZombie(zx, zz, y, rnd, false)
 		}
 	}
+	// an event scene (public/src/events.js): ambulances with medical staff, a Guard checkpoint, a chemical cordon, a fire crew
+	for i := 0; i+2 < len(t.Zev); i += 3 {
+		if len(s.Zombies) >= MaxZombies {
+			break
+		}
+		x, z, v := t.Zev[i], t.Zev[i+1], int(t.Zev[i+2])
+		y := s.Map.SpawnFloor(x, z)
+		if v < 0 || v >= len(ZombieVariants) || !s.Map.Col.Free(x, z, 0.36, y) {
+			continue
+		}
+		near := false
+		for _, p := range s.Players {
+			if math.Hypot(x-p.X, z-p.Z) < safe {
+				near = true
+			}
+		}
+		if near {
+			continue
+		}
+		zb := s.makeZombie(x, z, y, rnd, ZombieVariants[v].ID == "police")
+		zb.Var = v
+		zb.State, zb.T = "idle", rnd.Float64()*4
+	}
 }
 
 // ---------------------------------------------------------------------------------------------------- reactions

@@ -95,6 +95,7 @@ type Tile struct {
 	gone      map[string]bool     // city ids removed (applyGone)
 	Links     []*Link             // ladders and lifts (gametower.go)
 	Zmet      []float64           // metro spawn points (spawnTile, first visit only)
+	Zev       []float64           // event scene: x z variant (spawnTile, first visit only)
 }
 
 // Link: a ladder or a lift of a set piece. A, B: bottom and top (world metres, y absolute); lifts stop at Stops.
@@ -410,6 +411,7 @@ func (m *Map) Load(f *TileFile, terr *Terrain, st *TileState) *Tile {
 	}
 	t.Links = f.Links
 	t.Zmet = f.Zmet
+	t.Zev = f.Zev
 	m.loadBuilt(t, st)
 	m.Tiles[k] = t
 	m.byXZ[skey(t.Tx, t.Tz)] = t
