@@ -104,3 +104,7 @@ logos). Black steel wheels: `S.rim` tints the instanced rims (`Vehicles.rimTint`
 Placement: `public/src/specialcars.js` (see its header), called at the end of `deriveGame`; ids end in `s<n>` (`carId`), and
 `rollCar` / Go `RollCar` read the type from that. Boots roll `trunk@<lk>` (items.js). Armour: `dmg` scales crash, run-over
 and zombie damage and the chance a zombie breaks the glass (vehicles.js, server/gamecar.go).
+`L` of these types is the whole length with ram frame / bull-bar / spare wheel / steps (collision and parking), `Lb` the
+body's (the loft). Triangles near body+glass / far / wreck: guardtruck 17752+160 / 2276 / 15510, guard4x4 15618+192 / 2138 /
+13968, ambulance 13192+136 / 1448 / 12260, firetruck 10860+112 / 1640 / 9450. Renders: `design/progress/cars_guard/`
+(`<type>_35`, `<type>_rear`, `<type>_seat`, `all_35`, `all_wreck`, `all_far`, `all_night`, `ingame_firestation`).
