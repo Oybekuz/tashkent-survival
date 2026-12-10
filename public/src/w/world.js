@@ -182,7 +182,8 @@ export class World {
   work(t0) {
     while (this.jobs.length) {
       const J = this.jobs[0];
-      try { if (this.tiles.get(J.k) !== J.t || J.it.next().done) this.jobs.shift(); } catch (e) { this.jobs.shift(); console.error('tile', J.k, e); }
+      let r = null; try { if (this.tiles.get(J.k) !== J.t || (r = J.it.next()).done) this.jobs.shift(); } catch (e) { this.jobs.shift(); console.error('tile', J.k, e); }
+      if (r && r.value === 'wait') return;                        // its shaders are still compiling: try again next frame
       if (performance.now() - t0 >= this.budget) return;
     }
   }
@@ -205,6 +206,12 @@ export class World {
     for (const name in d.kit) { part[name] = d.kit[name]; nv += d.kit[name].pos.length / 3; if (nv > 150000) { this.meshes(part, N, N.kitObjects, off); part = {}; nv = 0; yield; } }
     this.meshes(part, N, N.kitObjects, off); yield;
     yield* this.joinBlocks(N, off);
+    // shaders of the new kit compile in the background first (the game sets precompile): a material the scene has not drawn yet
+    // would otherwise stall the frame that shows it for as long as the driver takes (seconds on D3D11); the old kit stays meanwhile
+    if (this.precompile) {
+      let ready = false; const t1 = performance.now(); this.precompile(off).then(() => { ready = true; }, () => { ready = true; });
+      while (!ready && performance.now() - t1 < 10000) yield 'wait';
+    }
     // the gameplay data (gworld.applyGame) is derived now and put in place together with the kit
     const game = this.onGameTile && d.game !== undefined ? this.onGameTile(t, d.detail >= 2 ? null : d.game, d.parts || t.parts) : null;
     if (game) { for (let r = game.next(); !r.done && r.value !== 'swap'; r = game.next()) yield; yield; }

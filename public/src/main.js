@@ -84,6 +84,9 @@ class Game {
     this.torch.position.set(0.22, -0.18, 0.1); this.torchT = new THREE.Object3D(); this.torchT.position.set(0, -0.05, -1);
     this.camera.add(this.torch, this.torchT); this.torch.target = this.torchT;
     this.candle = new THREE.PointLight(0xffb060, 0, 10, 1.4); this.candle.position.set(0.2, -0.2, -0.3); this.camera.add(this.candle);
+    // campfire light: a fixed pool given to the nearest lit fires (a light per fire changed the scene's light count, and every
+    // lit shader was compiled again: a freeze of seconds whenever a fire was laid or came into the list)
+    this.fireLights = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xff9a40, 0, 16, 1.5); this.scene.add(l); return l; });
     this.clock = 0; this.last = performance.now(); this.hitStopT = 0;
     this.running = false; this.paused = false; this.sleeping = false; this.sleepQuality = 1;
     this.time = { day: 0, hour: 9 };
@@ -155,7 +158,7 @@ class Game {
     this.zombies.clear(); this.vehicles.clear();
     for (const t of this.world.nearTiles.slice()) this.world.dropNear(t);
     for (const m of this.pileMeshes) this.scene.remove(m); this.pileMeshes = [];
-    for (const f of this.fires) { this.scene.remove(f.mesh); this.scene.remove(f.light); } this.fires = [];
+    for (const f of this.fires) this.scene.remove(f.mesh); this.fires = [];
     for (const r of this.raincs || []) this.scene.remove(r.mesh); this.raincs = [];
     for (const m of this.plantMeshes || []) this.scene.remove(m); this.plantMeshes = [];
     this.sleeping = false; this.ui.sleep(false); this.heli = null; this.curLm = null; this.outT = 0;
@@ -169,6 +172,9 @@ class Game {
     // stream until the surroundings are ready. Only this place is streamed meanwhile: the menu backdrop (frame) orbits it
     // instead of the city centre, otherwise the two fight over the tiles and every one is dropped as soon as it is built.
     this.loadAt = { x: P.pos.x, z: P.pos.z };
+    if (this.mp && this.mp.lightPool) this.mp.lightPool();          // every light the game will use is in the scene before the shaders are made
+    this.vehicles.worldOcc();                                       // and every material has its final shader code
+    this.world.prewarm();                                           // bodies, cars, lights: their shaders compile while the city loads
     const t0 = performance.now(); let shown = 0;
     await new Promise((res) => {
       const tick = () => {
@@ -184,6 +190,7 @@ class Game {
     this.rebuildPiles(); this.rebuildFires();
     this.view.setWeapon(P.weapon);
     this.running = true; this.last = performance.now();
+    this.world.prewarm();                                           // and whatever the loaded tiles added
     this.ui.back = null; this.ui.showMenu(null);
     this.ui.relock();
     this.autosaveT = 45;
@@ -322,7 +329,7 @@ class Game {
   }
 
   rebuildFires() {
-    for (const f of this.fires) { this.scene.remove(f.mesh); this.scene.remove(f.light); }
+    for (const f of this.fires) this.scene.remove(f.mesh);
     this.fires = [];
     for (const s of this.state.fires) {
       const g = new THREE.Group();
@@ -330,9 +337,8 @@ class Game {
       for (let i = 0; i < 3; i++) { const lg = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.09, 0.1), new THREE.MeshLambertMaterial({ color: 0x4a3524 })); lg.position.y = 0.1 + i * 0.04; lg.rotation.y = i * 1.05; g.add(lg); }
       const flame = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 6), new THREE.MeshBasicMaterial({ color: 0xffa030, transparent: true, opacity: 0.85 })); flame.position.y = 0.42; g.add(flame);
       g.position.set(s.x, s.y || 0, s.z);
-      const light = new THREE.PointLight(0xff9a40, 0, 16, 1.5); light.position.set(s.x, (s.y || 0) + 0.8, s.z);
-      this.scene.add(g, light);
-      this.fires.push({ s, mesh: g, flame, light });
+      this.scene.add(g);
+      this.fires.push({ s, mesh: g, flame });
     }
   }
 
@@ -705,9 +711,12 @@ class Game {
     for (const fi of this.fires) {
       const s = fi.s;
       if (s.lit) { s.fuel -= this.gameHours(dt); if (s.fuel <= 0) { s.lit = 0; s.fuel = 0; } }
-      fi.flame.visible = !!s.lit; fi.light.intensity = s.lit ? 26 + Math.sin(this.clock * 13) * 4 + Math.sin(this.clock * 29) * 3 : 0;
+      fi.flame.visible = !!s.lit;
       if (s.lit) fi.flame.scale.set(1 + Math.sin(this.clock * 17) * 0.12, 1 + Math.sin(this.clock * 11) * 0.2, 1);
     }
+    { const lit = this.fires.filter((fi) => fi.s.lit && Math.hypot(fi.s.x - P.pos.x, fi.s.z - P.pos.z) < 120);
+      if (lit.length > this.fireLights.length) lit.sort((a, b) => Math.hypot(a.s.x - P.pos.x, a.s.z - P.pos.z) - Math.hypot(b.s.x - P.pos.x, b.s.z - P.pos.z));
+      this.fireLights.forEach((l, i) => { const fi = lit[i]; if (!fi) { l.intensity = 0; return; } l.position.set(fi.s.x, (fi.s.y || 0) + 0.8, fi.s.z); l.intensity = 26 + Math.sin(this.clock * 13 + i) * 4 + Math.sin(this.clock * 29 + i) * 3; }); }
     // the quarantine line
     if (!this.world.insideBoundary(P.pos.x, P.pos.z)) {
       this.outT += dt;

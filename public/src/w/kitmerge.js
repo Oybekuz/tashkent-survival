@@ -83,6 +83,11 @@ export class KitMerge {
       out.push({ mesh: m, ranges });
       if ((done += nv) > 150000) { done = 0; yield; if (c.ver !== ver || this.chunks.get(key) !== c) { for (const M of out) M.mesh.geometry.dispose(); return; } }
     }
+    if (this.precompile && out.length) {                       // (the game sets it: World.precompile) shaders first, in the background
+      const tmp = new THREE.Group(); for (const M of out) tmp.add(M.mesh);
+      let ready = false; const t1 = performance.now(); this.precompile(tmp).then(() => { ready = true; }, () => { ready = true; });
+      while (!ready && performance.now() - t1 < 10000) { yield; if (c.ver !== ver || this.chunks.get(key) !== c) { for (const M of out) M.mesh.geometry.dispose(); return; } }
+    }
     this.clear(c); for (const M of out) this.group.add(M.mesh); c.merged = out;
     if (this.shadows) c.standDue = true;     // its shadow stand-ins come a frame later (the merge is enough work for one)
     for (const mb of c.members.values()) for (const m of mb.meshes) { m.visible = false; m.geometry.dispose(); }   // GPU copy freed; the arrays stay as the source

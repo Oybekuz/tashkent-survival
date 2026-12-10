@@ -302,13 +302,19 @@ export class Vehicles {
   }
 
   // ------------------------------------------------------------------ per frame
-  update(dt) {
-    const g = this.game, P = g.player, car = P.vehicle;
-    if (!this.occ && g.world.mats && g.world.mats.occ) {     // once: cars, wheels, bodies and planks get darker under roofs like the world
+  // once: cars, wheels, bodies and planks get darker under roofs like the world (before their shaders are first made: main.js
+  // enterWorld calls it ahead of the shader prewarm, so they are not compiled twice)
+  worldOcc() {
+    const g = this.game;
+    if (!this.occ && g.world.mats && g.world.mats.occ) {
       const M = g.world.mats, B = g.zombies && g.zombies.bodies;
       for (const m of [this.mat, this.wheelMat, ...(B && B.materials ? B.materials : []), g.world.planks && g.world.planks.material].filter(Boolean)) { M.occ(m); m.needsUpdate = true; }
       this.occ = true;
     }
+  }
+  update(dt) {
+    const g = this.game, P = g.player, car = P.vehicle;
+    this.worldOcc();
     for (const c of this.list) {
       const d = Math.abs(c.x - P.pos.x) + Math.abs(c.z - P.pos.z);
       c.root.visible = d < 260;                                                       // parked cars far away are not drawn
