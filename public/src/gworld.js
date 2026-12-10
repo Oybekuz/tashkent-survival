@@ -75,6 +75,7 @@ export class EnvSky {
     // lying snow: the server's depth (cm; ?snow=cm offline) -> cover 0..1, a full cover from about 6 cm, eased in and out
     const E = this.game.env, cm = E && E.snow != null ? E.snow : Number((this.game.q && this.game.q.get('snow')) || 0);
     U.uSnowCover.value += (Math.min(1, Math.max(0, cm / 6)) - U.uSnowCover.value) * Math.min(1, dt * 0.5);
+    U.uFrost.value = E && E.frost != null ? E.frost : Number((this.game.q && this.game.q.get('frost')) || 0);   // minutes of snowfall: windows ice over
     // rain / snow drops (w/precip.js): off underground (metro, road tunnels); dimmer at night
     const under = cam.position.y < (this.gw.lastGround ?? -1e9) - 2.5, fall = Math.max(this.rain, this.snowFall);
     this.precip.update(dt, cam, fall, this.snowFall > this.rain, 1 - this.darkness * 0.8, under, () => this.roofSource(), this.roofKey());

@@ -69,3 +69,19 @@ func TestClimateDate(t *testing.T) {
 		}
 	}
 }
+
+func TestFrostStep(t *testing.T) {
+	f := 0.0
+	for i := 0; i < 15*60; i++ { // a quarter of an hour of snow
+		f = FrostStep(f, "snow", -2, 1)
+	}
+	if math.Abs(f-15) > 0.01 {
+		t.Fatalf("15 minutes of snow: frost %.2f, want 15", f)
+	}
+	if g := FrostStep(f, "clear", -8, 600); g != f {
+		t.Fatalf("hard frost should hold the windows' frost: %.2f -> %.2f", f, g)
+	}
+	if g := FrostStep(f, "clear", 4, 600); math.Abs(g-(f-20)) > 0.01 && g != 0 {
+		t.Fatalf("thaw: %.2f -> %.2f", f, g)
+	}
+}

@@ -30,7 +30,8 @@ package main
 // respawnOutsidePerHour new ones on unloaded outskirts per game hour (in the whole world).
 //
 // Server -> client: {t:"env", power:{mode, first, last, seed, over}, water:{on, offDay}, weather, temp (°C outside), snow (cm on
-// open ground), dpm (days per month)}   on join and on every change (temperature by 0.5 °C, snow by 0.5 cm)
+// open ground), frost (minutes of snowfall on the windows), dpm (days per month)}   on join and on every change (temperature by
+// 0.5 °C, snow by 0.5 cm, frost by half a minute)
 
 import (
 	"encoding/json"
@@ -94,26 +95,29 @@ func defaultEnv() envConf {
 }
 
 type env struct {
-	path     string
-	mod      time.Time
-	conf     envConf
-	power    *game.Power
-	dist     *game.Districts
-	names    []string
-	centre   [2]float64 // where migrating zombies drift toward (the "City Centre" spawn of public/world/meta.json)
-	weather  string
-	checkT   float64
-	clim     *game.Climate
-	temp     float64 // outside air, °C
-	snow     float64 // cm of snow on open ground (saved with the world)
-	sentT    float64
-	sentS    float64
+	path    string
+	mod     time.Time
+	conf    envConf
+	power   *game.Power
+	dist    *game.Districts
+	names   []string
+	centre  [2]float64 // where migrating zombies drift toward (the "City Centre" spawn of public/world/meta.json)
+	weather string
+	checkT  float64
+	clim    *game.Climate
+	temp    float64 // outside air, °C
+	snow    float64 // cm of snow on open ground (saved with the world)
+	frost   float64 // minutes (real time) of snowfall the windows have had: they ice over after 10-20 (saved)
+	sentF   float64
+	sentT   float64
+	sentS   float64
 }
 
 // loadEnv reads the config (writing the defaults if there is none) and the district names from public/world/meta.json.
 func (w *World) loadEnv(path, root string) {
 	e := &env{path: path, dist: game.NewDistricts(root), weather: "clear", clim: game.NewClimate(int64(WORLDSEED), 10), sentT: -99}
 	w.st.getWorld("snow", &e.snow)
+	w.st.getWorld("frost", &e.frost)
 	var meta struct {
 		Districts []string `json:"districts"`
 		Spawns    []struct {
@@ -218,7 +222,9 @@ func (w *World) envStep(dt float64) {
 	old := e.weather
 	w.weatherNow()
 	e.snow = game.SnowStep(e.snow, e.weather, e.temp, w.clock.Hours, dt*w.rate)
-	if changed || e.weather != old || math.Abs(e.temp-e.sentT) >= 0.5 || math.Abs(e.snow-e.sentS) >= 0.5 || (e.snow == 0) != (e.sentS == 0) {
+	e.frost = game.FrostStep(e.frost, e.weather, e.temp, dt)
+	if changed || e.weather != old || math.Abs(e.temp-e.sentT) >= 0.5 || math.Abs(e.snow-e.sentS) >= 0.5 || (e.snow == 0) != (e.sentS == 0) ||
+		math.Abs(e.frost-e.sentF) >= 0.5 || (e.frost == 0) != (e.sentF == 0) {
 		w.all(w.envMsg())
 	}
 }
@@ -282,10 +288,10 @@ func (w *World) envMsg() msg {
 		return msg{"t": "env"}
 	}
 	p := e.conf.Power
-	e.sentT, e.sentS = e.temp, e.snow
+	e.sentT, e.sentS, e.sentF = e.temp, e.snow, e.frost
 	return msg{"t": "env", "power": msg{"mode": p.Mode, "first": e.power.Conf.First, "last": e.power.Conf.Last, "seed": seedOr(p.Seed), "over": p.Over},
 		"water": msg{"mode": e.conf.Water.Mode, "offDay": e.conf.Water.OffDay}, "weather": e.weather,
-		"temp": math.Round(e.temp*10) / 10, "snow": math.Round(e.snow*10) / 10, "dpm": e.clim.DaysPerMonth,
+		"temp": math.Round(e.temp*10) / 10, "snow": math.Round(e.snow*10) / 10, "frost": math.Round(e.frost*10) / 10, "dpm": e.clim.DaysPerMonth,
 		"pvp": e.conf.Players.PvP, "view": VIEW}
 }
 

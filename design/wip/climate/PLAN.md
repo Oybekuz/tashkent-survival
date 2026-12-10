@@ -46,7 +46,11 @@ lower happen, not every year. Winters alternate rain and snow; snow lies only a 
   and have nothing above them (roofs, open ground, tree tops; not floors under a roof), patchy below ~3 cm, all over from ~6 cm;
   U.uSnowCover from the server's snow depth (gworld.js; ?snow=cm offline). Graphics "low" has no occlusion map, so no snow cover.
   Known: the terrain's flat triangles show as faint bands on white slopes (lighting, not the snow).
-  Not done: splashes / ripples, wet roofs dripping.
+  Window frost (owner 2026-12-10: "windows freeze ... after 10-20 minutes when snow started"): server env.frost = minutes of
+  snowfall in real time (game.FrostStep: grows while it snows, holds below -3 °C, thaws above 0; saved as world key "frost");
+  env.js FROST_GLSL / FROST_APPLY on every whole-pane glass material (not shards): each window by its grid cell and storey ices
+  over at its own point between 10 and 20 minutes, over 4 minutes, as crystals along the pane; ?frost=min offline.
+  Not done: car windows, splashes / ripples, wet roofs dripping.
 - Phases 3-7 not started. The owner: "not all this plans we will do today. add them to plans".
 
 ## Phases (each its own commit, tests with --jobs 1)

@@ -136,6 +136,28 @@ export const SNOW_APPLY = /* glsl */`
     float sn = snowAt(sP, sN);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.88, 0.92), sn); roughnessFactor = mix(roughnessFactor, 0.75, sn); metalnessFactor = mix(metalnessFactor, 0.0, sn);
     normal = normalize(mix(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, sn * 0.95)); }   // a smooth blanket: hides the terrain facets`;
+// Window frost: each window (by its 1.5 m grid cell and storey) ices over at its own point between 10 and 20 minutes of
+// snowfall, growing over 4 minutes: a faint haze first, then feathery crystals until the pane is frosted white.
+export const FROST_GLSL = /* glsl */`
+  uniform float uFrost;
+  float frH(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+  float frN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(frH(i), frH(i + vec2(1.0, 0.0)), f.x), mix(frH(i + vec2(0.0, 1.0)), frH(i + vec2(1.0, 1.0)), f.x), f.y); }`;
+export const FROST_APPLY = /* glsl */`
+  if (uFrost > 9.9) {
+    vec3 fP = (vec4(-vViewPosition, 0.0) * viewMatrix).xyz + cameraPosition;
+    vec2 cell = floor(mod(fP.xz, 4096.0) / 1.5) + floor(fP.y / 3.0) * vec2(7.0, 13.0);
+    float a = clamp((uFrost - 10.0 - 10.0 * frH(cell)) / 4.0, 0.0, 1.0);
+    if (a > 0.0) {
+      vec3 fN = (vec4(normal, 0.0) * viewMatrix).xyz; vec2 tg = normalize(vec2(fN.z, -fN.x) + vec2(1e-4, 0.0));
+      vec2 q = vec2(mod(dot(fP.xz, tg), 512.0), fP.y);         // along the pane and up, whichever way the wall runs
+      float c = frN(q * 2.5) * 0.5 + frN(q * 8.0 + 3.0) * 0.3 + frN(q * 23.0 + 7.0) * 0.2;
+      float ridge = 1.0 - abs(2.0 * frN(q * vec2(11.0, 17.0) + 5.0) - 1.0);              // feathery veins
+      float v = c * 0.75 + ridge * 0.35, fr = max(a * 0.25, smoothstep(1.05 - a * 0.5, 1.2 - a * 0.5, v) * 0.92);   // never a flat sheet
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.86, 0.92) * mix(0.78, 1.05, c), fr); diffuseColor.a = mix(diffuseColor.a, 0.88, fr);
+      roughnessFactor = mix(roughnessFactor, 0.55, fr); metalnessFactor = mix(metalnessFactor, 0.05, fr);
+    }
+  }`;
 const _cc = new THREE.Color();
 export class SkyOcc {
   // the map stores the height of the highest surface per texel (half float, metres above a base 200 m under the viewer,
@@ -291,7 +313,7 @@ export function makeSky() {
 export const U = {
   uWet: { value: 0 }, uTime: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) },
   uLeafTint: { value: new THREE.Color(1, 1, 1) }, uTrans: { value: 1 }, uWindows: { value: 0 }, uLamps: { value: 0 },
-  uSnowCover: { value: 0 },          // lying snow 0..1 (patches .. all over), from the server's snow depth (gworld.js)
+  uSnowCover: { value: 0 }, uFrost: { value: 0 },   // uFrost: minutes of snowfall on the windows (server env.frost)          // lying snow 0..1 (patches .. all over), from the server's snow depth (gworld.js)
 };
 
 export class Env {

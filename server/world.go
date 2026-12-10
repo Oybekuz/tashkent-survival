@@ -218,6 +218,7 @@ func (w *World) save() {
 	_ = w.st.setWorld("clock", w.clock)
 	if w.env != nil {
 		_ = w.st.setWorld("snow", w.env.snow)
+		_ = w.st.setWorld("frost", w.env.frost)
 	}
 	w.saveCars()
 	w.saveFires()

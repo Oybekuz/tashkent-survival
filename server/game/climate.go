@@ -190,3 +190,19 @@ func SnowStep(snow float64, w string, t, h, dt float64) float64 {
 	}
 	return math.Max(0, math.Min(60, snow))
 }
+
+// FrostStep: window frost, in minutes of snowfall (real seconds dt, not game time: the owner asked for windows that ice over
+// 10-20 minutes after the snow starts; each window has its own point in that range, see the glass shader in mats.js). It grows
+// while it snows, holds in a hard frost (below -3 °C), thaws twice as fast as it grew once it is above freezing, slowly between.
+func FrostStep(frost float64, w string, t, dt float64) float64 {
+	m := dt / 60
+	switch {
+	case w == "snow":
+		frost += m
+	case t > 0:
+		frost -= 2 * m
+	case t > -3:
+		frost -= 0.25 * m
+	}
+	return math.Max(0, math.Min(30, frost))
+}

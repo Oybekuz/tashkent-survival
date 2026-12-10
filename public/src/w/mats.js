@@ -1,6 +1,6 @@
 // World material library: scanned PBR sets, the splatted terrain, water. UVs everywhere are in metres.
 import * as THREE from 'three';
-import { U, GLSL_NOISE, OCC, OCC_GLSL, OCC_APPLY, SNOW_GLSL, SNOW_APPLY, gfxOf } from './env.js';
+import { U, GLSL_NOISE, OCC, OCC_GLSL, OCC_APPLY, SNOW_GLSL, SNOW_APPLY, FROST_GLSL, FROST_APPLY, gfxOf } from './env.js';
 import { MATERIALS } from '../kit/materials.js';
 import { CANVAS } from './kitcanvas.js';
 
@@ -36,6 +36,16 @@ export class Mats {
     };
     return m;
   }
+  // window frost after a while of snow (env.js FROST_GLSL): on whole panes, not on shards
+  frost(m) {
+    const prev = m.onBeforeCompile;
+    m.onBeforeCompile = function (s, r) {
+      if (prev) prev.call(this, s, r);
+      s.uniforms.uFrost = U.uFrost;
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FROST_GLSL).replace('#include <lights_physical_fragment>', FROST_APPLY + '\n#include <lights_physical_fragment>');
+    };
+    return m;
+  }
   // Material for a kit part, from the table in public/src/kit/materials.js. Vertex colours carry the per-part tint (stored at half scale).
   kitMat(name) {
     let m = this.kit[name]; if (m) return m;
@@ -51,6 +61,7 @@ export class Mats {
     if (base.startsWith('glass')) { m.side = THREE.DoubleSide; m.userData.noCast = true;
       // both faces in one pass: two-pass double-sided transparency re-derives the program for each pane every frame (three.js)
       if (base === 'glass' || base === 'glass_warm') { m.transparent = true; m.opacity = 0.22; m.depthWrite = false; m.forceSinglePass = true; m.roughness = 0.04; m.metalness = 0.9; m.envMapIntensity = 1.4; } }
+    if (base.startsWith('glass') && base !== 'glass_broken') this.frost(m);
     if (d.alpha) { m.alphaTest = 0.4; m.alphaToCoverage = true; }
     if (d.noCast) m.userData.noCast = true;
     if (d.emissive) { m.emissive = new THREE.Color(d.emissiveColor ?? (d.emissive === 'lamps' ? 0xffb060 : d.emissive === 'fixtures' ? 0xffbd7a : 0xffffff)); m.emissiveIntensity = 0; m.userData.emissive = d.emissive; m.userData.tag = tag; if (d.emissiveCanvas) m.emissiveMap = this.canvas(d.emissiveCanvas); }
