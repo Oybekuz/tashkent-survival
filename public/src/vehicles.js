@@ -509,7 +509,7 @@ export class Vehicles {
     const col = g.world.col, h = T.L / 2 - T.W / 2, r = T.W / 2;
     let cxs = 0, czs = 0;
     for (const k of [1, 0, -1]) {
-      const p = { x: car.x + fx * h * k, z: car.z + fz * h * k }, bx = p.x, bz = p.z;
+      const p = { x: car.x + fx * h * k, z: car.z + fz * h * k, y: car.y || 0 }, bx = p.x, bz = p.z;   // (at the car's height: not the walls of an underpass below the road or of the road under a bridge)
       col.move(p, r, 0, 0, car);
       cxs += p.x - bx; czs += p.z - bz;
     }

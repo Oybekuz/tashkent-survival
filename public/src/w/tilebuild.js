@@ -541,6 +541,7 @@ export function buildKit(json, meta, detail, inst = null, out = null) {
       furniture.push(...A.furniture); if (out) out.apron = A; } catch (e) { console.warn('aprons: ' + (e && e.stack || e)); }
   }
   if (out && detail < 2 && meta.h) out.clips = floorClips(foot, meta.h, (meta.tx || 0) * TILE, (meta.tz || 0) * TILE);
+  bridgeFoot(json, foot);                                  // (after the aprons: cars and benches may stand under an overpass, trees may not)
   const part = g.part(); const meshes = {}; for (const k in part.meshes) meshes['k:' + k] = part.meshes[k];
   for (const key in sets) { const pp = sets[key].part(); for (const k in pp.meshes) meshes['k:' + k + '|' + key] = pp.meshes[k]; }
   return meshes;
@@ -549,6 +550,19 @@ export function buildKit(json, meta, detail, inst = null, out = null) {
 // Door leaves -> instance lists (added to a tile's instances). Each leaf remembers its slot (name, index) so the world can swing it.
 // state.doors[id] = open angle in radians (0 = closed).
 // Trees standing inside a building body (map data that overlaps a footprint) are removed from the tile's instances
+// Road bridge decks as bodies in `foot` (like fam_metro's viaduct decks): the trees under them are dropped (with their trunks),
+// instead of growing up through the deck. A rectangle per deck segment, half a metre longer at each end.
+function bridgeFoot(json, foot) {
+  for (const b of json.br || []) {
+    const [cls, wdm, , walkdm, , , , pts] = b; const n = pts.length / 4; if (n < 2) continue;
+    const fw = cls === 6 || cls === 7 || cls === 12, W2 = wdm / 20 + walkdm / 10 + (fw ? 0.12 : 0.3);
+    for (let i = 0; i < n - 1; i++) {
+      const x0 = pts[i * 4] / 10, z0 = pts[i * 4 + 1] / 10, x1 = pts[i * 4 + 4] / 10, z1 = pts[i * 4 + 5] / 10, L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.05) continue;
+      const ux = (x1 - x0) / L, uz = (z1 - z0) / L, rx = -uz, rz = ux, nx = Math.ceil((L + 1) / GC), nz = Math.ceil(2 * W2 / GC);
+      foot.push({ m: [ux, 0, rx, x0 - ux * 0.5 - rx * W2, 0, 1, 0, 0, uz, 0, rz, z0 - uz * 0.5 - rz * W2], nx, nz, f: new Uint8Array(nx * nz).fill(1) });
+    }
+  }
+}
 function footTest(foot) {
   const inv = foot.map((F) => { const m = F.m; return { ...F, ix: m[3], iz: m[11], ax: m[0], az: m[8], bx: m[2], bz: m[10] }; });
   return (x, z) => { for (const F of inv) { const dx = x - F.ix, dz = z - F.iz, lx = dx * F.ax + dz * F.az, lz = dx * F.bx + dz * F.bz, i = Math.floor(lx / GC), j = Math.floor(lz / GC); if (i >= 0 && j >= 0 && i < F.nx && j < F.nz && F.f[i + j * F.nx]) return true; } return false; };
