@@ -639,6 +639,19 @@ Light and atmosphere only; material colours (`public/src/kit/palette.js`, concep
   a ceiling; the plinth ledge stops at doorways; mahalla washing lines have posts. Tools: `tools/roomshot.mjs` (stand in front
   of the nearest piece of a given furniture type and screenshot), `tools/usetest.mjs`.
 
+**Buildings meet the ground** (owner, 2026-12-10: "homes are not in ground, floating, basements visible"). `node tools/groundcheck.mjs`
+measures every building and mahalla plot against the baked terrain (53,770 buildings, 179,425 plots): 11,390 plots had ground
+more than 0.3 m below their level inside them, 1,676 more than 0.6 m; almost all on levelled pads, because neighbouring pads at
+different heights overlap (the later one wins) and the 2 m raster cannot step at a shared wall; the rest are canals and ditches
+(waterbed is never levelled), streets and canal banks. Walls used to reach only 0.6 m under the ground level and a basement's
+outside face only its top 0.6 m, so houses floated and showed their basements. Now `footDepth` (tilebuild.js) gives each
+building `bp.foot`, how far the terrain round (and under) its outline drops below its level; the foundation block (grid.js
+assembleLevels, also under basements) and the yard walls (`house_yard`) reach down to it (capped at 6 m, never into a covered
+road tunnel). Ground higher than a floor (a neighbour's pad over the footprint: 2,700 buildings over 0.3 m) is pulled under the
+floor in the drawn terrain mesh (`sinkUnderFloors`; physics heights unchanged). Left: within one 2 m raster cell of a wall a
+terrain triangle can still rise above the floor; the real fix is re-baking with each footprint holding its own level (pads
+drawn first, footprints over them). Look at spots with `node tools/groundshot.mjs` (IN=1 for indoors).
+
 ## 13e. Basements, guest rooms, yard gaps (2026-11-20)
 
 - **Basements** (`addBasement` / `maybeBasement` in `public/src/kit/grid_base.js`): `bp.basement` is a level under the ground floor that

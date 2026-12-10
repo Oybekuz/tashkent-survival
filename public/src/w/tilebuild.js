@@ -364,9 +364,27 @@ export function buildKit(json, meta, detail, inst = null, out = null) {
     for (const w of st.windows) windows.push({ ...w, id: bid + ':' + w.key });
     if (st.furniture) for (const f of st.furniture) { const id = bid + ':' + f.n + '@' + Math.round(f.p[0] * 10) + ',' + Math.round(f.p[1] * 10) + ',' + Math.round(f.p[2] * 10); if (!(S.gone && S.gone[id])) furniture.push({ ...f, id }); }   // stable id; dismantled ones (S.gone) are left out   // stable: building + kind + tile-local decimetres
   };
+  // how far below a building's ground level (its matrix y) the terrain around its outline drops: the foundation, the basement's
+  // outer walls and the yard walls reach down to it (a 2 m terrain raster cannot step at a shared wall between two plots levelled
+  // to different heights, so one side always lies lower; without this the house floats there or shows its basement)
+  const footDepth = (mat, mask, nx, nz) => {
+    if (!meta.h) return 0;
+    const on = (i, j) => i >= 0 && j >= 0 && i < nx && j < nz && (!mask || mask[j * nx + i]);
+    let d = 0;
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (on(i, j)) { const p = apply(mat, (i + 0.5) * GC, 0, (j + 0.5) * GC); d = Math.max(d, mat[7] - heightAt(meta.h, p[0], p[2])); }   // (a ditch under it)
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (on(i, j)) for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!on(i + di, j + dj))
+      for (const t of [0.1, 0.5, 0.9]) {
+        const p = apply(mat, (i + 0.5 + di * 0.5 + (dj ? t - 0.5 : 0)) * GC + di * 0.3, 0, (j + 0.5 + dj * 0.5 + (di ? t - 0.5 : 0)) * GC + dj * 0.3);
+        d = Math.max(d, mat[7] - heightAt(meta.h, p[0], p[2]));
+      }
+    return Math.min(6, d);
+  };
   const place = (mat, bp, x, z, bid, use, mask, mnx, mnz) => {
     bp.use = use;
-    { const L0 = bp.levels[0]; if (L0 && L0.floor) foot.push({ m: mat.slice(), nx: bp.nx, nz: bp.nz, f: L0.floor }); }
+    bp.foot = footDepth(mat, mask && (mnx || bp.nx) === bp.nx && (mnz || bp.nz) === bp.nz ? mask : bp.levels[0] && bp.levels[0].floor && use.struct !== 'PLOT' ? bp.levels[0].floor : null, bp.nx, bp.nz);
+    if (json.rt && bp.foot > 0.6) { const cp = []; for (let j = 0; j < bp.nz; j++) for (let i = 0; i < bp.nx; i++) { const p = apply(mat, (i + 0.5) * GC, 0, (j + 0.5) * GC); cp.push(p[0], p[2]); }
+      if (roadTunnelBelow(json, cp, mat[7] - bp.foot - 0.3)) bp.foot = 0.6; }   // (never down into a covered road tunnel)
+    { const L0 = bp.levels[0]; if (L0 && L0.floor) foot.push({ m: mat.slice(), nx: bp.nx, nz: bp.nz, f: L0.floor, y: mat[7] + (bp.base ?? 0.15) }); }   // y: the ground floor's level
     // no basement over a covered road tunnel (it would stand in the tunnel)
     if (json.rt && !bp.basement && !bp.basementTried && bp.levels[0] && bp.levels[0].floor) { const fl = bp.levels[0].floor, cp = [];
       for (let j = 0; j < bp.nz; j++) for (let i = 0; i < bp.nx; i++) if (fl[i + j * bp.nx]) { const p = apply(mat, (i + 0.5) * GC, 0, (j + 0.5) * GC); cp.push(p[0], p[2]); }
@@ -501,6 +519,26 @@ export function buildKit(json, meta, detail, inst = null, out = null) {
 function footTest(foot) {
   const inv = foot.map((F) => { const m = F.m; return { ...F, ix: m[3], iz: m[11], ax: m[0], az: m[8], bx: m[2], bz: m[10] }; });
   return (x, z) => { for (const F of inv) { const dx = x - F.ix, dz = z - F.iz, lx = dx * F.ax + dz * F.az, lz = dx * F.bx + dz * F.bz, i = Math.floor(lx / GC), j = Math.floor(lz / GC); if (i >= 0 && j >= 0 && i < F.nx && j < F.nz && F.f[i + j * F.nx]) return true; } return false; };
+}
+// Terrain vertices inside a building that rise above its ground floor are pulled down under the floor: where a neighbour's levelled
+// pad overlaps a footprint the ground would stick up through the rooms (the foundation, footDepth, hides the dip this leaves along
+// the outside of the wall). Only the drawn mesh;
+// the heights the game walks on are unchanged (floorAt ignores the terrain inside buildings).
+function sinkUnderFloors(pos, foot) {
+  let lo = Infinity; if (!foot || !foot.length) return lo;
+  for (const F of foot) {
+    if (F.y === undefined) continue;
+    const m = F.m, ax = m[0], az = m[8], bx = m[2], bz = m[10], W = F.nx * GC, D = F.nz * GC;
+    const inCell = (lx, lz) => { const i = Math.floor(lx / GC), j = Math.floor(lz / GC); return i >= 0 && j >= 0 && i < F.nx && j < F.nz && F.f[j * F.nx + i]; };
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;          // the body's box in tile metres
+    for (const [u, v] of [[0, 0], [W, 0], [0, D], [W, D]]) { const x = m[3] + m[0] * u + m[2] * v, z = m[11] + m[8] * u + m[10] * v; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    for (let j = Math.max(0, Math.ceil(z0 / CELL)); j <= Math.min(NS - 1, Math.floor(z1 / CELL)); j++) for (let i = Math.max(0, Math.ceil(x0 / CELL)); i <= Math.min(NS - 1, Math.floor(x1 / CELL)); i++) {
+      const v = j * NS + i; if (pos[v * 3 + 1] <= F.y - 0.08) continue;
+      const dx = i * CELL - m[3], dz = j * CELL - m[11], lx = dx * ax + dz * az, lz = dx * bx + dz * bz;
+      if (inCell(lx, lz)) { pos[v * 3 + 1] = F.y - 0.08; lo = Math.min(lo, F.y - 0.08); }
+    }
+  }
+  return lo;
 }
 // trunk / post colliders [x, z, r] * n of the trees dropped above (same test)
 export function dropColsInside(cols, foot) {
@@ -638,6 +676,7 @@ export function buildTile(bin, json, tx = 0, tz = 0, meta0 = {}, detail = 1) {
   if (meta.physics !== false) { const od = outdoor(json, bin.h, tx, tz); od.cols = dropColsInside(od.cols, kout.foot); game = { ...kout.phys, furniture: kout.furniture, ...od }; }
   // terrain skirts (dropped 4 m at tile edges) must not hang into a shallow metro tunnel: stop them 0.2 m above its roof
   const terrain = buildTerrain(bin);
+  terrain.minY = Math.min(terrain.minY, sinkUnderFloors(terrain.pos, kout.foot) - 4);
   if (json.mt && json.mt.a) { const P = terrain.pos, sk = NS * NS;
     for (let v = sk; v < sk + 4 * NS; v++) { const wx = P[v * 3] + ox, wz = P[v * 3 + 2] + oz; let top = -1e9;
       for (const w of json.mt.a) for (let j = 0; j < w.x.length; j++) { const dx = wx - w.x[j], dz = wz - w.z[j]; if (Math.abs(dx * w.tx[j] + dz * w.tz[j]) > 2.0) continue;   // along the tunnel: this sample's slice (twin bores sit far apart across it)

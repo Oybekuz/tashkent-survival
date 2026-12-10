@@ -254,7 +254,7 @@ defPiece('house_yard', { h: 2.4 }, (g, lod, c) => {
   if (c.opt?.merged && lod) return;
   const o = c.opt || {}, S = c.style;
   const base = c.bp?.base ?? 0.15;
-  const y0 = -base - 0.25;
+  const y0 = -base - Math.max(0.25, (c.bp?.foot || 0) + 0.15 - base);   // down to the lowest ground round the plot (tilebuild footDepth)
   const h = (o.h ?? S.yardH ?? 2.4) + (o.dy || 0);
   const top = o.top ?? S.cap ?? 'flat';
   const party = !!o.party;

@@ -405,7 +405,11 @@ function assembleLevels(g, bp, lod, part) {
   let y = baseY(bp); const nx = bp.nx, nz = bp.nz;
   // foundation / plinth block under the ground floor (a basement's walls take its place)
   const m0 = bp.levels[0] && bp.levels[0].floor;
-  if (E && m0 && y > 0.05 && !bp.basement) for (const [i0, j0, i1, j1] of rects(nx, nz, m0)) g.box(S0.plinth, i0 * CELL, -0.6, j0 * CELL, i1 * CELL, y, j1 * CELL, { skip: 'yY', color: S0.plinthTint });
+  // down to the lowest terrain round the outline (bp.foot, from the tile builder); a basement's own walls show only their top 0.6 m
+  // outside, so under a basement the block starts below that band
+  const fd = Math.max(0.6, (bp.foot || 0) + 0.15);
+  if (E && m0 && y > 0.05 && !bp.basement) for (const [i0, j0, i1, j1] of rects(nx, nz, m0)) g.box(S0.plinth, i0 * CELL, -fd, j0 * CELL, i1 * CELL, y, j1 * CELL, { skip: 'yY', color: S0.plinthTint });
+  if (E && m0 && bp.basement && y - 0.6 > -fd) for (const [i0, j0, i1, j1] of rects(nx, nz, m0)) g.box(S0.plinth, i0 * CELL, -fd, j0 * CELL, i1 * CELL, y - 0.58, j1 * CELL, { skip: 'yY', color: S0.plinthTint });
   for (let k = 0; k < LV.length; k++) {
     const L = LV[k], top = k === LV.length - 1; const rm = levelRooms(bp, k);
     // floor slab with ceiling below
