@@ -157,7 +157,8 @@ To resume a family, give a worker: `public/src/kit/README.md` (section "Construc
   heat and clothing warmth, car cabins, zombies slower in the cold, rain barrels, plants). Later: frost on car windows, splashes
   and ripples, dripping roofs, indoor planters, a farming skill.
 - **Event scenes and uniforms by place** (owner 2026-12-10): ambulances with medics, National Guard posts, hazmat teams, fire
-  crews; uniforms near hospitals, schools, banks: `design/wip/events/PLAN.md` (planned, not started).
+  crews; uniforms near hospitals, schools, banks: `design/wip/events/PLAN.md` (done 2026-12-10: uniforms by place, firefighter
+  outfit, scenes in 6 % of tiles; needs `rm -rf data/gamedata` on the server to show in tiles generated before).
 - **National Guard vehicles, ambulance, fire engine** (owner 2026-12-10, photos of the Guard's armoured truck and 4x4): done and
   merged (public/src/specialcars.js, notes in design/wip/cars_model/NOTES.md). Left: tiny turret vision windows, one rear bench in
   the fire engine. `parking()` in specialcars.js is the entry point for the event scenes.

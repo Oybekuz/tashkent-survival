@@ -1,4 +1,4 @@
-# Event scenes and uniforms by place (owner, 2026-12-10) — steps 1-3 done
+# Event scenes and uniforms by place (owner, 2026-12-10) — done
 
 Owner: "at some places, create 'events'. For example 2-3 medical cars and bunch of zombies around must be generated in medical
 clothings. somewhere national guard cars and military zombies around. somewhere bunch of zombies in chemical protection suits.
@@ -32,6 +32,8 @@ cars mirrored in Go).
   INDUSTRIAL, FIRE). Vehicles through parking(); the infected as D.zev [x, z, variant] -> tile file "zev" -> Go Tile.Zev,
   spawned once at the tile's first population (zombies.go spawnTile, after the metro). 5 scenes in the 64 tiles round the
   centre (e.g. 0_1 three ambulances at 114, 456). Tiles already generated keep their old data (delete data/gamedata).
+- Step 4: Go TestPlaceVariant (heat_test.go), node tools/tests/events_test.mjs (0_1 medical scene, the same twice; in the full
+  suite). Later: a burnt building by the fire crew, a separate National Guard look, scene loot (stretchers, kits) in the vehicles.
 
 ## Plan
 1. Uniforms by place: a zombie spawned in / near a building gets a biased variant: MED doctor / scrubs much more often; SCHOOL
