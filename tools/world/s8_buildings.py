@@ -93,6 +93,15 @@ wtree = STRtree(WATER) if WATER else None
 def wet(poly):
     if wtree is None or poly is None or poly.area <= 0: return 0.0
     return sum(WATER[j].intersection(poly).area for j in qsorted(wtree, poly, predicate='intersects')) / poly.area
+# a house in a canal: the terrain bake cuts banks into the ground round every canal, so a house with 5 % of its footprint in the
+# water, or a fifth of it within 3 m of the water (on the bank cut), would stand over the canal on columns: it is left out
+# (a house that only overhangs the bank a little keeps its foundation and stands on columns there, tilebuild footDepth)
+WATER3M = [g.buffer(3.0) for g in WATER]
+w3tree = STRtree(WATER3M) if WATER3M else None
+def in_canal(poly):
+    if w3tree is None or poly is None or poly.area <= 0: return False
+    if wet(poly) >= 0.05: return True
+    return sum(WATER3M[j].intersection(poly).area for j in qsorted(w3tree, poly, predicate='intersects')) / poly.area >= 0.2
 pads = []                       # (polygon, y) for the terrain bake
 stats = Counter(); fam_count = Counter()
 tileset = set(TILES)
@@ -101,7 +110,7 @@ for bi, b in enumerate(C.B):
     if b['id'] in EXCLUDE: stats['skip_metro'] += 1; continue
     if ctree is not None and any(CUTS[j].intersection(b['p']).area > 0.3 * b['p'].area for j in qsorted(ctree, b['p'], predicate='intersects')):
         stats['skip_roadcut'] += 1; continue
-    if wet(b['p']) > 0.3: stats['skip_water'] += 1; continue
+    if in_canal(b['p']): stats['skip_water'] += 1; continue
     poly = b['p']; c = poly.representative_point()
     k = (int(c.x // T), int(c.y // T))
     if k not in tileset: continue
@@ -167,7 +176,7 @@ for p in PL['plots']:
     k = (int(p['x'] // T), int(p['z'] // T))
     if k not in tileset: continue
     if 'bid' in p and C.B[p['bid']]['id'] in EXCLUDE: stats['skip_metro_plot'] += 1; continue
-    if wet(p.get('poly')) > 0.3: stats['skip_water_plot'] += 1; continue
+    if wet(p.get('poly')) > 0.3 or ('bid' in p and in_canal(C.B[p['bid']]['p'])): stats['skip_water_plot'] += 1; continue   # (its house in a canal)
     tiles[k]['hp'].append([int(p['arch']), int(round((p['x'] - k[0] * T) * 10)), int(round((p['z'] - k[1] * T) * 10)), int(round(p['y'] * 100)),
                            int(round(p['ang'] * 1000)), int(round(p['W'] * 10)), int(round(p['D'] * 10)), int(p['seed']), int(p['flags']), int(round(p.get('verge', 0) * 10))])
     tiles[k]['hi'].append('h' + C.B[p['bid']]['sid'])                       # a plot is its house's: h + the house's id

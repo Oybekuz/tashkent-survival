@@ -653,7 +653,10 @@ walls are cut by the terrain shader: `floorClips` gives up to 32 footprint recta
 terrain is drawn (mats.js uClip*). Over canals (waterbed or bank within one raster step) the wall does not go down to the bed:
 the foundation depth counts dry ground only, and the building stands on 0.36 m concrete columns with footings (`bp.piers`, every
 3 m and at each corner and end of the canal stretch, under the house body and a plot's yard walls), the foundation's underside
-closed; no basement there. 354 buildings (205 mahalla plots), 1,504 columns. Look at spots with `node tools/groundshot.mjs`
+closed; no basement there. Houses standing in a canal are left out by the generator (s8_buildings `in_canal`: 5 % of the
+footprint in the water or a fifth within 3 m of it; a mahalla plot by its house): 174 buildings and 205 plots; 265 buildings
+keep columns where they only overhang a bank (192 of them plots whose yard wall crosses one). `WORLD_JOBS=n` limits the bake
+and street stages to n processes. Look at spots with `node tools/groundshot.mjs`
 (IN=1 for indoors).
 
 ## 13e. Basements, guest rooms, yard gaps (2026-11-20)

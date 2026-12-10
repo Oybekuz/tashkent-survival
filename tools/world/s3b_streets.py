@@ -235,7 +235,7 @@ def chunk_profile(w, emit):
 if __name__ == '__main__':
     out = {t: {} for t in TILES}
     cover = {}
-    with Pool(12) as pool:
+    with Pool(max(1, int(os.environ.get('WORLD_JOBS', 12)))) as pool:   # WORLD_JOBS: fewer processes on a busy machine
         for n, (t, rec, cov) in enumerate(pool.imap_unordered(do_tile, TILES, chunksize=16)):
             out[t].update(rec)
             if cov is not None: cover[t] = cov

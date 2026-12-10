@@ -6,7 +6,7 @@
 //                                               relief water roads plots green buildings pads bake pack metro aprons overview
 //   node tools/build_world.mjs --extract        first write map/data again from the raw extract (node tools/setup.mjs --inputs),
 //                                               only on purpose: a newer extract is a new world
-//   add --verify to compare the result with tools/world.sha256
+//   add --verify to compare the result with tools/world.sha256; WORLD_JOBS=n limits the terrain bake and street stages to n processes
 // Needs Node 20+ and Python 3.11-3.13 (the packages of tools/requirements.txt go to tools/.venv on the first run).
 // MAP_PATCHES=<folder> builds with the patches of another folder (tests).
 import fs from 'node:fs';

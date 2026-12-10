@@ -339,7 +339,7 @@ if __name__ == '__main__':
     c0x, c0z = (a[0] // CHUNK) * CHUNK, (a[1] // CHUNK) * CHUNK
     jobs = [(cx, cz, a) for cz in range(c0z, a[3] + 1, CHUNK) for cx in range(c0x, a[2] + 1, CHUNK)
             if any((cx + i, cz + j) in tileset for i in range(CHUNK) for j in range(CHUNK))]
-    with Pool(min(10, len(jobs))) as pool:
+    with Pool(max(1, min(int(os.environ.get('WORLD_JOBS', 10)), len(jobs)))) as pool:   # WORLD_JOBS: fewer processes on a busy machine
         ntile = 0
         for i, k in enumerate(pool.imap_unordered(run_chunk, jobs)):
             ntile += k
