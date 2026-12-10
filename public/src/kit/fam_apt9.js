@@ -97,7 +97,7 @@ function lod1Glass(g, R, u0, u1, v0, v1, lit = 0.08) {
 
 function win(g, R, u0, u1, y0, y1, z, o = {}) {
   g.box(o.glass || pickGlass(R, o.lit ?? 0.08), u0, y0, z - 0.02, u1, y1, z, { only: 'Z', color: glassTint(R), fit: true });
-  g.box('glass', u0, y0, z - 0.04, u1, y1, z - 0.03, { only: 'z', color: [0.6, 0.62, 0.62] });
+  g.box('glass_in', u0, y0, z - 0.04, u1, y1, z - 0.03, { only: 'z', color: [0.6, 0.62, 0.62] });
   if (o.lod) return;
   const fc = o.frameCol || R.pick(FRAME_COLS), t = o.t ?? 0.065;
   const F = (a, b, c, e, only) => g.box('frame', a, b, z, c, e, z + 0.05, { only, color: fc });

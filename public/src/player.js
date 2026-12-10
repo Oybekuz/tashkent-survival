@@ -415,7 +415,8 @@ export class Player {
 
   // Over a wall: running into it (or Space against it) vaults a low wall or fence (top up to 1 m above the feet) and climbs a
   // yard wall up to 2.4 m (slower, costs breath, not with an injured leg or overloaded), when there is free floor right
-  // behind it to land on. The server accepts one such hop a second (server/game/sim.go Accept).
+  // behind it to land on, room to stand there and room over the wall (gworld.climbRoom). The server accepts one such hop a
+  // second, by the same rule (server/game/sim.go Accept, climb.go).
   tryVault(seg, mx, mz, want) {
     const g = this.game;
     if (!seg || !want || this.crouch || this.vehicle || this.climb || (this.vaultCool || 0) > 0 || !(mx || mz) || this.endur < 5) return false;
@@ -428,8 +429,10 @@ export class Player {
     const x1 = px + nx * (0.3 + (seg.r || 0.13) + 0.32), z1 = pz + nz * (0.3 + (seg.r || 0.13) + 0.32);
     const fy = g.world.floorAt ? g.world.floorAt(x1, z1, this.pos.y + top + 0.1) : this.pos.y;
     if (fy == null || fy > this.pos.y + top - 0.2 || fy < this.pos.y - 2.0) return false;       // a floor to land on, not a drop
-    if (!g.world.col.free(x1, z1, 0.28, fy)) return false;
-    this.climb = { t: 0, dur: top <= 1.0 ? 0.42 + top * 0.2 : 0.5 + top * 0.32, x0: this.pos.x, z0: this.pos.z, x1, z1, vault: top };
+    // room for the body there and over the wall: not into a roof, under the next floor or through the storey above (gworld.climbRoom)
+    if (!g.world.climbRoom(this.pos.x, this.pos.z, this.pos.y, px, pz, this.pos.y + top, x1, z1, fy)) return false;
+    // onto higher ground (beyond a step): the body rises with the climb, so it ends standing on that floor
+    this.climb = { t: 0, dur: top <= 1.0 ? 0.42 + top * 0.2 : 0.5 + top * 0.32, x0: this.pos.x, z0: this.pos.z, x1, z1, vault: top, ...(fy > this.pos.y + 0.3 ? { y0: this.pos.y, y1: fy } : {}) };
     this.vaultCool = 1.0; this.endur = clamp(this.endur - (top <= 1.0 ? 3 : 4 + top * 3), 0, 100);
     g.audio.play('climb', this.pos.x, this.pos.z, 0.55); g.noise(this.pos.x, this.pos.z, 7, 'step');
     return true;

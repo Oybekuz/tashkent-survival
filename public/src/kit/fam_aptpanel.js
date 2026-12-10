@@ -342,7 +342,7 @@ defPiece('aptpanel_win', { family: 'aptpanel', open: 'window', lods: 2 }, (g, lo
   if (!c.outside || c.opt?.plain) {
     const z = ZF - c.style.reveal, fc = c.R.pick(c.style.frames), t = 0.06;
     g.box(pickGlass(c.R, c.style.glassLit), h[0], h[2], z - 0.02, h[1], h[3], z, { only: 'Z', color: glassTint(c.R), fit: true });
-    g.box('glass', h[0], h[2], z - 0.04, h[1], h[3], z - 0.03, { only: 'z', color: [0.6, 0.62, 0.62] });
+    g.box('glass_in', h[0], h[2], z - 0.04, h[1], h[3], z - 0.03, { only: 'z', color: [0.6, 0.62, 0.62] });
     for (const [a, b, p, q] of [[h[0], h[0] + t, h[2], h[3]], [h[1] - t, h[1], h[2], h[3]], [h[0] + t, h[1] - t, h[2], h[2] + t], [h[0] + t, h[1] - t, h[3] - t, h[3]]]) {
       g.box('frame', a, p, z, b, q, z + 0.04, { only: 'Z', color: fc });
     }

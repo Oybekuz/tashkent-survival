@@ -47,7 +47,7 @@ function panes(g, lod, c, u0, u1, y0, y1, o = {}) {
   if (lod) { g.box(gk, u0, y0, WT / 2 + 0.004, u1, y1, WT / 2 + 0.005, { only: 'Z', color: tint, fit: true }); return; }
   const z = WT / 2 - (o.reveal ?? S.reveal), fc = o.fc || R.pick(S.frames), t = 0.065, tL = o.tL ?? t, tR = o.tR ?? t;
   g.box('frame', u0, y0, z - 0.02, u1, y1, z, { only: 'Z', color: fc });
-  g.box('glass', u0, y0, z - 0.04, u1, y1, z - 0.03, { only: 'z', color: [0.6, 0.62, 0.62] });               // seen from inside
+  g.box('glass_in', u0, y0, z - 0.04, u1, y1, z - 0.03, { only: 'z', color: [0.6, 0.62, 0.62] });               // seen from inside
   const nx = o.nx || 1, W = u1 - u0, H = y1 - y0, zp = z + 0.012;
   const ys = o.ny ? Array.from({ length: o.ny + 1 }, (_, i) => y0 + H * i / o.ny) : o.tr ? [y0, y0 + H * o.tr, y1] : [y0, y1];
   const uv = (p, q) => [(p - u0) / W * 1.4, (q - y0) / H * 1.6];

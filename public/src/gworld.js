@@ -20,6 +20,7 @@ import { deriveGame, doorBlocks, wicketFree } from './gamedata.js';
 
 const OPEN = 1.62;                       // radians a door leaf swings open
 const STEP_UP = 0.55;                    // highest step a body walks up without climbing
+const CLIMB_HEAD = 0.9, CLIMB_BODY = 1.8;  // room a climber needs over a wall top, and to stand up where they land (climbRoom)
 
 // ------------------------------------------------------------------------------------------------ height surfaces (16 m hash)
 class Surfaces {
@@ -258,6 +259,30 @@ export class GameWorld {
   standAt(x, z, y = null) {
     const f = this.floorAt(x, z, y); if (f === null || y === null) return f;
     const t = this.fsurf.top(x, z, y, STEP_UP); return t > f ? t : f;
+  }
+  // Room to climb over a wall (player.js tryVault; the server's Map.ClimbRoom, server/game/climb.go, is the same rule): from feet
+  // at (x0, z0, y) over a wall whose top is at `top`, crossed at (hx, hz), onto the floor fy at (x1, z1). The body needs room to
+  // stand where it lands and about a crouched body's height over the wall top: no wall going on above it (the storey above, a
+  // taller pier), no floor slab over the wall or the landing, and no room on either side whose ceiling (the slab or the roof
+  // resting on the wall) is that low. So a house wall never leads into its roof or under the next floor.
+  climbRoom(x0, z0, y, hx, hz, top, x1, z1, fy) {
+    if (!this.col.free(x1, z1, 0.28, fy)) return false;
+    const hi = top + CLIMB_HEAD, segs = this.col.query(hx - 0.8, hz - 0.8, hx + 0.8, hz + 0.8);
+    for (const s of segs) {
+      if (!(s.block & 1) || s.type === SEG.FURN || s.type === SEG.CAR || s.y1 <= top + 0.15 || s.y0 >= hi) continue;
+      const ex = s.x1 - s.x0, ez = s.z1 - s.z0, l2 = ex * ex + ez * ez, t = l2 > 0 ? Math.max(0, Math.min(1, ((hx - s.x0) * ex + (hz - s.z0) * ez) / l2)) : 0;
+      if (Math.hypot(hx - s.x0 - ex * t, hz - s.z0 - ez * t) < 0.1 + s.r) return false;
+    }
+    if (this.surf.top(hx, hz, hi, 0) > top - 0.05 || this.surf.top(x1, z1, Math.max(fy + CLIMB_BODY, hi), 0) > fy + 0.1) return false;
+    if (this.ceilingAt(x1, z1, fy) < Math.max(fy + CLIMB_BODY, hi)) return false;
+    return this.ceilingAt(x0, z0, this.floorAt(x0, z0, y)) >= hi;
+  }
+  // the ceiling over a building's floor at height f (its storey's top: the next slab or the roof); Infinity off a building's floor
+  // and on an open roof (a top level lower than a room: parapets and railings round a flat roof)
+  ceilingAt(x, z, f) {
+    const b = f == null ? null : this.buildingAt(x, z); if (!b || Math.abs(this.surf.top(x, z, f + 0.05, 0) - f) > 0.06) return Infinity;
+    for (const [ly, lh] of b.levels) if (Math.abs(ly - f) < 0.06) return lh < 2 ? Infinity : ly + lh;
+    return Infinity;
   }
 
   // ---------------------------------------------------------------------------------------------- doors / windows

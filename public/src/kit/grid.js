@@ -99,7 +99,7 @@ export function glaze(g, lod, c, u0, u1, v0, v1, o = {}) {
   const gk = o.glass || pickGlass(R, S.glassLit);
   if (lod > 1) { g.box('glass', u0, v0, WT / 2 - 0.02, u1, v1, WT / 2 - 0.01, { only: 'Z', fit: true }); return; }
   windowUnit(g, R, u0, u1, v0, v1, z, { lod, plain: o.plain, frameCol: o.frameCol || R.pick(S.frames), sill: c.outside && !lod && o.sill !== false, glass: gk, split: o.split });
-  if (!lod) g.box('glass', u0, v0, z - 0.04, u1, v1, z - 0.03, { only: 'z', color: [0.6, 0.62, 0.62] });
+  if (!lod) g.box('glass_in', u0, v0, z - 0.04, u1, v1, z - 0.03, { only: 'z', color: [0.6, 0.62, 0.62] });
 }
 
 // ------------------------------------------------------------------------------------------------ core pieces
@@ -444,14 +444,20 @@ function assembleLevels(g, bp, lod, part) {
       if (face === 0 ? I : E) {
         if (face !== 0) { const r = roomBehind(rm, nx, nz, i, j, axis, face); GLASS.lit = !!(r && r.on); }
         const remap0 = g.remap; if (face !== 0) g.remap = signRemap(remap0, GLASS.lit);
-        if (ws && ws.cleared) g.remap = { ...(g.remap || {}), glass: null, glass_curtain: null, glass_lit: null, glass_warm: null, glass_broken: null };       // glass knocked out of the frame
-        else if (ws === 'broken' || (ws && ws.broken)) g.remap = { ...(g.remap || {}), glass: 'glass_broken', glass_curtain: 'glass_broken', glass_lit: 'glass_broken', glass_warm: 'glass_broken' };
+        // a smashed window, up close: the same window with only its glass changed (geo.js G._pane: panes drawn as boxes become
+        // shards or go, curtains stay); glass drawn otherwise (arched panes) is remapped. Farther out the window keeps its look.
+        const smashed = !lod && (ws === 'broken' || (ws && ws.broken)), pane0 = g.pane;
+        if (smashed) {
+          g.pane = { cleared: !!ws.cleared, remap: g.remap };
+          const to = ws.cleared ? null : 'glass_broken';
+          g.remap = { ...(g.remap || {}), glass: to, glass_curtain: to, glass_lit: to, glass_warm: to, glass_in: null, ...(ws.cleared ? { glass_broken: null } : {}) };
+        }
         const tag0 = g.tag; if (g.tagPrefix !== undefined) g.tag = g.tagPrefix + 'w' + k + ':' + i + ':' + j + ':' + axis;    // piece id (tilebuild sets the building prefix)
         g.push(em); if (lod < 2 || P.type !== 'att') P.build(g, Math.min(lod, P.lods - 1), c);
         // the shared door frame around every swinging leaf, so all doors match
         if (lf && !lod && lf.frame !== false) doorFrame(g, lod, DS[0], DS[1], (lf.y0 || 0) + lf.h + 0.02, WT, (face === 0 ? S.intTint || [0.9, 0.88, 0.84] : (S.trimTint || [0.9, 0.88, 0.84])).map((v) => Math.min(0.85, v)), face !== 0);
         if (ws && ws.boards && HOLES.length) { const [u0, u1, v0, v1] = HOLES[0]; g.push(ws.boards > 0 ? M.translate(0, 0, 0) : M.rotY(Math.PI)); if (ws.boards > 0) windowBoards(g, u0, u1, v0, v1, WT / 2 + 0.07, bp.seed + i * 7 + j); else windowBoards(g, -u1, -u0, v0, v1, WT / 2 + 0.01, bp.seed + i * 7 + j); g.pop(); }   // outside boards sit in front of grilles and sills
-        g.pop(); g.remap = remap0; GLASS.lit = false; g.tag = tag0;
+        g.pop(); g.remap = remap0; g.pane = pane0; GLASS.lit = false; g.tag = tag0;
       }
       // interactive records (world coordinates of g): swinging leaves, window openings, light switches beside doorways
       if (lf && lod < 2) {

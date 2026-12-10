@@ -90,7 +90,7 @@ function leanWin(g, lod, c, u0, u1, v0, v1, o = {}) {
   const gt = S.glassTint && gk === 'glass' ? S.glassTint : glassTint(R);
   if (lod) { g.box(gk, u0, v0, ZF - 0.014, u1, v1, ZF - 0.012, { only: 'Z', color: gt, fit: true }); return; }
   g.box(gk, u0, v0, z - 0.02, u1, v1, z, { only: 'Z', color: gt, fit: true });
-  g.box('glass', u0, v0, z - 0.04, u1, v1, z - 0.03, { only: 'z', color: [0.6, 0.62, 0.62] });
+  g.box('glass_in', u0, v0, z - 0.04, u1, v1, z - 0.03, { only: 'z', color: [0.6, 0.62, 0.62] });
   const fc = o.fc || R.pick(S.frames), t = o.t ?? 0.06, F = (a, b, cc, d, only) => g.box('frame', a, b, z, cc, d, z + 0.05, { only, color: fc });
   F(u0, v0, u0 + t, v1, 'ZX'); F(u1 - t, v0, u1, v1, 'Zx'); F(u0 + t, v0, u1 - t, v0 + t, 'ZY'); F(u0 + t, v1 - t, u1 - t, v1, 'Zy');
   for (const s of o.mull ?? [R.pick([0.5, 0.36, 0.64])]) { const u = u0 + (u1 - u0) * s; F(u - t / 2, v0 + t, u + t / 2, v1 - t, 'ZxX'); }
@@ -177,7 +177,7 @@ function shopFront(g, lod, c, door) {
   if (lod) { g.box(gk, 0, y0, ZF - 0.014, CELL, top, ZF - 0.012, { only: 'Z', color: gk === 'metal_shutter' ? grey(0.85) : glassTint(R), fit: true }); return; }
   const gy = door ? 2.5 : y0;
   g.box(gk, 0, gy, z - 0.02, CELL, top, z, { only: 'Z', color: gk === 'metal_shutter' ? grey(0.85) : glassTint(R), fit: true });
-  if (!door) g.box('glass', 0, y0, z - 0.04, CELL, top, z - 0.03, { only: 'z', color: grey(0.6) });
+  if (!door) g.box('glass_in', 0, y0, z - 0.04, CELL, top, z - 0.03, { only: 'z', color: grey(0.6) });
   const F = (a, b, cc, d, only = 'ZxX') => g.box('frame', a, b, z - 0.02, cc, d, z + 0.06, { only, color: fc });
   g.box('frame', 0, y0, -ZF, 0.04, top, z + 0.06, { only: 'ZX', color: fc }); g.box('frame', CELL - 0.04, y0, -ZF, CELL, top, z + 0.06, { only: 'Zx', color: fc });
   F(0.04, top - 0.06, CELL - 0.04, top, 'Zy'); F(0.04, y0, CELL - 0.04, y0 + 0.08, 'ZY'); F(0.04, 2.45, CELL - 0.04, 2.53, 'ZyY');

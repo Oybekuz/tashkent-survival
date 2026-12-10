@@ -553,12 +553,22 @@ class Game {
     P.startAction('Removing plank', 2.2, () => { this.world.setBars(t, kind, i, Math.max(0, o.bars - 1)); P.add(makeItem('plank')); this.ui.dirty = true; }, { sound: 'hammer' });
   }
 
+  // Through an open or broken window: the sill within reach of the feet (the server's windowPass), then onto the floor on the other
+  // side, a body's room there (only what stands at that floor's height counts: not the furniture of the storeys above or below),
+  // straight across or a little to the side of something in the way; a floor above a step is climbed up onto.
   climb(w) {
-    const P = this.player, out = this.outside(w), sgn = out ? -1 : 1;
+    const P = this.player, W = this.world, out = this.outside(w), sgn = out ? -1 : 1;
     if (w.state === 0 || w.bars > 0 || w.grille) return;
-    const x1 = w.x + w.nx * 0.75 * sgn, z1 = w.z + w.nz * 0.75 * sgn;
-    if (!this.world.col.free(x1, z1, 0.28)) { this.msg('Something is in the way on the other side.', 'warn'); return; }
-    P.climb = { t: 0, dur: w.state === 2 ? 1.1 : 0.85, x0: P.pos.x, z0: P.pos.z, x1, z1 };
+    if (P.pos.y > w.y1 || P.pos.y + 2.0 < w.y0) { this.msg('The window is out of reach from here.', 'warn'); return; }
+    let to = null;
+    for (const [d, s] of [[0.75, 0], [1.0, 0], [0.75, 0.3], [0.75, -0.3], [1.05, 0.35], [1.05, -0.35]]) {
+      if (Math.abs(s) > w.w / 2) continue;
+      const x1 = w.x + w.nx * d * sgn + w.nz * s, z1 = w.z + w.nz * d * sgn - w.nx * s, fy = W.floorAt(x1, z1, w.y0);
+      if (fy != null && W.col.free(x1, z1, 0.28, fy)) { to = { x1, z1, fy }; break; }
+    }
+    if (!to) { this.msg('Something is in the way on the other side.', 'warn'); return; }
+    const { x1, z1, fy } = to;
+    P.climb = { t: 0, dur: w.state === 2 ? 1.1 : 0.85, x0: P.pos.x, z0: P.pos.z, x1, z1, ...(fy > P.pos.y + 0.3 ? { y0: P.pos.y, y1: fy } : {}) };
     this.audio.play('climb', P.pos.x, P.pos.z); this.noise(P.pos.x, P.pos.z, 6, 'step');
     // through the shards left in the frame: hands, legs or the body may be cut (clothing helps); clearing the glass first is safe
     if (w.state === 2 && Math.random() < 0.6) {

@@ -63,6 +63,8 @@ export class Mats {
       if (base === 'glass' || base === 'glass_warm') { m.transparent = true; m.opacity = 0.22; m.depthWrite = false; m.forceSinglePass = true; m.roughness = 0.04; m.metalness = 0.9; m.envMapIntensity = 1.4; } }
     if (base.startsWith('glass') && base !== 'glass_broken') this.frost(m);
     if (d.alpha) { m.alphaTest = 0.4; m.alphaToCoverage = true; }
+    // shards: blended like the clear pane (their canvas alpha is about its opacity), the hole cut out
+    if (base === 'glass_broken') { m.transparent = true; m.depthWrite = false; m.forceSinglePass = true; m.alphaTest = 0.02; m.alphaToCoverage = false; m.envMapIntensity = 1.4; }
     if (d.noCast) m.userData.noCast = true;
     if (d.emissive) { m.emissive = new THREE.Color(d.emissiveColor ?? (d.emissive === 'lamps' ? 0xffb060 : d.emissive === 'fixtures' ? 0xffbd7a : 0xffffff)); m.emissiveIntensity = 0; m.userData.emissive = d.emissive; m.userData.tag = tag; if (d.emissiveCanvas) m.emissiveMap = this.canvas(d.emissiveCanvas); }
     if (d.foliage) this.foliage(m);

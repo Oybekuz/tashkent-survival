@@ -85,7 +85,7 @@ function pane(g, lod, c, u0, u1, v0, v1, o = {}) {
   const S = c.style, R = c.R, z = lod ? F + 0.006 : F - (o.rev ?? S.reveal);
   g.box(o.glass || pickGlass(R, S.glassLit), u0, v0, z - 0.02, u1, v1, z, { only: 'Z', color: o.gcol || glassTint(R), fit: true });
   if (lod) return;
-  g.box('glass', u0, v0, z - 0.04, u1, v1, z - 0.03, { only: 'z', color: [0.6, 0.62, 0.62] });
+  g.box('glass_in', u0, v0, z - 0.04, u1, v1, z - 0.03, { only: 'z', color: [0.6, 0.62, 0.62] });
   const fc = o.fc || R.pick(S.frames), t = o.t ?? 0.06, f = (a, b, cc, d, faces) => g.box('frame', a, b, z, cc, d, z + 0.05, { only: faces, color: fc });
   f(u0, v0, u0 + t, v1, 'ZX'); f(u1 - t, v0, u1, v1, 'Zx'); f(u0 + t, v0, u1 - t, v0 + t, 'ZY'); f(u0 + t, v1 - t, u1 - t, v1, 'Zy');
   for (const s of o.v || []) { const um = u0 + (u1 - u0) * s; f(um - t / 2, v0 + t, um + t / 2, v1 - t, 'ZxX'); }
@@ -128,7 +128,7 @@ defPiece('pub_curtain', { open: 'window' }, (g, lod, c) => {
   g.box('public_glass', 0, 0, z - 0.01, CELL, ys, z, { only: 'Z', color: grey(0.42), fit: true });
   g.box(lit ? 'public_glass_lit' : 'public_glass', 0, ys, z - 0.01, CELL, c.h, z, { only: 'Z', color: grey(R.range(0.75, 1)), fit: true });
   if (lod) return;
-  if (c.outside) { g.box(S.int, 0, 0, -F, CELL, ys, -F + 0.01, { only: 'z', color: S.intTint }); g.box('glass', 0, ys, z - 0.03, CELL, c.h, z - 0.02, { only: 'z', color: [0.6, 0.62, 0.62] }); }
+  if (c.outside) { g.box(S.int, 0, 0, -F, CELL, ys, -F + 0.01, { only: 'z', color: S.intTint }); g.box('glass_in', 0, ys, z - 0.03, CELL, c.h, z - 0.02, { only: 'z', color: [0.6, 0.62, 0.62] }); }
   g.box('frame', 0, 0, z, 0.035, c.h, z + 0.08, { only: 'ZX', color: mc }); g.box('frame', CELL - 0.035, 0, z, CELL, c.h, z + 0.08, { only: 'Zx', color: mc });
   for (const y of tall ? [ys, 3.0] : [ys]) g.box('frame', 0.035, y - 0.03, z, CELL - 0.035, y + 0.03, z + 0.06, { only: 'ZyY', color: mc });
   g.box('frame', 0.035, c.h - 0.05, z, CELL - 0.035, c.h, z + 0.06, { only: 'Zy', color: mc });
@@ -170,7 +170,7 @@ defPiece('pub_door2', { open: 'door', door: [0.9, 2.1], cells: 2 }, (g, lod, c) 
   const z = lod ? F + 0.006 : F - 0.15, fc = S.doorFrame || grey(0.82);
   for (const [a, b, p, q] of [[0.25, 0.9, 0.3, 2.2], [2.1, 2.75, 0.3, 2.2], [0.25, 2.75, 2.28, top]]) g.box('glass', a, p, z - 0.02, b, q, z, { only: 'Z', color: glassTint(c.R), fit: true });
   if (lod) { g.box('glass', 0.9, 0, z - 0.02, 2.1, 2.28, z, { only: 'Z', color: grey(0.3), fit: true }); return; }
-  for (const [a, b] of [[0.25, 0.9], [2.1, 2.75]]) { g.box('metal_paint', a, 0, z - 0.02, b, 0.3, z + 0.03, { only: 'Zy', color: fc }); g.box('glass', a, 0.3, z - 0.04, b, 2.2, z - 0.03, { only: 'z', color: [0.6, 0.62, 0.62] }); }
+  for (const [a, b] of [[0.25, 0.9], [2.1, 2.75]]) { g.box('metal_paint', a, 0, z - 0.02, b, 0.3, z + 0.03, { only: 'Zy', color: fc }); g.box('glass_in', a, 0.3, z - 0.04, b, 2.2, z - 0.03, { only: 'z', color: [0.6, 0.62, 0.62] }); }
   const f = (a, b, p, q) => g.box('frame', a, p, z, b, q, z + 0.07, { skip: 'z', color: fc });
   for (const u of [0.25, 0.9, 2.1, 2.75]) f(u - 0.04, u + 0.04, 0, top); f(0.25, 2.75, 2.2, 2.28); f(0.25, 2.75, top - 0.06, top);
   f(1.475, 1.525, 2.28, top);

@@ -6,6 +6,9 @@
 // Colours are linear multipliers on the material (1,1,1 = unchanged); vertex colours let one material serve many tints.
 import { MATERIALS } from './materials.js';
 
+// window panes by glass: 1 clear (becomes shards), 2 net curtain / lit blind (shards in front, the curtain stays), 0 the inner glass
+// seen from inside (goes with the pane). See G._pane. glass_in is drawn as glass (one material, one draw): the name only marks it.
+const PANE = { glass: 1, glass_warm: 1, glass_curtain: 2, glass_lit: 2, glass_in: 0 };
 const ID = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];                   // 3x4 affine, row-major
 function mul(a, b) {
   const o = new Array(12);
@@ -43,7 +46,7 @@ export class G {
   // remap: optional { material: 'material#tag' } applied to every piece drawn while it is set (the world tags lit materials
   // with the building's power district, e.g. glass_lit -> glass_lit#5); the base name before '#' must exist in MATERIALS
   _buf(k) { if (this.remap && this.remap[k] === null) return { p: [], n: [], uv: [], c: [], i: [], tile: [1, 1], runs: null, lt: null };   // remapped to nothing: not drawn
-    if (this.remap && this.remap[k]) k = this.remap[k]; let o = this.b.get(k); if (!o) { const base = k.split('#')[0]; if (!MATERIALS[base]) throw new Error('unknown material "' + k + '"'); o = { p: [], n: [], uv: [], c: [], i: [], tile: MATERIALS[base].tile || [1, 1], runs: null, lt: null }; this.b.set(k, o); }
+    if (this.remap && this.remap[k]) k = this.remap[k]; if (k === 'glass_in') k = 'glass'; let o = this.b.get(k); if (!o) { const base = k.split('#')[0]; if (!MATERIALS[base]) throw new Error('unknown material "' + k + '"'); o = { p: [], n: [], uv: [], c: [], i: [], tile: MATERIALS[base].tile || [1, 1], runs: null, lt: null }; this.b.set(k, o); }
     if (o.lt !== this.tag) { o.lt = this.tag; (o.runs || (o.runs = [])).push(o.p.length / 3, this.tag === null ? -1 : this._tagId(this.tag)); }
     return o; }
   _v(o, x, y, z, nx, ny, nz, u, v, col) {
@@ -59,6 +62,7 @@ export class G {
   // Axis-aligned box. opts.only / opts.skip: faces by letter (x X = -x +x, y Y = bottom top, z Z = back front); opts.color [r,g,b];
   // opts.fit: UV 0..1 over each face instead of metres (multiplied by opts.uvs); opts.uvo [du, dv]: UV offset in metres.
   box(k, x0, y0, z0, x1, y1, z1, opts = {}) {
+    if (this.pane && PANE[k] !== undefined) return this._pane(k, x0, y0, z0, x1, y1, z1, opts);
     const o = this._buf(k); const col = opts.color || WHITE; const only = opts.only, skip = opts.skip || ''; const du = opts.uvo ? opts.uvo[0] : 0, dv = opts.uvo ? opts.uvo[1] : 0;
     const F = [
       ['X', [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0], (p) => [-p[2], p[1]]],
@@ -76,6 +80,18 @@ export class G {
       this._tri(o, q[0], q[1], q[2]); this._tri(o, q[0], q[2], q[3]);
     }
     return this;
+  }
+  // A smashed window (grid.js assemble sets g.pane = { cleared, remap } for its piece): the pane keeps its place and size, its glass
+  // turns into jagged shards (fitted to the pane), or goes once cleared out; a net curtain or a lit blind stays, hung just behind
+  // where the glass was (drawn with the piece's own remap, so a lit one keeps its power district). The inner glass (glass_in, the
+  // pane's face seen from the room) goes with the pane. Frames, sills and grilles are drawn as they are.
+  _pane(k, x0, y0, z0, x1, y1, z1, opts) {
+    const P = this.pane, r = this.remap, kind = PANE[k]; this.pane = null;
+    const d = [x1 - x0, y1 - y0, z1 - z0], a = d.indexOf(Math.min(...d)), L = 'XYZ'[a], only = opts.only && !opts.only.toUpperCase().includes(L) ? opts.only : opts.only && !opts.only.includes(L) ? L.toLowerCase() : L;
+    const sh = (v) => { const o = [x0, y0, z0, x1, y1, z1]; o[a] -= v; o[a + 3] -= v; return o; };
+    if (kind === 2) { this.remap = P.remap; this.box(k, ...sh(0.035), opts); this.remap = r; }
+    if (kind && !P.cleared) this.box('glass_broken', x0, y0, z0, x1, y1, z1, { ...opts, only, fit: true, uvs: 1, uvo: null });
+    this.pane = P; return this;
   }
   // Free quad a, b, c, d (counter-clockwise seen from the front). opts.uv: four [u, v] in metres (default: fitted to edge lengths);
   // opts.double: also the back face; opts.color.

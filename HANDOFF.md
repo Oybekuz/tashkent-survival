@@ -401,7 +401,14 @@ climbs through, trying to open a closed window first. Each window has a `lock` r
 door 80 % of the windows are shut fast. Climbing through uncleared shards may cut hands, legs or the body (clothing
 protects); clearing the glass (state 3) makes it safe. Ground-floor grilles are in the window record (`grille`): those open
 and break but nobody climbs through, zombies neither. The server lets a move cross a wall only inside an open, broken or
-cleared window (`sim.go` `windowPass`). Test: `node tools/wintest.mjs http://localhost:8090`. The server's tile cache folder
+cleared window (`sim.go` `windowPass`). The climb lands on the floor on the other side (lifted onto it when it is higher than
+a step), where a body has room at that floor's height (things on other storeys no longer count), straight across or a little to
+the side (`main.js climb`). Climbing over a wall (2026-12-10, owner: "sometimes player can climb wall of home even when there is
+roof or next floor"): the landing needs room to stand, and the body room over the wall top: no wall going on above it, no slab
+over the wall or the landing, no room on either side whose ceiling (slab or roof) rests that low; an open flat roof (a top level
+under 2 m) has none. Browser `gworld.js climbRoom` and server `server/game/climb.go` (`ClimbRoom`, `overWall` in `Sim.Accept`)
+are the same rule; Go `TestClimbRoom`, in game `node tools/climbcheck.mjs <base>` (a yard wall, a party wall, a sunken floor
+under the next slab, a window). Test: `node tools/wintest.mjs http://localhost:8090`. The server's tile cache folder
 name now includes a hash of the generating code (`tiledata.go` `genCodeHash`), so kit or `gamedata.js` changes regenerate it.
 
 **Keys**: see README. `E` runs the first action for the looked-at target, `G` opens the
@@ -607,7 +614,12 @@ Light and atmosphere only; material colours (`public/src/kit/palette.js`, concep
 - **Light switches**: one per room (2+ cells), on the room side next to a doorway, 1.15 m high; rocker shows on / off.
   `bp.rooms = { 'level:room': bool }` overrides the seeded "left on" choice.
 - **Windows**: `wallSlab` records its holes (`HOLES`), so every window piece reports its opening. `bp.windows[key] =
-  { broken, boards }`: broken panes use `glass_broken` (alpha shards); boards (`windowBoards`) on the side the player stood.
+  { broken, cleared, boards }`; boards (`windowBoards`) on the side the player stood. A smashed window up close (lod 0) is the same
+  window with only its glass changed (2026-12-10, `geo.js G._pane`, set per piece by `assemble`): each pane box becomes
+  `glass_broken` (shards around a hole fitted to the pane, the clear glass's colour and blending, bright cracks), or nothing once
+  cleared; a net curtain or lit blind stays just behind; the pane's inner face (`glass_in`, drawn as `glass`) goes with it; frames,
+  sills and grilles stay. Farther out windows keep their look. Check: `node tools/winlook.mjs <outdir> <base> <x,z> [n]` (the same
+  window intact, smashed, cleared, from outside and inside).
 - **Glass**: clear glass is now transparent and two-sided (you can see out of windows and into shops); curtained / lit stays opaque.
 - **Stairs**: solid steps with risers and soffit, three looks chosen per building (`bp.stairStyle` / style `stairs` / seed):
   Soviet concrete with wooden handrail, terrazzo with steel nosings, newer stone with a wall rail. `?stairs=0|1|2` forces one.

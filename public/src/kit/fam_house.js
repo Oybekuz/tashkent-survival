@@ -380,7 +380,7 @@ defPiece('house_win', { open: 'window' }, (g, lod, c) => {
   const gk = pickGlass(c.R, S.glassLit);
   g.box(gk, u0, v0, z - 0.02, u1, v1, z, { only: 'Z', color: glassTint(c.R), fit: true });
   if (lod >= 1) return;
-  g.box('glass', u0, v0, z - 0.04, u1, v1, z - 0.03, { only: 'z', color: [0.6, 0.62, 0.62] });
+  g.box('glass_in', u0, v0, z - 0.04, u1, v1, z - 0.03, { only: 'z', color: [0.6, 0.62, 0.62] });
   const t = 0.055;
   const fb = (a, b, e, d) => g.box('frame', a, b, z, e, d, z + 0.045, { skip: 'z', color: fc });
   fb(u0, v0, u0 + t, v1); fb(u1 - t, v0, u1, v1); fb(u0 + t, v0, u1 - t, v0 + t); fb(u0 + t, v1 - t, u1 - t, v1);

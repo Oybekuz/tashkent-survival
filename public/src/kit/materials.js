@@ -53,7 +53,9 @@ export const MATERIALS = {
   glass: F([0.07, 0.10, 0.12], 0.06, 0.92),
   glass_warm: F([0.07, 0.10, 0.12], 0.06, 0.92, { emissive: 'fixtures', emissiveColor: 0x5a3412 }),   // shop glass of a lit café: see-through, a faint warm glow while powered
   glass_curtain: F([0.69, 0.72, 0.70], 0.16, 0.35, { canvas: 'curtain', tile: [1.4, 1.6] }),
-  glass_broken: F([0.55, 0.6, 0.6], 0.08, 0.6, { canvas: 'shards', alpha: true, double: true, noCast: true }),   // smashed pane: shards around a hole
+  // smashed pane: shards around a hole, fitted to the pane. The same glass as the clear pane (see-through, reflective, w/mats.js);
+  // the canvas darkens the shards to the clear glass's colour and leaves the cracks and broken edges bright
+  glass_broken: F([0.5, 0.55, 0.56], 0.04, 0.9, { canvas: 'shards', alpha: true, double: true, noCast: true }),
   glass_lit: F([0.16, 0.18, 0.19], 0.15, 0.5, { canvas: 'curtain', tile: [1.4, 1.6], emissive: 'windows', emissiveCanvas: 'lit' }),
   lamp_lens: F([0.7, 0.7, 0.66], 0.3, 0, { emissive: 'lamps' }),
   lamp_strip: F([0.7, 0.7, 0.66], 0.3, 0, { emissive: 'lamps' }),        // a shop's sign-band light: lit only while the shop's room is (grid.js signRemap)

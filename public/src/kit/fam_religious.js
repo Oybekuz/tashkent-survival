@@ -347,7 +347,7 @@ defPiece('relig_arch_win', { open: 'window' }, (g, lod, c) => {
   const R = c.R, glass = R.chance(S.glassLit ?? 0.08) ? 'glass_lit' : 'glass', zg = WT / 2 - (S.reveal ?? 0.13);
   if (lod) { archFill(g, glass, op[0], op[1], op[2], op[3], op[4], WT / 2 + 0.035, { kind, color: glassTint(R) }); return; }
   archFill(g, glass, op[0], op[1], op[2], op[3], op[4], zg, { kind, color: glassTint(R) });
-  archFill(g, 'glass', op[0], op[1], op[2], op[3], op[4], zg - 0.01, { kind, dir: -1, color: [0.6, 0.62, 0.62] });
+  archFill(g, 'glass_in', op[0], op[1], op[2], op[3], op[4], zg - 0.01, { kind, dir: -1, color: [0.6, 0.62, 0.62] });
   if (S.lattice) panjara(g, op[0], op[1], op[2], op[3], op[4], zg + 0.05, { sp: 0.26, w: 0.045, color: S.lattice, kind });
   else { const fc = S.frames[0]; g.box('frame', CELL / 2 - 0.03, b0, zg, CELL / 2 + 0.03, top - 0.05, zg + 0.05, { skip: 'z', color: fc }); g.box('frame', op[0], op[3] - 0.03, zg, op[1], op[3] + 0.03, zg + 0.05, { skip: 'z', color: fc }); }
   if (c.outside) g.box('marble', op[0] - 0.08, b0 - 0.07, WT / 2 - 0.02, op[1] + 0.08, b0, WT / 2 + 0.07, { skip: 'z', color: STONE });

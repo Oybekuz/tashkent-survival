@@ -50,16 +50,20 @@ export const SIGNS = [
 ];
 
 export const CANVAS = {
-  // smashed pane: jagged shards left in the frame around a hole (alpha), with faint cracks
+  // smashed pane: jagged shards left in the frame around a hole (alpha 0), fitted to the pane. The shards are the clear pane's
+  // glass (rgb = glass / glass_broken colour, materials.js; alpha about the clear pane's opacity); cracks and the broken edges bright.
   shards() {
-    const [c, g] = mk(256, 256); const r = rng(13); g.clearRect(0, 0, 256, 256);
-    const cx = 128 + r.range(-30, 30), cy = 128 + r.range(-30, 30); const n = 18;
-    g.fillStyle = 'rgba(190,205,205,0.95)'; g.beginPath(); g.rect(0, 0, 256, 256);
-    // hole polygon (even-odd: the shard area is the frame minus the hole)
-    for (let i = 0; i <= n; i++) { const a = (i % n) / n * 6.283, rr = r.range(70, 118); const x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr; if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }
-    g.fill('evenodd');
-    g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 1.2;
-    for (let i = 0; i < 26; i++) { const a = r.range(0, 6.283); g.beginPath(); g.moveTo(cx + Math.cos(a) * 80, cy + Math.sin(a) * 80); g.lineTo(cx + Math.cos(a) * 190, cy + Math.sin(a) * 190); g.stroke(); }
+    const S = 512, [c, g] = mk(S, S); const r = rng(13); g.clearRect(0, 0, S, S);
+    const cx = S / 2 + r.range(-0.12, 0.12) * S, cy = S / 2 + r.range(-0.1, 0.1) * S, n = 22, hole = [];
+    for (let i = 0; i < n; i++) { const a = i / n * 6.283 + r.range(-0.1, 0.1), rr = S * (i % 2 ? r.range(0.2, 0.3) : r.range(0.32, 0.46)); hole.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]); }
+    const holePath = () => { g.beginPath(); hole.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
+    g.save(); g.beginPath(); g.rect(0, 0, S, S); hole.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.clip('evenodd');
+    g.fillStyle = 'rgba(36,46,55,0.42)'; g.fillRect(0, 0, S, S);
+    g.strokeStyle = 'rgba(235,245,245,0.65)'; g.lineWidth = 1.6;                 // radial cracks out to the frame, a few rings across them
+    for (let i = 0; i < 16; i++) { const a = r.range(0, 6.283); let x = cx + Math.cos(a) * S * 0.2, y = cy + Math.sin(a) * S * 0.2; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 4; k++) { const b = a + r.range(-0.25, 0.25), l = S * r.range(0.12, 0.25); x += Math.cos(b) * l; y += Math.sin(b) * l; g.lineTo(x, y); } g.stroke(); }
+    g.lineWidth = 1.1; for (let i = 0; i < 7; i++) { const a = r.range(0, 6.283), rr = S * r.range(0.35, 0.6); g.beginPath(); g.arc(cx, cy, rr, a, a + r.range(0.3, 0.8)); g.stroke(); }
+    g.restore();
+    g.strokeStyle = 'rgba(225,238,238,0.8)'; g.lineWidth = 3; holePath(); g.stroke();       // the broken edge catches the light
     return c;
   },
   curtain() {

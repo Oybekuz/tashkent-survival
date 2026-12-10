@@ -52,7 +52,7 @@ function glassCell(g, lod, c) {
   const bars = ground ? [v0, DOORTOP, v1 - 0.03] : h > 3.6 ? [v0, 3.0, h - 0.04] : [v0, h - 0.04];
   for (const y of bars) g.box('frame', 0.035, y - 0.03, ZG, CELL - 0.035, y + 0.03, ZG + 0.06, { only: 'ZyY', color: mc });
   // inside: the back of the glass, the inner face of the spandrel / head panel and its sill
-  g.box('glass', 0, v0, ZG - 0.04, CELL, v1, ZG - 0.03, { only: 'z', color: [0.6, 0.62, 0.62] });
+  g.box('glass_in', 0, v0, ZG - 0.04, CELL, v1, ZG - 0.03, { only: 'z', color: [0.6, 0.62, 0.62] });
   if (ground) { g.box(S.int, 0, v1, -F, CELL, h, -F + 0.01, { only: 'z', color: S.intTint }); g.box(S.int, 0, v1, -F, CELL, v1 + 0.01, ZG - 0.03, { only: 'y', color: S.intTint }); }
   else { g.box(S.int, 0, 0, -F, CELL, v0, -F + 0.01, { only: 'z', color: S.intTint }); g.box(S.int, 0, v0 - 0.02, -F, CELL, v0, ZG - 0.03, { only: 'Y', color: S.intTint }); }
 }
@@ -71,7 +71,7 @@ function doorCell(g, lod, c) {
   g.box('frame', 0.15, DOORTOP - 0.08, -F, 1.35, DOORTOP, ZG + 0.06, { only: 'ZYyz', color: mc });
   g.box('frame', 0.035, v1 - 0.06, ZG, CELL - 0.035, v1, ZG + 0.06, { only: 'Zy', color: mc });
   g.box('marble', 0, -0.01, -F, CELL, 0.012, ZG + 0.05, { only: 'Y', color: grey(0.5) });                                        // threshold
-  if (v1 > DOORTOP + 0.1) g.box('glass', 0.15, DOORTOP, ZG - 0.04, 1.35, v1, ZG - 0.03, { only: 'z', color: [0.6, 0.62, 0.62] });
+  if (v1 > DOORTOP + 0.1) g.box('glass_in', 0.15, DOORTOP, ZG - 0.04, 1.35, v1, ZG - 0.03, { only: 'z', color: [0.6, 0.62, 0.62] });
   g.box(S.int, 0, v1, -F, CELL, h, -F + 0.01, { only: 'z', color: S.intTint }); g.box(S.int, 0, v1, -F, CELL, v1 + 0.01, ZG - 0.03, { only: 'y', color: S.intTint });
   for (const [a, b] of [[0, 0.15], [1.35, CELL]]) g.box(S.int, a, 0, -F, b, v1, -F + 0.01, { only: 'z', color: S.intTint });     // inner face beside the opening
 }
@@ -99,7 +99,7 @@ defPiece('gf_ribbon', { open: 'window', lods: 2 }, (g, lod, c) => {
   g.box('metal_paint', 0, v0 - 0.02, zg, CELL, v0, F + 0.05, { only: 'ZY', color: S.trimTint });
   g.box(S.ext, 0, v1, zg, CELL, v1 + 0.01, F, { only: 'y', color: S.extTint });
   g.box('frame', 0, v0, zg, 0.03, v1, zg + 0.05, { only: 'ZX', color: mc }); g.box('frame', CELL - 0.03, v0, zg, CELL, v1, zg + 0.05, { only: 'Zx', color: mc });
-  g.box('glass', 0, v0, zg - 0.03, CELL, v1, zg - 0.02, { only: 'z', color: [0.6, 0.62, 0.62] });
+  g.box('glass_in', 0, v0, zg - 0.03, CELL, v1, zg - 0.02, { only: 'z', color: [0.6, 0.62, 0.62] });
   g.box(S.int, 0, 0, -F, CELL, v0, -F + 0.01, { only: 'z', color: S.intTint }); g.box(S.int, 0, v1, -F, CELL, h, -F + 0.01, { only: 'z', color: S.intTint });
   g.box(S.int, 0, v0 - 0.01, -F, CELL, v0, zg - 0.02, { only: 'Y', color: S.intTint }); g.box(S.int, 0, v1, -F, CELL, v1 + 0.01, zg - 0.02, { only: 'y', color: S.intTint });
 });
