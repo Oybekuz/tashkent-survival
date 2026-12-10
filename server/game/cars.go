@@ -15,6 +15,7 @@ type CarType struct {
 	L     float64 `json:"L"`
 	W     float64 `json:"W"`
 	Tank  float64 `json:"tank"`
+	Ins   float64 `json:"ins"` // cabin insulation 0..1
 	Wt    float64 `json:"w"`
 	Open  float64 `json:"open"`
 	Cabin float64 `json:"cabin"`

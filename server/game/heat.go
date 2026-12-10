@@ -3,14 +3,14 @@ package game
 import "math"
 
 // Body heat. The air temperature (climate.go) is moderated by shelter: an unheated building keeps out the wind and holds some
-// warmth, a car cabin a little less (insulation per car comes later). Clothing adds warmth (items.js `warm`, one item per
+// warmth; in a car the body meets the cabin's own air (CabinStep). Clothing adds warmth (items.js `warm`, one item per
 // slot), wet clothes keep only part of it, moving warms, a fire / stove / tandoor within reach warms a lot. Below a felt 14 °C
 // the body cools in proportion; above it, it warms back to 37. Under 36 °C the cold burns food and tires; under 35 °C
 // (hypothermia) it does damage, faster the colder. Clothes get wet in rain and snow outside and dry by the air and fires.
 // The rates are per game hour (a game hour is 2.5 real minutes at the default 60-minute day).
 
 type HeatEnv struct {
-	Air     float64 // outside air, °C
+	Air     float64 // outside air, °C (in a car: the cabin's)
 	Precip  string  // "rain" | "snow" | ""
 	Shelter bool    // inside a building
 	Car     bool    // in a car
@@ -36,7 +36,7 @@ func (c *Char) Warmth() float64 {
 func ShelterAir(air float64, shelter, car bool) float64 {
 	switch {
 	case car:
-		return air*0.7 + 4
+		return air
 	case shelter:
 		return air*0.6 + 6
 	}
@@ -103,4 +103,17 @@ func (c *Char) Heat(gh float64, e HeatEnv) {
 	if c.Body < 35 {
 		c.Hurt(gh*(35-c.Body)*5, "the cold")
 	}
+}
+
+// CabinStep: a car's cabin air after gh game hours. It follows the outside air (plus the sun on a parked car) faster the worse
+// the insulation (ins 0..1, already lowered for broken windows); with the engine running the heater / air conditioning pulls
+// it toward 21 °C, so a well insulated car stays warm in a frost and a draughty one only takes the edge off.
+func CabinStep(cab, out, ins float64, heater bool, sun, gh float64) float64 {
+	loss := 0.3 + 3*(1-ins)
+	target, rate := out+sun, loss
+	if heater {
+		const h = 3.0
+		target, rate = (h*21+loss*out)/(h+loss), h+loss
+	}
+	return target + (cab-target)*math.Exp(-rate*gh)
 }

@@ -46,3 +46,22 @@ func TestHeat(t *testing.T) {
 		t.Fatalf("a T-shirt at -12 °C for 20 h: dead %v cause %q", c.Dead, c.Cause)
 	}
 }
+
+func TestCabin(t *testing.T) {
+	run := func(ins float64, heater bool) float64 {
+		cab := -10.0
+		for i := 0; i < 40; i++ {
+			cab = CabinStep(cab, -10, ins, heater, 0, 0.1)
+		}
+		return cab
+	}
+	good, bad := run(0.85, true), run(0.25, true)
+	if good < 14 || bad > 10 || bad < 3 {
+		t.Fatalf("heater at -10 °C for 4 h: good car %.1f, draughty car %.1f", good, bad)
+	}
+	// a warm cabin cools slowly in a good car, fast in a bad one, once the engine stops
+	g, b := CabinStep(20, -10, 0.85, false, 0, 0.5), CabinStep(20, -10, 0.25, false, 0, 0.5)
+	if g < 10 || b > 0 {
+		t.Fatalf("engine off half an hour at -10 °C: good %.1f, bad %.1f", g, b)
+	}
+}

@@ -60,6 +60,8 @@ type liveCar struct {
 	alarmB     float64
 	noiseT     float64
 	sentT      time.Time
+	Cab        float64 `json:"-"` // cabin air, °C (cabin)
+	cabAt      time.Time
 	changed    bool
 	skipWall   bool // the first move after a reconnect is not checked against walls or speed gain (it rolled on meanwhile)
 }
@@ -713,4 +715,27 @@ func (w *World) syncCarSegs() {
 		}
 		place(id, c.X, c.Y, c.Z, c.Yaw, c.T)
 	}
+}
+
+// cabin: the car's cabin air now, brought up to date since it was last asked (players in the car ask every tick). Broken
+// windows let the cold in; the heater runs with the engine; a parked car warms in the sun on a clear day.
+func (w *World) cabin(c *liveCar) float64 {
+	now, out := time.Now(), w.OutsideTemp()
+	if c.cabAt.IsZero() {
+		c.Cab, c.cabAt = out, now
+		return out
+	}
+	gh := now.Sub(c.cabAt).Seconds() * w.rate
+	c.cabAt = now
+	ins := 0.5
+	if c.T != nil {
+		ins = c.T.Ins
+	}
+	ins *= 0.4 + 0.6*float64(c.Glass)/3
+	sun := 0.0
+	if h := w.clock.Hours; !c.On && w.env != nil && w.env.weather == "clear" && h > 9 && h < 17 {
+		sun = 8
+	}
+	c.Cab = game.CabinStep(c.Cab, out, ins, c.On && c.Fuel > 0, sun, gh)
+	return c.Cab
 }

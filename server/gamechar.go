@@ -144,7 +144,11 @@ func (w *World) tickChars(c *client, dt float64) {
 		if w.env != nil && (w.env.weather == "rain" || w.env.weather == "snow") {
 			pr = w.env.weather
 		}
-		ch.Heat(dt*w.rate, game.HeatEnv{Air: w.OutsideTemp(), Precip: pr, Shelter: p.Indoor != nil, Car: p.InCar, Heat: g.heatOn,
+		air := w.OutsideTemp()
+		if car := w.cars[g.inCar]; p.InCar && car != nil {
+			air = w.cabin(car)
+		}
+		ch.Heat(dt*w.rate, game.HeatEnv{Air: air, Precip: pr, Shelter: p.Indoor != nil, Car: p.InCar, Heat: g.heatOn,
 			Sprint: p.Speed > 4.4 && !p.InCar, Moving: p.Speed > 0.5 && !p.InCar})
 	}
 	if g.vitT -= dt; g.vitT <= 0 {

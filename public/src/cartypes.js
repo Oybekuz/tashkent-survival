@@ -3,21 +3,21 @@
 //   open:  an open load bed (its load can always be reached, nothing to lock)
 //   cabin: the load space is part of the cabin (reachable from the seats)
 //   seats: seats besides the driver's (things can be left on them)
-//   ins:   cabin insulation 0..1          dmg: damage taken in crashes and from zombies (1 = an ordinary car; armour less)
+//   ins:   cabin insulation 0..1 (how slowly the cabin follows the outside air: heat.go CabinStep)         dmg: damage taken in crashes and from zombies (1 = an ordinary car; armour less)
 //   special: a service vehicle (National Guard, ambulance, fire engine): never in the random roll of parked cars (w: 0, last in
 //          the list), placed on purpose (public/src/specialcars.js) with an id ending in 's<n>' (carId) so that rollCar knows its
 //          type. col: its paint; L: the whole length with bumpers and racks (collision), Lb: the body's; lk: the kind its boot rolls loot as (items.js 'trunk@<kind>')
 import { mulberry32, hashStr } from './util.js';
 
 export const CAR_TYPES = [
-  { id: 'hatch', n: 'Compact hatchback', L: 3.5, W: 1.5, H: 1.45, vmax: 27, acc: 5.2, tank: 35, w: 22, cabin: 1, seats: 3 },
-  { id: 'sedan', n: 'Sedan', L: 4.4, W: 1.72, H: 1.42, vmax: 32, acc: 6.0, tank: 45, w: 62, seats: 4 },
-  { id: 'microvan', n: 'Microvan', L: 3.4, W: 1.45, H: 1.9, vmax: 23, acc: 4.2, tank: 36, w: 18, cabin: 1, seats: 6 },
-  { id: 'suv', n: 'Off-roader', L: 4.6, W: 1.9, H: 1.78, vmax: 30, acc: 5.6, tank: 60, w: 10, cabin: 1, seats: 4 },
-  { id: 'pickup', n: 'Pickup truck', L: 5.0, W: 1.85, H: 1.7, vmax: 28, acc: 5.0, tank: 60, w: 6, open: 1, seats: 1 },
-  { id: 'minitruck', n: 'Mini truck', L: 3.5, W: 1.4, H: 1.9, vmax: 22, acc: 4.0, tank: 30, w: 9, open: 1, seats: 1 },
-  { id: 'minibus', n: 'Marshrutka minibus', L: 5.4, W: 2.0, H: 2.35, vmax: 24, acc: 3.8, tank: 70, w: 7, cabin: 1, seats: 10 },
-  { id: 'lorry', n: 'Box lorry', L: 6.6, W: 2.3, H: 2.9, vmax: 20, acc: 2.8, tank: 90, w: 3, seats: 1 },
+  { id: 'hatch', n: 'Compact hatchback', L: 3.5, W: 1.5, H: 1.45, vmax: 27, acc: 5.2, tank: 35, w: 22, cabin: 1, seats: 3, ins: 0.45 },
+  { id: 'sedan', n: 'Sedan', L: 4.4, W: 1.72, H: 1.42, vmax: 32, acc: 6.0, tank: 45, w: 62, seats: 4, ins: 0.6 },
+  { id: 'microvan', n: 'Microvan', L: 3.4, W: 1.45, H: 1.9, vmax: 23, acc: 4.2, tank: 36, w: 18, cabin: 1, seats: 6, ins: 0.35 },
+  { id: 'suv', n: 'Off-roader', L: 4.6, W: 1.9, H: 1.78, vmax: 30, acc: 5.6, tank: 60, w: 10, cabin: 1, seats: 4, ins: 0.7 },
+  { id: 'pickup', n: 'Pickup truck', L: 5.0, W: 1.85, H: 1.7, vmax: 28, acc: 5.0, tank: 60, w: 6, open: 1, seats: 1, ins: 0.5 },
+  { id: 'minitruck', n: 'Mini truck', L: 3.5, W: 1.4, H: 1.9, vmax: 22, acc: 4.0, tank: 30, w: 9, open: 1, seats: 1, ins: 0.25 },
+  { id: 'minibus', n: 'Marshrutka minibus', L: 5.4, W: 2.0, H: 2.35, vmax: 24, acc: 3.8, tank: 70, w: 7, cabin: 1, seats: 10, ins: 0.4 },
+  { id: 'lorry', n: 'Box lorry', L: 6.6, W: 2.3, H: 2.9, vmax: 20, acc: 2.8, tank: 90, w: 3, seats: 1, ins: 0.45 },
   // weight 0 and last in the list: the roll of every ordinary car id stays what it was (append new ones at the end)
   { id: 'guardtruck', n: 'Armoured truck', L: 6.7, Lb: 6.2, W: 2.4, H: 3.0, vmax: 21, acc: 2.5, tank: 130, w: 0, cabin: 1, seats: 7, ins: 0.85, dmg: 0.3, special: 1, col: 0x343c47, lk: 5 },
   { id: 'guard4x4', n: 'Armoured patrol car', L: 6.4, Lb: 5.7, W: 2.4, H: 2.4, vmax: 25, acc: 3.3, tank: 100, w: 0, cabin: 1, seats: 3, ins: 0.8, dmg: 0.4, special: 1, col: 0x343c47, lk: 5 },

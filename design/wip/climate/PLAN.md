@@ -57,7 +57,12 @@ lower happen, not every year. Winters alternate rain and snow; snow lies only a 
   0.05 °C per degree per game hour; under 36 °C hunger and fatigue grow, under 35 °C damage ("the cold"). Wetness is the
   server's now (rain 25 / snow 8 per game hour outside; dries by air, shelter, fire). vit sends body, wet, felt; moodles
   Chilly .. Hypothermia and Warm .. Heatstroke; the health screen shows body heat; item info shows warmth.
-- Phases 4-7 not started. The owner: "not all this plans we will do today. add them to plans".
+- Phase 4 done: cartypes.js `ins` for every car (minitruck 0.25, microvan 0.35, minibus 0.4, hatch / lorry 0.45, pickup 0.5,
+  sedan 0.6, off-roader 0.7, ambulance / fire engine 0.6, Guard 0.8-0.85), lowered by broken windows; heat.go CabinStep (the cabin
+  follows the outside air, the heater pulls it to 21 °C while the engine runs, sun +8 on a parked car on a clear day);
+  gamecar.go cabin() per live car, brought up to date when a player inside asks. At -10 °C after hours with the heater: a good
+  car ~15 °C, a draughty one ~7 °C.
+- Phases 5-7 not started. The owner: "not all this plans we will do today. add them to plans".
 
 ## Phases (each its own commit, tests with --jobs 1)
 1. Calendar + climate on the server (`server/game/climate.go`, test), env message with date, temperature, snow cover; HUD date
