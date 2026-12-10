@@ -18,7 +18,10 @@ var (
 
 const (
 	MaxPerTile = 46
-	MaxCorpses = 300
+	// walking: sprinting reaches ~8.4 m/s with top fitness and running shoes; the bucket holds a little over a second of it
+	walkMaxSpeed  = 9.0
+	walkBudgetCap = 9.0*1.2 + 1.0
+	MaxCorpses    = 300
 )
 
 // Player as the simulation sees it. Position comes from the client (checked by Accept), the rest is server state.
@@ -34,6 +37,8 @@ type Player struct {
 	Hits                []Event // zombie hits this player must apply (sent then cleared)
 	lastX, lastZ, lastY float64
 	lastT               float64
+	aheadX, aheadZ      float64 // where a fast car will be in a few seconds: tiles there load early (updateTiles)
+	moveBudget          float64 // metres the player may still walk (token bucket over the server clock, Accept)
 	lastOver            float64 // when this player last climbed over a wall (Accept)
 	atkWin              float64 // zombie attacks on this player: only a few can land in a short window
 	atkN                int
@@ -160,6 +165,12 @@ func (s *Sim) wanted(k string) bool {
 		if abs(tx-px) <= ActiveRing+1 && abs(tz-pz) <= ActiveRing+1 { // one tile of hysteresis
 			return true
 		}
+		if p.InCar {
+			ax, az := int(math.Floor(p.aheadX/TileSize)), int(math.Floor(p.aheadZ/TileSize))
+			if abs(tx-ax) <= ActiveRing && abs(tz-az) <= ActiveRing {
+				return true
+			}
+		}
 	}
 	return false
 }
@@ -174,29 +185,46 @@ func abs(a int) int {
 // updateTiles loads the tiles players need and unloads (saving their zombies) the ones nobody is near.
 func (s *Sim) updateTiles() {
 	for _, p := range s.Players {
-		px, pz := int(math.Floor(p.X/TileSize)), int(math.Floor(p.Z/TileSize))
-		for dz := -ActiveRing; dz <= ActiveRing; dz++ {
-			for dx := -ActiveRing; dx <= ActiveRing; dx++ {
-				tx, tz := px+dx, pz+dz
-				k := TileKey(tx, tz)
-				if s.Map.Tiles[k] != nil || s.loading[k] || !s.Gen.Exists(tx, tz) {
-					continue
-				}
-				s.loading[k] = true
-				go func(k string, tx, tz int) {
-					f, err := s.Gen.Load(tx, tz)
-					var terr *Terrain
-					if err == nil {
-						terr, err = LoadTerrain(s.Root, tx, tz)
-					}
-					s.loaded <- tileLoad{k, f, terr, err}
-				}(k, tx, tz)
-			}
+		for _, c := range s.tileCentres(p) {
+			s.loadAround(c[0], c[1])
 		}
 	}
 	for k := range s.Map.Tiles {
 		if !s.wanted(k) {
 			s.dropTile(k)
+		}
+	}
+}
+
+// tileCentres: the tiles a player needs the ring around: where they are, and for a fast car also where it is heading.
+func (s *Sim) tileCentres(p *Player) [][2]int {
+	px, pz := int(math.Floor(p.X/TileSize)), int(math.Floor(p.Z/TileSize))
+	out := [][2]int{{px, pz}}
+	if p.InCar {
+		if ax, az := int(math.Floor(p.aheadX/TileSize)), int(math.Floor(p.aheadZ/TileSize)); ax != px || az != pz {
+			out = append(out, [2]int{ax, az})
+		}
+	}
+	return out
+}
+
+func (s *Sim) loadAround(px, pz int) {
+	for dz := -ActiveRing; dz <= ActiveRing; dz++ {
+		for dx := -ActiveRing; dx <= ActiveRing; dx++ {
+			tx, tz := px+dx, pz+dz
+			k := TileKey(tx, tz)
+			if s.Map.Tiles[k] != nil || s.loading[k] || !s.Gen.Exists(tx, tz) {
+				continue
+			}
+			s.loading[k] = true
+			go func(k string, tx, tz int) {
+				f, err := s.Gen.Load(tx, tz)
+				var terr *Terrain
+				if err == nil {
+					terr, err = LoadTerrain(s.Root, tx, tz)
+				}
+				s.loaded <- tileLoad{k, f, terr, err}
+			}(k, tx, tz)
 		}
 	}
 }
@@ -211,6 +239,7 @@ func (s *Sim) Ready(x, z float64) bool { return s.Map.TileAt(x, z) != nil }
 func (s *Sim) AddPlayer(p *Player) {
 	s.Players[p.ID] = p
 	p.lastX, p.lastY, p.lastZ, p.lastT = p.X, p.Y, p.Z, s.clock
+	p.moveBudget = walkBudgetCap
 	p.spawnedAt = s.clock
 }
 func (s *Sim) RemovePlayer(id int64) { delete(s.Players, id) }
@@ -219,6 +248,7 @@ func (s *Sim) RemovePlayer(id int64) { delete(s.Players, id) }
 // walking, and the browser walked it without the server, so it is not checked against walls once.
 func (s *Sim) Rejoined(p *Player, away float64) {
 	p.lastT = s.clock - math.Min(away, 30)
+	p.moveBudget = walkMaxSpeed*math.Min(away, 30) + walkBudgetCap
 	p.rejoin = true
 }
 
@@ -226,24 +256,40 @@ func (s *Sim) Rejoined(p *Player, away float64) {
 func (s *Sim) Place(p *Player, x, y, z float64) {
 	p.X, p.Y, p.Z, p.Speed, p.InCar = x, y, z, 0, false
 	p.lastX, p.lastY, p.lastZ, p.lastT = x, y, z, s.clock
+	p.moveBudget = walkBudgetCap
 }
 
 // Carry moves a player with a car the server accepted (driver and passengers): no walking check, the car was checked.
 func (s *Sim) Carry(p *Player, x, y, z, speed float64) {
+	if dx, dz := x-p.X, z-p.Z; speed > 6 && math.Hypot(dx, dz) > 0.05 {
+		l, ahead := math.Hypot(dx, dz), math.Min(200, speed*8)
+		p.aheadX, p.aheadZ = x+dx/l*ahead, z+dz/l*ahead
+	} else {
+		p.aheadX, p.aheadZ = x, z
+	}
 	p.X, p.Y, p.Z, p.Speed, p.InCar = x, y, z, speed, true
 	p.lastX, p.lastY, p.lastZ, p.lastT = x, y, z, s.clock
+	p.moveBudget = walkBudgetCap
 	p.Indoor = nil
 }
 
 // Accept checks a position the client reports. The client moves smoothly on its own; the server rejects what is impossible
 // (too fast, through a wall, floating) and returns the corrected position the client must jump back to (ok = false).
 func (s *Sim) Accept(p *Player, x, y, z float64, inCar bool) (ok bool, cx, cy, cz float64) {
-	dt := math.Max(0.05, s.clock-p.lastT)
+	// Speed: a token bucket over the server clock. The clock moves in 100 ms ticks and reports arrive bunched (a long frame in
+	// the browser, network jitter), so judging each report by the time since the last one sent honest sprinters back; the
+	// bucket holds about a second of running and refills at the top speed, so the average stays capped.
+	dt := math.Max(0, s.clock-p.lastT)
 	d := math.Hypot(x-p.lastX, z-p.lastZ)
-	maxSpeed := 9.0 // sprinting (up to ~8.4 m/s with top fitness and running shoes) with margin
+	maxSpeed, cap := walkMaxSpeed, walkBudgetCap
 	if inCar || p.InCar {
-		maxSpeed = 40
+		maxSpeed, cap = 40, 40+1.5
 	}
+	if p.rejoin {
+		cap = math.Max(cap, p.moveBudget)
+	}
+	p.moveBudget = math.Min(cap, p.moveBudget+maxSpeed*dt)
+	p.lastT = s.clock
 	reject := func() (bool, float64, float64, float64) {
 		p.Corrections++
 		p.X, p.Y, p.Z = p.lastX, p.lastY, p.lastZ
@@ -252,7 +298,7 @@ func (s *Sim) Accept(p *Player, x, y, z float64, inCar bool) (ok bool, cx, cy, c
 	if !s.Ready(x, z) {
 		return reject() // not loaded on the server yet: stay put until it is
 	}
-	if d > maxSpeed*dt+1.0 {
+	if d > p.moveBudget+0.3 {
 		return reject()
 	}
 	rejoin := p.rejoin
@@ -283,7 +329,8 @@ func (s *Sim) Accept(p *Player, x, y, z float64, inCar bool) (ok bool, cx, cy, c
 			}
 		}
 	}
-	p.Speed = d / dt
+	p.moveBudget -= d
+	p.Speed = d / math.Max(0.1, dt) // (two reports in one tick: not twice the speed)
 	p.X, p.Y, p.Z = x, y, z
 	p.lastX, p.lastY, p.lastZ, p.lastT = x, y, z, s.clock
 	p.InCar = inCar

@@ -18,6 +18,8 @@ const INJ = {
   fracture: { n: 'Fracture', bleed: 0, pain: 30, heal: 120, infect: 0 },   // a hard landing
 };
 const R = 0.3;
+// stamina costs are scaled by this (owner, 2026-12-10: players have twice the stamina; recovery stays as it was)
+const STAMINA_COST = 0.5;
 
 export class Player {
   constructor(game) {
@@ -384,7 +386,7 @@ export class Player {
     if (fy == null || this.pos.y > fy + 0.05) return;                           // in the air already
     const k = (this.hasLegInjury() ? 0.7 : 1) * (this.weight() > this.capacity() ? 0.75 : 1);
     this.vy = 3.5 * k; this.pos.y += 0.01; this.jumpCool = 0.45;
-    this.endur = Math.max(0, this.endur - 2.5);
+    this.endur = Math.max(0, this.endur - 2.5 * STAMINA_COST);
     g.noise(this.pos.x, this.pos.z, 4, 'step');
   }
 
@@ -408,7 +410,7 @@ export class Player {
     if (!W.col.free(tx, tz, 0.26, top.y)) return false;                                    // room for the body up there
     const w = W.col.ray(this.pos.x, this.pos.z, tx, tz, BLOCK.MOVE, h.seg, top.y + 0.9); if (w && w.seg.type !== SEG.FURN) return false;   // no wall in between
     this.climb = { t: 0, dur: 0.26 + up * 0.32, x0: this.pos.x, z0: this.pos.z, x1: tx, z1: tz, y0: this.pos.y, y1: top.y, mantle: up };
-    this.endur = Math.max(0, this.endur - 1.5 - up * 2); this.vel.x = this.vel.z = 0;
+    this.endur = Math.max(0, this.endur - (1.5 + up * 2) * STAMINA_COST); this.vel.x = this.vel.z = 0;
     g.audio.play('climb', this.pos.x, this.pos.z, 0.35); g.noise(this.pos.x, this.pos.z, 4, 'step');
     return true;
   }
@@ -433,7 +435,7 @@ export class Player {
     if (!g.world.climbRoom(this.pos.x, this.pos.z, this.pos.y, px, pz, this.pos.y + top, x1, z1, fy)) return false;
     // onto higher ground (beyond a step): the body rises with the climb, so it ends standing on that floor
     this.climb = { t: 0, dur: top <= 1.0 ? 0.42 + top * 0.2 : 0.5 + top * 0.32, x0: this.pos.x, z0: this.pos.z, x1, z1, vault: top, ...(fy > this.pos.y + 0.3 ? { y0: this.pos.y, y1: fy } : {}) };
-    this.vaultCool = 1.0; this.endur = clamp(this.endur - (top <= 1.0 ? 3 : 4 + top * 3), 0, 100);
+    this.vaultCool = 1.0; this.endur = clamp(this.endur - (top <= 1.0 ? 3 : 4 + top * 3) * STAMINA_COST, 0, 100);
     g.audio.play('climb', this.pos.x, this.pos.z, 0.55); g.noise(this.pos.x, this.pos.z, 7, 'step');
     return true;
   }
@@ -441,9 +443,9 @@ export class Player {
   // stamina, panic, calm: short-lived, kept here; needs, wounds, infection, body heat, wetness and the flashlight battery are the server's
   tickNeeds(dt, speed, sprint) {
     const g = this.game, fit = this.lv('fitness');
-    if (sprint) this.endur = clamp(this.endur - dt * (3.8 - fit * 0.2) * (this.weight() > this.capacity() ? 1.6 : 1), 0, 100);
+    if (sprint) this.endur = clamp(this.endur - dt * (3.8 - fit * 0.2) * (this.weight() > this.capacity() ? 1.6 : 1) * STAMINA_COST, 0, 100);
     else this.endur = clamp(this.endur + dt * (speed > 0.5 ? 1.7 : 3.4) * (1 + fit * 0.06) * (this.fatigue > 75 ? 0.6 : 1), 0, 100);
-    if (this.weight() > this.capacity() * 1.25 && speed > 0.5) this.endur = clamp(this.endur - dt * 1.4, 0, 100);
+    if (this.weight() > this.capacity() * 1.25 && speed > 0.5) this.endur = clamp(this.endur - dt * 1.4 * STAMINA_COST, 0, 100);
     const near = g.zombies.threat(this.pos.x, this.pos.z);
     const des = clamp(1 - g.time.day * 0.035 - this.kills * 0.002, 0.3, 1);
     if (near > 0 && this.calm <= 0) this.panic = clamp(this.panic + dt * near * 5.5 * des, 0, 100);
@@ -485,7 +487,7 @@ export class Player {
         const dur = d.swing * tired * (1 - this.lv(d.skill) * 0.02);
         this.swing = { t: 0, dur, hitAt: dur * 0.42, done: false };
         this.cool = dur + 0.06;
-        this.endur = Math.max(0, this.endur - (2.2 + d.w * 1.6));
+        this.endur = Math.max(0, this.endur - (2.2 + d.w * 1.6) * STAMINA_COST);
         g.audio.play('swing', undefined, undefined, 0.7, 0.6 / d.swing);
         g.view.swing(dur);
       }
@@ -658,12 +660,12 @@ export class Player {
         g.view.stomp();
         g.zombies.damage(t.z, rand(26, 44) * (1 + this.lv('strength') * 0.05) * (this.worn.feet ? 1 : 0.7), { dirX: t.dx / l, dirZ: t.dz / l, crit: Math.random() < 0.3, head: true, stomp: true });
         g.audio.play('stomp', t.z.x, t.z.z); g.hitStop(0.05); this.shakeAmt += 0.3; this.kick -= 0.05;
-        this.endur = Math.max(0, this.endur - 3);
+        this.endur = Math.max(0, this.endur - 3 * STAMINA_COST);
         return;
       }
     }
     g.view.shove();
-    this.endur = Math.max(0, this.endur - 2.5);
+    this.endur = Math.max(0, this.endur - 2.5 * STAMINA_COST);
     const ts = this.targetsInArc(1.55, 110);
     let any = false;
     for (const t of ts) {
