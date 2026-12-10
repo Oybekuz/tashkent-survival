@@ -553,7 +553,7 @@ func (w *World) serveWS(rw http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	c := &client{id: uid, name: name, conn: conn, out: make(chan []byte, 256), game: r.URL.Query().Get("mode") == "game"}
+	c := &client{id: uid, name: name, conn: conn, out: make(chan []byte, 1024), game: r.URL.Query().Get("mode") == "game"}
 	go func() { // writer
 		ping := time.NewTicker(20 * time.Second)
 		defer ping.Stop()
