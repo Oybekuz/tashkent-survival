@@ -11,7 +11,7 @@ import { TILE, pointInPoly, distToSeg, hash2 } from './util.js';
 import { Collision, SEG } from './collide.js';
 import { Mats } from './w/mats.js';
 import { World as City } from './w/world.js';
-import { Env } from './w/env.js';
+import { Env, U } from './w/env.js';
 import { Precip } from './w/precip.js';
 import { Post } from './w/post.js';
 import { Power } from './w/power.js';
@@ -72,6 +72,9 @@ export class EnvSky {
     this.rain += ((w === 'rain' ? 1 : 0) - this.rain) * Math.min(1, dt * 0.3); this.snowFall += ((w === 'snow' ? 1 : 0) - this.snowFall) * Math.min(1, dt * 0.3); this.cloud += ((this.weather === 'clear' ? 0.2 : 0.8) - this.cloud) * Math.min(1, dt * 0.3);
     const sunUp = hour > 6.5 && hour < 19.5; this.darkness = sunUp ? 0 : hour > 21 || hour < 5 ? 1 : 0.6;
     this.env.update(cam, this.game.clock, this.gw.lastGround ?? 0, this.game.powerOn && this.game.powerOn(cam.position.x, cam.position.z) ? 1 : 0);
+    // lying snow: the server's depth (cm; ?snow=cm offline) -> cover 0..1, a full cover from about 6 cm, eased in and out
+    const E = this.game.env, cm = E && E.snow != null ? E.snow : Number((this.game.q && this.game.q.get('snow')) || 0);
+    U.uSnowCover.value += (Math.min(1, Math.max(0, cm / 6)) - U.uSnowCover.value) * Math.min(1, dt * 0.5);
     // rain / snow drops (w/precip.js): off underground (metro, road tunnels); dimmer at night
     const under = cam.position.y < (this.gw.lastGround ?? -1e9) - 2.5, fall = Math.max(this.rain, this.snowFall);
     this.precip.update(dt, cam, fall, this.snowFall > this.rain, 1 - this.darkness * 0.8, under, () => this.roofSource(), this.roofKey());

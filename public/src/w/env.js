@@ -115,6 +115,27 @@ export const OCC_APPLY = /* glsl */`
     #endif
   }
   #endif`;
+// Lying snow (needs the sky occlusion map): on surfaces that face up and have nothing above them (roofs, open ground, car roofs;
+// not floors under a roof), in patches that join up as the cover grows. Applied after the normal maps, before the lighting.
+export const SNOW_GLSL = /* glsl */`
+  uniform float uSnowCover;
+  float snH(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+  float snN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    return mix(mix(snH(i), snH(i + vec2(1.0, 0.0)), f.x), mix(snH(i + vec2(0.0, 1.0)), snH(i + vec2(1.0, 1.0)), f.x), f.y); }
+  float snowAt(vec3 p, vec3 n){
+    if (uSnowCover <= 0.0) return 0.0;
+    vec3 q = vec3((uOccMat * vec4(p, 1.0)).xy * 0.5 + 0.5, p.y - uOccIn.y);
+    float open = (q.x <= 0.0 || q.y <= 0.0 || q.x >= 1.0 || q.y >= 1.0) ? 1.0 : 1.0 - smoothstep(0.7, 1.2, texture2D(tOcc, q.xy).r - q.z);   // margin: texels of 0.16 m, heights in half floats (0.125 m steps)
+    vec2 w = mod(p.xz, 1024.0); const mat2 R = mat2(0.8, 0.6, -0.6, 0.8);       // octaves turned against each other: no grid
+    float v = snN(w * 0.35) * 0.55 + snN(R * w * 1.3 + 7.0) * 0.3 + snN(R * R * w * 4.1 + 3.0) * 0.15;
+    float t = 0.95 - uSnowCover * 1.2;
+    return smoothstep(t, t + 0.12 + 0.2 * (1.0 - uSnowCover), v) * (0.6 + 0.4 * uSnowCover) * smoothstep(0.35, 0.65, n.y) * open;   // thin snow: soft, see-through patches
+  }`;
+export const SNOW_APPLY = /* glsl */`
+  { vec3 sN = (vec4(normal, 0.0) * viewMatrix).xyz, sP = (vec4(-vViewPosition, 0.0) * viewMatrix).xyz + cameraPosition;
+    float sn = snowAt(sP, sN);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.88, 0.92), sn); roughnessFactor = mix(roughnessFactor, 0.75, sn); metalnessFactor = mix(metalnessFactor, 0.0, sn);
+    normal = normalize(mix(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, sn * 0.95)); }   // a smooth blanket: hides the terrain facets`;
 const _cc = new THREE.Color();
 export class SkyOcc {
   // the map stores the height of the highest surface per texel (half float, metres above a base 200 m under the viewer,
@@ -270,6 +291,7 @@ export function makeSky() {
 export const U = {
   uWet: { value: 0 }, uTime: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) },
   uLeafTint: { value: new THREE.Color(1, 1, 1) }, uTrans: { value: 1 }, uWindows: { value: 0 }, uLamps: { value: 0 },
+  uSnowCover: { value: 0 },          // lying snow 0..1 (patches .. all over), from the server's snow depth (gworld.js)
 };
 
 export class Env {

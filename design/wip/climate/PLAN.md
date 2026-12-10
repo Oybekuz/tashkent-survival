@@ -42,7 +42,11 @@ lower happen, not every year. Winters alternate rain and snow; snow lies only a 
   buildings' footprints (grown by one texel for walls and seams) and player decks; redrawn at once when a near tile or a build
   changes (EnvSky.roofKey), when the camera moves 6 m, every 5 s. Looked at in the game: rain over the canal, snow flakes, dry in a
   school classroom, rain seen through a doorway (design/progress/climate/; tools/rainshot.mjs, tools/rainprobe.mjs).
-  Not done: snow cover on the ground, splashes / ripples, wet roofs dripping.
+  Snow cover done: env.js SNOW_GLSL / SNOW_APPLY in every material with the sky occlusion map (mats.occ): white on faces that look up
+  and have nothing above them (roofs, open ground, tree tops; not floors under a roof), patchy below ~3 cm, all over from ~6 cm;
+  U.uSnowCover from the server's snow depth (gworld.js; ?snow=cm offline). Graphics "low" has no occlusion map, so no snow cover.
+  Known: the terrain's flat triangles show as faint bands on white slopes (lighting, not the snow).
+  Not done: splashes / ripples, wet roofs dripping.
 - Phases 3-7 not started. The owner: "not all this plans we will do today. add them to plans".
 
 ## Phases (each its own commit, tests with --jobs 1)

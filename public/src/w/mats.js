@@ -1,6 +1,6 @@
 // World material library: scanned PBR sets, the splatted terrain, water. UVs everywhere are in metres.
 import * as THREE from 'three';
-import { U, GLSL_NOISE, OCC, OCC_GLSL, OCC_APPLY, gfxOf } from './env.js';
+import { U, GLSL_NOISE, OCC, OCC_GLSL, OCC_APPLY, SNOW_GLSL, SNOW_APPLY, gfxOf } from './env.js';
 import { MATERIALS } from '../kit/materials.js';
 import { CANVAS } from './kitcanvas.js';
 
@@ -29,8 +29,10 @@ export class Mats {
     m.userData.occ = true; const prev = m.onBeforeCompile;
     m.onBeforeCompile = function (s, r) {
       if (prev) prev.call(this, s, r);
-      Object.assign(s.uniforms, OCC);
-      s.fragmentShader = s.fragmentShader.replace('#include <packing>', '#include <packing>\n' + OCC_GLSL).replace('#include <lights_fragment_end>', OCC_APPLY + '\n#include <lights_fragment_end>');
+      Object.assign(s.uniforms, OCC); s.uniforms.uSnowCover = U.uSnowCover;
+      s.fragmentShader = s.fragmentShader.replace('#include <packing>', '#include <packing>\n' + OCC_GLSL + SNOW_GLSL).replace('#include <lights_fragment_end>', OCC_APPLY + '\n#include <lights_fragment_end>');
+      // lying snow: only where the shader has a roughness / metalness to set (standard materials) and the light is computed after
+      if (s.fragmentShader.includes('#include <lights_physical_fragment>') && !this.userData.noSnow) s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', SNOW_APPLY + '\n#include <lights_physical_fragment>');
     };
     return m;
   }

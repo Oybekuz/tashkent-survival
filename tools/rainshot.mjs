@@ -6,7 +6,7 @@ const [out, f, a, weather = 'rain', n = 4] = process.argv.slice(2); const F = f.
 const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=vulkan', '--enable-features=Vulkan'] });
 const p = await b.newPage(); await p.setViewport({ width: 1280, height: 720 });
 p.on('pageerror', (e) => console.log('pageerror', e.message));
-await p.goto(`http://localhost:8080/index.html?auto=1&offline&time=13&weather=${weather}&x=${F[0]}&z=${F[2]}`);
+await p.goto(`http://localhost:8080/index.html?auto=1&offline&time=${process.env.TIME || 13}&weather=${weather}${process.env.Q ? "&" + process.env.Q : ""}&x=${F[0]}&z=${F[2]}`);
 await p.waitForFunction('window.__game && window.__game.running', { timeout: 150000 });
 await p.addStyleTag({ content: '#hud,#menu,#msgs,#log,#cross{display:none!important}' });
 await p.evaluate((F, A) => {
