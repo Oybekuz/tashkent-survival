@@ -230,6 +230,7 @@ export class Player {
       return;
     }
     if (it.id === 'campfirekit') { g.placeCampfire(it); return; }
+    if (it.id === 'raincollector') { g.placeRainc(it); return; }
     if (it.id === 'radio') { g.radioBroadcast(true); return; }
     if (it.id === 'bottle') { this.fillBottles(); return; }
   }

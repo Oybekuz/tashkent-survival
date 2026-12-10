@@ -54,6 +54,7 @@ export class Multi {
     // cars the server keeps (moved or changed): where they are now
     this.cars = {}; for (const [id, x, y, z, yaw, fuel, hp, hot, glass, driver] of m.cars || []) this.cars[id] = { x, y, z, yaw, fuel, hp, hot, glass, driver };
     this.fires = m.fires || []; if (this.g.running) this.g.setFires(this.fires);
+    this.rainc = m.rainc || []; if (this.g.running) this.g.setRainc(this.rainc);
     this.bodies = new Map(); for (const b of m.bodies || []) this.bodies.set(b.id, b);   // dead players' bodies (server/gamebody.go)
     if (m.env) this.env(m.env);
     if (again && this.g.running) this.rejoin(m);
@@ -67,7 +68,7 @@ export class Multi {
     if (c.rate) G.opts.dayLen = 24 / c.rate;               // seconds per game day: the local clock runs at the server's speed
   }
   // the world as the server has it: seed (locked doors are rolled from it) and clock
-  applyWorld() { const G = this.g; G.state.seed = this.seed; G.state.piles = []; G.state.gpiles = {}; if (this.time) G.time = { ...this.time }; G.setFires(this.fires || []); if (this.envMsg) G.applyEnv(this.envMsg); }
+  applyWorld() { const G = this.g; G.state.seed = this.seed; G.state.piles = []; G.state.gpiles = {}; if (this.time) G.time = { ...this.time }; G.setFires(this.fires || []); G.setRainc(this.rainc || []); if (this.envMsg) G.applyEnv(this.envMsg); }
   // power grid, tap water and weather: the server's (server/gameworld.go)
   env(m) { this.envMsg = m; if (this.g.running) this.g.applyEnv(m); }
   saveKey() { return SAVE + this.name.toLowerCase(); }
@@ -94,7 +95,7 @@ export class Multi {
     const el = document.getElementById('netstate'); if (el) el.classList.remove('on');
     for (let i = Z.list.length - 1; i >= 0; i--) if (Z.list[i].sid) Z.removeAt(i);       // fresh puppets come with the next update
     if (m.char) this.applyChar(m.char);
-    G.setFires(this.fires);
+    G.setFires(this.fires); G.setRainc(this.rainc || []);
     if (G.ui.cont && G.ui.cont.mp) G.ui.close(true);         // the server forgot what was open
     const car = P.vehicle;
     if (car) {
@@ -398,6 +399,7 @@ export class Multi {
       case 'car': { const t = G.state.tiles[e.tile] || (G.state.tiles[e.tile] = {}); (t.v || (t.v = {}))[e.s] = { l: e.d[0], t: e.d[1], k: e.d[2] }; G.vehicles.onEvent(e); break; }
       case 'carp': G.vehicles.onPark(e); break;
       case 'fire': G.fireEvent(e); break;
+      case 'rainc': G.raincEvent(e); break;
     }
   }
 }

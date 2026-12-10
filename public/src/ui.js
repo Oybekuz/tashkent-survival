@@ -223,7 +223,7 @@ export class UI {
     else if (d.t === 'melee' || d.t === 'gun') use(P.primary === it.uid ? 'Put away' : 'Equip');
     else if (d.t === 'wear' && (!d.fem || P.isWorn(it))) use(P.isWorn(it) ? 'Take off' : 'Wear');
     else if (d.t === 'book') use('Read');
-    else if (['painkillers', 'calmers', 'charcoal', 'antibiotics', 'battery', 'ducttape', 'campfirekit', 'radio', 'bottle', 'bandage', 'rag', 'disinfectant', 'suture'].includes(it.id)) use(it.id === 'campfirekit' ? 'Place' : it.id === 'bottle' ? 'Fill' : 'Use');
+    else if (['painkillers', 'calmers', 'charcoal', 'antibiotics', 'battery', 'ducttape', 'campfirekit', 'raincollector', 'radio', 'bottle', 'bandage', 'rag', 'disinfectant', 'suture'].includes(it.id)) use(it.id === 'campfirekit' || it.id === 'raincollector' ? 'Place' : it.id === 'bottle' ? 'Fill' : 'Use');
     if (side === 'inv') {
       if (d.t === 'gun' && it.m > 0) A.push(['Unload', () => { g.mp.op({ t: 'unload', uid: it.uid }); P.add(Object.assign({ id: d.ammo, q: it.m, uid: Math.floor(Math.random() * 1e9) + 1e6 })); it.m = 0; this.refresh(); }]);
       A.push(['Drop', () => { const c = this.cont && !this.cont.noPut ? this.cont : g.groundContainer(); if (c.mp && !c.ground) g.mp.put(c, it, 1e9); else g.mp.drop(it); const m = P.remove(it, 1e9); putInto(c.items, m); c.changed = true; g.containerClosed(c); g.view.setWeapon(P.weapon); g.audio.play('drop'); this.refresh(); }]);

@@ -114,7 +114,7 @@ class Game {
 
   // seed and tiles (door / window / piece states), piles and fires: what the server sent; home, spawnName, visited and flags
   // (the helicopter's day): this browser's notes for the character (save())
-  freshState() { return { seed: Math.floor(Math.random() * 1e9), tiles: {}, piles: [], fires: [], home: null, visited: {}, flags: { heli: 3 + Math.floor(Math.random() * 4), heliHour: 10 + Math.random() * 7 } }; }
+  freshState() { return { seed: Math.floor(Math.random() * 1e9), tiles: {}, piles: [], fires: [], rainc: [], home: null, visited: {}, flags: { heli: 3 + Math.floor(Math.random() * 4), heliHour: 10 + Math.random() * 7 } }; }
 
   async init() {
     this.ui.showMenu('load'); this.ui.loading(0.1, 'Unrolling the map of Tashkent…');
@@ -155,6 +155,7 @@ class Game {
     for (const t of this.world.nearTiles.slice()) this.world.dropNear(t);
     for (const m of this.pileMeshes) this.scene.remove(m); this.pileMeshes = [];
     for (const f of this.fires) { this.scene.remove(f.mesh); this.scene.remove(f.light); } this.fires = [];
+    for (const r of this.raincs || []) this.scene.remove(r.mesh); this.raincs = [];
     this.sleeping = false; this.ui.sleep(false); this.heli = null; this.curLm = null; this.outT = 0;
   }
 
@@ -341,6 +342,36 @@ class Game {
     if (i < 0) { l.push({ id: e.s, x: e.x, y: e.y, z: e.z, lit: e.v ? 1 : 0, fuel: e.d ? e.d[0] : 4 }); this.rebuildFires(); return; }
     const f = l[i]; if (e.v && !f.lit) this.audio.play('fire', f.x, f.z); f.lit = e.v ? 1 : 0; f.fuel = e.d ? e.d[0] : f.fuel; this.ui.dirty = true;
   }
+  // rain barrels are the server's too (server/gamerain.go): a plank barrel with a sheet funnel and the water level inside
+  placeRainc(it) {
+    const P = this.player, x = P.pos.x + P.fwd.x * 1.3, z = P.pos.z + P.fwd.z * 1.3;
+    if (!this.world.col.free(x, z, 0.45)) { this.msg('No room for the barrel here.', 'warn'); return; }
+    this.mp.op({ t: 'rainc', what: 'place', uid: it.uid, x: +x.toFixed(2), z: +z.toFixed(2) }); this.msg('Rain barrel set down. Rain and snow will fill it where nothing is over it.', '');
+  }
+  setRainc(list) { this.state.rainc = list.map((r) => ({ id: r.id, x: r.x, y: r.y, z: r.z, l: r.l || 0 })); this.rebuildRainc(); }
+  raincEvent(e) {
+    const l = this.state.rainc, i = l.findIndex((r) => r.id === e.s);
+    if (e.v < 0) { if (i >= 0) { l.splice(i, 1); this.rebuildRainc(); } return; }
+    if (i < 0) { l.push({ id: e.s, x: e.x, y: e.y, z: e.z, l: e.v || 0 }); this.rebuildRainc(); return; }
+    l[i].l = e.v || 0; const r = (this.raincs || []).find((q) => q.s === l[i]); if (r) this.raincLevel(r); this.ui.dirty = true;
+  }
+  rebuildRainc() {
+    for (const r of this.raincs || []) this.scene.remove(r.mesh);
+    this.raincs = [];
+    const wood = new THREE.MeshStandardMaterial({ color: 0x6b4a2e, roughness: 0.85 }), hoop = new THREE.MeshStandardMaterial({ color: 0x3a3a3c, roughness: 0.5, metalness: 0.6 });
+    const sheet = new THREE.MeshStandardMaterial({ color: 0x9fb4c4, roughness: 0.7, side: THREE.DoubleSide }), water = new THREE.MeshStandardMaterial({ color: 0x2d4650, roughness: 0.08, metalness: 0.3 });
+    for (const s of this.state.rainc) {
+      const g = new THREE.Group();
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.3, 0.9, 14, 1, true), wood); barrel.position.y = 0.45; g.add(barrel);
+      const bottom = new THREE.Mesh(new THREE.CircleGeometry(0.3, 14), wood); bottom.rotation.x = -Math.PI / 2; bottom.position.y = 0.03; g.add(bottom);
+      for (const y of [0.15, 0.75]) { const h = new THREE.Mesh(new THREE.TorusGeometry(0.335, 0.015, 4, 18), hoop); h.rotation.x = Math.PI / 2; h.position.y = y; g.add(h); }
+      const funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.3, 0.22, 14, 1, true), sheet); funnel.position.y = 1.0; g.add(funnel);
+      const lvl = new THREE.Mesh(new THREE.CircleGeometry(0.31, 14), water); lvl.rotation.x = -Math.PI / 2; g.add(lvl);
+      g.position.set(s.x, s.y || 0, s.z);
+      const r = { s, mesh: g, lvl }; this.raincLevel(r); this.scene.add(g); this.raincs.push(r);
+    }
+  }
+  raincLevel(r) { const f = Math.min(1, r.s.l / 60); r.lvl.visible = f > 0.01; r.lvl.position.y = 0.05 + f * 0.82; }
   // power grid, tap water and weather as the server decides them (server/gameworld.go)
   applyEnv(m) {
     this.env = m;
@@ -418,6 +449,12 @@ class Game {
       if (P.has('plank')) A.push(['Add a plank', () => this.mp.op({ t: 'fire', what: 'feed', id: s.id })]);
       A.push(['Dismantle', () => this.mp.op({ t: 'fire', what: 'dismantle', id: s.id })]);
       return A;
+    } else if (tg.type === 'rainc') {
+      const s = tg.o;                                                // the server fills, pours and takes it apart
+      if (s.l >= 1.5 || P.inv.some((it) => it.id === 'water' || it.id === 'dirtywater')) A.push(['Fill bottles', () => { if (!P.has('bottle') && !P.inv.some((it) => it.id === 'water' || it.id === 'dirtywater')) { this.msg('You have no bottle to fill.', 'warn'); return; } this.mp.op({ t: 'rainc', what: 'fill', id: s.id }); this.audio.play('drink'); }]);
+      if (s.l >= 0.5) A.push(['Drink', () => P.startAction('Drinking', 1.6, () => this.mp.op({ t: 'rainc', what: 'drink', id: s.id }), { sound: 'drink' })]);
+      A.push(['Take it apart', () => this.mp.op({ t: 'rainc', what: 'dismantle', id: s.id })]);
+      return A;
     }
     this.build.extraActions(tg, A);           // repairs, knocking doorways down, dismantling furniture (public/src/build.js)
     return A;
@@ -429,7 +466,7 @@ class Game {
     if (tg.type === 'furn') return FURN_NAMES[tg.o.t] || 'Object';
     if (tg.type === 'car') return tg.o.type.n; if (tg.type === 'corpse') return 'Body'; if (tg.type === 'pump') return 'Fuel pump';
     if (tg.type === 'pbody') return tg.o.name ? `${tg.o.name}'s body` : 'Body';
-    if (tg.type === 'fire') return 'Campfire'; return 'Ground';
+    if (tg.type === 'fire') return 'Campfire'; if (tg.type === 'rainc') return `Rain barrel · ${tg.o.l.toFixed(1)} L`; return 'Ground';
   }
 
   search(t, i) {
@@ -541,6 +578,7 @@ class Game {
       for (const p of this.state.piles) if (Math.abs(p.x - P.pos.x) < 3 && Math.abs(p.z - P.pos.z) < 3) test(p.x, (p.y || 0) + 0.2, p.z, 0.6, () => ({ type: 'pile', o: p }));
       if (this.mp && this.mp.bodies) for (const b of this.mp.bodies.values()) if (Math.abs(b.x - P.pos.x) < 3 && Math.abs(b.z - P.pos.z) < 3) test(b.x, (b.y || 0) + 0.25, b.z, 0.85, () => ({ type: 'pbody', o: b }));
       for (const f of this.state.fires) if (Math.abs(f.x - P.pos.x) < 3 && Math.abs(f.z - P.pos.z) < 3) test(f.x, (f.y || 0) + 0.3, f.z, 0.8, () => ({ type: 'fire', o: f }));
+      for (const r of this.state.rainc) if (Math.abs(r.x - P.pos.x) < 3 && Math.abs(r.z - P.pos.z) < 3) test(r.x, (r.y || 0) + 0.6, r.z, 0.7, () => ({ type: 'rainc', o: r }));
       this.build.pickTest(test);
       this.links.pickTest(test);
     });

@@ -89,3 +89,14 @@ func TestZombieCold(t *testing.T) {
 		t.Fatalf("%d of 1000 slowed by the cold", n)
 	}
 }
+
+func TestFillClean(t *testing.T) {
+	c := blankChar()
+	c.Add(MakeItem("bottle", 3, 0))
+	if used := c.FillClean(4); used != 3 || c.Count("water") != 2 || c.Count("bottle") != 1 {
+		t.Fatalf("4 L for 3 bottles: used %.1f, water %.0f, bottles %.0f", used, c.Count("water"), c.Count("bottle"))
+	}
+	if used := c.FillClean(10); used != 1.5 || c.Count("bottle") != 0 {
+		t.Fatalf("the last bottle: used %.1f", used)
+	}
+}

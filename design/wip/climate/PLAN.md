@@ -64,7 +64,12 @@ lower happen, not every year. Winters alternate rain and snow; snow lies only a 
   car ~15 °C, a draughty one ~7 °C.
 - Phase 5 done: zombies.go Sim.coldK: below +5 °C (the building's air when one is inside) a zombie keeps 1 - 0.45 * (5 - air) / 20
   of its speed and attack rate (55 % at -15 °C); one in five by its seed does not care. Sim.Air from the world each step.
-- Phases 6-7 not started. The owner: "not all this plans we will do today. add them to plans".
+- Phase 6 done, as a placed object rather than a build piece: the rain barrel (`raincollector`, crafted from 4 planks, 6 nails
+  and a sheet with a hammer) is set down like a campfire kit; server/gamerain.go keeps the barrels (saved as world "rainc"),
+  fills them in rain (3 L per game hour) and snow (1 L) when nothing is over them (Map.Covered), up to 60 L; players fill
+  bottles with clean water (Char.FillClean, 1.5 L a bottle), drink from it or take it apart. main.js draws the barrel with a
+  funnel and the water level.
+- Phase 7 not started. The owner: "not all this plans we will do today. add them to plans".
 
 ## Phases (each its own commit, tests with --jobs 1)
 1. Calendar + climate on the server (`server/game/climate.go`, test), env message with date, temperature, snow cover; HUD date

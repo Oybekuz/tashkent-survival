@@ -193,6 +193,7 @@ export const ITEMS = {
   book_aim: { n: 'Book: Marksmanship', ic: '📙', t: 'book', w: 0.4, skill: 'aim', xp: 180 },
   book_fit: { n: 'Magazine: Strength Training', ic: '📔', t: 'book', w: 0.2, skill: 'fitness', xp: 140 },
   campfirekit: { n: 'Campfire kit', ic: '🏕️', t: 'tool', w: 2.4, d: 'Place it, light it, cook on it.' },
+  raincollector: { n: 'Rain barrel', ic: '🛢️', t: 'tool', w: 6, d: 'A plank barrel with a sheet funnel. Set it down in the open: rain and snow fill it with clean water (up to 60 litres).' },
 };
 for (const id in ITEMS) ITEMS[id].id = id;
 
@@ -410,6 +411,7 @@ export const RECIPES = [
   { id: 'spear', n: 'Craft spear', needs: [['plank', 1]], tools: ['pichoq|kitchenknife'], out: [['spear', 1]], time: 8, skill: 'carpentry', xp: 12 },
   { id: 'spiked', n: 'Nail a bat', needs: [['bat', 1], ['nails', 6]], tools: ['hammer'], out: [['spikedbat', 1]], time: 6, skill: 'carpentry', xp: 15 },
   { id: 'campfire', n: 'Build campfire kit', needs: [['plank', 2]], out: [['campfirekit', 1]], time: 6, skill: 'carpentry', xp: 8 },
+  { id: 'raincollector', n: 'Build rain barrel', needs: [['plank', 4], ['nails', 6], ['sheet', 1]], tools: ['hammer'], out: [['raincollector', 1]], time: 12, skill: 'carpentry', xp: 15 },
   { id: 'boil', n: 'Boil canal water', needs: [['dirtywater', 1]], tools: ['pot'], heat: 1, out: [['water', 1]], time: 6, keepUses: 1, skill: 'cooking', xp: 5 },
   { id: 'tea', n: "Brew green tea", needs: [['tealeaves', 1], ['water:u', 1]], tools: ['pot'], heat: 1, out: [['tea', 2]], time: 5, skill: 'cooking', xp: 6 },
   { id: 'rice', n: 'Boil rice', needs: [['rice', 1], ['water:u', 2]], tools: ['pot'], heat: 1, out: [['boiledrice', 3]], time: 9, skill: 'cooking', xp: 10 },

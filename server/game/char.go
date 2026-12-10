@@ -1097,6 +1097,43 @@ func (c *Char) Fill(what string) bool {
 	return false
 }
 
+// FillClean: fills empty and part-used bottles with clean water from a store of `have` litres (a rain barrel); returns the litres
+// used. A bottle holds 1.5 litres (6 sips); dirty water is poured out first.
+func (c *Char) FillClean(have float64) float64 {
+	const bottle, sips = 1.5, 6.0
+	used := 0.0
+	for _, it := range append([]*Item(nil), c.Inv...) {
+		switch {
+		case it.ID == "bottle":
+			for n := it.Q; n > 0 && have-used >= bottle; n-- {
+				if w := MakeItem("water", 1, 0); w != nil {
+					c.Inv = append(c.Inv, w)
+					c.Remove(it, 1)
+					used += bottle
+				}
+			}
+		case (it.ID == "water" || it.ID == "dirtywater") && (it.ID == "dirtywater" || uses(it) < sips):
+			need := bottle
+			if it.ID == "water" {
+				need = (sips - uses(it)) / sips * bottle
+			}
+			if have-used >= need {
+				it.ID = "water"
+				u := sips
+				it.U = &u
+				used += need
+			}
+		}
+	}
+	if used == 0 {
+		c.note("Nothing to fill, or not enough water in the barrel.", "")
+		return 0
+	}
+	c.Changed = true
+	c.note(fmt.Sprintf("Bottles filled with rain water (%.1f L).", used), "good")
+	return used
+}
+
 // MeleeCap: the most one blow with the weapon in hand can do (critical, downed target); stab: a silent kill is possible.
 func (c *Char) MeleeCap() (cap float64, stab bool, skill string) {
 	str := float64(c.Lv("strength"))

@@ -108,6 +108,7 @@ type World struct {
 	corpseLoot map[int64][]*game.Item // what is on each searched body
 	env        *env                   // power, water, weather (gameworld.go)
 	fires      map[string]*fire       // campfires (gamefire.go)
+	rainc      map[string]*rainc      // rain barrels (gamerain.go)
 	cars       map[string]*liveCar    // cars that moved or were changed (gamecar.go)
 	quit       chan chan struct{}     // shutdown: save everything, then answer
 	csegs      *carSegs               // cars in the server's collision (zombies bump into them)
@@ -126,6 +127,7 @@ func newWorld(st *store, dayMinutes float64) *World {
 	st.getWorld("gens", &w.gens)
 	w.loadCars()
 	w.loadFires()
+	w.loadRainc()
 	w.loadBodies()
 	var uid int64
 	if st.getWorld("uid", &uid) && uid > game.NextUID {
@@ -175,6 +177,7 @@ func (w *World) run() {
 			w.envStep(dt)
 			w.carStep(dt)
 			w.fireStep(dt)
+			w.raincStep(dt)
 			if w.sim != nil {
 				w.bodyStep()
 			}
@@ -222,6 +225,7 @@ func (w *World) save() {
 	}
 	w.saveCars()
 	w.saveFires()
+	w.saveRainc()
 	w.saveBodies()
 	_ = w.st.setWorld("uid", game.NextUID+1000)
 	for k := range w.dirty {
@@ -294,6 +298,7 @@ func (w *World) onJoin(c *client) {
 	welcome["env"] = w.envMsg()
 	welcome["cars"] = w.carIndex()
 	welcome["fires"] = w.fireList()
+	welcome["rainc"] = w.raincList()
 	welcome["bodies"] = w.bodyList("")
 	if c.g != nil {
 		welcome["char"] = c.g.ch // nil: no live character
