@@ -153,8 +153,9 @@ To resume a family, give a worker: `public/src/kit/README.md` (section "Construc
 
 ## OPEN NOW (updated 2026-12-02; one heavy job at a time: three parallel workers froze the PC on 2026-12-01)
 - **Seasons, temperature, rain and snow, plants, car cabins, zombies in the cold** (owner 2026-12-10): plan and state in
-  `design/wip/climate/PLAN.md` (real Tashkent normals; phase 1 and the rain / snow drops done, next: snow cover on the ground; 3-7 planned: body heat and clothing warmth, car
-  insulation, zombies slower in the cold, rain collector, plants that need warmth and water).
+  `design/wip/climate/PLAN.md`: all seven phases done (calendar and climate, rain / snow drops, lying snow, window frost, body
+  heat and clothing warmth, car cabins, zombies slower in the cold, rain barrels, plants). Later: frost on car windows, splashes
+  and ripples, dripping roofs, indoor planters, a farming skill.
 - **Event scenes and uniforms by place** (owner 2026-12-10): ambulances with medics, National Guard posts, hazmat teams, fire
   crews; uniforms near hospitals, schools, banks: `design/wip/events/PLAN.md` (planned, not started).
 - **National Guard vehicles, ambulance, fire engine** (owner 2026-12-10, photos of the Guard's armoured truck and 4x4): done and
