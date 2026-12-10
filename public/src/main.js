@@ -13,7 +13,7 @@ import { Zombies } from './zombies.js';
 import { Vehicles } from './vehicles.js';
 import { FX } from './fx.js';
 import { ViewModel } from './viewmodel.js';
-import { UI, putInto } from './ui.js';
+import { UI, putInto, dateStr } from './ui.js';
 import { Landmarks } from './landmarks.js';
 import { Build } from './build.js';
 import { debugInfo, copyText } from './debuginfo.js';
@@ -202,7 +202,7 @@ class Game {
     if (!this.world.col.free(P.pos.x, P.pos.z, 0.32)) for (let r = 0.5; r < 6; r += 0.5) { let ok = false; for (let a = 0; a < 6.28; a += 0.5) { const x = sp.x + Math.cos(a) * r, z = sp.z + Math.sin(a) * r; if (this.world.col.free(x, z, 0.32)) { P.pos.x = x; P.pos.z = z; ok = true; break; } } if (ok) break; }
     if (this.mp) this.mp.spawnHere(occ);               // the server makes the character (before the taxi key below); its copy replaces this one
     if (!at) {
-      this.ui.banner(sp.name, '1 September · Day 1');
+      this.ui.banner(sp.name, `${dateStr(this.time.day, (this.env && this.env.dpm) || 10)} · Day ${this.time.day + 1}`);
       this.msg('Your home. The streets outside are not safe.', '');
       this.msg('Search the house (E), then decide where to go. Press M for the map.', '');
       // a driver starts with a working car outside

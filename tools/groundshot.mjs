@@ -9,11 +9,11 @@ const base = process.env.BASE || 'http://localhost:8080';
 const b = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=vulkan', '--enable-features=Vulkan', '--window-size=1280,720', '--mute-audio'] });
 const p = await b.newPage(); await p.setViewport({ width: 1280, height: 720 }); p.on('pageerror', (e) => console.log('pageerror', e.message));
 const [c0x, c0z] = spots[0].split(',').map(Number);
-await p.goto(`${base}/index.html?auto=1&offline&time=13&weather=clear&x=${c0x}&z=${c0z}`);
+await p.goto(`${base}/index.html?auto=1&offline&time=${process.env.TIME || 13}&weather=${process.env.WEATHER || "clear"}&x=${c0x}&z=${c0z}`);
 await p.waitForFunction('window.__game && window.__game.running', { timeout: 150000 });
 await p.addStyleTag({ content: '#hud,#menu,#msgs,#log,#cross{display:none!important}' });
 await p.evaluate(() => {
-  const g = window.__game, P = g.player; window.__cam = null; g.sky.setWeather('clear');
+  const g = window.__game, P = g.player; window.__cam = null; g.sky.setWeather(new URLSearchParams(location.search).get('weather') || 'clear');
   P.update = function () { const c = window.__cam; if (!c) return; this.pos.x = c.x; this.pos.z = c.z; this.pos.y = c.y - 1.66; g.camera.position.set(c.x, c.y, c.z); g.camera.rotation.set(c.pitch, c.yaw, 0, 'YXZ'); g.time.hour = 13; };
 });
 const look = (from, at) => ({ x: from[0], y: from[1], z: from[2], yaw: Math.atan2(-(at[0] - from[0]), -(at[2] - from[2])), pitch: Math.atan2(at[1] - from[1], Math.hypot(at[0] - from[0], at[2] - from[2])) });

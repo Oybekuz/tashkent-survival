@@ -7,7 +7,8 @@ package main
 //	{
 //	  "power":   {"mode": "schedule", "first": 3, "last": 21, "seed": 0, "over": {"Chilonzor": "on"}},
 //	  "water":   {"mode": "schedule", "offDay": 6},
-//	  "weather": {"mode": "random", "fixed": "clear", "rain": 0.14, "fog": 0.1, "cloudy": 0.26, "minMinutes": 4, "maxMinutes": 13},
+//	  "calendar": {"daysPerMonth": 10},
+//	  "weather": {"mode": "seasonal", "fixed": "clear", "fixedTemp": null},
 //	  "players": {"pvp": false},
 //	  "zombies": {"density": 1, "max": 4000, "respawn": true, "respawnPerHour": 1.5, "drift": true,
 //	              "migrate": true, "metresPerHour": 60, "pull": 0.12, "tilesPerSecond": 8, "worldMax": 40000, "respawnOutsidePerHour": 30},
@@ -15,7 +16,9 @@ package main
 //	}
 //
 // power.mode: schedule | on | off; over: districts forced on / off whatever the mode. water.mode: schedule | on | off.
-// weather.mode: random | fixed (always weather.fixed: clear | cloudy | rain | fog).
+// calendar.daysPerMonth: game days in a month (day 0 is 1 September; 30 = real months). weather.mode: seasonal (Tashkent's
+// climate, server/game/climate.go; "random" means the same) | fixed (always weather.fixed: clear | cloudy | rain | snow | fog);
+// weather.fixedTemp: a fixed outside temperature (°C) instead of the climate's (tests).
 // players.pvp: players can hurt each other. zombies.density: how many a tile gets the first time it is visited (1 = normal);
 // zombies.max: in the whole world at once; zombies.respawn / respawnPerHour: new ones appear only outside the city (the
 // outskirts), out of sight, this many per outskirts tile per game hour; zombies.drift: wandering zombies slowly head somewhere
@@ -26,13 +29,13 @@ package main
 // pull toward the city centre (0 none .. 1 straight there), tilesPerSecond visited, worldMax zombies in the whole world,
 // respawnOutsidePerHour new ones on unloaded outskirts per game hour (in the whole world).
 //
-// Server -> client: {t:"env", power:{mode, first, last, seed, over}, water:{on, offDay}, weather}   on join and on every change
+// Server -> client: {t:"env", power:{mode, first, last, seed, over}, water:{on, offDay}, weather, temp (°C outside), snow (cm on
+// open ground), dpm (days per month)}   on join and on every change (temperature by 0.5 °C, snow by 0.5 cm)
 
 import (
 	"encoding/json"
 	"log"
 	"math"
-	"math/rand"
 	"os"
 	"path/filepath"
 	"time"
@@ -46,14 +49,13 @@ type envConf struct {
 		Mode   string  `json:"mode"`
 		OffDay float64 `json:"offDay"`
 	} `json:"water"`
+	Calendar struct {
+		DaysPerMonth int `json:"daysPerMonth"`
+	} `json:"calendar"`
 	Weather struct {
-		Mode   string  `json:"mode"`
-		Fixed  string  `json:"fixed"`
-		Rain   float64 `json:"rain"`
-		Fog    float64 `json:"fog"`
-		Cloudy float64 `json:"cloudy"`
-		MinMin float64 `json:"minMinutes"`
-		MaxMin float64 `json:"maxMinutes"`
+		Mode      string   `json:"mode"`
+		Fixed     string   `json:"fixed"`
+		FixedTemp *float64 `json:"fixedTemp"`
 	} `json:"weather"`
 	Players struct {
 		PvP bool `json:"pvp"`
@@ -83,7 +85,8 @@ func defaultEnv() envConf {
 	var c envConf
 	c.Power = game.PowerConf{Mode: "schedule", First: 3, Last: 21}
 	c.Water.Mode, c.Water.OffDay = "schedule", 6
-	c.Weather.Mode, c.Weather.Fixed, c.Weather.Rain, c.Weather.Fog, c.Weather.Cloudy, c.Weather.MinMin, c.Weather.MaxMin = "random", "clear", 0.14, 0.1, 0.26, 4, 13
+	c.Calendar.DaysPerMonth = 10
+	c.Weather.Mode, c.Weather.Fixed = "seasonal", "clear"
 	c.Zombies.Density, c.Zombies.Max, c.Zombies.Respawn, c.Zombies.PerHour, c.Zombies.Drift = 1, 4000, true, 1.5, true
 	c.Zombies.Migrate, c.Zombies.MetresPerHour, c.Zombies.Pull, c.Zombies.TilesPerSecond, c.Zombies.WorldMax, c.Zombies.RespawnOutside = true, 60, 0.12, 8, 40000, 30
 	c.Distance.View, c.Distance.Zombies, c.Distance.SimTiles = 450, 150, 1
@@ -99,13 +102,18 @@ type env struct {
 	names    []string
 	centre   [2]float64 // where migrating zombies drift toward (the "City Centre" spawn of public/world/meta.json)
 	weather  string
-	weatherT float64 // real seconds until the next change
 	checkT   float64
+	clim     *game.Climate
+	temp     float64 // outside air, °C
+	snow     float64 // cm of snow on open ground (saved with the world)
+	sentT    float64
+	sentS    float64
 }
 
 // loadEnv reads the config (writing the defaults if there is none) and the district names from public/world/meta.json.
 func (w *World) loadEnv(path, root string) {
-	e := &env{path: path, dist: game.NewDistricts(root), weather: "clear", weatherT: 120}
+	e := &env{path: path, dist: game.NewDistricts(root), weather: "clear", clim: game.NewClimate(int64(WORLDSEED), 10), sentT: -99}
+	w.st.getWorld("snow", &e.snow)
 	var meta struct {
 		Districts []string `json:"districts"`
 		Spawns    []struct {
@@ -189,15 +197,14 @@ func (w *World) readEnv() bool {
 	e.conf = c
 	e.power = game.NewPower(e.names, c.Power, WORLDSEED)
 	w.applyLimits()
-	if c.Weather.Mode == "fixed" {
-		e.weather = c.Weather.Fixed
-	}
+	e.clim = game.NewClimate(int64(WORLDSEED), c.Calendar.DaysPerMonth)
+	w.weatherNow()
 	log.Printf("config: power %s (days %.1f-%.1f, %d forced), water %s, weather %s, pvp %v, zombies x%.2f max %d respawn %v (%.1f/h) drift %v, view %.0f m, zombies %.0f m, simulation %d tiles",
 		c.Power.Mode, c.Power.First, c.Power.Last, len(c.Power.Over), c.Water.Mode, c.Weather.Mode, c.Players.PvP, c.Zombies.Density, c.Zombies.Max, c.Zombies.Respawn, c.Zombies.PerHour, c.Zombies.Drift, VIEW, ZFAR, game.ActiveRing)
 	return true
 }
 
-// envStep: every tick. Re-reads the config when it changed, changes the weather now and then.
+// envStep: every tick. Re-reads the config when it changed; the weather, temperature and lying snow follow the climate.
 func (w *World) envStep(dt float64) {
 	e := w.env
 	if e == nil {
@@ -208,30 +215,42 @@ func (w *World) envStep(dt float64) {
 		e.checkT = 3
 		changed = w.readEnv()
 	}
-	c := e.conf.Weather
-	if c.Mode == "fixed" {
-		if e.weather != c.Fixed {
-			e.weather, changed = c.Fixed, true
-		}
-	} else if e.weatherT -= dt; e.weatherT <= 0 {
-		e.weatherT = (c.MinMin + rand.Float64()*(c.MaxMin-c.MinMin)) * 60
-		r, h := rand.Float64(), w.clock.Hours
-		nw := "clear"
-		switch {
-		case r < c.Rain:
-			nw = "rain"
-		case r < c.Rain+c.Fog && h > 4 && h < 9:
-			nw = "fog"
-		case r < c.Rain+c.Fog+c.Cloudy:
-			nw = "cloudy"
-		}
-		if nw != e.weather {
-			e.weather, changed = nw, true
-		}
-	}
-	if changed {
+	old := e.weather
+	w.weatherNow()
+	e.snow = game.SnowStep(e.snow, e.weather, e.temp, w.clock.Hours, dt*w.rate)
+	if changed || e.weather != old || math.Abs(e.temp-e.sentT) >= 0.5 || math.Abs(e.snow-e.sentS) >= 0.5 || (e.snow == 0) != (e.sentS == 0) {
 		w.all(w.envMsg())
 	}
+}
+
+// weatherNow: the weather and outside temperature at the world clock (the config may fix either).
+func (w *World) weatherNow() {
+	e := w.env
+	c := e.conf.Weather
+	d, h := w.clock.Day, w.clock.Hours
+	if c.Mode == "fixed" {
+		e.weather = c.Fixed
+	} else {
+		e.weather = e.clim.Weather(d, h)
+	}
+	if c.FixedTemp != nil {
+		e.temp = *c.FixedTemp
+	} else if c.Mode == "fixed" {
+		e.temp = e.clim.Temp(d, h)
+		if e.weather == "snow" && e.temp > -0.5 { // a fixed snowfall needs the cold it falls in
+			e.temp = -0.5 - math.Mod(math.Abs(e.temp), 3)
+		}
+	} else {
+		e.temp = e.clim.Temp(d, h)
+	}
+}
+
+// OutsideTemp: the outside air (°C) now.
+func (w *World) OutsideTemp() float64 {
+	if w.env == nil {
+		return 15
+	}
+	return w.env.temp
 }
 
 // applyLimits: the distances, the zombie numbers and their wandering from the config (clamped to sane values).
@@ -263,8 +282,10 @@ func (w *World) envMsg() msg {
 		return msg{"t": "env"}
 	}
 	p := e.conf.Power
+	e.sentT, e.sentS = e.temp, e.snow
 	return msg{"t": "env", "power": msg{"mode": p.Mode, "first": e.power.Conf.First, "last": e.power.Conf.Last, "seed": seedOr(p.Seed), "over": p.Over},
 		"water": msg{"mode": e.conf.Water.Mode, "offDay": e.conf.Water.OffDay}, "weather": e.weather,
+		"temp": math.Round(e.temp*10) / 10, "snow": math.Round(e.snow*10) / 10, "dpm": e.clim.DaysPerMonth,
 		"pvp": e.conf.Players.PvP, "view": VIEW}
 }
 

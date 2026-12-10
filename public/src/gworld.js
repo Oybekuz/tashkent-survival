@@ -12,6 +12,7 @@ import { Collision, SEG } from './collide.js';
 import { Mats } from './w/mats.js';
 import { World as City } from './w/world.js';
 import { Env } from './w/env.js';
+import { Precip } from './w/precip.js';
 import { Post } from './w/post.js';
 import { Power } from './w/power.js';
 import { LightPool } from './w/lights.js';
@@ -57,21 +58,41 @@ function furnTop(sg) {
 // The game's old Sky interface (update, setWeather, weather, rain, darkness, sun) on the new environment + post stack.
 export class EnvSky {
   constructor(game, gw) {
-    this.game = game; this.gw = gw; this.weather = 'clear'; this.rain = 0; this.cloud = 0; this.darkness = 0; this.lastH = -99; this.lastW = null;
+    this.game = game; this.gw = gw; this.weather = 'clear'; this.rain = 0; this.snowFall = 0; this.cloud = 0; this.darkness = 0; this.lastH = -99; this.lastW = null;
     this.env = new Env(game.renderer, game.scene, gw.post);
+    this.precip = new Precip(game.scene);
     this.sun = this.env.sun || { shadow: { mapSize: { set() {} }, map: null } };
   }
   setWeather(w) { this.weather = w; }
   update(hour, dt, cam, indoors) {
-    const w = this.weather === 'rain' ? 'rain' : this.weather === 'fog' ? 'fog' : 'clear';
+    const w = this.weather === 'rain' || this.weather === 'fog' || this.weather === 'snow' ? this.weather : 'clear';
     if (Math.abs(hour - this.lastH) > 0.02 || w !== this.lastW) {
       this.lastH = hour; this.lastW = w; this.env.set(hour, w); this.gw.mats.setEmissive(this.env.C.windows, this.env.C.lamps);
     }
-    this.rain += ((w === 'rain' ? 1 : 0) - this.rain) * Math.min(1, dt * 0.3); this.cloud += ((this.weather === 'clear' ? 0.2 : 0.8) - this.cloud) * Math.min(1, dt * 0.3);
+    this.rain += ((w === 'rain' ? 1 : 0) - this.rain) * Math.min(1, dt * 0.3); this.snowFall += ((w === 'snow' ? 1 : 0) - this.snowFall) * Math.min(1, dt * 0.3); this.cloud += ((this.weather === 'clear' ? 0.2 : 0.8) - this.cloud) * Math.min(1, dt * 0.3);
     const sunUp = hour > 6.5 && hour < 19.5; this.darkness = sunUp ? 0 : hour > 21 || hour < 5 ? 1 : 0.6;
     this.env.update(cam, this.game.clock, this.gw.lastGround ?? 0, this.game.powerOn && this.game.powerOn(cam.position.x, cam.position.z) ? 1 : 0);
+    // rain / snow drops (w/precip.js): off underground (metro, road tunnels); dimmer at night
+    const under = cam.position.y < (this.gw.lastGround ?? -1e9) - 2.5, fall = Math.max(this.rain, this.snowFall);
+    this.precip.update(dt, cam, fall, this.snowFall > this.rain, 1 - this.darkness * 0.8, under, () => this.roofSource(), this.roofKey());
   }
 }
+
+// changes when a near tile (its buildings) or a player's build comes or goes: the roof map is redrawn at once
+EnvSky.prototype.roofKey = function () {
+  let k = 0; for (const t of this.gw.nearTiles) k = (k * 31 + (t.nd ? t.nd.buildings.length + 1 : 0) + t.tx * 7 + t.tz * 13) | 0;
+  const B = this.game.build; if (B) for (const tm of B.tiles.values()) k = (k * 31 + tm.size) | 0;
+  return k;
+};
+
+// what shelters from rain and snow round the camera: city buildings of the near tiles and the decks (floors, roofs) players built
+EnvSky.prototype.roofSource = function () {
+  const buildings = [], decks = [];
+  for (const t of this.gw.nearTiles) if (t.nd) for (const b of t.nd.buildings) if (b.top !== undefined && b.cx !== undefined) buildings.push(b);
+  const B = this.game.build;
+  if (B) for (const tm of B.tiles.values()) for (const r of tm.values()) { const p = r.p; if (p && /^(floor|roof)/.test(p.k)) decks.push({ x: p.x, z: p.z, ux: p.ux, uz: p.uz, h: (p.k === 'roof2' ? 2 : p.k === 'roof3' ? 3 : 1) * 0.75 + 0.01, y: p.y }); }
+  return { buildings, decks };
+};
 
 export class GameWorld {
   constructor(game) {

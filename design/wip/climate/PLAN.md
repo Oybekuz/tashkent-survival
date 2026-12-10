@@ -1,0 +1,60 @@
+# Seasons, temperature, rain, snow, plants (owner, 2026-12-10)
+
+Owner's request: "make rain collection system, rain drops and if you can, next goes snow mechanics. But this must be rare and
+game must have time, days, time of year. it must be cold outside in winter (real data for Uzbekistan). If player plant something,
+it must not grow if we don't heat it with something. cars must have temperature isolation levels ... most of zombies slow down in
+cold." Earlier the same day: rain drawn the light way (GPU streaks round the camera, a roof map so it does not rain indoors but
+does outside the window; player-built roofs and floors update the roof map).
+
+Everything is the server's (multiplayer only): the calendar, the weather, the outside temperature, body heat, car cabins, plants,
+rain collectors. The browser draws and shows.
+
+## Climate data: Tashkent, 1991-2020 normals (climatestotravel.com, from the station records)
+
+| | Jan | Feb | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| mean min °C | -1.2 | 0.2 | 5.5 | 10.1 | 14.3 | 18.5 | 20.1 | 18.4 | 13.4 | 8.3 | 3.7 | -0.1 |
+| mean max °C | 7.3 | 9.7 | 16.2 | 22.3 | 28.1 | 33.6 | 36.0 | 34.8 | 29.6 | 22.2 | 14.2 | 8.7 |
+| precipitation mm | 55 | 72 | 66 | 63 | 41 | 17 | 3 | 2 | 5 | 24 | 51 | 58 |
+| days with precipitation | 8 | 8 | 9 | 8 | 5 | 3 | 1 | 0 | 0 | 3 | 6 | 8 |
+| sunshine h/day | 3.5 | 4.5 | 5.5 | 7.5 | 10 | 12 | 12.5 | 11.5 | 9.5 | 7 | 4.5 | 3.5 |
+
+Records: 44.6 °C (July 1997), -29.5 °C (December 1930); below -20 °C last in January 1969 (-23.1); cold waves of -15 °C or
+lower happen, not every year. Winters alternate rain and snow; snow lies only a few days at a time.
+
+## Decisions
+- Calendar: day 0 = 1 September (as the browser always said). `calendar.daysPerMonth` in data/game.json, default 10 (a year of
+  120 game days, so players reach winter); 30 gives real months.
+- Outside temperature: the month's mean min / max interpolated between month middles, a daily curve (coldest at 06:00, warmest at
+  15:00), a smooth day-to-day anomaly (seeded by the world seed and the day, sd about 3 °C) and rare winter cold waves (a few days
+  down to -10..-18 °C, about one winter in three). Rain and cloud flatten the daily curve.
+- Weather: a day is wet with the month's chance (days with precipitation / 30), wet days have rain spells; below +1 °C it falls
+  as snow (so snow is rare: some winter days only). Fog on cold calm mornings. `weather.mode: fixed` still forces one kind
+  (clear | cloudy | rain | fog | snow).
+- Snow lies on the ground while it is cold: depth grows while it snows, melts above 0 °C (faster in sun and rain).
+
+## State (2026-12-10)
+- Phase 1 written: server/game/climate.go (+ climate_test.go: monthly means within ~1 °C of the normals, ~9.5 snow days a year
+  in Dec-Feb, extremes -15.6 .. +43.2 °C over ten simulated years), gameworld.go (calendar, seasonal weather, temperature, lying
+  snow saved as world key "snow", env message temp / snow / dpm), HUD date by the server's calendar and temperature (ui.js
+  dateStr / tempStr, #ctemp), a "snow" look in w/env.js CONDITIONS.
+- Phase 2 drops done: w/precip.js (one instanced mesh, DoubleSide: the streak quads face either way), roof map from the near
+  buildings' footprints (grown by one texel for walls and seams) and player decks; redrawn at once when a near tile or a build
+  changes (EnvSky.roofKey), when the camera moves 6 m, every 5 s. Looked at in the game: rain over the canal, snow flakes, dry in a
+  school classroom, rain seen through a doorway (design/progress/climate/; tools/rainshot.mjs, tools/rainprobe.mjs).
+  Not done: snow cover on the ground, splashes / ripples, wet roofs dripping.
+- Phases 3-7 not started. The owner: "not all this plans we will do today. add them to plans".
+
+## Phases (each its own commit, tests with --jobs 1)
+1. Calendar + climate on the server (`server/game/climate.go`, test), env message with date, temperature, snow cover; HUD date
+   and temperature.
+2. Rain and snow drawn: one GPU-animated mesh of streaks / flakes round the camera, the roof map (city outlines + player decks),
+   off underground; snow cover on terrain, streets and roofs (uniform uSnow), splash ripples in puddles.
+3. Body heat on the server: clothing warmth (`warm` per wear item), indoors / car / fire / wet / wind, body temperature, cold and
+   heat moodles, hypothermia damage. Wetness moves to the server (rain, swimming).
+4. Cars: cabin temperature per car, insulation per model (`ins` 0..1), heater while the engine runs.
+5. Zombies slow in the cold: speed factor below +5 °C (most of them; about one in five does not care).
+6. Rain collector (build piece: barrel + funnel), fills with rain and snow melt; bottles fill there with clean water.
+7. Plants: seed packets in loot, plant on open ground (hoe/ketmon), stages over days; need water (rain or watering) and warmth
+   (above +8 °C to grow; frost kills them); in winter only next to a heat source (lit fire, stove with power, heater) or in a
+   heated room.

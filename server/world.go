@@ -216,6 +216,9 @@ func (w *World) save() {
 		w.sim.Save()
 	}
 	_ = w.st.setWorld("clock", w.clock)
+	if w.env != nil {
+		_ = w.st.setWorld("snow", w.env.snow)
+	}
 	w.saveCars()
 	w.saveFires()
 	w.saveBodies()

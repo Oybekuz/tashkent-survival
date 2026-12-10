@@ -185,6 +185,14 @@ export const CONDITIONS = {
     exposure: 1.4, bloom: [0.2, 0.6, 1.1], contrast: 1.1, sat: 0.92, vig: 0.3, grain: 0.028, shadowTint: [0.44, 0.50, 0.56], highTint: [0.98, 1.0, 1.02], toe: 0.0, adapt: 0.12,
     wet: 1, lamps: 0, lampCol: [1.0, 0.6, 0.22], windows: 1.1, ao: 1.0, shaft: 0, shaftCol: [1, 1, 1], rain: 1,
   },
+  snow: {   // falling snow: a bright grey overcast, soft light, close haze (the flakes are drawn by w/precip.js)
+    lightCol: [0.85, 0.9, 1.0], lightI: 0.75, skySun: [0, 0, 0], glow: 0, disc: 0, moon: [0, 0, 0], stars: 0,
+    zen: [0.46, 0.48, 0.52], hor: [0.70, 0.71, 0.73], gnd: [0.30, 0.30, 0.31], hazeExp: 0.7, cloud: 1.0, cloudCol: [0.62, 0.65, 0.68], cloudDark: [0.26, 0.28, 0.31], overcast: 1,
+    hemiSky: [0.8, 0.88, 1.0], hemiGnd: [0.5, 0.48, 0.44], hemiI: 0.36, envI: 1.0, leafTint: [0.82, 0.95, 0.9], trans: 0.4,
+    fogCol: [0.66, 0.67, 0.70], fogSun: [0.74, 0.75, 0.78], fogD: 0.0085, fogK: 0.03, fogMax: 0.93, fogSunPow: 2,
+    exposure: 1.25, bloom: [0.2, 0.6, 1.1], contrast: 1.1, sat: 0.85, vig: 0.3, grain: 0.028, shadowTint: [0.44, 0.50, 0.56], highTint: [0.98, 1.0, 1.02], toe: 0.0, adapt: 0.12,
+    wet: 0.3, lamps: 0, lampCol: [1.0, 0.6, 0.22], windows: 1.1, ao: 1.0, shaft: 0, shaftCol: [1, 1, 1], rain: 0,
+  },
   fog: {
     lightCol: [1.0, 0.78, 0.55], lightI: 1.3, skySun: [1.0, 0.8, 0.6], glow: 0.6, disc: 0, moon: [0, 0, 0], stars: 0,
     zen: [0.30, 0.40, 0.56], hor: [0.60, 0.57, 0.53], gnd: [0.12, 0.11, 0.10], hazeExp: 0.8, cloud: 0.0, cloudCol: [1, 1, 1], cloudDark: [0.5, 0.5, 0.5], overcast: 0,
@@ -290,7 +298,7 @@ export class Env {
     this.C = null; this.hours = 13; this.weather = 'clear'; this.weatherAmt = 0;
     this.set(13, 'clear', 0);
   }
-  // hours 0..24; weather 'clear' | 'rain' | 'fog' with amount 0..1
+  // hours 0..24; weather 'clear' | 'rain' | 'snow' | 'fog' with amount 0..1
   set(hours, weather = this.weather, amt = weather === 'clear' ? 0 : 1) {
     this.hours = hours; this.weather = weather; this.weatherAmt = amt;
     const sd = sunDirection(hours, this.sunDir); const el = Math.asin(sd.y) * 180 / Math.PI;

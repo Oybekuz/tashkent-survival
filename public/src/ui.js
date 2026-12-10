@@ -6,8 +6,10 @@ import { ZONES, ZONE_NAMES, INJ } from './player.js';
 
 const $ = (id) => document.getElementById(id);
 const CATS = [['melee', 'Weapons'], ['gun', 'Firearms'], ['ammo', 'Ammunition'], ['food', 'Food'], ['drink', 'Drink'], ['med', 'Medical'], ['wear', 'Clothing & bags'], ['tool', 'Tools'], ['mat', 'Materials'], ['book', 'Reading'], ['misc', 'Other']];
-const MONTH_DAYS = [[30, 'September'], [31, 'October'], [30, 'November'], [31, 'December'], [31, 'January'], [28, 'February'], [31, 'March'], [30, 'April'], [31, 'May'], [30, 'June'], [31, 'July'], [31, 'August']];
-export function dateStr(day) { let d = day; for (let i = 0; i < 48; i++) { const m = MONTH_DAYS[i % 12]; if (d < m[0]) return `${d + 1} ${m[1]}`; d -= m[0]; } return ''; }
+// The calendar is the server's (server/game/climate.go): day 0 is 1 September, a month lasts dpm game days (env.dpm).
+const MONTHS = [[31, 'January'], [28, 'February'], [31, 'March'], [30, 'April'], [31, 'May'], [30, 'June'], [31, 'July'], [31, 'August'], [30, 'September'], [31, 'October'], [30, 'November'], [31, 'December']];
+export function dateStr(day, dpm = 10) { const m = MONTHS[(8 + Math.floor(day / dpm)) % 12]; return `${1 + Math.floor((day % dpm) * m[0] / dpm)} ${m[1]}`; }
+export const tempStr = (t) => `${t > -0.5 ? (t >= 0.5 ? '+' : '') : '−'}${Math.abs(Math.round(t))} °C`;
 const TIPS = ['Close doors behind you. They cannot open them — only break them.', 'A crowbar opens locked doors without a sound.', 'Salted food keeps for ever, but it will make you thirsty.', 'Too close? Shove it back with V or the right mouse button.', 'Look down and press V to stomp a fallen one.', 'Sneak (C) past the ones that have not seen you.', 'A blade in the back of an unaware infected kills instantly.', 'Gunshots carry for hundreds of metres.', 'Sleep behind barricaded windows.', 'Plov is worth the trouble: rice, mutton, carrot, onion, water, a pot and a fire.'];
 
 export class UI {
@@ -422,7 +424,7 @@ export class UI {
     if (this.hudT > 0) return;
     this.hudT = 0.12;
     const t = g.time;
-    $('ctime').textContent = fmtTime(t.hour); $('cday').textContent = `Day ${t.day + 1} · ${dateStr(t.day)}`;
+    const E = g.env || {}; $('ctime').textContent = fmtTime(t.hour); $('cday').textContent = `Day ${t.day + 1} · ${dateStr(t.day, E.dpm || 10)}`; if ($('ctemp')) $('ctemp').textContent = E.temp === undefined ? '' : tempStr(E.temp);
     $('bhp').firstElementChild.style.width = clamp(P.hp, 0, 100) + '%'; $('bend').firstElementChild.style.width = clamp(P.endur, 0, 100) + '%';
     $('cross').className = P.aiming ? 'aim' : (P.target && !P.vehicle && this.locked() ? 'hot' : '');
     $('cross').style.display = this.locked() && !P.vehicle ? '' : 'none';
