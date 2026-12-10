@@ -450,6 +450,7 @@ function stations(sp, sh, lod) {
 // ------------------------------------------------------------------ building a model
 // opts: { lod: 0 near / 1 far, wreck }
 export function buildCar(type, color, wreck, lod) {
+  if (type.Lb) type = { ...type, L: type.Lb };            // the body's length (L also counts bumpers, racks and the spare wheel)
   const sp = specFor(type), sh = makeShape(type, sp);
   const { W, L } = type, near = !lod;
   const body = new Buf(), glass = new Buf(), lamps = new Buf(), inner = new Buf(), wheelB = new Buf();
@@ -1067,16 +1068,20 @@ function specialParts(body, glass, lamps, type, sp, sh, paint, paintRM, wreck, n
     return y < p[SB][1] ? p[SB][0] : p[RC][0];
   };
   // seven-segment numbers: centre c, reading direction (rx, rz), turned by ry so that the plane faces out; on body or lamps
-  const digits = (str, c, rx, rz, ry, h, hex) => {
+  const digits = (str, c, rx, rz, ry, h, hex, xAt) => {
     if (wreck || !near) return;
     const w = h * 0.55, t = h * 0.14, adv = w + h * 0.22, n = str.length;
     for (let k = 0; k < n; k++) {
       const u0 = (k - (n - 1) / 2) * adv, S7 = SEG7[+str[k]] || '';
       const segs = { a: [0, h / 2 - t / 2, w, t], d: [0, -h / 2 + t / 2, w, t], g: [0, 0, w, t], f: [-w / 2 + t / 2, h / 4, t, h / 2], e: [-w / 2 + t / 2, -h / 4, t, h / 2], b: [w / 2 - t / 2, h / 4, t, h / 2], c: [w / 2 - t / 2, -h / 4, t, h / 2] };
-      for (const ch of S7) { const [u, v, sw, shh] = segs[ch]; body.geo(new THREE.PlaneGeometry(sw, shh), lin(hex), [0.4, 0], at(c[0] + rx * (u0 + u), c[1] + v, c[2] + rz * (u0 + u), 0, ry)); }
+      for (const ch of S7) {
+        const [u, v, sw, shh] = segs[ch], z = c[2] + rz * (u0 + u);
+        const x = xAt ? xAt(z, c[1] + v - shh / 2, c[1] + v + shh / 2) : c[0] + rx * (u0 + u);      // on a side that leans in: clear of its lowest point
+        body.geo(new THREE.PlaneGeometry(sw, shh), lin(hex), [0.4, 0], at(x, c[1] + v, z, 0, ry));
+      }
     }
   };
-  const sideNumber = (num) => { if (!num) return; const [str, z, y, h, col] = num; for (const s of [1, -1]) digits(str, [s * (sideX(z, y) + 0.004), y, z], 0, -s, s * Math.PI / 2, h, col ?? 0xf2f2ee); };
+  const sideNumber = (num) => { if (!num) return; const [str, z, y, h, col] = num; for (const s of [1, -1]) digits(str, [0, y, z], 0, -s, s * Math.PI / 2, h, col ?? 0xf2f2ee, (zz, ya, yb) => s * (Math.max(sideX(zz, ya), sideX(zz, yb)) + 0.004)); };
   // ---- emblem on the front doors: a red disc in a gold ring (abstract), the unit number
   if (sp.emblem && near && !wreck) for (const s of [1, -1]) {
     const [z, y, r] = sp.emblem, x = s * (sideX(z, y) + 0.003);
@@ -1101,8 +1106,8 @@ function specialParts(body, glass, lamps, type, sp, sh, paint, paintRM, wreck, n
   // ---- split windscreen: a centre post
   if (type.id === 'guardtruck' || type.id === 'guard4x4') {
     const a = [0, sh.yT(zws - 0.02) - 0.01, zws - 0.02], b = [0, sh.top(zrf + 0.03) + 0.005, zrf + 0.03];
-    const d = Math.hypot(b[1] - a[1], b[2] - a[2]);
-    box(0.07, 0.025, d, 'paint', at(0, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, Math.atan2(b[1] - a[1], a[2] - b[2])));
+    const d = Math.hypot(b[1] - a[1], b[2] - a[2]), ny = (a[2] - b[2]) / d, nz = (b[1] - a[1]) / d;      // the glass normal (up and forward)
+    box(0.05, 0.035, d, 'paint', at(0, (a[1] + b[1]) / 2 + ny * 0.012, (a[2] + b[2]) / 2 + nz * 0.012, Math.atan2(b[1] - a[1], a[2] - b[2])));
   }
   // ---- firing ports on the armoured box
   if (sp.ports && near) for (const [z, y] of sp.ports) for (const s of [1, -1]) {
@@ -1126,7 +1131,7 @@ function specialParts(body, glass, lamps, type, sp, sh, paint, paintRM, wreck, n
   if (type.id === 'ambulance' && near && !wreck) {      // amber flashers at the rear corners, a step under the rear doors
     for (const s of [1, -1]) body.geo(rbox(0.1, 0.1, 0.05, 0.015, 1), lin(0xd88a2a), RM.lens, at(s * (W / 2 - 0.12), sh.top(zr) - 0.1, zr - 0.01));
   }
-  if (type.id === 'ambulance') box(W - 0.4, 0.05, 0.22, 0x1a1a1b, at(0, 0.42, zr - 0.08));
+  if (type.id === 'ambulance') box(W - 0.4, 0.05, 0.2, 0x1a1a1b, at(0, 0.42, zr - 0.05));
 
   function guardTruckParts() {
     // push bumper: a heavy base, a tubular ram frame with wings, steel mesh over the whole front
@@ -1210,17 +1215,17 @@ function specialParts(body, glass, lamps, type, sp, sh, paint, paintRM, wreck, n
     // the locker body: red, three roll-up shutters a side and one at the back, a white stripe, a ladder on the roof
     const f = sp.fire, zl = f.z1 - f.z0, zc = (f.z0 + f.z1) / 2, hb = f.y1 - f.y0, alu = 0xb4b8bc;
     body.geo(near ? rbox(W, hb, zl, 0.04, 2) : new THREE.BoxGeometry(W, hb, zl), ...P('paint'), at(0, (f.y0 + f.y1) / 2, zc));
-    const sy0 = f.y0 + 0.18, sy1 = f.y1 - 0.22, n = 3, gap = 0.1, pw = (zl - 0.3 - gap * (n - 1)) / n;
+    const xo = W / 2 + (near ? 0.026 : 0), sy0 = f.y0 + 0.18, sy1 = f.y1 - 0.22, n = 3, gap = 0.1, pw = (zl - 0.3 - gap * (n - 1)) / n;
     for (const s of [1, -1]) {
       for (let k = 0; k < n; k++) {
         const z = f.z0 + 0.15 + pw / 2 + k * (pw + gap);
-        box(0.02, sy1 - sy0, pw, alu, at(s * (W / 2 + 0.004), (sy0 + sy1) / 2, z), [0.45, 0.6]);
+        box(0.02, sy1 - sy0, pw, alu, at(s * (xo + 0.004), (sy0 + sy1) / 2, z), [0.45, 0.6]);
         if (near && !wreck) {
-          for (let q = 1; q < 22; q++) body.geo(new THREE.PlaneGeometry(pw - 0.02, 0.008), lin(0x6a6e72), RM.trim, at(s * (W / 2 + 0.0155), sy0 + (sy1 - sy0) * q / 22, z, 0, s * Math.PI / 2));
-          box(0.03, 0.04, pw * 0.6, 0x3a3c40, at(s * (W / 2 + 0.02), sy0 + 0.08, z), RM.metal);
+          for (let q = 1; q < 22; q++) body.geo(new THREE.PlaneGeometry(pw - 0.02, 0.008), lin(0x6a6e72), RM.trim, at(s * (xo + 0.0155), sy0 + (sy1 - sy0) * q / 22, z, 0, s * Math.PI / 2));
+          box(0.03, 0.04, pw * 0.6, 0x3a3c40, at(s * (xo + 0.02), sy0 + 0.08, z), RM.metal);
         }
       }
-      if (!wreck) box(0.012, 0.1, zl - 0.1, 0xeeeeea, at(s * (W / 2 + 0.002), f.y0 + 0.08, zc), [0.34, 0.1]);
+      if (!wreck) box(0.012, 0.1, zl - 0.1, 0xeeeeea, at(s * (xo + 0.002), f.y0 + 0.08, zc), [0.34, 0.1]);
       // rear fenders over the twin wheels, mud flaps
       const g = new THREE.CylinderGeometry(sp.wr + 0.08, sp.wr + 0.08, 0.62, near ? 12 : 6, 1, true, 0, Math.PI); g.rotateZ(Math.PI / 2);   // the upper half
       body.geo(g, wc(0x1c1c1d), wr(RM.trim), at(s * (W / 2 - 0.33), sp.wr, sp.axR));
@@ -1231,7 +1236,7 @@ function specialParts(body, glass, lamps, type, sp, sh, paint, paintRM, wreck, n
     }
     box(W - 0.3, sy1 - sy0, 0.02, alu, at(0, (sy0 + sy1) / 2, f.z0 - 0.004), [0.45, 0.6]);
     if (near && !wreck) for (let q = 1; q < 22; q++) body.geo(new THREE.PlaneGeometry(W - 0.32, 0.008), lin(0x6a6e72), RM.trim, at(0, sy0 + (sy1 - sy0) * q / 22, f.z0 - 0.015, 0, Math.PI));
-    box(W - 0.2, 0.08, 0.3, 0x3a3c40, at(0, f.y0 - 0.25, f.z0 - 0.1), RM.metal);
+    box(W - 0.2, 0.08, 0.2, 0x3a3c40, at(0, f.y0 - 0.25, f.z0 - 0.06), RM.metal);
     for (const s of [1, -1]) box(0.12, 0.24, 6.4, C.under, at(s * 0.45, 0.85, 0.2));
     // ladder on the roof
     const yl = f.y1 + 0.16, l0 = f.z0 + 0.1, l1 = f.z1 + 0.2;
