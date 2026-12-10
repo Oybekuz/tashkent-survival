@@ -1,0 +1,30 @@
+# Event scenes and uniforms by place (owner, 2026-12-10) — planned, not started
+
+Owner: "at some places, create 'events'. For example 2-3 medical cars and bunch of zombies around must be generated in medical
+clothings. somewhere national guard cars and military zombies around. somewhere bunch of zombies in chemical protection suits.
+people with uniform may be around schools, banks or some other places. around hospitals and other medical facilities zombies have
+higher chance be in medical uniforms. somewhere firemans and their transport too". Then: "not all this plans we will do today.
+add them to plans".
+
+Depends on the special vehicles (National Guard armoured truck and 4x4, ambulance, fire engine), being added in the fork
+`../game2` (car types with weight 0 in the random parked-car roll, `ins` insulation, a shared placement function for special
+cars mirrored in Go).
+
+## What exists
+- Outfits: `ZOMBIE_VARIANTS` (public/src/items.js) incl. doctor, scrubs, hazmat, military, police, guard, cook, driver, courier,
+  work, builder; server/game/zombievar.go `PickVariant(seed, police)`, `VariantDrops`; drawn by bodies.js `variantLook`.
+- Zombies spawn on the server (server/game/zombies.go, `PickVariant`); building kinds in the map data (MED, SCHOOL, POLICE, FIRE,
+  OFFICE, INDUSTRIAL, CONSTRUCTION ...; banks among OFFICE / RETAIL sub tags).
+
+## Plan
+1. Uniforms by place: a zombie spawned in / near a building gets a biased variant: MED doctor / scrubs much more often; SCHOOL
+   teachers (smart, cardigan, blouse) and a school guard; banks / offices smart and guard; POLICE police; FIRE firefighters;
+   INDUSTRIAL / CONSTRUCTION work / builder / overalls. Deterministic from the zombie seed and the place; browser and server agree.
+2. New outfit: firefighter (heavy jacket and trousers with reflective bands, helmet, boots, gloves) as real wearable items
+   (items.js, items.json via export_items, bodies.js, zombievar drops). A National Guard look if `military` does not fit (dark
+   navy uniform, armour vest, helmet; faces uncovered).
+3. Event scenes, rare and deterministic (tile + world seed; a few per district), on open reachable ground (streets, plazas, car
+   parks): medical (2-3 ambulances at odd angles, 8-15 doctor / scrubs zombies), National Guard checkpoint (1-2 guard vehicles,
+   military zombies), hazmat team (hazmat zombies, maybe a van), fire crew (fire engine, firefighter zombies, near a burnt
+   building). Zombies spawn with the tile's first population; loot follows the outfit drops.
+4. Tests: Go parity (fixtures via `node tools/export_fixtures.mjs`), a known tile gets its scene, light tests with --jobs 1.
