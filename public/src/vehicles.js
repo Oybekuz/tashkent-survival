@@ -242,6 +242,7 @@ export class Vehicles {
   onSeat(id, seat) {
     const g = this.game, P = g.player, car = P.vehicle;
     if (!car || car.id !== id) return;
+    if (seat === 0) car.fixN = 0;                                   // the server counts its send-backs from 0 for a new driver
     if (seat < 0) { this.exit(true, true); g.msg('You cannot get in.', 'warn'); return; }
     if (seat === P.seat) return;
     if (P.seat === 0 && seat > 0) { car.mesh.remove(this.steerWheel); car.mesh.geometry = car.model.body; g.msg('Someone is at the wheel: you sit beside them.', ''); }
@@ -337,7 +338,7 @@ export class Vehicles {
     this.sendT = (this.sendT || 0) + dt;
     if (this.sendT < 0.05) return;
     this.sendT = 0;
-    mp.send({ t: 'drive', id: car.id, x: +car.x.toFixed(3), y: +(car.y || 0).toFixed(3), z: +car.z.toFixed(3), yaw: +car.yaw.toFixed(4), vf: +(car.vf || 0).toFixed(3), st: +(car.steer || 0).toFixed(3), rpm: +(car.rpm || 0).toFixed(3), lt: this.lights, ts: Math.round(this.game.clock * 1000) });
+    mp.send({ t: 'drive', id: car.id, x: +car.x.toFixed(3), y: +(car.y || 0).toFixed(3), z: +car.z.toFixed(3), yaw: +car.yaw.toFixed(4), vf: +(car.vf || 0).toFixed(3), st: +(car.steer || 0).toFixed(3), rpm: +(car.rpm || 0).toFixed(3), lt: this.lights, ts: Math.round(this.game.clock * 1000), fx: car.fixN || 0 });
   }
   // a move of a car someone else drives: [id, x, y, z, yaw, vf, steer, rpm, flags, ts, driver]
   netMove(r) {
@@ -417,6 +418,7 @@ export class Vehicles {
   onFix(m) {
     const car = this.game.player.vehicle; if (!car || car.id !== m.id) return;
     car.x = m.x; car.z = m.z; car.yaw = m.yaw; car.vx = car.vz = 0; car.vf = car.speed = 0; car.yawRate = 0; car.y = m.y; this.place(car);
+    car.fixN = m.n || 0;                                            // moves sent from now on answer this send-back
     this.fixes = (this.fixes || 0) + 1; this.lastFix = m.why;
   }
   // a car parked (or changed) somewhere: [fuel, hp, driver, glass]

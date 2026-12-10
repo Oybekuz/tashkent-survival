@@ -56,6 +56,8 @@ type liveCar struct {
 	accBudget  float64       // m/s it may still gain
 	yawBudget  float64
 	fixT       time.Time
+	fixN       int  // send-backs so far for this driver: moves the browser sent before it took the last one are dropped
+	stale      bool // the driver went quiet and the server stopped the car: the next move may carry the speed it really has
 	alarmT     float64
 	alarmB     float64
 	noiseT     float64
@@ -240,7 +242,7 @@ func (w *World) carMsg(cl *client, m msg) {
 			g.inCar, g.seat = id, seat
 			c.seats[cl.id] = seat
 			if seat == 0 {
-				c.Driver, c.last, c.distBudget, c.accBudget, c.yawBudget = cl.id, time.Now(), 2, 3, 2
+				c.Driver, c.last, c.distBudget, c.accBudget, c.yawBudget, c.fixN, c.stale = cl.id, time.Now(), 2, 3, 2, 0, false
 				if time.Since(g.backAt) < 20*time.Second { // back after a dropped connection: the car rolled on while the browser had no server
 					c.distBudget, c.yawBudget, c.skipWall = carVmax(c.T)*math.Min(g.away, 30)+5, 50, true
 				}
@@ -403,6 +405,9 @@ func (w *World) driveMsg(cl *client, m msg) {
 	st, _ := num(m, "st")
 	rpm, _ := num(m, "rpm")
 	ts, _ := num(m, "ts")
+	if fx, ok := num(m, "fx"); ok && int(fx) != c.fixN {
+		return // sent before the browser put the car back where the last cfix said: it would only be refused again
+	}
 	now := time.Now()
 	dt := math.Min(1, now.Sub(c.last).Seconds())
 	c.last = now
@@ -418,24 +423,30 @@ func (w *World) driveMsg(cl *client, m msg) {
 	d := math.Hypot(x-c.X, z-c.Z)
 	dyaw := math.Abs(math.Atan2(math.Sin(yaw-c.Yaw), math.Cos(yaw-c.Yaw)))
 	gain := math.Abs(vf) - math.Abs(c.VF)
+	stale := c.stale // the car was stopped here for silence, not by the driver: its speed is not news
+	c.stale = false
+	unloaded := !w.sim.Ready(x, z)
 	bad := ""
 	switch {
 	case d > c.distBudget+0.5:
 		bad = "too far"
 	case math.Abs(vf) > vmax:
 		bad = "too fast"
-	case gain > 0.6 && !c.On && math.Abs(vf) > 2.5 && !c.skipWall:
+	case gain > 0.6 && !c.On && math.Abs(vf) > 2.5 && !c.skipWall && !stale:
 		bad = "no engine"
-	case gain > c.accBudget+1.5 && !c.skipWall: // (after a reconnect the car may still be rolling: the server had it stopped)
+	case gain > c.accBudget+1.5 && !c.skipWall && !stale: // (after a reconnect the car may still be rolling: the server had it stopped)
 		bad = "speeds up too fast"
 	case dyaw > c.yawBudget+0.4:
 		bad = "turns too fast"
-	case !w.sim.Ready(x, z):
-		bad = "not loaded"
+	case unloaded && !w.sim.Gen.Exists(int(math.Floor(x/game.TileSize)), int(math.Floor(z/game.TileSize))):
+		bad = "off the map"
 	}
 	skip := c.skipWall
 	c.skipWall = false
-	if bad == "" && d > 0.05 && !skip {
+	// driving into a tile the server is still loading: the move is taken within the distance budget (the server loads tiles
+	// ahead of a fast car, Sim.updateTiles), without the wall and floor checks it cannot make yet; stopping the car at the
+	// edge of the loaded ground left drivers stuck there
+	if bad == "" && d > 0.05 && !skip && !unloaded {
 		if h := w.sim.Map.Col.Ray(c.X, c.Z, x, z, game.BlockMove, nil, c.Y+0.9); h != nil && h.Seg.Type != game.SegFurn && h.Seg.Type != game.SegRound && h.Seg.Type != game.SegCar && !(h.Seg.Type == game.SegDoor && h.Seg.Block == 0) {
 			bad = "through a wall"
 		}
@@ -445,7 +456,8 @@ func (w *World) driveMsg(cl *client, m msg) {
 			log.Printf("car %s: %s sent back (%s): vf %.2f was %.2f, d %.1f", c.ID, cl.name, bad, vf, c.VF, d)
 			c.fixT = now
 			c.VF = 0
-			w.send(cl, msg{"t": "cfix", "id": c.ID, "x": r2(c.X), "y": r2(c.Y), "z": r2(c.Z), "yaw": r3(c.Yaw), "why": bad})
+			c.fixN++
+			w.send(cl, msg{"t": "cfix", "id": c.ID, "x": r2(c.X), "y": r2(c.Y), "z": r2(c.Z), "yaw": r3(c.Yaw), "why": bad, "n": c.fixN})
 		}
 		return
 	}
@@ -455,8 +467,10 @@ func (w *World) driveMsg(cl *client, m msg) {
 		c.accBudget -= gain
 	}
 	// on the ground: the server's floor wins when the browser's height is far off
-	if fy := w.sim.Map.FloorAt(x, z, c.Y+1.0); math.Abs(y-fy) > 1.6 {
-		y = fy
+	if !unloaded {
+		if fy := w.sim.Map.FloorAt(x, z, c.Y+1.0); math.Abs(y-fy) > 1.6 {
+			y = fy
+		}
 	}
 	// a crash: speed lost much faster than brakes can
 	drop := math.Abs(c.VF) - math.Abs(vf)
@@ -594,7 +608,7 @@ func (w *World) carStep(dt float64) {
 				c.Driver, c.VF, c.On = 0, 0, false // the driver is gone
 				w.sim.Events = append(w.sim.Events, c.parked())
 			} else if now.Sub(c.last) > 3*time.Second && c.VF != 0 {
-				c.VF = 0 // no news from the driver: the car stands
+				c.VF, c.stale = 0, true // no news from the driver: the car stands
 			}
 		}
 		for id := range c.seats {
