@@ -153,12 +153,13 @@ To resume a family, give a worker: `public/src/kit/README.md` (section "Construc
 
 ## OPEN NOW (updated 2026-12-02; one heavy job at a time: three parallel workers froze the PC on 2026-12-01)
 - **Seasons, temperature, rain and snow, plants, car cabins, zombies in the cold** (owner 2026-12-10): plan and state in
-  `design/wip/climate/PLAN.md` (real Tashkent normals; phases 1-2 under way, 3-7 planned: body heat and clothing warmth, car
+  `design/wip/climate/PLAN.md` (real Tashkent normals; phase 1 and the rain / snow drops done, next: snow cover on the ground; 3-7 planned: body heat and clothing warmth, car
   insulation, zombies slower in the cold, rain collector, plants that need warmth and water).
 - **Event scenes and uniforms by place** (owner 2026-12-10): ambulances with medics, National Guard posts, hazmat teams, fire
   crews; uniforms near hospitals, schools, banks: `design/wip/events/PLAN.md` (planned, not started).
-- **National Guard vehicles, ambulance, fire engine** (owner 2026-12-10, photos of the Guard's armoured truck and 4x4): a helper
-  is building them in the fork `../game2` (to be merged).
+- **National Guard vehicles, ambulance, fire engine** (owner 2026-12-10, photos of the Guard's armoured truck and 4x4): done and
+  merged (public/src/specialcars.js, notes in design/wip/cars_model/NOTES.md). Left: tiny turret vision windows, one rear bench in
+  the fire engine. `parking()` in specialcars.js is the entry point for the event scenes.
 - **Cafe terraces and Korzinka car parks** (2026-12-03, owner: terraces in front of Sapi, car parks in front of Korzinka, only
   where the ground is free). World build stage `tools/world/s11_aprons.py` (after pack + metro, ~17 s, one core) stores per
   candidate building (cafes / fast food / bakeries, Safia / Korzinka and other chains; 1,304) the free ground in front of it as
