@@ -82,6 +82,7 @@ func (w *World) simStep(dt float64) {
 		dark = 1
 	}
 	w.sim.Day, w.sim.Hour = w.clock.Day, h
+	w.sim.Air = w.OutsideTemp()
 	// fixed 0.05 s steps that keep up with real time: a tick that came late or was dropped (the loop was busy, e.g. loading a
 	// tile) is made up, else the simulation clock falls behind and Accept takes a normal run for one that is too fast.
 	// At most 0.3 s at once, so an overloaded server slows down instead of falling further behind.

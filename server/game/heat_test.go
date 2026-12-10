@@ -65,3 +65,27 @@ func TestCabin(t *testing.T) {
 		t.Fatalf("engine off half an hour at -10 °C: good %.1f, bad %.1f", g, b)
 	}
 }
+
+func TestZombieCold(t *testing.T) {
+	s := &Sim{Air: 20}
+	z := &Zombie{Seed: 7}
+	if k := s.coldK(z); k != 1 {
+		t.Fatalf("warm day: %.2f", k)
+	}
+	s.Air = -15
+	if k := s.coldK(z); k > 0.56 || k < 0.54 {
+		t.Fatalf("-15 °C outside: %.2f", k)
+	}
+	if k := s.coldK(&Zombie{Seed: 10}); k != 1 {
+		t.Fatalf("one in five does not care: %.2f", k)
+	}
+	n := 0
+	for i := int64(0); i < 1000; i++ {
+		if s.coldK(&Zombie{Seed: i * 7919}) < 1 {
+			n++
+		}
+	}
+	if n < 750 || n > 850 {
+		t.Fatalf("%d of 1000 slowed by the cold", n)
+	}
+}

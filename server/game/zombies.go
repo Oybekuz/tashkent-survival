@@ -624,7 +624,7 @@ func (s *Sim) updateZombie(z *Zombie, dt, dark float64) {
 	}
 	dx, dz := px-z.X, pz-z.Z
 	z.T -= dt
-	z.AtkCool -= dt
+	z.AtkCool -= dt * s.coldK(z)
 	body := Body{z.X, z.Y, z.Z}
 	move := func(mx, mz float64) *Seg {
 		body.X, body.Y, body.Z = z.X, z.Y, z.Z
@@ -873,6 +873,7 @@ func (s *Sim) updateZombie(z *Zombie, dt, dark float64) {
 	case "wander":
 		sp, gx, gz = math.Min(z.Speed, 1.1)*0.55, z.Tx, z.Tz
 	}
+	sp *= s.coldK(z)
 	if sp > 0 {
 		if v := z.Via; v != nil {
 			gx, gz = v.X, v.Z
@@ -1182,4 +1183,14 @@ func (s *Sim) doThump(z *Zombie, dt float64) {
 		z.State, z.Climb = "climb", &climbT{0, z.X, z.Z, w.X - w.NX*0.9*side, w.Z - w.NZ*0.9*side}
 		s.emit(Event{T: "sound", S: "climb", X: z.X, Y: z.Y + 1, Z: z.Z, V: 0.6})
 	}
+}
+
+// coldK: how much of its speed a zombie keeps in the cold. Below +5 °C most of them stiffen, down to 55 % at -15 °C (a building
+// keeps some of the cold out); one in five (by its seed) does not care.
+func (s *Sim) coldK(z *Zombie) float64 {
+	if s.Air >= 5 || z.Seed%5 == 0 {
+		return 1
+	}
+	air := ShelterAir(s.Air, z.Bld != nil, false)
+	return 1 - 0.45*math.Max(0, math.Min(1, (5-air)/20))
 }

@@ -62,7 +62,9 @@ lower happen, not every year. Winters alternate rain and snow; snow lies only a 
   follows the outside air, the heater pulls it to 21 °C while the engine runs, sun +8 on a parked car on a clear day);
   gamecar.go cabin() per live car, brought up to date when a player inside asks. At -10 °C after hours with the heater: a good
   car ~15 °C, a draughty one ~7 °C.
-- Phases 5-7 not started. The owner: "not all this plans we will do today. add them to plans".
+- Phase 5 done: zombies.go Sim.coldK: below +5 °C (the building's air when one is inside) a zombie keeps 1 - 0.45 * (5 - air) / 20
+  of its speed and attack rate (55 % at -15 °C); one in five by its seed does not care. Sim.Air from the world each step.
+- Phases 6-7 not started. The owner: "not all this plans we will do today. add them to plans".
 
 ## Phases (each its own commit, tests with --jobs 1)
 1. Calendar + climate on the server (`server/game/climate.go`, test), env message with date, temperature, snow cover; HUD date

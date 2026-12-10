@@ -81,6 +81,7 @@ type Sim struct {
 	Seed    int64
 	Day     int
 	Hour    float64
+	Air     float64 // outside air, °C: most zombies slow down in the cold (Zombie.Cold)
 	Players map[int64]*Player
 	Zombies []*Zombie
 	Events  []Event
@@ -104,7 +105,7 @@ type Sim struct {
 }
 
 func NewSim(root string, gen *Gen, seed int64, st Store) *Sim {
-	return &Sim{Map: NewMap(), Gen: gen, Root: root, Seed: seed, Players: map[int64]*Player{}, States: map[string]*TileState{}, Dirty: map[string]bool{},
+	return &Sim{Air: 15, Map: NewMap(), Gen: gen, Root: root, Seed: seed, Players: map[int64]*Player{}, States: map[string]*TileState{}, Dirty: map[string]bool{},
 		store: st, rng: rand.New(rand.NewSource(seed ^ 0x5eed)), loading: map[string]bool{}, loaded: make(chan tileLoad, 256), grid: map[int64][]*Zombie{}, spawned: map[string]bool{}, Density: 1}
 }
 
