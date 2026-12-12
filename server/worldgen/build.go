@@ -15,8 +15,9 @@ import (
 //	water      map + relief             -> water.json.gz, water_table8.npy
 //	roads      map + relief             -> roads.json.gz, s3_roads_tiles.json.gz, streets_cover.json.gz, roadcuts.json.gz
 //	plots      map, roads, water        -> plots.json.gz
-//	green      ...                      -> s5_street_tiles.json.gz, areas.json.gz
-//	buildings  ...                      -> s8_buildings_tiles.json.gz, pads.json.gz, building_stats.json
+//	green      map, roads, plots, water -> s5_street_tiles.json.gz, areas.json.gz
+//	buildings  map, roads, plots, water, roadcuts, metro_exclude.json -> s8_buildings_tiles.json.gz, pads.json.gz,
+//	                                       building_stats.json
 //	bake       everything above         -> public/world/tiles/*.bin.gz
 //	pack       stage tiles, water       -> public/world/tiles/*.json, public/world/meta.json
 //	metro      map, roads, baked tiles  -> metro.json, metro_exclude.json, metro_openings.json, metro_tiles/, public/world/metro
@@ -82,6 +83,36 @@ func (w *World) RunStage(name string, jobs int) error {
 		C := Classify(m, w.Log)
 		out := Plots(C, &R, Wt, w.Ground, w.BoundaryRing(), w.Log)
 		return WriteJSON(b("plots.json.gz"), out)
+	case "green", "buildings":
+		m, err := LoadMap(w.Root)
+		if err != nil {
+			return err
+		}
+		var R Roads
+		var P PlotsOut
+		if err := ReadJSON(b("roads.json.gz"), &R); err != nil {
+			return err
+		}
+		if err := ReadJSON(b("plots.json.gz"), &P); err != nil {
+			return err
+		}
+		Wt, err := w.ReadWater()
+		if err != nil {
+			return err
+		}
+		C := Classify(m, w.Log) // the same building list the plots stage numbered its houses by
+		if name == "green" {
+			return w.WriteGreen(w.Green(&GreenIn{Map: m, C: C, Roads: &R, Plots: &P, Water: Wt, Log: w.Log}))
+		}
+		var cuts RoadCuts
+		if err := ReadJSON(b("roadcuts.json.gz"), &cuts); err != nil {
+			return err
+		}
+		ex, err := ReadMetroExclude(b("metro_exclude.json"))
+		if err != nil {
+			return err
+		}
+		return w.WriteBuildings(w.Buildings(&BuildingsIn{C: C, Roads: &R, Plots: &P, Water: Wt, Cuts: &cuts, Exclude: ex, Ground: w.Ground, Log: w.Log}))
 	case "bake":
 		in, err := LoadBakeInJSON(w, w.Build, w.Build, nil)
 		if err != nil {
