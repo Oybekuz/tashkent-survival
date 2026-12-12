@@ -1,6 +1,8 @@
 // The world build stages in Go (see worldgen/build.go); tools/build_world.mjs runs them in order:
 //
 //	worldgen [-root dir] [-jobs n] <stage>
+//	worldgen patches            validate map/patches and show what each patch touches
+//	worldgen patches --digest   print the checksum of all patches (part of the world's source hash)
 package main
 
 import (
@@ -17,19 +19,39 @@ func main() {
 	root := flag.String("root", "", "project root (default: the folder above server/ or the current folder)")
 	jobs := flag.Int("jobs", 0, "parallel workers (0: all cores)")
 	flag.Usage = func() {
-		fmt.Fprintf(os.Stderr, "usage: worldgen [-root dir] [-jobs n] <stage>\nstages: %s\n", strings.Join(worldgen.Stages, " "))
+		fmt.Fprintf(os.Stderr, "usage: worldgen [-root dir] [-jobs n] <stage>   or   worldgen patches [--digest]\nstages: %s\n", strings.Join(worldgen.Stages, " "))
 	}
 	flag.Parse()
-	if flag.NArg() != 1 {
-		flag.Usage()
-		os.Exit(2)
-	}
 	r := *root
 	if r == "" {
 		r, _ = os.Getwd()
 		if _, err := os.Stat(filepath.Join(r, "data", "meta.json")); err != nil {
 			r = filepath.Dir(r)
 		}
+	}
+	if flag.Arg(0) == "patches" {
+		if flag.Arg(1) == "--digest" {
+			P, err := worldgen.LoadPatches(worldgen.PatchDir(r))
+			if err != nil {
+				fmt.Println("PATCH ERROR:", err)
+				os.Exit(1)
+			}
+			fmt.Println(worldgen.PatchDigest(P))
+			return
+		}
+		bad, err := worldgen.CheckPatches(r, os.Stdout)
+		if err != nil {
+			fmt.Println("PATCH ERROR:", err)
+			os.Exit(1)
+		}
+		if bad > 0 {
+			os.Exit(1)
+		}
+		return
+	}
+	if flag.NArg() != 1 {
+		flag.Usage()
+		os.Exit(2)
 	}
 	w, err := worldgen.NewWorld(r)
 	if err != nil {
