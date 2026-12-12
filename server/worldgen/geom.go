@@ -469,6 +469,7 @@ func dp(ps []Pt, tol float64, keep []bool, i0, i1 int) {
 		dp(ps, tol, keep, bi, i1)
 	}
 }
+
 // shortcutCrosses: the segment ps[i0]-ps[i1] would cross a segment of the line outside i0..i1 (topology preserving, as GEOS
 // refuses such a shortcut; only checked for lines up to 4000 points).
 func shortcutCrosses(ps []Pt, i0, i1 int) bool {
@@ -628,3 +629,157 @@ func (b Box) Ring() Ring { return Ring{{b.X0, b.Y0}, {b.X1, b.Y0}, {b.X1, b.Y1},
 
 // Exterior rings / outlines of an areal geometry as lines (closed).
 func (r Ring) Closed() Line { return append(append(Line{}, r...), r[0]) }
+
+// ---------------------------------------------------------------------------------------------------- validity, interior point
+// dedupe: the ring without consecutive repeated points (nor a closing repeat).
+func (r Ring) dedupe() Ring {
+	out := make(Ring, 0, len(r))
+	for _, p := range r {
+		if len(out) == 0 || out[len(out)-1] != p {
+			out = append(out, p)
+		}
+	}
+	for len(out) > 1 && out[0] == out[len(out)-1] {
+		out = out[:len(out)-1]
+	}
+	return out
+}
+
+// IsSimple: the ring has 3+ distinct points, an area, and no edge touches another except its neighbours at their shared
+// corner (as GEOS is_valid for a polygon without holes).
+func (r Ring) IsSimple() bool {
+	r = r.dedupe()
+	n := len(r)
+	if n < 3 || r.SignedArea() == 0 {
+		return false
+	}
+	type edge struct {
+		i      int
+		x0, x1 float64
+	}
+	es := make([]edge, n)
+	for i := range r {
+		a, b := r[i], r[(i+1)%n]
+		es[i] = edge{i, math.Min(a.X, b.X), math.Max(a.X, b.X)}
+	}
+	sort.Slice(es, func(i, j int) bool { return es[i].x0 < es[j].x0 })
+	for k, e := range es {
+		a, b := r[e.i], r[(e.i+1)%n]
+		for _, f := range es[k+1:] {
+			if f.x0 > e.x1 {
+				break
+			}
+			c, d := r[f.i], r[(f.i+1)%n]
+			adj := (f.i+1)%n == e.i || (e.i+1)%n == f.i
+			if !adj {
+				if SegsCross(a, b, c, d) {
+					return false
+				}
+				continue
+			}
+			// neighbours: only their shared corner; folding back over each other is a self-intersection
+			if (e.i+1)%n == f.i { // a-b then b-d
+				if orient(a, b, d) == 0 && (b.X-a.X)*(d.X-b.X)+(b.Y-a.Y)*(d.Y-b.Y) < 0 {
+					return false
+				}
+			} else if orient(c, d, b) == 0 && (d.X-c.X)*(b.X-d.X)+(d.Y-c.Y)*(b.Y-d.Y) < 0 { // c-d then d-b (d == a)
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// SimplifyDP: Douglas-Peucker without keeping topology (GEOS DouglasPeuckerSimplifier on a ring: the closed ring from its
+// first point round to itself, then the start point dropped when it lies within the tolerance); may self-intersect.
+func (r Ring) SimplifyDP(tol float64) Ring {
+	r = r.dedupe()
+	if len(r) < 3 {
+		return nil
+	}
+	cl := append(append(Line{}, r...), r[0])
+	keep := make([]bool, len(cl))
+	keep[0], keep[len(cl)-1] = true, true
+	dpRaw(cl, tol, keep, 0, len(cl)-1)
+	var out Ring
+	for i, k := range keep[:len(cl)-1] {
+		if k {
+			out = append(out, cl[i])
+		}
+	}
+	if len(out) > 3 && SegDist(out[0], out[len(out)-1], out[1]) <= tol {
+		out = out[1:]
+	}
+	if len(out) < 3 {
+		return nil
+	}
+	return out
+}
+func dpRaw(ps []Pt, tol float64, keep []bool, i0, i1 int) {
+	if i1 <= i0+1 {
+		return
+	}
+	best, bi := -1.0, -1
+	for i := i0 + 1; i < i1; i++ {
+		if d := SegDist(ps[i], ps[i0], ps[i1]); d > best {
+			best, bi = d, i
+		}
+	}
+	if best > tol {
+		keep[bi] = true
+		dpRaw(ps, tol, keep, i0, bi)
+		dpRaw(ps, tol, keep, bi, i1)
+	}
+}
+
+// InteriorPoint: a point inside the polygons (GEOS InteriorPointArea, shapely representative_point): on a horizontal line
+// half way between the vertex heights nearest the middle of each polygon's box, the middle of the widest inside stretch.
+func (m MPoly) InteriorPoint() Pt {
+	best, bw := Pt{math.NaN(), math.NaN()}, -1.0
+	for _, p := range m {
+		if len(p) == 0 || len(p[0]) == 0 {
+			continue
+		}
+		b := p[0].Box()
+		c := (b.Y0 + b.Y1) / 2
+		hi, lo := b.Y1, b.Y0
+		for _, r := range p {
+			for _, q := range r {
+				if q.Y <= c {
+					if q.Y > lo {
+						lo = q.Y
+					}
+				} else if q.Y < hi {
+					hi = q.Y
+				}
+			}
+		}
+		y := (hi + lo) / 2
+		var xs []float64
+		for _, r := range p {
+			ringEdges(r, func(a, b Pt) {
+				if (a.Y > y && b.Y > y) || (a.Y < y && b.Y < y) || a.Y == b.Y {
+					return
+				}
+				if (a.Y == y && b.Y < y) || (b.Y == y && a.Y < y) {
+					return
+				}
+				x := a.X
+				if a.X != b.X {
+					x = a.X + (y-a.Y)*(b.X-a.X)/(b.Y-a.Y)
+				}
+				xs = append(xs, x)
+			})
+		}
+		sort.Float64s(xs)
+		for i := 0; i+1 < len(xs); i += 2 {
+			if w := xs[i+1] - xs[i]; w > bw {
+				bw, best = w, Pt{(xs[i] + xs[i+1]) / 2, y}
+			}
+		}
+		if bw < 0 && math.IsNaN(best.X) {
+			best = p[0][0]
+		}
+	}
+	return best
+}
