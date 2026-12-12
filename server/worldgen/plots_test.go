@@ -77,3 +77,30 @@ func TestPlotsAgainstPython(t *testing.T) {
 		t.Fatal("plot sets differ too much")
 	}
 }
+
+// plots.json.gz written by Go reads back the same, and the Python file reads in.
+func TestPlotsFileRoundTrip(t *testing.T) {
+	var ref PlotsOut
+	if err := ReadJSON("../../data/worldref/json/plots.json.gz", &ref); err != nil {
+		t.Skip("no reference:", err)
+	}
+	p := t.TempDir() + "/plots.json.gz"
+	must(WriteJSON(p, &ref))
+	var back PlotsOut
+	must(ReadJSON(p, &back))
+	if len(back.Plots) != len(ref.Plots) || len(back.Handled) != len(ref.Handled) {
+		t.Fatal("counts differ")
+	}
+	for i, a := range back.Plots {
+		b := ref.Plots[i]
+		if a.ID != b.ID || a.X != b.X || a.Seed != b.Seed || a.Cut != b.Cut || a.Turned != b.Turned || a.Grown != b.Grown || len(a.Poly) != len(b.Poly) {
+			t.Fatalf("plot %d differs", i)
+		}
+	}
+	t.Logf("%d plots, %d handled; cut %d", len(back.Plots), len(back.Handled), func() (n int) {
+		for _, p := range back.Plots {
+			n += b01(p.Cut)
+		}
+		return
+	}())
+}

@@ -2,7 +2,6 @@ package worldgen
 
 import (
 	"encoding/binary"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -153,9 +152,7 @@ func ReadRoadCutsJSON(path string) (*CutSet, error) {
 
 // ReadStreetCoverJSON: streets_cover.json.gz ({(tx, tz): WKB}), the tiles keep() accepts (nil: all).
 func ReadStreetCoverJSON(path string, keep func(t [2]int) bool) (map[[2]int]MPoly, error) {
-	var raw KV[[2]int, struct {
-		B string `json:"_b"`
-	}]
+	var raw KV[[2]int, *Geom] // WKB ({"_b": hex}, from the Python stage) or a neutral geometry
 	if err := ReadJSON(path, &raw); err != nil {
 		return nil, err
 	}
@@ -164,15 +161,7 @@ func ReadStreetCoverJSON(path string, keep func(t [2]int) bool) (map[[2]int]MPol
 		if keep != nil && !keep(e.K) {
 			continue
 		}
-		b, err := hex.DecodeString(e.V.B)
-		if err != nil {
-			return nil, err
-		}
-		m, err := ParseWKB(b)
-		if err != nil {
-			return nil, fmt.Errorf("tile %v: %v", e.K, err)
-		}
-		out[e.K] = m
+		out[e.K] = e.V.MPoly()
 	}
 	return out, nil
 }

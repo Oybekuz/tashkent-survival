@@ -1,6 +1,7 @@
 package worldgen
 
 import (
+	"bytes"
 	"encoding/json"
 	"math"
 	"runtime"
@@ -167,13 +168,46 @@ func (c *RoadCuts) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// TileRec: one tile's street records (key -> list of records).
-type TileRec map[string][]any
+// TileRec: one tile's records (key -> list of records), keys in the order they were first added (as a Python dict).
+type TileRec struct {
+	keys []string
+	m    map[string][]any
+}
+
+func (r *TileRec) Add(k string, v ...any) {
+	if r.m == nil {
+		r.m = map[string][]any{}
+	}
+	if _, ok := r.m[k]; !ok {
+		r.keys = append(r.keys, k)
+	}
+	r.m[k] = append(r.m[k], v...)
+}
+func (r *TileRec) Get(k string) []any { return r.m[k] }
+func (r *TileRec) MarshalJSON() ([]byte, error) {
+	var b bytes.Buffer
+	b.WriteByte('{')
+	for i, k := range r.keys {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		kb, _ := json.Marshal(k)
+		vb, err := json.Marshal(r.m[k])
+		if err != nil {
+			return nil, err
+		}
+		b.Write(kb)
+		b.WriteByte(':')
+		b.Write(vb)
+	}
+	b.WriteByte('}')
+	return b.Bytes(), nil
+}
 
 // StreetsOut: the stage's results.
 type StreetsOut struct {
-	Tiles KV[[2]int, TileRec] // in the order of the world's tiles
-	Cover KV[[2]int, *Geom]   // street corridors shrunk by 1 m, per tile that has streets
+	Tiles KV[[2]int, *TileRec] // in the order of the world's tiles
+	Cover KV[[2]int, *Geom]    // street corridors shrunk by 1 m, per tile that has streets
 	Cuts  *RoadCuts
 	cover map[[2]int]MPoly
 }
@@ -437,7 +471,7 @@ func (w *World) Streets(R *Roads) *StreetsOut {
 	w.Logf("road tunnels: open-cut runs %d portals %d slab m2 %.0f", len(cuts.Runs), len(portals), slabU.Area())
 
 	// ------------------------------------------------------------ street polygons per tile (parallel, deterministic)
-	recs := make([]TileRec, len(w.Tiles))
+	recs := make([]*TileRec, len(w.Tiles))
 	covers := make([]MPoly, len(w.Tiles))
 	var next int64 = -1
 	var mu sync.Mutex
@@ -464,7 +498,7 @@ func (w *World) Streets(R *Roads) *StreetsOut {
 	for i, t := range w.Tiles {
 		idx[t] = i
 		if recs[i] == nil {
-			recs[i] = TileRec{}
+			recs[i] = &TileRec{}
 		}
 	}
 	add := func(k [2]int, key string, v any) bool {
@@ -472,7 +506,7 @@ func (w *World) Streets(R *Roads) *StreetsOut {
 		if !ok {
 			return false
 		}
-		recs[i][key] = append(recs[i][key], v)
+		recs[i].Add(key, v)
 		return true
 	}
 
@@ -822,10 +856,10 @@ func (w *World) Streets(R *Roads) *StreetsOut {
 	for i, t := range w.Tiles {
 		out.Tiles.KV = append(out.Tiles.KV, struct {
 			K [2]int
-			V TileRec
+			V *TileRec
 		}{t, recs[i]})
 		for _, k := range []string{"sa", "sb", "sd", "sk", "sq", "sw", "sv"} {
-			npoly[k] += len(recs[i][k])
+			npoly[k] += len(recs[i].Get(k))
 		}
 		if covers[i] != nil {
 			out.Cover.KV = append(out.Cover.KV, struct {
@@ -856,7 +890,7 @@ func segmentizeRing(r Ring, maxLen float64) []Pt {
 	return out
 }
 
-func (w *World) streetTile(t [2]int, ways []*Way, pieces [][]Line, tree *STRTree, lb []Box, foot []MPoly, ftree *STRTree, fb []Box) (TileRec, MPoly) {
+func (w *World) streetTile(t [2]int, ways []*Way, pieces [][]Line, tree *STRTree, lb []Box, foot []MPoly, ftree *STRTree, fb []Box) (*TileRec, MPoly) {
 	tx, tz := t[0], t[1]
 	x0, z0 := float64(tx)*T, float64(tz)*T
 	big := Box{x0 - streetMargin, z0 - streetMargin, x0 + T + streetMargin, z0 + T + streetMargin}
@@ -956,7 +990,7 @@ func (w *World) streetTile(t [2]int, ways []*Way, pieces [][]Line, tree *STRTree
 	walk := Difference(Difference(U(WB, wx), ak), ariq)
 	corridor := U(OUT, walk, ak)
 	verge := Difference(corridor, U(ak, ariq, walk))
-	rec := TileRec{}
+	rec := &TileRec{}
 	for _, kg := range []struct {
 		k string
 		g MPoly
@@ -967,7 +1001,7 @@ func (w *World) streetTile(t [2]int, ways []*Way, pieces [][]Line, tree *STRTree
 		}
 		g = clipBox(g, x0, z0, x0+T, z0+T)
 		for _, r := range ringsDm(g, tx, tz, 0.08) {
-			rec[kg.k] = append(rec[kg.k], r)
+			rec.Add(kg.k, r)
 		}
 	}
 	cv := corridor
