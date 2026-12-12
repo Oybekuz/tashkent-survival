@@ -28,10 +28,18 @@ func fromPath(p clipper.Path) Ring {
 func mpPaths(m MPoly) clipper.Paths {
 	var ps clipper.Paths
 	for _, p := range m {
-		for _, r := range p {
-			if len(r) >= 3 {
-				ps = append(ps, toPath(r))
+		for k, r := range p {
+			if len(r) < 3 {
+				continue
 			}
+			// one winding for all: outer rings counter-clockwise, holes clockwise (the non-zero fill adds them up)
+			q := toPath(r)
+			if (clipper.Orientation(q)) != (k == 0) {
+				for i, j := 0, len(q)-1; i < j; i, j = i+1, j-1 {
+					q[i], q[j] = q[j], q[i]
+				}
+			}
+			ps = append(ps, q)
 		}
 	}
 	return ps
