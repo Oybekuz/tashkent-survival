@@ -49,19 +49,9 @@ if (nodeMajor < 20) fail(`Node.js ${process.version} is too old (20 or newer is 
 ok(`Node.js ${process.version}`);
 const gv = spawnSync('go', ['version'], { encoding: 'utf8', shell: WIN });
 const gm = !gv.error && gv.status === 0 && /go(\d+)\.(\d+)/.exec(gv.stdout || '');
-if (!gm) fail('Go is not installed (it builds and runs the game server).', installGo());
+if (!gm) fail('Go is not installed (it builds the city from the map data and runs the game server).', installGo());
 if (+gm[1] < 1 || (+gm[1] === 1 && +gm[2] < 22)) fail(`Go ${gm[1]}.${gm[2]} is too old (1.22 or newer is needed).`, installGo());
 ok(`Go ${gm[1]}.${gm[2]}`);
-// Python builds the city from the map data in git (tools/build_world.mjs), once and after map changes
-const VENV = path.join(ROOT, 'tools', '.venv', WIN ? 'Scripts' : 'bin', WIN ? 'python.exe' : 'python');
-let pyv = null;
-for (const c of fs.existsSync(VENV) ? [[VENV]] : WIN ? [['py', '-3.12'], ['py', '-3.13'], ['py', '-3.11'], ['python']] : [['python3.12'], ['python3'], ['python3.13'], ['python3.11']]) {
-  const r = spawnSync(c[0], [...c.slice(1), '-c', 'import sys; print("%d.%d" % sys.version_info[:2])'], { encoding: 'utf8' });
-  const v = (r.stdout || '').trim().split('.').map(Number);
-  if (r.status === 0 && v[0] === 3 && v[1] >= 11 && v[1] <= 13) { pyv = v.join('.'); break; }
-}
-if (!pyv) fail('Python 3.11, 3.12 or 3.13 is not installed (it builds the city from the map data, once).', WIN ? ['winget install --id Python.Python.3.12 -e', 'or download Python 3.12 from https://www.python.org/downloads/ (tick "Add python.exe to PATH")', 'Then CLOSE this window and open a new one.'] : MAC ? ['brew install python@3.12'] : /ubuntu|debian/.test(linuxId()) ? ['sudo apt install python3 python3-venv'] : ['Install Python 3.12 with your package manager (it needs the venv module).']);
-ok(`Python ${pyv}`);
 const free = os.freemem() / 1073741824, disk = (() => { try { const s = fs.statfsSync(ROOT); return s.bavail * s.bsize / 1073741824; } catch { return 99; } })();
 if (disk < 2) fail(`only ${disk.toFixed(1)} GB of disk space is free here (about 2 GB is needed).`, ['Free some disk space, or clone the project onto another drive.']);
 ok(`disk space ${disk.toFixed(0)} GB free, memory ${free.toFixed(1)} GB free`);
@@ -73,7 +63,7 @@ if (CHECK) { console.log('\nEverything needed is installed. Run the start script
 // 2. the city: built from the map data in git on the first run (a few minutes) and after map changes
 step('2. The city (built from the map data the first time and after map changes; a few minutes)');
 const bw = spawnSync(process.execPath, [path.join(ROOT, 'tools/build_world.mjs'), '--if-needed'], { cwd: ROOT, stdio: 'inherit' });
-if (bw.status !== 0) fail('the city could not be built (see the lines above).', ['The first build installs Python packages: it needs the internet.', 'Run the start script again; if it fails the same way, report the lines above in an issue.']);
+if (bw.status !== 0) fail('the city could not be built (see the lines above).', ['The first build compiles the world generator with Go: it needs the internet once.', 'Run the start script again; if it fails the same way, report the lines above in an issue.']);
 ok('the city is built');
 
 // 3. the server program (built with Go; rebuilt when its source changed)

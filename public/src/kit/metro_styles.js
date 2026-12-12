@@ -1,4 +1,4 @@
-// Per-station looks of the Tashkent metro (read by fam_metro.js; the JSON block is also read by tools/world/s9_metro.py for
+// Per-station looks of the Tashkent metro (read by fam_metro.js; the JSON block is also read by server/worldgen/metro.go for
 // platform type and size). Sources and confidence: design/research/metro/NOTES.md. Colours are sRGB hex.
 // Fields (all optional, defaults in DEFAULT):
 //   platform 'island' | 'side'   Lp, Wp platform length / width (m)   access 'stairs' | 'escalators'

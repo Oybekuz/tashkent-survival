@@ -44,8 +44,8 @@ and patches in git.
 - Breaking a rule in [docs/DESIGN.md](docs/DESIGN.md): chain names other than the agreed ones, copied logo files, ancient or stereotyped content, single-player
   code paths, trusting the client, non-deterministic generation, 2D stand-ins for 3D.
 - Large files in git. Nothing over 1 MB without asking (textures and models in `public/assets/` excepted). `map/data/` is written
-  only by `tools/world/mapdata.py`, never by hand.
-- New dependencies (npm, Go or Python) without agreement in an issue. The client has no build step and must stay that way.
+  only by the world generator (`worldgen extract`), never by hand.
+- New dependencies (npm or Go) without agreement in an issue. The client has no build step and must stay that way.
 - Content you do not have the right to give: photos, street panoramas or screenshots of map services, textures or models
   from the web, code copied from projects whose licence does not allow it. Research material stays on your machine.
 - Secrets, personal data, server databases or logs.
@@ -56,7 +56,8 @@ and patches in git.
 
 - JavaScript: ES modules, no framework, no bundler; two-space indent; match the surrounding code (it is dense on purpose).
 - Go: `gofmt`; the server is authoritative, so every new client message is validated (types, ranges, reach, rate).
-- Python (map pipeline only): stdlib + the packages in `tools/requirements.txt`; run with `tools/.venv/bin/python -I -X utf8`.
+- World generator (`server/worldgen`): deterministic (docs/WORLD.md, "Rules for the generator"); each stage has a test against
+  a reference build where one exists.
 - Comments say why, not what. Plain English.
 - Commit messages: short imperative subject (`Fix stair landing on 4.5 m shop floors`), body when the why is not obvious.
 

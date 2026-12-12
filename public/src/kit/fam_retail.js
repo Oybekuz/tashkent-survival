@@ -546,13 +546,13 @@ for (const [look, line] of [['yevos', 'retail_doner'], ['qoratepa', 'retail_done
 P('retail_unit_kefsi', [['retail_holding', 'wall', 1, 1, 1], ['retail_soda', 'wall', 1, 1, 0.9], ['counter', 'free', 1, 1, 1], ['retail_t4_white', 'grid', 1, 6, 1], ['retail_booth_red', 'low', 0, 2, 0.6]]);
 
 // ------------------------------------------------------------------------------------------------ tenants
-// Places mapped in an apartment block (spec.pois: [tag, name, chain, i, j], s8_buildings.py) take its ground-floor shop units
+// Places mapped in an apartment block (spec.pois: [tag, name, chain, i, j], s8buildings.go) take its ground-floor shop units
 // (owner, 2026-12-02). Rules: chains first, Safia before Korzinka before Uzum before KFC, then the rest in map order; each takes
 // the free unit nearest the cell it is mapped in, so a later one moves to the next unit when the nearest is taken. Korzinka (the
 // small "mahalla" format) joins neighbouring units up to ~140 m2. A chain's unit gets a glass front in its colours with a fascia,
 // its sign and steps up to the door (the block's ground floor is raised); Safia glazes every outside edge of its unit. Ordinary
 // places keep the family's shopfront and get their trade's furniture. The front of a building with a chain faces the biggest road
-// near it (s8_buildings.py), and the shop units are on the front.
+// near it (s8buildings.go), and the shop units are on the front.
 const TENANT_PRIO = { safia: 0, korzinka: 1, havas: 1, uzum: 2, kfc: 3, look: 3, evos: 4, oqtepa: 4, bellissimo: 4, feedup: 4, maxway: 4 };
 const CHAIN_PROG = { safia: 'retail_unit_sapi', korzinka: 'retail_unit_savatcha', uzum: 'retail_unit_pickup', kfc: 'retail_unit_kefsi', havas: 'retail_unit_savatcha',
   look: 'retail_unit_loothere', evos: 'retail_unit_yevos', oqtepa: 'retail_unit_qoratepa', bellissimo: 'retail_unit_barakalla', feedup: 'retail_unit_feedtepa', maxway: 'retail_unit_maksyol' };
@@ -950,7 +950,7 @@ function kioskPlan(spec) {
 // ------------------------------------------------------------------------------------------------ generators
 // spec.tag / spec.cuisine / spec.brand / spec.name come from the map when the pipeline provides them; without them the trade
 // is chosen by size and kind (use weights). A generator declines (null) a building whose tag names another trade.
-// chains: key (tools/world/classify.py chain_of) -> look, and the trade each look belongs to
+// chains: key (server/worldgen/classify.go ChainOf) -> look, and the trade each look belongs to
 const CHAIN_RX = [['safia', /safia|сафия/], ['korzinka', /korzinka|корзинка/], ['uzum', /uzum/], ['kfc', /\bkfc\b|кфс/], ['havas', /havas|хавас/],
   ['bellissimo', /bellissimo|беллиссимо/], ['evos', /\bevos\b|эвос/], ['oqtepa', /oqtepa|oq tepa|октепа|ок тепа/], ['feedup', /feed ?up|фид ?ап/], ['maxway', /max ?way|макс ?вей/], ['look', /\blooo*k\b/]];
 const chainOf = (t) => (CHAIN_RX.find(([, rx]) => rx.test(t)) || [''])[0];

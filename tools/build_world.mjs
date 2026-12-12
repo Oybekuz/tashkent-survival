@@ -6,8 +6,8 @@
 //                                               relief water roads plots green buildings pads bake pack metro aprons overview
 //   node tools/build_world.mjs --extract        first write map/data again from the raw extract (node tools/setup.mjs --inputs),
 //                                               only on purpose: a newer extract is a new world
-//   add --verify to compare the result with tools/world.sha256; WORLD_JOBS=n limits the terrain bake and street stages to n processes
-// Needs Node 20+ and Python 3.11-3.13 (the packages of tools/requirements.txt go to tools/.venv on the first run).
+//   add --verify to compare the result with tools/world.sha256; WORLD_JOBS=n limits the stages to n parallel workers
+// Needs Node 20+ and Go 1.22+ (the stages are the Go program server/cmd/worldgen, built here on the first run).
 // MAP_PATCHES=<folder> builds with the patches of another folder (tests).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,36 +26,23 @@ if (opt('--from')) FROM = args[args.indexOf('--from') + 1];
 if (!STAGES.includes(FROM)) { console.log(`unknown stage ${FROM} (one of: ${STAGES.join(' ')})`); process.exit(1); }
 const stop = (msg, code = 1) => { console.log(msg); process.exit(code); };
 
-// ---- Python: tools/.venv with the pinned packages
-const VPY = path.join(ROOT, 'tools', '.venv', WIN ? 'Scripts' : 'bin', WIN ? 'python.exe' : 'python');
-function findPython() {
-  for (const c of WIN ? [['py', '-3.12'], ['py', '-3.13'], ['py', '-3.11'], ['python']] : [['python3.12'], ['python3'], ['python3.13'], ['python3.11']]) {
-    const r = spawnSync(c[0], [...c.slice(1), '-c', 'import sys; print("%d.%d" % sys.version_info[:2])'], { encoding: 'utf8' });
-    const v = (r.stdout || '').trim().split('.').map(Number);
-    if (r.status === 0 && v[0] === 3 && v[1] >= 11 && v[1] <= 13) return c;
+// ---- the world generator: a Go program (server/cmd/worldgen), built here when its source is newer than the binary
+const GOEXE = path.join(ROOT, 'server', WIN ? 'tashkent-worldgen.exe' : 'tashkent-worldgen');
+{
+  const newest = (dir) => { let t = 0; for (const f of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, f.name); if (f.isDirectory()) { if (f.name !== 'testdata') t = Math.max(t, newest(p)); } else if (/\.(go|mod|sum)$/.test(f.name) && !f.name.endsWith('_test.go')) t = Math.max(t, fs.statSync(p).mtimeMs); } return t; };
+  const src = Math.max(newest(path.join(ROOT, 'server', 'worldgen')), newest(path.join(ROOT, 'server', 'cmd', 'worldgen')), fs.statSync(path.join(ROOT, 'server', 'go.mod')).mtimeMs);
+  if (!fs.existsSync(GOEXE) || fs.statSync(GOEXE).mtimeMs < src) {
+    console.log('Building the world generator (server/cmd/worldgen)…');
+    const b = spawnSync('go', ['build', '-o', path.basename(GOEXE), './cmd/worldgen'], { cwd: path.join(ROOT, 'server'), stdio: 'inherit', shell: WIN });
+    if (b.error || b.status !== 0) stop('The world generator did not build: Go 1.22 or newer is needed (https://go.dev/dl/), and the internet the first time.', 2);
   }
-  return null;
 }
-if (!fs.existsSync(VPY)) {
-  const py = findPython();
-  if (!py) {
-    stop(['Python 3.11, 3.12 or 3.13 is needed to build the city from the map data (only once, and after map changes).',
-      WIN ? '  Install it:  winget install --id Python.Python.3.12 -e   then open a new terminal and run this again.'
-        : process.platform === 'darwin' ? '  Install it:  brew install python@3.12'
-          : '  Install it:  sudo apt install python3 python3-venv   (Ubuntu / Debian)   or your system\'s package manager.'].join('\n'), 2);
-  }
-  console.log('Setting up the map tools (tools/.venv: Python packages from tools/requirements.txt, once, ~100 MB)…');
-  let r = spawnSync(py[0], [...py.slice(1), '-m', 'venv', path.join('tools', '.venv')], { stdio: 'inherit' });
-  if (r.status !== 0) stop(WIN ? 'python -m venv failed.' : 'python3 -m venv failed: on Ubuntu / Debian install it with  sudo apt install python3-venv', 2);
-  r = spawnSync(VPY, ['-m', 'pip', 'install', '-q', '-r', path.join('tools', 'requirements.txt')], { stdio: 'inherit' });
-  if (r.status !== 0) { fs.rmSync(path.join(ROOT, 'tools', '.venv'), { recursive: true, force: true }); stop('Installing the Python packages failed (see above; it needs internet).', 2); }
-}
-const PYF = ['-I', '-X', 'utf8'];   // isolated (ignores PYTHON* variables), UTF-8 files and output (Windows defaults to cp1252)
-const py = (script, ...a) => [VPY, ...PYF, script, ...a];
-const env = { ...process.env, PYTHONHASHSEED: '0', PYTHONIOENCODING: 'utf-8' };   // set / dict order must not change between runs
+const JOBS = process.env.WORLD_JOBS ? ['-jobs', String(+process.env.WORLD_JOBS)] : [];
+const wg = (...a) => [GOEXE, ...JOBS, ...a];
+const env = { ...process.env };
 function run(cmd) {
   const r = spawnSync(cmd[0], cmd.slice(1), { stdio: 'inherit', env });
-  if (r.status !== 0) stop(`FAILED: ${cmd.slice(cmd[1] === '-I' ? 1 + PYF.length : 1).join(' ')} (exit ${r.status})`);
+  if (r.status !== 0) stop(`FAILED: ${cmd.map((c) => path.basename(c)).join(' ')} (exit ${r.status})`);
 }
 
 // ---- the raw extract -> map/data (on purpose only)
@@ -68,8 +55,7 @@ for (const f of ['tiles', 'meta.json', 'metro']) if (fs.existsSync(path.join('wo
 if (opt('--extract')) {
   if (!fs.existsSync('tools/osm_raw/uzbekistan.osm.pbf') || !fs.existsSync('tools/dem/N41E069.hgt')) stop('the raw inputs are missing: node tools/setup.mjs --inputs');
   console.log('== extract: raw OSM extract -> map/data (a new world if the extract changed)');
-  run(py('tools/extract.py', 'tools/osm_raw/uzbekistan.osm.pbf', 'tools/cache/features.pkl'));
-  run(py('tools/world/mapdata.py', '--write', 'tools/cache/features.pkl'));
+  run(wg('extract', 'tools/osm_raw/uzbekistan.osm.pbf'));
   FROM = 'relief';
 }
 if (!fs.existsSync('map/data/osm')) stop('map/data/osm is missing (it is in git: check out the repository again)');
@@ -78,14 +64,14 @@ if (!fs.existsSync('map/data/osm')) stop('map/data/osm is missing (it is in git:
 // --if-needed compares it, a partial build requires that world/build was made from the same map data and patches.
 const h = crypto.createHash('sha256');
 const files = (d, re) => fs.readdirSync(d, { recursive: true }).filter((f) => re.test(f)).map((f) => path.join(d, f)).sort();
-const pd = spawnSync(VPY, [...PYF, 'tools/world/patches.py', '--digest'], { encoding: 'utf8', env });
-if (pd.status !== 0) { run(py('tools/world/patches.py', '--check')); process.exit(1); }
+const pd = spawnSync(GOEXE, ['patches', '--digest'], { encoding: 'utf8', env });
+if (pd.status !== 0) { run(wg('patches')); process.exit(1); }
 const dataH = crypto.createHash('sha256');
 for (const f of ['map/data/relief.json', 'map/data/districts.json', 'map/data/relief.i16.gz', ...files('map/data/osm', /\.jsonl$/)]) dataH.update(f.replace(/\\/g, '/')).update(fs.readFileSync(f));
 dataH.update(pd.stdout.trim());
 const DATA = dataH.digest('hex');
 h.update(DATA);
-for (const f of [...files('tools/world', /\.(py|mjs|json)$/), 'tools/requirements.txt']) if (!f.includes('__pycache__')) h.update(f.replace(/\\/g, '/')).update(fs.readFileSync(f));
+for (const f of [...files('server/worldgen', /^[^/\\]*\.go$/).filter((f) => !f.endsWith('_test.go')), ...files('server/cmd/worldgen', /\.go$/), ...files('tools/world', /\.(mjs|json)$/), 'server/go.mod', 'server/go.sum']) h.update(f.replace(/\\/g, '/')).update(fs.readFileSync(f));
 const SOURCE = h.digest('hex');
 if (opt('--if-needed')) {
   const have = fs.existsSync('world/source.sha256') && fs.readFileSync('world/source.sha256', 'utf8').trim();
@@ -93,7 +79,7 @@ if (opt('--if-needed')) {
   console.log(have ? 'The map data or the generator changed since the city was built: building it again.' : 'Building the city from the map data (once; a few minutes).');
 }
 if (FROM !== 'relief') {
-  if (!fs.existsSync('world/build/roads.pkl')) stop('no earlier build in world/build: run the whole build first (node tools/build_world.mjs)');
+  if (!fs.existsSync('world/build/roads.json.gz')) stop('no earlier build in world/build: run the whole build first (node tools/build_world.mjs)');
   const have = fs.existsSync('world/build/mapdata.sha256') && fs.readFileSync('world/build/mapdata.sha256', 'utf8').trim();
   if (have !== DATA) stop('The map data or patches changed since world/build was made: run the whole build (node tools/build_world.mjs).');
 }
@@ -107,26 +93,24 @@ function step(name, cmd) {
   if (!on) return;
   console.log(`\n== ${name}`); const t = Date.now(); run(cmd); console.log(`   (${Math.round((Date.now() - t) / 1000)} s)`);
 }
-step('relief', py('tools/world/s1_relief.py'));
-step('water', py('tools/world/s2_water.py'));
-step('roads', py('tools/world/s3_roads.py'));
-if (on) { console.log('\n== streets'); run(py('tools/world/s3b_streets.py')); }
-step('plots', py('tools/world/s7_plots.py'));
-step('green', py('tools/world/s5_green.py'));
-step('buildings', py('tools/world/s8_buildings.py'));
+step('relief', wg('relief'));
+step('water', wg('water'));
+step('roads', wg('roads'));                 // with the street surfaces
+step('plots', wg('plots'));
+step('green', wg('green'));
+step('buildings', wg('buildings'));
 step('pads', [process.execPath, 'tools/world/tvtower_pads.mjs']);
-step('bake', py('tools/world/bake_terrain.py'));
-step('pack', py('tools/world/pack_tiles.py'));
-step('metro', py('tools/world/s9_metro.py', '--install'));
+step('bake', wg('bake'));
+step('pack', wg('pack'));
+step('metro', wg('metro'));
 // stage 8 leaves out the map buildings the metro stands in (world/build/metro_exclude.json), which the metro stage writes:
 // when that list changed (a first build, a metro change), run 8 .. 9 again with it
 if (sha('world/build/metro_exclude.json') !== EX0) {
   console.log('\n== second pass: buildings, bake, pack, metro with the metro\'s exclusions');
-  for (const s of ['s8_buildings.py', 'bake_terrain.py', 'pack_tiles.py']) run(py('tools/world/' + s));
-  run(py('tools/world/s9_metro.py', '--install'));
+  for (const s of ['buildings', 'bake', 'pack', 'metro']) run(wg(s));
 }
-step('aprons', py('tools/world/s11_aprons.py'));      // free ground for terraces / car parks: after the last pack
-step('overview', py('tools/world/s10_overview.py'));               // the map screen (public/overview.json, in git)
+step('aprons', wg('aprons'));               // free ground for terraces / car parks: after the last pack
+step('overview', wg('overview'));           // the map screen (public/overview.json, in git)
 if (FROM === 'relief') { fs.writeFileSync('world/build/mapdata.sha256', DATA + '\n'); fs.writeFileSync('world/source.sha256', SOURCE + '\n'); }
 else fs.rmSync('world/source.sha256', { force: true });          // a partial build: the next --if-needed builds everything again
 console.log(`\nCity built in ${Math.round((Date.now() - t0) / 60000)} min. A running game server keeps its tile cache: delete data/gamedata/ before starting it on the new city.`);

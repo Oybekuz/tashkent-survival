@@ -2,7 +2,7 @@
 // a category with no matching part yet is simply not drawn.
 import { PARTS } from '../kit/index.js';
 
-const TREE_PATTERNS = [            // index = tree category written by the world build (tools/world/s5_green.py)
+const TREE_PATTERNS = [            // index = tree category written by the world build (server/worldgen/s5green.go)
   [/^tree_plane.*(big|large|18|20|22)/, /^tree_plane/], [/^tree_plane/], [/^tree_(mulberry|elm|ash|court|yard)/], [/^tree_poplar/], [/^tree_pine/],
   [/^tree_(thuja|juniper)/], [/^tree_young/], [/^tree_(fruit|mulberry|court|elm|yard)/], [/^tree_(shrub|bush|rose)/],
   [/^tree_vine_top/],              // 9: grape trellis over a yard (plot generator only)

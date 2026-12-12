@@ -10,7 +10,7 @@ async function tileData(base, tx, tz) {
   const [rb, rj] = await Promise.all([fetch(`${base}world/tiles/${k}.bin.gz`), fetch(`${base}world/tiles/${k}.json`)]);
   if (!rb.ok) return null;
   const d = { json: rj.ok ? await rj.json() : {}, bin: decodeBin(await gunzip(rb)) };
-  // metro records (tools/world/s9_metro.py); the directory can be overridden for look-dev with ?metro=<dir> on the worker url
+  // metro records (server/worldgen/metro.go); the directory can be overridden for look-dev with ?metro=<dir> on the worker url
   try { const r = await fetch(`${base}${METRO_DIR}${k}.json`); if (r.ok) d.json.mt = await r.json(); } catch (e) { /* no metro here */ }
   cache.set(k, d); if (cache.size > 40) cache.delete(cache.keys().next().value);
   return d;

@@ -74,7 +74,7 @@ export function fmtTime(hours) {
   return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
 }
 
-// Building kinds (ground-floor use) and structural classes, mirrored from tools/world/classify.py and data/meta.json
+// Building kinds (ground-floor use) and structural classes, mirrored from server/worldgen/classify.go and data/meta.json
 export const K = {
   HOUSE: 0, APT: 1, GROCERY: 2, FOOD: 3, MED: 4, POLICE: 5, HARDWARE: 6, INDUSTRIAL: 7, SCHOOL: 8, OFFICE: 9,
   RETAIL: 10, FUEL: 11, RELIGIOUS: 12, HOTEL: 13, FIRE: 14, CULTURE: 15, SHED: 16, TRANSPORT: 17, CANOPY: 18,

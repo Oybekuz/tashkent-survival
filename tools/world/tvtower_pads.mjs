@@ -1,5 +1,5 @@
 // Terrain pads under the TV tower's site buildings and gallery (the site falls ~9 m; without pads the ground shows through floors):
-//   node tools/world/tvtower_pads.mjs   ->  world/build/extra_pads.json  [{ poly: [[x, z], ...], y }]  (read by bake_terrain.py)
+//   node tools/world/tvtower_pads.mjs   ->  world/build/extra_pads.json  [{ poly: [[x, z], ...], y }]  (read by the bake, server/worldgen/bake.go)
 // Tower frame (public/src/kit/fam_tvtower.js): origin at the axis on the base pad, +x east, +z south = world axes; y 0 = world 16.95.
 import fs from 'node:fs';
 await import('../../public/src/kit/all.js');

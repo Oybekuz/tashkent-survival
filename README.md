@@ -8,15 +8,15 @@ and clear places to live in. One authoritative Go server runs the shared, persis
 
 ## Quick start
 
-You need three free programs: **Node.js 20+**, **Go 1.22+** and **Python 3.11–3.13**, plus Chrome or Edge to play. About
-3 GB of disk space and an internet connection for the first start (it downloads the Python packages once, then builds the
-city from the map data in this repository, which takes a few minutes).
+You need two free programs: **Node.js 20+** and **Go 1.22+**, plus Chrome or Edge to play. About 3 GB of disk space and
+an internet connection for the first start (Go downloads a few small libraries once, then the city is built from the map data
+in this repository, which takes a few minutes).
 
-| | Install Node.js | Install Go | Install Python |
-|---|---|---|---|
-| Windows | `winget install --id OpenJS.NodeJS.LTS -e` or [nodejs.org](https://nodejs.org) | `winget install --id GoLang.Go -e` or [go.dev/dl](https://go.dev/dl/) | `winget install --id Python.Python.3.12 -e` or [python.org](https://www.python.org/downloads/) |
-| macOS | `brew install node` or [nodejs.org](https://nodejs.org) | `brew install go` or [go.dev/dl](https://go.dev/dl/) | `brew install python@3.12` |
-| Ubuntu / Debian | [nodejs.org](https://nodejs.org) (the apt version is often too old) | `sudo snap install go --classic` | `sudo apt install python3 python3-venv` |
+| | Install Node.js | Install Go |
+|---|---|---|
+| Windows | `winget install --id OpenJS.NodeJS.LTS -e` or [nodejs.org](https://nodejs.org) | `winget install --id GoLang.Go -e` or [go.dev/dl](https://go.dev/dl/) |
+| macOS | `brew install node` or [nodejs.org](https://nodejs.org) | `brew install go` or [go.dev/dl](https://go.dev/dl/) |
+| Ubuntu / Debian | [nodejs.org](https://nodejs.org) (the apt version is often too old) | `sudo snap install go --classic` |
 
 After installing, open a **new** terminal window. Then:
 

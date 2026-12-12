@@ -35,4 +35,4 @@ Everything in `public/assets/` (the assets release) comes from [Poly Haven](http
 | golang.org/x/crypto, golang.org/x/sys | BSD-3-Clause | Go module (server) |
 | modernc.org/sqlite and its dependencies | BSD-3-Clause | Go module (server) |
 | puppeteer-core | Apache-2.0 | npm, tools and tests only |
-| numpy, scipy, shapely, pillow, osmium, requests | BSD / MIT / HPND / BSD-2 / Apache-2.0 | Python, map pipeline only |
+| ctessum/go.clipper (Clipper 6) | Boost Software License 1.0 | Go module (world generator) |

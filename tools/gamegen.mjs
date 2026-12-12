@@ -34,7 +34,7 @@ export function generate(tx, tz, seed) {
   const k = tx + '_' + tz, f = path.join(ROOT, `public/world/tiles/${k}.bin.gz`);
   if (!fs.existsSync(f)) return null;
   const json = fs.existsSync(path.join(ROOT, `public/world/tiles/${k}.json`)) ? JSON.parse(fs.readFileSync(path.join(ROOT, `public/world/tiles/${k}.json`))) : {};
-  const mf = path.join(ROOT, process.env.METRO_DIR || 'public/world/metro', `${k}.json`); if (fs.existsSync(mf)) json.mt = JSON.parse(fs.readFileSync(mf));   // metro (s9_metro.py)
+  const mf = path.join(ROOT, process.env.METRO_DIR || 'public/world/metro', `${k}.json`); if (fs.existsSync(mf)) json.mt = JSON.parse(fs.readFileSync(mf));   // metro (metro.go)
   const raw = zlib.gunzipSync(fs.readFileSync(f)), bin = TB.decodeBin(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
   const t = TB.buildTile(bin, json, tx, tz, { kinds: META.kinds, structs: META.structs, archetypes: META.archetypes, physics: true, state: {}, gens: [] }, 0);
   return deriveGame(t.game, t.parts, tx, tz, bin.h, seed, META.boundary);

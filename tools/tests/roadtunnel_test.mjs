@@ -1,4 +1,4 @@
-// Road tunnels and their open-cut ramps (tools/world/s3_roads.py, s3b_streets.py, bake_terrain.py; public/src/kit/fam_roadtunnel.js).
+// Road tunnels and their open-cut ramps (server/worldgen/s3roads.go, s3streets.go, bake.go; public/src/kit/fam_roadtunnel.js).
 //   node tools/tests/roadtunnel_test.mjs [--all]
 // 1. Data, every tile: covered parts lie under the terrain (roof top below the ground), open cuts are carved under the deck
 //    (both not inside a portal's terrain hole: the ground is carved up to the portal line, the 2 m raster blends the two),

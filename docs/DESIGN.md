@@ -23,7 +23,7 @@ rule seems wrong for your change, open an issue and ask first.
   edges in its colours (black, gold lettering); Korzinka takes the next units (its small "mahalla" format joins neighbouring
   units into one hall) and moves along when Safia has the nearest; Uzum's pickup point sits up a flight of steps (the block's
   ground floor is raised). The shop side of a building with a chain faces the biggest road near it. In a mall Korzinka is the
-  biggest ground-floor unit and KFC a food-court counter. Code: `tools/world/classify.py` (`chain_of`, `is_tenant`),
+  biggest ground-floor unit and KFC a food-court counter. Code: `server/worldgen/classify.go` (`ChainOf`, `isTenant`),
   `public/src/kit/fam_retail.js` (`tenantsOf`, looks `sapi`, `savatcha`, `kefsi`, `mayiz`), `fam_market.js` (`mallTenants`).
 - **Shop signs** (owner, 2026-12-03): only chain signs (KEFSI, Sapi and the other named chains) glow by themselves; plain
   shops, somsa places and other filler signs glow only while their shop's light is on. KEFSI's emblem is a simple bold

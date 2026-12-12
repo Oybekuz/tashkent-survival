@@ -8,12 +8,11 @@ here conflicts with an explicit instruction from the repository owner in an issu
 
 Do exactly this; do not change any code to make it start.
 
-1. Check the three requirements: `node --version` (v20 or newer), `go version` (go1.22 or newer) and Python 3.11–3.13
-   (`python3 --version`; on Windows `py --version`).
+1. Check the two requirements: `node --version` (v20 or newer) and `go version` (go1.22 or newer).
    - If one is missing or too old, tell the user what to install and offer to do it. Use the commands in README.md
      ("Quick start"); on Windows `winget install --id OpenJS.NodeJS.LTS -e` and `winget install --id GoLang.Go -e`, on macOS
-     `brew install node go python@3.12`; Python on Windows `winget install --id Python.Python.3.12 -e`, on Ubuntu / Debian
-     `sudo apt install python3 python3-venv`. Commands with `sudo` or an installer window need the user: ask them to run it.
+     `brew install node go`, on Ubuntu / Debian `sudo snap install go --classic`. Commands with `sudo` or an installer window
+     need the user: ask them to run it.
    - After installing, a **new terminal** is needed before `node` / `go` are found.
 2. Run the start script from the project folder: `./start.sh` on Linux / macOS, `start.cmd` on Windows. It checks the
    requirements again, builds the city from the map data on the first run (a few minutes; again only after map changes), builds the server and starts it. It keeps
@@ -27,7 +26,7 @@ Do exactly this; do not change any code to make it start.
 |---|---|
 | Node.js / Go is not installed or too old | install it (step 1), open a new terminal, run the start script again |
 | port 8080 is used by another program | `PORT=8081 ./start.sh` (Windows: `set PORT=8081` then `start.cmd`), then open `http://localhost:8081/` |
-| Python is not installed / the city could not be built | install Python (step 1), open a new terminal, run again; the first build installs Python packages, so it needs internet |
+| the city could not be built | make sure `go version` is 1.22+; the first build compiles the world generator and Go downloads its libraries, so it needs internet |
 | the server did not build | make sure `go version` is 1.22+; Go downloads its libraries on the first build, so it needs internet |
 | the page is black or says WebGL is unavailable | use Chrome or Edge, enable hardware acceleration in the browser settings, update the graphics driver |
 
@@ -55,7 +54,7 @@ node tools/setup.mjs --dev           # for development: also the npm packages of
 node tools/build_world.mjs           # the city from map/data + map/patches (start.sh does it when needed; docs/WORLD.md)
 ```
 Playing needs Node 20+ and Go 1.22+. Development also needs npm (comes with Node) and Google Chrome for the browser tests
-(`CHROME=/path/to/chrome` if it is not `/usr/bin/google-chrome`); the city build needs Python 3.11–3.13. No GPU: set `SOFTGL=1`
+(`CHROME=/path/to/chrome` if it is not `/usr/bin/google-chrome`). No GPU: set `SOFTGL=1`
 for screenshots (slow).
 
 ## How the project fits together
@@ -115,9 +114,9 @@ do not fail the run. Single tests (below) are for working on one part.
 | windows: open, stuck, shut, clear the glass, climb through (server accepts) | `node tools/wintest.mjs http://localhost:8090` |
 | movement, health hints, melee feel | `node tools/movetest.mjs http://localhost:8090` (sprint speed vs the server, climbing a yard wall, the health hint, swing screenshots) |
 | two players | `node tools/mptest.mjs <outdir> http://localhost:8090`, `node tools/synctest.mjs …`, `node tools/nettest.mjs …` |
-| map patches (`map/patches/`) | `tools/.venv/bin/python -I -X utf8 tools/world/patches.py --check`, then `node tools/build_world.mjs` and `node tools/world_hash.mjs --check` (only the tiles around the patch change) |
+| map patches (`map/patches/`) | `(cd server && go run ./cmd/worldgen patches)`, then `node tools/build_world.mjs` and `node tools/world_hash.mjs --check` (only the tiles around the patch change) |
 | metro entrances / underpasses | `node tools/tests/metroentry_test.mjs`, in the game: `node tools/olmazortest.mjs http://localhost:8090` (walks Olmazor's underpass and plaza) |
-| map pipeline | rebuild ([docs/WORLD.md](docs/WORLD.md)), `tools/.venv/bin/python -I -X utf8 tools/world/check_grades.py` (roads steeper than possible), then `node tools/tests/metro_test.mjs`, `node tools/tests/roadtunnel_test.mjs`, `node tools/world_hash.mjs --check` (expected to differ only where you meant it) |
+| map pipeline | rebuild ([docs/WORLD.md](docs/WORLD.md)), `(cd server && go run ./cmd/worldgen grades)` (roads steeper than possible), `(cd server && go test ./worldgen)` (stage tests), then `node tools/tests/metro_test.mjs`, `node tools/tests/roadtunnel_test.mjs`, `node tools/world_hash.mjs --check` (expected to differ only where you meant it) |
 
 Never point tests at a server other people play on; use `tools/testserver.sh`.
 

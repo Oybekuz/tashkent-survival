@@ -482,15 +482,15 @@ export function buildKit(json, meta, detail, inst = null, out = null) {
     const t = split ? target(x / 10, z / 10, '1') : g; t.push(base); plotStandIn(t, detail, p); t.pop();
     if (split) { const t0 = target(x / 10, z / 10, '0'); t0.push(base); plotStandIn(t0, 0, p); t0.pop(); }
   }
-  // ids: json.bi / json.hi hold each building's / plot's stable id (from its map object, s8_buildings.py); older tiles: position
-  // aprons (json.ap, tools/world/s11_aprons.py): free ground in front of cafes and supermarkets -> terraces and car parks (apron.js)
+  // ids: json.bi / json.hi hold each building's / plot's stable id (from its map object, s8buildings.go); older tiles: position
+  // aprons (json.ap, server/worldgen/s11aprons.go): free ground in front of cafes and supermarkets -> terraces and car parks (apron.js)
   const apBy = json.ap && json.ap.length ? new Map(json.ap.map((r) => [r[0], r])) : null, aprons = [];
   for (let ri = 0; ri < (json.b || []).length; ri++) {
     const r = json.b[ri];
     const [x, z, y, a, nx, nz, levels, seed, flags, kind, struct, runs, lm0, info] = r, lm = lm0 || undefined;
     const mask = new Uint8Array(nx * nz); let o = 0, v = 0; for (const n of runs) { if (v) mask.fill(1, o, o + n); o += n; v ^= 1; }
     const spec = { nx, nz, mask, levels, kind: kinds[kind], struct: structs[struct], seed, shop: !!(flags & 1), landmark: lm };
-    // finer map tags (s8_buildings.py): indices into the tile's string table json.bs -> spec.name / tag / brand / cuisine / sub / pois
+    // finer map tags (s8buildings.go): indices into the tile's string table json.bs -> spec.name / tag / brand / cuisine / sub / pois
     if (info) { const bs = json.bs || [], s = (i) => bs[info[i] || 0] || ''; spec.name = s(0); spec.tag = s(1); spec.brand = s(2); spec.cuisine = s(3); spec.sub = s(4) || null;
       if (info.length > 5) { spec.pois = []; for (let i = 5; i < info.length; i += 4) { const [pi, pj] = s(i + 3).split(',').map(Number); spec.pois.push([s(i), s(i + 1), s(i + 2), pi, pj]); } } }   // [tag, name, chain, i, j]
     let bp = null; try { bp = pickGenerator(spec); } catch (e) { try { bp = GENERATORS.generic.gen(spec); } catch (e2) { bp = null; } }
@@ -515,7 +515,7 @@ export function buildKit(json, meta, detail, inst = null, out = null) {
   // metro (json.mt, from world/metro/<k>.json): tunnels, stations, viaducts; walls / floors / containers / lights / terrain holes
   if (json.mt && buildMetro) { try { buildMetro(json.mt, { g, detail, ox: (meta.tx || 0) * TILE, oz: (meta.tz || 0) * TILE, phys: detail < 2 && meta.physics !== false ? phys : null, holes, lights, furniture, foot, gone: S.gone, warn: (m) => console.warn(m),
     tagAt: (x, z) => { const t = powerTag(json, meta, x, z); return { remap: remapFor(t), di: t === 'g' ? -1 : +t }; } }); } catch (e) { console.warn('metro: ' + (e && e.stack || e)); } }
-  // road tunnels and open-cut ramps (json.rt / rh / rs / rf from tools/world/s3b_streets.py); their portal holes go first (16 per tile at most)
+  // road tunnels and open-cut ramps (json.rt / rh / rs / rf from server/worldgen/s3streets.go); their portal holes go first (16 per tile at most)
   if (json.rt || json.rh || json.rs) { const rth = []; try { buildRoadTunnels(json, { g, detail, ox: (meta.tx || 0) * TILE, oz: (meta.tz || 0) * TILE, phys: detail < 2 && meta.physics !== false ? phys : null, holes: rth, lights, earcut, groundAt: meta.h ? (x, z) => heightAt(meta.h, x, z) : null,
     tagAt: (x, z) => { const t = powerTag(json, meta, x, z); return { remap: remapFor(t), di: t === 'g' ? -1 : +t }; } }); } catch (e) { console.warn('road tunnels: ' + (e && e.stack || e)); } holes.unshift(...rth); }
   if (detail < 2 && meta.physics !== false) bridgePhys(json, phys);
@@ -664,7 +664,7 @@ function plotTrees(json, meta) {
   }
   return out;
 }
-const STREET_LAMP = new Set([0, 1, 9]);          // furniture types that are lamps (s5_green.py)
+const STREET_LAMP = new Set([0, 1, 9]);          // furniture types that are lamps (s5green.go)
 // lights (optional array): receives street-lamp light records [x, y, z, district, 1]
 export function buildInstances(json, h, meta = {}, lights = null) {
   const lists = {}; const push = (name, x, y, z, yaw, sc, r, g, b) => { if (name) (lists[name] || (lists[name] = [])).push(x, y, z, yaw, sc, r, g, b); };

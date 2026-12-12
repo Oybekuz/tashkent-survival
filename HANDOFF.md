@@ -18,19 +18,19 @@ locally from `map/data/` + `map/patches/` (docs/WORLD.md).
 ```
 git clone https://github.com/Oybekuz/tashkent-survival.git && cd tashkent-survival
 node tools/setup.mjs             # textures, go build (--dev: npm ci; --inputs: the raw map sources)
-node tools/build_world.mjs       # the city from map/data (Python 3.11-3.13, a few minutes)
+node tools/build_world.mjs       # the city from map/data (the Go world generator, a few minutes)
 cd server && ./tashkent-server -addr :8080 -root .. -db ../data/server.db -day 60
 # play: http://localhost:8080/  (the database starts empty: new accounts, a fresh world)
 ```
 
-Needed: **Go 1.22+** (server), **Node 20+** (generator, tools, tests), **Google Chrome** (headless tests use
-`/usr/bin/google-chrome`, or set `CHROME=`), **Python 3.12** only for the map pipeline (`tools/build_world.sh` makes
-`tools/.venv`). Rebuilding the world from the inputs: `docs/WORLD.md`.
+Needed: **Go 1.22+** (server and world generator `server/cmd/worldgen`), **Node 20+** (game generator, tools, tests),
+**Google Chrome** (headless tests use `/usr/bin/google-chrome`, or set `CHROME=`). Python is no longer needed (the map
+pipeline was ported to Go in 2026-12; the old Python scripts are in git history before that). Rebuilding the world from the
+inputs: `docs/WORLD.md`.
 
 The map's raw inputs must be kept exactly (they are in the map-inputs release): `tools/osm_raw/uzbekistan.osm.pbf` (the OSM
 extract the whole city is built from; a newer download gives different buildings and ids), `tools/dem/` (SRTM relief) and
-`world/build/districts.pkl` + `districts_ll.pkl` (the 12 power districts, made by hand from OSM relations; `pack_tiles.py`
-silently drops the districts without them). Everything else in `world/build/` and `tools/cache/` is regenerated.
+`map/data/districts.json` (the 12 power districts, made by hand from OSM relations, in git). Everything else in `world/build/` and `tools/cache/` is regenerated.
 Never in git or in an archive: the server database (accounts, sessions, world state), the server's tile cache (rebuilt on
 demand), logs.
 
@@ -45,10 +45,8 @@ demand), logs.
 | `export/` | 41 MB | exported city tiles as glTF | `node tools/export_area.mjs` |
 | `design/` | 14 MB in git | concepts c01/c02, research notes, plans (research photos stay local) | — |
 | `tools/osm_raw/uzbekistan.osm.pbf` | 120 MB | rebuilding from OSM: **the exact extract** | map-inputs release |
-| `tools/cache/features.pkl` | 99 MB | only for `build_world.mjs --extract` (raw extract → map/data) | regenerated from the pbf |
 | `tools/dem/` | 36 MB | SRTM relief for stage 1 | — |
 | `node_modules/` | 62 MB | puppeteer-core + three for tools and tests | `npm install` |
-| `tools/.venv/` | 323 MB | Python pipeline | `python3 -m venv tools/.venv && tools/.venv/bin/pip install -r tools/requirements.txt` |
 
 **Keep the pbf if you care about reproducibility.** It is the Geofabrik extract
 `uzbekistan-261112` (12 November 2026), sha256 starting `fcda173ed86df5f3`. Landmarks
@@ -62,7 +60,6 @@ On the new machine:
 ```
 node server.js 8123            # serve the project (developed on Node v25; 18+ works). Old game: /index.html, new world: /world.html, kit: /kit.html
 npm install                    # puppeteer-core + three (tools, tests, kit export)
-python3 -m venv tools/.venv && tools/.venv/bin/pip install -r tools/requirements.txt   # Python 3.12; map pipeline
 node tools/kit_build.mjs       # regenerate kit/ (known errors from unfinished school/public/industrial pieces are expected)
 ```
 
@@ -467,19 +464,18 @@ The world is being rebuilt in a new pipeline next to the old one (the old game s
 (`?x=&z=&h=1.7&yaw=&pitch=&time=&weather=&rings=`, WASD + drag, G toggles walk/fly). Part viewer: `kit.html` (see `public/src/kit/README.md`).
 Status of all work in progress: `design/wip/STATUS.md`.
 
-Build order (all from the project root; Python stages use `tools/.venv/bin/python -I -X utf8`):
-| Stage | Script | Output |
+Build order (`node tools/build_world.mjs [--from stage]`; each stage is `server/tashkent-worldgen <stage>`, code in `server/worldgen/`):
+| Stage | Code | Output |
 |---|---|---|
-| 1 relief | `tools/world/s1_relief.py` (SRTM tile in `tools/dem/`) | `world/build/relief8.npy` (8 m, game coords, y = 0 at Amir Timur) |
-| 2 water | `tools/world/s2_water.py` | `world/build/water.pkl`, `water_table8.npy` |
-| 3 roads, bridges | `tools/world/s3_roads.py`, then `s3b_streets.py` | `roads.pkl` (3D profiles, lifted bridges + ramps), street polygons per tile |
-| 5 cover, trees, furniture | `tools/world/s5_green.py` | `areas.pkl`, `s5_street_tiles.pkl` (1.1 M trees, 89 k street objects) |
-| 7 house plots | `tools/world/s7_plots.py` | `plots.pkl` (177 k walled plots with archetypes: pass 1 along lanes, pass 2 every house inside detected mahalla areas) |
-| 8 buildings | `tools/world/s8_buildings.py` | footprints as 1.5 m cell masks per tile, building pads |
-| bake | `tools/world/bake_terrain.py` | `public/world/tiles/<tx>_<tz>.bin.gz` (2 m heights + ground cover, parallel) |
-| pack | `tools/world/pack_tiles.py` | `public/world/tiles/<tx>_<tz>.json`, `public/world/meta.json` |
-Re-run from the changed stage down; `bake_terrain.py` and `pack_tiles.py` always last (stage 8, the bake and the pack take
-about 30 s each on a 16-core machine; the earlier stages were not timed recently). Census of map objects: `tools/world/census.py`. Stage 8 also writes the
+| 1 relief | `relief.go` (SRTM window in `map/data/relief.i16.gz`) | `world/build/relief8.npy` (8 m, game coords, y = 0 at Amir Timur) |
+| 2 water | `water.go` | `world/build/water.json.gz`, `water_table8.npy` |
+| 3 roads, bridges | `s3roads.go`, `s3streets.go` | `roads.json.gz` (3D profiles, lifted bridges + ramps), street polygons per tile |
+| 5 cover, trees, furniture | `s5green.go` | `areas`, `s5_street_tiles` (1.1 M trees, 89 k street objects) |
+| 7 house plots | `plots.go` | `plots.json.gz` (177 k walled plots with archetypes: pass 1 along lanes, pass 2 every house inside detected mahalla areas) |
+| 8 buildings | `s8buildings.go` | footprints as 1.5 m cell masks per tile, building pads |
+| bake | `bake.go` | `public/world/tiles/<tx>_<tz>.bin.gz` (2 m heights + ground cover, parallel) |
+| pack | `pack.go` | `public/world/tiles/<tx>_<tz>.json`, `public/world/meta.json` |
+Re-run from the changed stage down; bake and pack always last. Stage 8 also writes the
 stage-7 house plots into the tiles (`hp` records) and their level pads; without it no mahalla house is drawn.
 
 Detail levels: whole tiles switch between detail 0 / 1 / 2 by distance (`NEAR_IN`, `FAR_IN` in `public/src/w/world.js`); inside a

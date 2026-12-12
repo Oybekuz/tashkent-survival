@@ -370,7 +370,7 @@ export const ENTRANCES = [
   {"id": 7053509980, "st": "yunusobod", "t": "flat", "b": 27, "lon": 69.2930447, "lat": 41.3671149, "v": {"w": 3.0, "wall": "granite_bluegrey", "roof": "pc_blue"}, "y": 17.22, "var": "flat_8b"},
   {"id": 7053509983, "st": "yunusobod", "t": "flat", "b": 47, "lon": 69.291778, "lat": 41.3658007, "v": {"w": 3.0, "wall": "concrete_grey", "roof": "pc_smoke"}, "y": 13.85, "var": "flat_1c16"},
 ];
-// Vestibule openings (fam_metro, world/build/metro_openings.json): re-run this script after tools/world/s9_metro.py.
+// Vestibule openings (fam_metro, world/build/metro_openings.json): re-run this script after server/worldgen/metro.go.
 export const OPENINGS = [
   {"id": "m00AE", "station": "m00", "x": 4155.438, "z": -1661.226, "y": 13.3, "nx": 0.98513, "nz": -0.17184, "w": 4.5, "h": 2.7, "ent": [1777037942], "vest": {"e": -1, "a0": -31.788, "a1": -70.0, "w": 18.0, "h": 3.0, "y": 13.3}, "frame": {"cx": 4085.084, "cz": -1655.451, "ax": -0.985126, "az": 0.171836}},
   {"id": "m00AE2", "station": "m00", "x": 4153.238, "z": -1673.836, "y": 13.3, "nx": 0.98513, "nz": -0.17184, "w": 4.5, "h": 2.7, "ent": [1777037955], "vest": {"e": -1, "a0": -31.788, "a1": -70.0, "w": 18.0, "h": 3.0, "y": 13.3}, "frame": {"cx": 4085.084, "cz": -1655.451, "ax": -0.985126, "az": 0.171836}},

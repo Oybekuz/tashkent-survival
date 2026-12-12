@@ -1,4 +1,4 @@
-// Cafe terraces and small car parks in front of shop fronts (owner, 2026-12-03). The world build (tools/world/s11_aprons.py)
+// Cafe terraces and small car parks in front of shop fronts (owner, 2026-12-03). The world build (server/worldgen/s11aprons.go)
 // stores, per candidate building, the free ground in front of it (tile key `ap`: terrace and car park polygons, already clear
 // of roads, kerbs, verges, other buildings, plots, water, trees, street objects, footpaths and the pavement's walking line).
 // Here, once the building's blueprint is made, we know which unit a chain took, where its glass front and every door is, and

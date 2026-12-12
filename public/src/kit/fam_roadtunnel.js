@@ -1,11 +1,11 @@
-// Road tunnels and their open-cut ramps, drawn from the tile records of stage 3b (tools/world/s3b_streets.py):
+// Road tunnels and their open-cut ramps, drawn from the tile records of stage 3b (server/worldgen/s3streets.go):
 //   rt  depressed parts of a way: [cls, hw_dm, wall_dm, clear_cm, roof_cm, first sample index, [x, z, y, yl, yr, state, tx, tz] * n, samples in way]
 //       state 0 at grade, 1 open cut, 2 covered; yl / yr = slab top beside the left / right wall; t = direction x1000
 //   rh  portals: [x, z, y, ys, ux, uz, wall_dm, clear_cm, roof_cm, own]   (u x1000 points from the open cut into the tunnel)
 //   rs  pavement slabs beside the open cuts: [[x, z, y, ...] outer, [hole] ...]
 //   rf  walkable strips on those slabs: [cx, cz, ux, uz, hx_dm, hz_dm, y_cm, gx, gz]
 // Horizontal positions are tile-local decimetres, heights centimetres. The terrain over an open cut is carved by the bake
-// (tools/world/bake_terrain.py); the slope it leaves at the edges is hidden under the slabs and, at a portal, by a terrain hole.
+// (server/worldgen/bake.go); the slope it leaves at the edges is hidden under the slabs and, at a portal, by a terrain hole.
 //
 // buildRoadTunnels(json, ctx): ctx = { g, detail, ox, oz, phys (tilebuild phys or null), holes (world rectangles), lights, tagAt,
 //   groundAt (tile-local terrain height, optional) }

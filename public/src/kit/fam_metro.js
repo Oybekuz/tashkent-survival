@@ -2,7 +2,7 @@
 // turnstiles, ticket office, staff rooms), portals (headwall, U-trench, ramps), at-grade and embankment track, viaducts and
 // canal bridges, elevated stations, depot yard tracks, parked trains.
 //
-// Data: tile key `mt` (tools/world/s9_metro.py -> world/metro/<tx>_<tz>.json, merged into the tile json by the loaders):
+// Data: tile key `mt` (server/worldgen/metro.go -> world/metro/<tx>_<tz>.json, merged into the tile json by the loaders):
 //   a: [{ p, pair, i0, x, z, y, g, gs, gm, sep, tx, tz, typ, own: [[k0, k1], ...] }]  window of one alignment piece, every 3 m,
 //      world metres; y = rail top; typ 0 tunnel, 1 station hall, 2 open cut, 3 at grade, 4 embankment, 5 viaduct,
 //      6 elevated station, 7 canal bridge; own = global segment ranges this tile draws (so neighbours meet exactly)
@@ -1181,7 +1181,7 @@ function drawStationE(ctx, st, lod) {
 }
 
 // ---------------------------------------------------------------------------------------------------- transfer passages
-// rec: { pts: [[x, z, y], ...] floor centre line (world), w, h, exit } from s9_metro.py; floors steeper than 1:8 are stairs (0.15 / 0.30)
+// rec: { pts: [[x, z, y], ...] floor centre line (world), w, h, exit } from metro.go; floors steeper than 1:8 are stairs (0.15 / 0.30)
 function drawTransfer(ctx, rec, lod) {
   const g = ctx.g, P = ctx.P, w = rec.w / 2, H = rec.h, pts = rec.pts.map(([x, z, y]) => [x - ctx.ox, z - ctx.oz, y]), n = pts.length;
   const st = stationStyle(rec.an || '', 'u'), wall = lin(st.wall.color), floorC = lin(st.floor.colors[0]), ceilC = lin(st.ceil.color);

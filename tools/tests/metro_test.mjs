@@ -1,6 +1,6 @@
 // Metro test: alignment data, tile ownership, seams between tiles, geometry budgets, walkable floors and connected stairs.
 //   node tools/tests/metro_test.mjs [--all] [--dir world/build/metro_tiles]
-// Reads world/build/metro.json (tools/world/s9_metro.py) and the per-tile records (staging folder by default; after the
+// Reads world/build/metro.json (server/worldgen/metro.go) and the per-tile records (staging folder by default; after the
 // rebuild use --dir public/world/metro). Builds metro-only tiles with the browser's tile builder and derives the gameplay data with
 // public/src/gamedata.js (what the Go server uses), then walks: tunnel beds and walkways, platforms, platform -> stairs ->
 // vestibule -> turnstiles -> every opening, elevated platform -> stairs -> street, into parked trains.

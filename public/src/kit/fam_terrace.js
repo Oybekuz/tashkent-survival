@@ -1,5 +1,5 @@
 // Outdoor dressing in front of cafes and supermarkets (owner, 2026-12-03), placed by public/src/w/apron.js in the free ground the
-// world build found (tools/world/s11_aprons.py): cafe terraces (a deck, tables with parasols, a low planter fence) and small car
+// world build found (server/worldgen/s11aprons.go): cafe terraces (a deck, tables with parasols, a low planter fence) and small car
 // parks (asphalt bays with painted lines, a trolley shelter). Instanced furniture parts; the tables are the retail family's
 // furn_retail_t4_* / furn_retail_round2_*. Colliding parts have a FURN footprint (gamedata.js turns it into collision on both
 // sides); flat parts (decks, bays) have none.

@@ -19,34 +19,37 @@ only for writing `map/data/` again on purpose.
 generator changed. By hand:
 
 ```
-node tools/build_world.mjs                  # the whole city (about 7 minutes on a fast machine)
+node tools/build_world.mjs                  # the whole city (a few minutes)
 node tools/build_world.mjs --if-needed      # only if world/ was built from other data or generator code
 node tools/build_world.mjs --from roads     # only from a stage down (after one whole build), while working on that stage
 node tools/build_world.mjs --verify         # and compare the result with tools/world.sha256 (the reference city)
 ```
 
-It needs Python 3.11–3.13 and creates `tools/.venv` with the pinned packages of `tools/requirements.txt` on the first run
-(`tools/build_world.sh` does the same on Linux / macOS). Outputs: `public/world/tiles/`, `public/world/meta.json`, `public/world/metro/` (the city),
+The stages are one Go program, `server/cmd/worldgen` (package `server/worldgen`); the script builds it into
+`server/tashkent-worldgen` when its source changed and runs it once per stage (`WORLD_JOBS=n` limits its parallel workers). Outputs: `public/world/tiles/`, `public/world/meta.json`, `public/world/metro/` (the city),
 `world/build/` (intermediate files of the stages), `world/source.sha256` (what the city was built from). The game server
 keeps a cache of generated tile data per city version in `data/gamedata/`; a new city gets a new cache by itself.
 
 The stages, in order (names for `--from`):
 
-| Stage | Script | Output |
+| Stage | Code (`server/worldgen/`) | Output |
 |---|---|---|
-| relief | `tools/world/s1_relief.py` | `world/build/relief8.npy` (8 m grid, y = 0 at Amir Timur square) |
-| water | `tools/world/s2_water.py` | rivers, canals, lakes and the water table |
-| roads | `tools/world/s3_roads.py`, `s3b_streets.py` | 3D road profiles, bridges, tunnels, street polygons per tile |
-| plots | `tools/world/s7_plots.py` | walled mahalla house plots |
-| green | `tools/world/s5_green.py` | ground cover, 1.1 million trees, street furniture |
-| buildings | `tools/world/s8_buildings.py` | building footprints as 1.5 m cell masks, building pads, stable ids |
+| relief | `relief.go` | `world/build/relief8.npy` (8 m grid, y = 0 at Amir Timur square) |
+| water | `water.go` | rivers, canals, lakes and the water table |
+| roads | `s3roads.go`, `s3streets.go` | 3D road profiles, bridges, tunnels, street polygons per tile |
+| plots | `plots.go`, `classify.go` | walled mahalla house plots |
+| green | `s5green.go` | ground cover, 1.1 million trees, street furniture |
+| buildings | `s8buildings.go` | building footprints as 1.5 m cell masks, building pads, stable ids |
 | pads | `tools/world/tvtower_pads.mjs` | extra level pads (the TV tower site) |
-| bake | `tools/world/bake_terrain.py` | `public/world/tiles/*.bin.gz`: 2 m heights and ground cover |
-| pack | `tools/world/pack_tiles.py` | `public/world/tiles/*.json`, `public/world/meta.json` |
-| metro | `tools/world/s9_metro.py --install` | `public/world/metro/*.json`: tunnels, stations, viaducts |
-| overview | `tools/world/s10_overview.py` | `public/overview.json` (in git): the map screen's roads, rails, water, parks, place / street / metro labels |
+| bake | `bake.go` | `public/world/tiles/*.bin.gz`: 2 m heights and ground cover |
+| pack | `pack.go` | `public/world/tiles/*.json`, `public/world/meta.json` |
+| metro | `metro*.go` | `public/world/metro/*.json`: tunnels, stations, viaducts |
+| aprons | `s11aprons.go` | the `ap` records of the tiles: free ground for cafe terraces and car parks |
+| overview | `s10overview.go` | `public/overview.json` (in git): the map screen's roads, rails, water, parks, place / street / metro labels |
 
-All stages read the map through `tools/world/mapdata.py` (`load()`: map data + patches, `relief()`, `districts()`). Details of
+All stages read the map through `server/worldgen/mapdata.go` (`LoadMap`: map data + patches, `Relief`, and `ReadDistricts` in
+pack.go). Map patches are checked with `(cd server && go run ./cmd/worldgen patches)`; roads steeper than possible are listed by
+`(cd server && go run ./cmd/worldgen grades)`. Details of
 each stage: `HANDOFF.md` sections 5 and 13, and `design/wip/*/NOTES.md`.
 
 ## Ids and saved worlds
@@ -58,11 +61,12 @@ every other building as they were: saved worlds stay valid except for what was c
 
 ## Rules for the generator
 
-- **Deterministic.** Seed random choices by the object (`h01(osm id, …)`), never by position in a list or by
-  `random` / time; spatial index queries go through `qsorted()` (common.py) so their order does not depend on other objects.
+- **Deterministic.** Seed random choices by the object (`H01(osm id, …)`), never by position in a list, map iteration order,
+  goroutine scheduling or time; spatial index queries (`STRTree.Query`) return sorted indices so their order does not depend
+  on other objects; parallel work writes its results by index.
 - **Local.** A change to one object must change only the tiles around it. Check with two builds and
   `node tools/world_hash.mjs --check`.
-- **Tags.** `map/data/` keeps only the tag keys listed in `KEYS` (tools/world/mapdata.py). A stage that reads a new key
+- **Tags.** `map/data/` keeps only the tag keys listed in `MapKeys` (server/worldgen/mapwrite.go). A stage that reads a new key
   needs it added there and `map/data/` written again (`node tools/build_world.mjs --extract`, which needs
   `node tools/setup.mjs --inputs`); `tools/tests/mapkeys_test.mjs` catches a key that was forgotten.
 

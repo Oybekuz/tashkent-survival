@@ -50,17 +50,17 @@ so a patch changes only the objects it names.
   unique in all patch files; it becomes the object's id in the game for good, so do not rename it later.
 - Tags are OpenStreetMap tags: <https://wiki.openstreetmap.org/wiki/Map_features>. The generator reads `building`,
   `building:levels`, `height`, `highway`, `landuse`, `leisure`, `natural`, `amenity`, `shop`, `name` and a few more (the list is
-  `KEYS` in `tools/world/mapdata.py`); other tags are kept in the patch but have no effect.
+  `MapKeys` in `server/worldgen/mapwrite.go`); other tags are kept in the patch but have no effect.
 - One entry per object. `source` and `by` are optional.
 - Do not add photos or screenshots of map services to the repository; describe the source instead.
 - Match today's Tashkent and [docs/DESIGN.md](../docs/DESIGN.md): no madrasas, no invented landmarks. Chain shops are tagged with
   their real `brand` / `name`; the game shows the name agreed for the chain (docs/DESIGN.md, "Chains").
 - Chain branches added in bulk from branch lists are in `map/patches/chain_<chain>.json` (only branches the map did not have).
 
-4. **Check it** (needs Python 3.11–3.13, the same as building the city):
+4. **Check it** (needs Go 1.22+, the same as building the city):
 
 ```
-tools/.venv/bin/python -I -X utf8 tools/world/patches.py --check     # Windows: tools\.venv\Scripts\python -I -X utf8 tools\world\patches.py --check
+(cd server && go run ./cmd/worldgen patches)                 # Windows: cd server, then go run ./cmd/worldgen patches
 node tools/build_world.mjs                                    # build the city with your patch, then look at it in the game
 node tools/world_hash.mjs --check                             # which tiles your patch changed (only those around it)
 ```
@@ -75,7 +75,7 @@ patched buildings change, everything else in saved worlds stays as it was.
 
 ## `map/data/`
 
-Written once from the raw extract by `tools/world/mapdata.py` (`node tools/build_world.mjs --extract`; only on purpose, a newer
+Written once from the raw extract by the world generator (`node tools/build_world.mjs --extract`; only on purpose, a newer
 extract is a new world). One file per 2 km cell (`osm/<x>_<z>.jsonl`), one map object per line: `k` (a area, l line, n node),
 `id` (OSM id), `t` (tags), `g` (geometry, longitude / latitude × 10⁷, delta coded). `relief.i16.gz` + `relief.json`: the SRTM
 heights of the city. `districts.json`: the 12 power districts.
