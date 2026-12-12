@@ -31,3 +31,17 @@ The geometry engine differs (GEOS vs Clipper): plot outlines and cuts can move s
 tile cache must be cleared after the switch. Each stage is checked by counts against Python (plots kept / dropped, houses
 absorbed, trees, pads ...), overlap checks and renders; the build must stay deterministic (same output on every run and
 machine: fixed orders, integer Clipper coordinates, no map iteration order in outputs).
+
+## Result (2026-12-12): done, Python removed on the branch
+Every stage, the extract and the helpers are Go (`server/worldgen`, `server/cmd/worldgen`); tools/build_world.mjs builds
+the binary (`server/tashkent-worldgen`) and runs one stage per process; start.mjs and the docs need only Node and Go.
+- Full build from a fresh checkout, no Python on the path: **3 min 34 s** on all cores (peak 8.9 GB in the bake),
+  **3 min 06 s** with WORLD_JOBS=6 (6.5 GB), against 9 min 42 s for Python. Stages (6 workers): relief 1 s, water 4, roads
+  with streets 34, plots 80, green 17, buildings 14, bake 18, pack 3, metro 7, second pass, aprons 5, overview 2.
+- Deterministic: the all-core and the 6-worker builds give the same 12,565 world files and the same intermediate files.
+- Against Python: buildings (stage 8) and the overview byte for byte; roads identical; street surfaces within 0.1 % per
+  kind (0.7 % for the bare-soil strips); green identical except trees on canal banks (1.3 % of trees move); 6 more
+  buildings at the playable boundary (the boundary buffer rounds differently); aprons the same buildings and areas.
+- World tests on the new city pass: mapkeys, metro, roadtunnel, metroentry, tvtower, power, gamedata (browser vs node).
+- The extract is checked against pyosmium on a small file (testdata/extract.osm.pbf); not yet on the whole raw extract.
+- After merging: update tools/world.sha256, and every server deletes data/gamedata/ once (the city changed).
