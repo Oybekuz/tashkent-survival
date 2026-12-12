@@ -3,6 +3,8 @@
 //	worldgen [-root dir] [-jobs n] <stage>
 //	worldgen patches            validate map/patches and show what each patch touches
 //	worldgen patches --digest   print the checksum of all patches (part of the world's source hash)
+//	worldgen extract <file.osm.pbf>   write map/data again from a raw OpenStreetMap extract and tools/dem/N41E069.hgt
+//	                                  (only on purpose: a newer extract is a new world)
 package main
 
 import (
@@ -45,6 +47,20 @@ func main() {
 			os.Exit(1)
 		}
 		if bad > 0 {
+			os.Exit(1)
+		}
+		return
+	}
+	if flag.Arg(0) == "extract" && flag.NArg() == 2 {
+		w, err := worldgen.NewWorld(r)
+		if err == nil {
+			var F *worldgen.Features
+			if F, err = worldgen.Extract(flag.Arg(1), w.Log); err == nil {
+				err = w.WriteMapData(F)
+			}
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "worldgen:", err)
 			os.Exit(1)
 		}
 		return
