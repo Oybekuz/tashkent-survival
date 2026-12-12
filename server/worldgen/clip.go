@@ -45,6 +45,84 @@ func mpPaths(m MPoly) clipper.Paths {
 	return ps
 }
 
+// pathsMPoly: polygons from Clipper's flat output (outer rings counter-clockwise, holes clockwise); each hole goes to the
+// smallest outer ring that holds it. Clipper's PolyTree is not used: it puts some holes at the top level.
+func pathsMPoly(ps clipper.Paths) MPoly {
+	type outer struct {
+		r Ring
+		b Box
+		a float64
+		p Poly
+	}
+	var outs []*outer
+	var holes []Ring
+	for _, q := range ps {
+		if len(q) < 3 {
+			continue
+		}
+		r := fromPath(q)
+		a := r.SignedArea()
+		if a > 0 {
+			outs = append(outs, &outer{r, r.Box(), a, Poly{r}})
+		} else if a < 0 {
+			holes = append(holes, r)
+		}
+	}
+	if len(outs) == 0 {
+		return nil
+	}
+	for _, h := range holes {
+		hb := h.Box()
+		var best *outer
+		for _, o := range outs {
+			if (best != nil && o.a >= best.a) || hb.X0 < o.b.X0 || hb.Y0 < o.b.Y0 || hb.X1 > o.b.X1 || hb.Y1 > o.b.Y1 {
+				continue
+			}
+			if holeInside(h, o.r) {
+				best = o
+			}
+		}
+		if best != nil {
+			best.p = append(best.p, h)
+		}
+	}
+	out := make(MPoly, len(outs))
+	for i, o := range outs {
+		out[i] = o.p
+	}
+	return out
+}
+
+// holeInside: is the ring inside the outer ring: the winding number (Clipper's rings may touch themselves) at up to 15 of
+// its vertices, by majority (vertices on the outer ring's boundary may count either way).
+func holeInside(h, o Ring) bool {
+	step := max(1, len(h)/15)
+	in, out := 0, 0
+	for i := 0; i < len(h); i += step {
+		if windingNum(o, h[i]) != 0 {
+			in++
+		} else {
+			out++
+		}
+	}
+	return in > out
+}
+
+func windingNum(r Ring, p Pt) int {
+	wn := 0
+	for i := range r {
+		a, b := r[i], r[(i+1)%len(r)]
+		if a.Y <= p.Y {
+			if b.Y > p.Y && orient(a, b, p) > 0 {
+				wn++
+			}
+		} else if b.Y <= p.Y && orient(a, b, p) < 0 {
+			wn--
+		}
+	}
+	return wn
+}
+
 // treeMPoly: outer rings with their holes (islands inside holes become polygons of their own).
 func treeMPoly(t *clipper.PolyTree) MPoly {
 	var out MPoly
@@ -90,11 +168,11 @@ func run(op clipper.ClipType, subj, clip MPoly) MPoly {
 	if ps := mpPaths(clip); len(ps) > 0 {
 		c.AddPaths(ps, clipper.PtClip, true)
 	}
-	t, ok := c.Execute2(op, clipper.PftNonZero, clipper.PftNonZero)
-	if !ok || t == nil || t.Total() == 0 {
+	sol, ok := c.Execute1(op, clipper.PftNonZero, clipper.PftNonZero)
+	if !ok {
 		return nil
 	}
-	return treeMPoly(t)
+	return pathsMPoly(sol)
 }
 
 // Union of everything given (overlaps merged; also cleans self-intersections).
@@ -186,11 +264,7 @@ func (m MPoly) Buffer(d float64, o BufferOpt) MPoly {
 	}
 	co := offsetter(d, o.Join, o.QuadSegs, o.Mitre)
 	co.AddPaths(mpPaths(Union(m)), jt(o.Join), clipper.EtClosedPolygon)
-	t := co.Execute2(d * Scale)
-	if t == nil || t.Total() == 0 {
-		return nil
-	}
-	return treeMPoly(t)
+	return pathsMPoly(co.Execute(d * Scale))
 }
 func (p Poly) Buffer(d float64, o BufferOpt) MPoly { return MPoly{p}.Buffer(d, o) }
 
@@ -213,11 +287,7 @@ func BufferLines(ls []Line, d float64, o BufferOpt) MPoly {
 		}
 		co.AddPath(toPath(l), jt(o.Join), et)
 	}
-	t := co.Execute2(d * Scale)
-	if t == nil || t.Total() == 0 {
-		return nil
-	}
-	return treeMPoly(t)
+	return pathsMPoly(co.Execute(d * Scale))
 }
 func (l Line) Buffer(d float64, o BufferOpt) MPoly { return BufferLines([]Line{l}, d, o) }
 
@@ -242,8 +312,8 @@ func ClipLines(ls []Line, m MPoly, inside bool) []Line {
 	}
 	c := clipper.NewClipper(clipper.IoNone)
 	for _, l := range ls {
-		if len(l) >= 2 {
-			c.AddPath(toPath(l), clipper.PtSubject, false)
+		if p := dedupePath(toPath(l)); len(p) >= 2 {
+			c.AddPath(p, clipper.PtSubject, false) // repeated points hang Clipper's open-path bounds
 		}
 	}
 	c.AddPaths(mpPaths(m), clipper.PtClip, true)
@@ -266,5 +336,17 @@ func ClipLines(ls []Line, m MPoly, inside bool) []Line {
 		}
 	}
 	walk(&t.PolyNode)
+	return out
+}
+
+// dedupePath: the path without consecutive repeated points.
+func dedupePath(p clipper.Path) clipper.Path {
+	out := p[:0]
+	for _, q := range p {
+		if len(out) > 0 && out[len(out)-1].X == q.X && out[len(out)-1].Y == q.Y {
+			continue
+		}
+		out = append(out, q)
+	}
 	return out
 }

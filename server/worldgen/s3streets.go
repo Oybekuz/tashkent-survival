@@ -271,32 +271,7 @@ func lineHitsBox(l Line, b Box) bool {
 	}
 	return len(l) == 1 && b.Contains(l[0])
 }
-func segHitsBox(a, c Pt, b Box) bool {
-	t0, t1 := 0.0, 1.0
-	dx, dy := c.X-a.X, c.Y-a.Y
-	for _, e := range [4][2]float64{{-dx, a.X - b.X0}, {dx, b.X1 - a.X}, {-dy, a.Y - b.Y0}, {dy, b.Y1 - a.Y}} {
-		p, q := e[0], e[1]
-		if p == 0 {
-			if q < 0 {
-				return false
-			}
-			continue
-		}
-		r := q / p
-		if p < 0 {
-			if r > t1 {
-				return false
-			}
-			t0 = math.Max(t0, r)
-		} else {
-			if r < t0 {
-				return false
-			}
-			t1 = math.Min(t1, r)
-		}
-	}
-	return t0 <= t1
-}
+func segHitsBox(a, c Pt, b Box) bool { _, _, ok := segClip(a, c, b); return ok }
 
 // ringsDm: polygons as decimetre rings relative to the tile corner (simplified 4 cm; outer rings clockwise as GEOS gives).
 func ringsDm(g MPoly, tx, tz int, minarea float64) [][][]int {
@@ -317,18 +292,15 @@ func ringsDm(g MPoly, tx, tz int, minarea float64) [][][]int {
 		if p.Area() < minarea {
 			continue
 		}
-		s := p.Simplify(0.04)
-		if len(s) != 1 {
-			continue
-		}
-		q := s[0]
-		rec := [][]int{enc(q[0], true)}
-		for _, h := range q[1:] {
-			if h.Area() > 0.05 {
-				rec = append(rec, enc(h, false))
+		for _, q := range p.Simplify(0.04) {
+			rec := [][]int{enc(q[0], true)}
+			for _, h := range q[1:] {
+				if h.Area() > 0.05 {
+					rec = append(rec, enc(h, false))
+				}
 			}
+			out = append(out, rec)
 		}
-		out = append(out, rec)
 	}
 	return out
 }
@@ -751,24 +723,22 @@ func (w *World) Streets(R *Roads) *StreetsOut {
 					if p.Area() < 0.3 {
 						continue
 					}
-					s := p.Simplify(0.05)
-					if len(s) != 1 {
-						continue
-					}
-					var rec [][]int
-					for ri, r := range s[0] {
-						if (r.SignedArea() > 0) == (ri == 0) {
-							r = append(Ring{}, r...)
-							reverse(r)
+					for _, sp := range p.Simplify(0.05) {
+						var rec [][]int
+						for ri, r := range sp {
+							if (r.SignedArea() > 0) == (ri == 0) {
+								r = append(Ring{}, r...)
+								reverse(r)
+							}
+							var flat []int
+							for _, q := range segmentizeRing(r, 3.0) {
+								flat = append(flat, r10(q.X-float64(tx)*T), r10(q.Y-float64(tz)*T), r100(w.Ground(q.X, q.Y)+0.12))
+							}
+							rec = append(rec, flat)
 						}
-						var flat []int
-						for _, q := range segmentizeRing(r, 3.0) {
-							flat = append(flat, r10(q.X-float64(tx)*T), r10(q.Y-float64(tz)*T), r100(w.Ground(q.X, q.Y)+0.12))
-						}
-						rec = append(rec, flat)
+						add(k, "rs", rec)
+						nslab++
 					}
-					add(k, "rs", rec)
-					nslab++
 				}
 			}
 		}
@@ -905,12 +875,12 @@ func (w *World) streetTile(t [2]int, ways []*Way, pieces [][]Line, tree *STRTree
 			BR = append(BR, foot[j]...)
 		}
 	}
-	clipM := boxPoly(x0-streetMargin-30, z0-streetMargin-30, x0+T+streetMargin+30, z0+T+streetMargin+30)
+	clipB := Box{x0 - streetMargin - 30, z0 - streetMargin - 30, x0 + T + streetMargin + 30, z0 + T + streetMargin + 30}
 	for _, i := range idx {
 		wy := ways[i]
 		cls := wy.Cls
 		for _, piece := range pieces[i] {
-			ln := ClipLines([]Line{piece}, clipM, true)
+			ln := clipLineBox(piece, clipB)
 			if len(ln) == 0 || linesLen(ln) < 1e-3 {
 				continue
 			}
@@ -1023,3 +993,65 @@ func MPolyIntersectsBox(m MPoly, b Box) bool {
 }
 
 var _ = sort.Ints
+
+// clipLineBox: the parts of a polyline inside a box.
+func clipLineBox(l Line, b Box) []Line {
+	var out []Line
+	var cur Line
+	for i := 0; i+1 < len(l); i++ {
+		a, c := l[i], l[i+1]
+		t0, t1, ok := segClip(a, c, b)
+		if !ok {
+			if len(cur) > 1 {
+				out = append(out, cur)
+			}
+			cur = nil
+			continue
+		}
+		p0 := Pt{a.X + (c.X-a.X)*t0, a.Y + (c.Y-a.Y)*t0}
+		p1 := Pt{a.X + (c.X-a.X)*t1, a.Y + (c.Y-a.Y)*t1}
+		if t0 > 0 || len(cur) == 0 {
+			if len(cur) > 1 {
+				out = append(out, cur)
+			}
+			cur = Line{p0}
+		}
+		cur = append(cur, p1)
+		if t1 < 1 {
+			out = append(out, cur)
+			cur = nil
+		}
+	}
+	if len(cur) > 1 {
+		out = append(out, cur)
+	}
+	return out
+}
+
+// segClip: Liang-Barsky; the parameter range of the segment inside the box.
+func segClip(a, c Pt, b Box) (float64, float64, bool) {
+	t0, t1 := 0.0, 1.0
+	dx, dy := c.X-a.X, c.Y-a.Y
+	for _, e := range [4][2]float64{{-dx, a.X - b.X0}, {dx, b.X1 - a.X}, {-dy, a.Y - b.Y0}, {dy, b.Y1 - a.Y}} {
+		p, q := e[0], e[1]
+		if p == 0 {
+			if q < 0 {
+				return 0, 0, false
+			}
+			continue
+		}
+		r := q / p
+		if p < 0 {
+			if r > t1 {
+				return 0, 0, false
+			}
+			t0 = math.Max(t0, r)
+		} else {
+			if r < t0 {
+				return 0, 0, false
+			}
+			t1 = math.Min(t1, r)
+		}
+	}
+	return t0, t1, t0 <= t1
+}

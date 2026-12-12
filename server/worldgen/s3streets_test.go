@@ -8,14 +8,14 @@ import (
 	"time"
 )
 
-func ringsArea(v any) (float64, int) {
+func ringsArea(v any, stride int) (float64, int) {
 	s, n := 0.0, 0
 	for _, p := range v.([]any) {
 		n++
 		for k, r := range p.([]any) {
 			var ring Ring
 			f := r.([]any)
-			for i := 0; i+1 < len(f); i += 2 {
+			for i := 0; i+1 < len(f); i += stride {
 				ring = append(ring, Pt{num(f[i]), num(f[i+1])})
 			}
 			a := ring.Area() / 100
@@ -74,13 +74,17 @@ func TestStreetsAgainstPython(t *testing.T) {
 			t.Fatalf("tile order differs at %d", i)
 		}
 		for _, k := range []string{"sa", "sb", "sd", "sk", "sq", "sw", "sv", "rs"} {
+			stride := 2
+			if k == "rs" {
+				stride = 3
+			}
 			var a, b float64
 			var na, nb int
 			if v, ok := e.V[k]; ok {
-				a, na = ringsArea(v)
+				a, na = ringsArea(v, stride)
 			}
 			if v, ok := r.V[k]; ok {
-				b, nb = ringsArea(v)
+				b, nb = ringsArea(v, stride)
 			}
 			x := area[k]
 			area[k] = [2]float64{x[0] + a, x[1] + b}
@@ -140,7 +144,8 @@ func TestStreetsAgainstPython(t *testing.T) {
 	}
 	t.Logf("trenches %d / %d, area %.0f / %.0f; runs %d / %d", len(S.Cuts.Trench), len(refCuts.Trench), ta, tb, len(S.Cuts.Runs), len(refCuts.Runs))
 	for _, k := range keys {
-		if math.Abs(area[k][0]-area[k][1]) > 0.005*area[k][1]+10 {
+		// within 1 %: Clipper's arcs differ from GEOS's, and GEOS's single-sided buffers leave a few round blobs (ariq)
+		if math.Abs(area[k][0]-area[k][1]) > 0.01*area[k][1]+10 {
 			t.Errorf("%s area off", k)
 		}
 	}
