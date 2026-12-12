@@ -15,7 +15,7 @@ type mWay struct {
 	kind   int
 }
 
-func llKey(p LL) string {
+func metroLLKey(p LL) string {
 	return strconv.FormatFloat(p[0], 'f', 7, 64) + "," + strconv.FormatFloat(p[1], 'f', 7, 64)
 }
 

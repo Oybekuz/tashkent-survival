@@ -265,7 +265,7 @@ func Metro(in MetroIn) (*MetroOut, error) {
 			kind = 2
 		}
 		w := &mWay{P: ProjAll(l.Pts), kind: kind}
-		w.k0, w.k1 = llKey(l.Pts[0]), llKey(l.Pts[len(l.Pts)-1])
+		w.k0, w.k1 = metroLLKey(l.Pts[0]), metroLLKey(l.Pts[len(l.Pts)-1])
 		if t["service"] != "" {
 			m.yard = append(m.yard, w)
 		} else {

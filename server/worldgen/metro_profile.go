@@ -596,15 +596,15 @@ func (m *metro) profiles() {
 	var roads []roadU
 	if m.in.Roads != nil {
 		for _, w := range m.in.Roads.Ways {
-			if w.Dr == nil || len(w.Dr.Data) == 0 {
+			if w.Dr == nil || len(w.Dr) == 0 {
 				continue
 			}
 			mx := math.Inf(-1)
-			for _, v := range w.Dr.Data {
+			for _, v := range w.Dr {
 				mx = math.Max(mx, v)
 			}
 			if mx > 0.5 {
-				roads = append(roads, roadU{w.D.Pts(), w.Y.Data, w.Dr.Data, w.W})
+				roads = append(roads, roadU{w.D, w.Y, w.Dr, w.W})
 			}
 		}
 	}
