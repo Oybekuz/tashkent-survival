@@ -243,10 +243,11 @@ type Roads struct {
 }
 
 type WaterBody struct {
-	G    *Geom  `json:"g"`
-	Kind string `json:"kind"`
-	Cls  any    `json:"cls"`
-	m    MPoly
+	G     *Geom   `json:"g"`
+	Kind  string  `json:"kind"`
+	Cls   any     `json:"cls"`
+	Level float64 `json:"level"` // still water: surface height
+	m     MPoly
 }
 
 func (w *WaterBody) Poly() MPoly {

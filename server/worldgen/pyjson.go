@@ -3,7 +3,6 @@ package worldgen
 import (
 	"bytes"
 	"fmt"
-	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -21,42 +20,7 @@ type ODKV struct {
 	V any
 }
 
-// PyRoundN: Python round(v, n) for a float (correctly rounded decimal, halves to even).
-func PyRoundN(v float64, n int) float64 {
-	if math.IsNaN(v) || math.IsInf(v, 0) {
-		return v
-	}
-	f, _ := strconv.ParseFloat(strconv.FormatFloat(v, 'f', n, 64), 64)
-	return f
-}
-
-// PyFloat: repr() of a Python float.
-func PyFloat(v float64) string {
-	switch {
-	case math.IsNaN(v):
-		return "NaN"
-	case math.IsInf(v, 1):
-		return "Infinity"
-	case math.IsInf(v, -1):
-		return "-Infinity"
-	}
-	if v != 0 {
-		// the decimal exponent of the shortest form decides between fixed and scientific notation
-		s := strconv.FormatFloat(v, 'e', -1, 64)
-		i := bytes.IndexByte([]byte(s), 'e')
-		x, _ := strconv.Atoi(s[i+1:])
-		if x < -4 || x >= 16 {
-			return s
-		}
-	}
-	s := strconv.FormatFloat(v, 'f', -1, 64)
-	for i := 0; i < len(s); i++ {
-		if s[i] == '.' {
-			return s
-		}
-	}
-	return s + ".0"
-}
+// PyRoundN and PyFloat: pyjson_node.go.
 
 type pyEnc struct {
 	b      bytes.Buffer
