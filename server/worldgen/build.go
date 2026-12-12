@@ -22,7 +22,7 @@ import (
 //	pack       stage tiles, water       -> public/world/tiles/*.json, public/world/meta.json
 //	metro      map, roads, baked tiles  -> metro.json, metro_exclude.json, metro_openings.json, metro_tiles/, public/world/metro
 //	aprons     packed tiles             -> the ap records of public/world/tiles/*.json
-//	overview   ...                      -> public/overview.json
+//	overview   map                      -> public/overview.json
 var Stages = []string{"relief", "water", "roads", "plots", "green", "buildings", "bake", "pack", "metro", "aprons", "overview"}
 
 // RunStage runs one stage; jobs limits the parallel workers (0: all cores).
@@ -174,6 +174,14 @@ func (w *World) RunStage(name string, jobs int) error {
 			return err
 		}
 		return RunMetro(w, m, &R, true)
+	case "aprons":
+		n, err := ApronsDir(w.Out, w.Log)
+		if err == nil {
+			w.Logf("aprons: %d tiles written", n)
+		}
+		return err
+	case "overview":
+		return OverviewFile(w.Root, filepath.Join(w.Root, "public", "overview.json"), w.Log)
 	}
-	return fmt.Errorf("stage %q is not in Go yet", name)
+	return fmt.Errorf("unknown stage %q", name)
 }
