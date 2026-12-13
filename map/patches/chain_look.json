@@ -1,0 +1,148 @@
+{
+ "patches": [
+  {
+   "id": "x-look-4127681-6920190",
+   "op": "add",
+   "tags": {
+    "amenity": "fast_food",
+    "brand": "Look",
+    "name": "Look"
+   },
+   "why": "A Look branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.2019,
+     41.276807
+    ]
+   }
+  },
+  {
+   "id": "x-look-4131371-6924409",
+   "op": "add",
+   "tags": {
+    "amenity": "fast_food",
+    "brand": "Look",
+    "name": "Look"
+   },
+   "why": "A Look branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.244092,
+     41.313711
+    ]
+   }
+  },
+  {
+   "id": "x-look-4134641-6920586",
+   "op": "add",
+   "tags": {
+    "amenity": "fast_food",
+    "brand": "Look",
+    "name": "Look"
+   },
+   "why": "A Look branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.205864,
+     41.34641
+    ]
+   }
+  },
+  {
+   "id": "x-look-4132861-6924945",
+   "op": "add",
+   "tags": {
+    "amenity": "fast_food",
+    "brand": "Look",
+    "name": "Look"
+   },
+   "why": "A Look branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.249453,
+     41.328611
+    ]
+   }
+  },
+  {
+   "id": "x-look-4132643-6932743",
+   "op": "add",
+   "tags": {
+    "amenity": "fast_food",
+    "brand": "Look",
+    "name": "Look"
+   },
+   "why": "A Look branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.327429,
+     41.326426
+    ]
+   }
+  },
+  {
+   "id": "x-look-4136680-6929326",
+   "op": "add",
+   "tags": {
+    "amenity": "fast_food",
+    "brand": "Look",
+    "name": "Look"
+   },
+   "why": "A Look branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.293264,
+     41.366802
+    ]
+   }
+  },
+  {
+   "id": "x-look-4135638-6931077",
+   "op": "add",
+   "tags": {
+    "amenity": "fast_food",
+    "brand": "Look",
+    "name": "Look"
+   },
+   "why": "A Look branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.310773,
+     41.35638
+    ]
+   }
+  },
+  {
+   "id": "x-look-4122282-6920725",
+   "op": "add",
+   "tags": {
+    "amenity": "fast_food",
+    "brand": "Look",
+    "name": "Look"
+   },
+   "why": "A Look branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.207253,
+     41.222825
+    ]
+   }
+  }
+ ]
+}

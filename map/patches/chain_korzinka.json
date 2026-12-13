@@ -1,0 +1,796 @@
+{
+ "patches": [
+  {
+   "id": "x-korzinka-4132647-6922836",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.22836,
+     41.326472
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4134144-6933469",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.334694,
+     41.341436
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4133306-6924304",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.24304,
+     41.333058
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4128311-6934920",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.349196,
+     41.283113
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4135578-6937824",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.378237,
+     41.355782
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4133986-6917194",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.17194,
+     41.339856
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4127023-6932666",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.326656,
+     41.270234
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4137026-6921422",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.214216,
+     41.370257
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4131865-6925181",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.251807,
+     41.318649
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4134336-6920157",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.201568,
+     41.343358
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4128292-6930068",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.300685,
+     41.282921
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4133014-6923532",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.235318,
+     41.330142
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4133033-6918338",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.183383,
+     41.33033
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4130819-6919318",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.193178,
+     41.308186
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4133146-6930902",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.309021,
+     41.331459
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4128179-6930267",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.302668,
+     41.281792
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4128231-6923018",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.230177,
+     41.282311
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4136388-6917771",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.177706,
+     41.363879
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4129522-6932960",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.329602,
+     41.295225
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4133915-6917790",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.177905,
+     41.339149
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4128563-6917723",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.177225,
+     41.285631
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4122400-6920219",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.202194,
+     41.224
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4137745-6928153",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.281533,
+     41.377454
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4130457-6926082",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.260824,
+     41.304574
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4123633-6921328",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.213275,
+     41.236335
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4137666-6928100",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.281003,
+     41.376655
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4137173-6930073",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.300729,
+     41.371727
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4134516-6923128",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.231281,
+     41.345157
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4122124-6920979",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.209793,
+     41.22124
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4134644-6938351",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.38351,
+     41.346436
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4126652-6922610",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.226095,
+     41.266524
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4136944-6930153",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.30153,
+     41.369442
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4127662-6936326",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.363264,
+     41.276621
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4128388-6934410",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.344101,
+     41.283883
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4126484-6935330",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.353303,
+     41.264845
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4137455-6918901",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.18901,
+     41.37455
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4132608-6925097",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.250967,
+     41.326077
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4121820-6923979",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.239788,
+     41.218203
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4128959-6915256",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.152562,
+     41.289588
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4121732-6919893",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.198932,
+     41.217317
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4129112-6915089",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.150887,
+     41.29112
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4127736-6926374",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.263738,
+     41.277357
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4131434-6918292",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.182924,
+     41.314336
+    ]
+   }
+  },
+  {
+   "id": "x-korzinka-4122079-6920960",
+   "op": "add",
+   "tags": {
+    "shop": "supermarket",
+    "brand": "Korzinka",
+    "name": "Korzinka"
+   },
+   "why": "A Korzinka branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.209596,
+     41.220787
+    ]
+   }
+  }
+ ]
+}

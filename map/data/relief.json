@@ -1,0 +1,8 @@
+{
+ "source": "SRTM 1 arc-second tile N41E069 (public domain), rows r0.. and columns c0.. of the 3601 x 3601 tile",
+ "r0": 2092,
+ "c0": 432,
+ "rows": 766,
+ "cols": 1027,
+ "dtype": "int16 big-endian, metres"
+}

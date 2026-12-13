@@ -1,0 +1,148 @@
+{
+ "patches": [
+  {
+   "id": "x-safia-4131128-6927408",
+   "op": "add",
+   "tags": {
+    "shop": "confectionery",
+    "brand": "Safia",
+    "name": "Safia"
+   },
+   "why": "A Safia branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.274081,
+     41.311283
+    ]
+   }
+  },
+  {
+   "id": "x-safia-4129937-6927785",
+   "op": "add",
+   "tags": {
+    "shop": "confectionery",
+    "brand": "Safia",
+    "name": "Safia"
+   },
+   "why": "A Safia branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.277849,
+     41.29937
+    ]
+   }
+  },
+  {
+   "id": "x-safia-4132534-6923235",
+   "op": "add",
+   "tags": {
+    "shop": "confectionery",
+    "brand": "Safia",
+    "name": "Safia"
+   },
+   "why": "A Safia branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.232346,
+     41.325339
+    ]
+   }
+  },
+  {
+   "id": "x-safia-4130705-6913824",
+   "op": "add",
+   "tags": {
+    "shop": "confectionery",
+    "brand": "Safia",
+    "name": "Safia"
+   },
+   "why": "A Safia branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.138236,
+     41.30705
+    ]
+   }
+  },
+  {
+   "id": "x-safia-4136522-6920364",
+   "op": "add",
+   "tags": {
+    "shop": "confectionery",
+    "brand": "Safia",
+    "name": "Safia"
+   },
+   "why": "A Safia branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.203645,
+     41.365224
+    ]
+   }
+  },
+  {
+   "id": "x-safia-4135932-6921437",
+   "op": "add",
+   "tags": {
+    "shop": "confectionery",
+    "brand": "Safia",
+    "name": "Safia"
+   },
+   "why": "A Safia branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.214374,
+     41.359324
+    ]
+   }
+  },
+  {
+   "id": "x-safia-4129729-6917893",
+   "op": "add",
+   "tags": {
+    "shop": "confectionery",
+    "brand": "Safia",
+    "name": "Safia"
+   },
+   "why": "A Safia branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.178934,
+     41.297287
+    ]
+   }
+  },
+  {
+   "id": "x-safia-4136872-6929408",
+   "op": "add",
+   "tags": {
+    "shop": "confectionery",
+    "brand": "Safia",
+    "name": "Safia"
+   },
+   "why": "A Safia branch here (community-collected branch list, 2026-12), missing from the 2026-11-12 map extract.",
+   "source": "community-collected branch list, given by the owner 2026-12-02",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.294078,
+     41.368722
+    ]
+   }
+  }
+ ]
+}
