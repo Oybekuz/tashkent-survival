@@ -104,8 +104,13 @@ func readJSONNum(path string) (any, error) {
 	return v, dec.Decode(&v)
 }
 
-// Stage 9 against the Python build (data/worldref): every output file compared value by value.
+// Stage 9 against the Python build (data/worldref): every output file compared value by value. The metro left that
+// build on purpose with the real-size tunnels (wider cell, higher crown, shallow stations set deeper), so this runs
+// only on request (METRO_PYREF=1), for work on the parts that did not change.
 func TestMetroAgainstPython(t *testing.T) {
+	if os.Getenv("METRO_PYREF") == "" {
+		t.Skip("the metro differs from the Python build by design since the real-size tunnels; METRO_PYREF=1 to compare anyway")
+	}
 	ref := "../../data/worldref"
 	if _, err := os.Stat(filepath.Join(ref, "build", "metro.json")); err != nil {
 		t.Skip("no reference:", err)
