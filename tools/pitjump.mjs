@@ -5,13 +5,13 @@ import puppeteer from 'puppeteer-core';
 const [CX, CZ, UX, UZ, HX, HZ] = process.argv.slice(2).map(Number);
 const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=vulkan', '--enable-features=Vulkan'] });
 const p = await b.newPage(); p.on('pageerror', (e) => console.log('pageerror', e.message));
-await p.goto(`http://localhost:' + (process.env.PORT || 8080) + '/index.html?auto=1&offline&occ=builder&time=13&x=${CX + 8}&z=${CZ + 8}`); await p.waitForFunction('window.__game && window.__game.running && window.__game.testReady()', { timeout: 150000 });
+await p.goto(`http://localhost:${process.env.PORT || 8080}/index.html?auto=1&offline&occ=builder&time=13&x=${CX + 8}&z=${CZ + 8}`); await p.waitForFunction('window.__game && window.__game.running && window.__game.testReady()', { timeout: 150000 });
 await new Promise((r) => setTimeout(r, 5000));
 await p.evaluate(() => { const g = window.__game; g.ui.locked = () => true; });
 const vx = -UZ, vz = UX;   // along the pit
 const starts = { side_plus: [HX + 1.6, 0], side_minus: [-HX - 1.6, 0], front: [0, HZ + 1.6], back: [0, -HZ - 1.6] };
 for (const [name, [a, c]] of Object.entries(starts).filter(([n]) => n.startsWith('side'))) {
-  for (const off of [2.5, 1, 4]) {
+  for (const off of [-2.5, 0, 2.5]) {
     const sx = CX + a * UX + c * vx + (a ? off * vx : off * UX), sz = CZ + a * UZ + c * vz + (a ? off * vz : off * UZ);
     const dx = -Math.sign(a) * UX - Math.sign(c) * vx, dz = -Math.sign(a) * UZ - Math.sign(c) * vz;
     const yaw = Math.atan2(-dx, -dz);
