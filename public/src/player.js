@@ -424,6 +424,10 @@ export class Player {
   tryVault(seg, mx, mz, want) {
     const g = this.game;
     if (!seg || !want || this.crouch || this.vehicle || this.climb || (this.vaultCool || 0) > 0 || !(mx || mz) || this.endur < 5) return false;
+    // from the ground only: a vault started in a jump kept the jump's rise, carried the body over a metro entrance's parapet and
+    // on over the pit and the far parapet at street height, as if walking on the hidden ground
+    if (this.vy !== 0) return false;
+    { const sy = g.world.standAt ? g.world.standAt(this.pos.x, this.pos.z, this.pos.y) : this.pos.y; if (sy == null || this.pos.y > sy + 0.05) return false; }
     const top = Math.max(seg.y0, seg.y1) - this.pos.y; if (top < 0.3 || top > 2.4 || seg.type !== SEG.WALL) return false;
     if (top > 1.0 && (this.hasLegInjury() || this.weight() > this.capacity() || this.endur < 15)) return false;      // a wall to climb, not a fence to hop
     const ex = seg.x1 - seg.x0, ez = seg.z1 - seg.z0, L = Math.hypot(ex, ez) || 1;
