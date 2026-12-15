@@ -10,7 +10,7 @@ await new Promise((r) => setTimeout(r, 5000));
 await p.evaluate(() => { const g = window.__game; g.ui.locked = () => true; });
 const vx = -UZ, vz = UX;   // along the pit
 const starts = { side_plus: [HX + 1.6, 0], side_minus: [-HX - 1.6, 0], front: [0, HZ + 1.6], back: [0, -HZ - 1.6] };
-for (const [name, [a, c]] of Object.entries(starts).filter(([n]) => n.startsWith('side'))) {
+for (const [name, [a, c]] of Object.entries(starts)) {
   for (const off of [-2.5, 0, 2.5]) {
     const sx = CX + a * UX + c * vx + (a ? off * vx : off * UX), sz = CZ + a * UZ + c * vz + (a ? off * vz : off * UZ);
     const dx = -Math.sign(a) * UX - Math.sign(c) * vx, dz = -Math.sign(a) * UZ - Math.sign(c) * vz;
