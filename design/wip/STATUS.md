@@ -317,7 +317,7 @@ Done 2026-12-02:
    landmark models in the new city, house-vs-block overlaps in the map, loot balance for the new furniture.
 7. ~~Clean-up~~ **done 2026-12-01:** single-player code deleted (old flat-map world + worker, textures, sky, landmark models,
    browser zombie AI, local loot / saves / needs); no server = an error with "Try again"; only per-account notes stay local.
-8. Building in the metro (owner, 2026-11-30: later): station halls, platforms and tunnels as underground structures like the
+8. ~~Building in the metro~~ **done 2026-12-16** (HANDOFF 13i, see the 2026-12-16 entry at the top) (owner, 2026-11-30: later): station halls, platforms and tunnels as underground structures like the
    entrance corridors, so walls, frames, barriers and doors can be built there (barricade a tunnel, live on a platform). Today
    server/game/build.go CheckPlace refuses them ("The ground is in the way"). Test in the game: block a tunnel, zombies stop.
 0. **Map generation v2: done 2026-12-01** (`design/wip/mapgen_v2/PLAN.md`, docs/WORLD.md, map/README.md). The city is built
