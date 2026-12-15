@@ -3,6 +3,15 @@
 Everything needed to continue is in the repository. Worker plans that were not yet code are in `design/wip/<name>/PLAN.md`
 (written on pause); unmerged code and old versions are kept beside them.
 
+## 2026-12-16: invisible floor, metro at real size (owner)
+- "Walking on invisible ground" over metro entrance pits: a vault started in mid-jump kept the jump's rise and carried the body
+  across the pit at street height. Vaults now start only from the ground (player.js tryVault); tools/pitjump.mjs checks a pit.
+- Metro at real size (ade6924, world rebuilt from the metro stage, 5b75940): entrance stairs >= 4 m (pavilions 5 m, MIN_W in
+  specOf), underpass corridors with square corners and L/T junctions (no round rooms; only Olmazor's sunken plaza is round),
+  running tunnels 5.2 m clear per track, crown 5.3 m over the rail; 11 shallow stations 0.3-0.9 m deeper so the tunnel under
+  the vestibule keeps its slab. Unchecked: wider entrance pits against nearby buildings/kerbs, wider halls against basements.
+  If make_data.py is ever re-run, its OPENINGS must come from the new metro_openings.json.
+
 ## 2026-12-16: metro building, metro infested, camps, fire boards, trees, TV tower (owner's list of 2026-12-16)
 - Building in the metro (Rust-like, game2 4d25878): walls, frames, barricades, floors, roofs, stairs in tunnels, halls,
   platforms, vestibules, passages; per-room build grids (`spaces`, server/game/metrobuild.go); HANDOFF 13i. Gaps: stair wells
