@@ -26,7 +26,7 @@ defMaterial('mentry_glass', { color: [0.30, 0.38, 0.40], rough: 0.06, metal: 0.4
 
 // ---------------------------------------------------------------------------------------------------------- dimensions
 // Stair: riser 0.15 m, going 0.33 m (2r + g = 0.63 m); at most 16 risers per flight, landings 1.6 m (estimated from Soviet
-// underpass practice and pano step counts, see NOTES.md). Underpass: floor 4.2 m below the pavement, clear height 2.7 m,
+// underpass practice and pano step counts, see NOTES.md); clear width 4 m or more between the parapets (pavilions 5 m). Underpass: floor 4.2 m below the pavement, clear height 2.7 m,
 // roof slab 0.4 m.
 export const RISE = 0.15, GOING = 0.33, MAX_FLIGHT = 16, LANDING = 1.6, CLEAR = 2.7, WALL = 0.3, PARAPET = 1.0;
 const TAU = Math.PI * 2;
@@ -434,10 +434,12 @@ function corridorTurn(g, lod, w = CW, side = 1) {
 // One part per distinct entrance variant (station x type x size), named mentry_<station>_<k>; their specs come from the
 // data file. Parts are built lazily (getPart), so many variants cost nothing until drawn.
 export const VARIANTS = {};
+const MIN_W = { vault: 4.0, flat: 4.0, open: 4.0, pav_glass: 5.0, pav_stone: 5.0 };
 const COLOUR_KEYS = ['wall', 'cap', 'roof', 'arch', 'tread', 'lining', 'line'];
 export function specOf(e) {
   const st = STATIONS[e.st] || {}, ty = TYPES[e.t] || {};
   const sp = { ...ty, ...st.style, ...(e.v || {}), type: e.t, name: st.label, line: st.line, depth: (e.v && e.v.depth) || st.depth || 4.2 };
+  if (MIN_W[sp.type]) sp.w = Math.max(sp.w || 0, MIN_W[sp.type]);            // real size: stairs 4 m between the parapets at least, pavilions 5 m
   for (const k of COLOUR_KEYS) if (typeof sp[k] === 'string') sp[k] = COL[sp[k]] || (sp[k][0] === '#' ? hex(parseInt(sp[k].slice(1), 16)) : undefined);
   return sp;
 }
@@ -453,7 +455,7 @@ function register(name, spec) {
 for (const e of ENTRANCES) if (e.t !== 'none') register(partName(e), specOf(e));
 // generic type parts for the viewer and the exporter (one of each type at the reference size)
 for (const t of Object.keys(TYPES)) register('mentry_type_' + t, specOf({ t, st: 'mustaqillik_maydoni' }));
-register('mentry_type_barrel', { ...specOf({ t: 'vault', st: 'turkiston' }), form: 'barrel', roof: COL.pc_smoke, wall: COL.granite_bluegrey, w: 3.0, canopyH: 3.0 });      // Turkiston / Bodomzor kind
+register('mentry_type_barrel', { ...specOf({ t: 'vault', st: 'turkiston' }), form: 'barrel', roof: COL.pc_smoke, wall: COL.granite_bluegrey, w: 4.0, canopyH: 3.0 });      // Turkiston / Bodomzor kind
 // viewer / render sets: one type with its underpass corridor (two bays and the vestibule doors), as placed in the world
 for (const t of [...Object.keys(TYPES), 'barrel']) if (t !== 'bldg') {
   const n = 'mentry_type_' + t, sp = VARIANTS[n], P = stairPlan(sp.depth || 4.2), cn = corrNames(sp.w || 4.2);
@@ -501,7 +503,7 @@ const L2W = (p, x, z) => [p.x + p.c * x + p.s * z, p.z - p.s * x + p.c * z];
 
 // ---------------------------------------------------------------------------------------------------------- underpass routes
 // Each entrance is served by one vestibule opening of fam_metro (design/wip/metro/INTERFACE.md): `ent` lists the OSM ids.
-// The corridor leaves the stair foot straight, then runs in straight legs joined by round-ish rooms (nodes) to a point 4 m
+// The corridor leaves the stair foot straight, then runs in straight legs joined by plain square / mitred corners to a point 4 m
 // in front of the opening, and from there straight along the opening's normal to the boundary plane. It goes round the
 // vestibule boxes of its station; any difference between the stair foot level and the vestibule floor is taken by flights in
 // the corridor (riser <= 0.16 m), placed on the longest legs. Corridor clear width = max(4.5 m, stair width).
@@ -517,7 +519,6 @@ export function openingOf(id) {
   return OPEN_BY_ENT.get(+id) || null;
 }
 const ROUTES = new Map();
-const NODE_N = 24;
 // vestibule boxes of one station, inflated by m: { cx, cz, ax, az, a0, a1, r }
 const BOXES = new Map();
 function boxesOf(station, m) {
@@ -555,7 +556,7 @@ export function mentryRoute(e, depth = null) {
       return { cx: q.x, cz: q.z, ax: q.s, az: q.c, a0: Px.zFoot - (own ? 0 : m), a1: (sx.front ?? 0.5) + 2.5 + m, r: xo2 + m }; };
     const mates = ENTRANCES.filter((x) => x.st === e.st && x.t !== 'none' && x.t !== 'bldg');
     const inBox = (b, q) => { const [a, rr] = toBox(b, q[0], q[1]); return a > b.a0 && a < b.a1 && Math.abs(rr) < b.r; };
-    // the first room sits straight ahead of the stair foot (long lead-in) or right at it (short); with each, try generous
+    // the first corner sits straight ahead of the stair foot (long lead-in) or right at it (short); with each, try generous
     // clearances first, then tighter ones; keep the route found at the widest clearance, then the shorter one
     let best = null, tight = true, bestM = -1;
     for (const lead of [R + 0.6, R * 0.45]) {
@@ -575,13 +576,14 @@ export function mentryRoute(e, depth = null) {
         }
         if (!cand) continue;
         const score = m - (dropped ? 10 : 0);
-        if (score > bestM + 1e-6) { best = cand; bestM = score; tight = m < hw || dropped; }      // the long lead-in wins ties: a room right at the foot crowds the stair
+        if (score > bestM + 1e-6) { best = cand; bestM = score; tight = m < hw || dropped; }      // the long lead-in wins ties: a corner right at the foot crowds the stair
         break;
       }
     }
     const conflict = !best; if (!best) best = [[S[0] + d0[0] * (R + 0.6), S[1] + d0[1] * (R + 0.6)], A];
-    // the lead-in room is pointless when the next point is right ahead of the stair foot: go there straight
-    if (best.length >= 2) { const q = best[1], dx = q[0] - S[0], dz = q[1] - S[1], L = Math.hypot(dx, dz); if (L > 1.5 && Math.hypot(q[0] - best[0][0], q[1] - best[0][1]) < 2 * R && (dx * d0[0] + dz * d0[1]) / L > 0.85) best = best.slice(1); }
+    // the lead-in corner is pointless when the next point lies straight on along the stair axis: go there straight (a leg at an
+    // angle to the stair would leave a gap beside the stair foot)
+    if (best.length >= 2) { const q = best[1], dx = q[0] - S[0], dz = q[1] - S[1], L = Math.hypot(dx, dz); if (L > 1.5 && Math.hypot(q[0] - best[0][0], q[1] - best[0][1]) < 2 * R && (dx * d0[0] + dz * d0[1]) / L > 0.9995) best = best.slice(1); }
     const inside = boxesOf(o.station, 0).some((b) => { const [a, rr] = toBox(b, p.x, p.z), [a2, r2] = toBox(b, S[0], S[1]); return (a > b.a0 && a < b.a1 && Math.abs(rr) < b.r) || (a2 > b.a0 && a2 < b.a1 && Math.abs(r2) < b.r); });
     r = { o, wc, S, d0, pts: [S, ...best, O], inside, conflict, tight: tight || conflict || inside, owner: Math.min(...(o.ent || []).filter((i) => ENTRANCES.some((x) => x.id === +i && x.t !== 'none' && x.t !== 'bldg'))) === e.id };
   }
@@ -663,18 +665,19 @@ export function entranceDepth(e, y0) {
 // Levels along a route: flights placed on the longest legs (not the first lead-in nor the last 4 m). yS = stair foot level.
 export function routeLevels(rt, yS) {
   const legs = []; for (let i = 0; i < rt.pts.length - 1; i++) legs.push({ a: rt.pts[i], b: rt.pts[i + 1], L: Math.hypot(rt.pts[i + 1][0] - rt.pts[i][0], rt.pts[i + 1][1] - rt.pts[i][1]), flights: [] });
-  const R = rt.wc / 2 * 1.3, t = Math.sqrt(R * R - (rt.wc / 2) ** 2) + 0.05;
   if (Math.abs(rt.o.y - yS) < 0.06) yS = rt.o.y;                           // a few cm: the corridor floor just meets the stair foot
   let dy = rt.o.y - yS; const n0 = Math.ceil(Math.abs(dy) / 0.16 - 1e-6), r = n0 ? Math.abs(dy) / n0 : 0; let left = n0;
   // clearance at each vertex: at a sharp turn the two legs overlap for hw / tan(angle / 2); flights stay out of that
   const dir = (l) => [(l.b[0] - l.a[0]) / l.L, (l.b[1] - l.a[1]) / l.L], hw = rt.wc / 2;
-  const clr = (i) => { const a = dir(legs[i]), b = dir(legs[i + 1]), phi = Math.acos(Math.max(-1, Math.min(1, -(a[0] * b[0] + a[1] * b[1])))); return Math.max(t, phi < 2.6 ? hw / Math.tan(phi / 2) + 0.6 : t); };
+  // each turn is a plain corner (plateOf: the legs' walls run on to where they meet); its legs stop t short of the vertex
+  const plates = legs.slice(1).map((l, i) => { const a = dir(legs[i]), b = dir(l); return plateOf([[-a[0], -a[1]], b], hw); });
+  const clr = (i) => { const a = dir(legs[i]), b = dir(legs[i + 1]), phi = Math.acos(Math.max(-1, Math.min(1, -(a[0] * b[0] + a[1] * b[1])))), t = plates[i].t + 0.3; return Math.max(t, phi < 2.6 ? hw / Math.tan(phi / 2) + 0.6 : t); };
   legs.forEach((l, i) => { l.cs = i > 0 ? clr(i - 1) : 0; l.ce = i < legs.length - 1 ? clr(i) : 0; });
   const order = legs.map((l, i) => i).filter((i) => i > 0 && i < legs.length - 1).sort((i, j) => legs[j].L - legs[i].L);
   for (const i of order) { if (!left) break; const l = legs[i], room = l.L - l.cs - l.ce - 1.2, k = Math.min(left, Math.floor(room / GOING)); if (k > 0) { l.flights.push({ s: l.cs + 0.6, k, r: r * Math.sign(dy) }); left -= k; } }
   if (left) { const l = legs[0]; l.flights.push({ s: 0.3, k: left, r: r * Math.sign(dy), forced: true }); left = 0; }      // too little room: a flight right at the foot
   let y = yS; for (const l of legs) { l.y0 = y; for (const f of l.flights) y += f.k * f.r; l.y1 = y; }
-  return { legs, t, R };
+  return { legs, plates };
 }
 // Corridor flight piece: k risers of r (negative = down) along -z from z = 0, floor 0 before, k*r after; side walls,
 // ceiling at the upper floor + CLEAR, with the step in the ceiling closed at the lower end.
@@ -688,60 +691,46 @@ function corrFlight(g, lod, w, k, r, dbl = false) {
   for (const s of [1, -1]) { const x = s * hw, a = [x, yb - 0.2, 0], b = [x, yb - 0.2, -run], c = [x, yTop + H, -run], d = [x, yTop + H, 0]; if (s < 0) g.quad('marble', a, b, c, d, { color: COL.tile_wall, double: dbl }); else g.quad('marble', b, a, d, c, { color: COL.tile_wall, double: dbl }); }
   if (!lod) for (const x of [hw - 0.07, -(hw - 0.07), 0]) tube(g, [x, 0.9, 0.3], [x, k * r + 0.9, -run - 0.3], 0.022, 6);
 }
-// Node room: a 16-sided room of circumradius R at floor 0, open toward the given directions.
-function nodeRoom(g, lod, R, hw, dirs, dbl = false) {
-  const H = CLEAR, open = (th) => dirs.some((d) => { let a = Math.abs(Math.atan2(d[1], d[0]) - th) % TAU; if (a > Math.PI) a = TAU - a; return a + Math.PI / NODE_N <= Math.asin(Math.min(1, hw / R)) + 0.02; });
-  const P = (i) => { const a = i / NODE_N * TAU; return [Math.cos(a) * R, Math.sin(a) * R]; }, Rf = R / Math.cos(Math.PI / NODE_N) + 0.1, PF = (i) => { const a = i / NODE_N * TAU; return [Math.cos(a) * Rf, Math.sin(a) * Rf]; };
-  for (let i = 0; i < NODE_N; i++) {
-    const a = P(i), b = P(i + 1), fa = PF(i), fb = PF(i + 1);
-    g.tri('marble', [0, 0.004, 0], [fb[0], 0.004, fb[1]], [fa[0], 0.004, fa[1]], { color: COL.floor });
-    g.tri('concrete', [0, H - 0.004, 0], [fa[0], H - 0.004, fa[1]], [fb[0], H - 0.004, fb[1]], { color: COL.ceiling });
-    if (!open((i + 0.5) / NODE_N * TAU)) g.quad('marble', [a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], H, b[1]], [a[0], H, a[1]], { color: COL.tile_wall, double: dbl });
-  }
-  if (!lod) g.box('lamp_room_lit', -0.3, H - 0.06, -0.3, 0.3, H - 0.01, 0.3, { color: [1, 1, 0.97] });
-}
 // Draw + physics of one entrance's corridor, in world metres (absolute y). Returns { g builder fn, phys, lights, bld }.
 function buildRun(e, rt, yS, wS) {
   if (rt.side) return buildSide(e, rt);
   if (rt.stub) return buildLobby(e, rt);
-  const { legs, t, R } = routeLevels(rt, yS), hw = rt.wc / 2;
+  const { legs, plates } = routeLevels(rt, yS), hw = rt.wc / 2;
   const phys = { segs: [], floors: [], ramps: [] }, lights = [], bld = [], items = [];
   const seg = (a, b, y0, y1) => phys.segs.push(a[0], a[1], b[0], b[1], y0, y1);
   const rect = (c, u, hx, hz, y0, y1) => bld.push({ c, u, hx, hz, y0, y1 });
   legs.forEach((l, i) => {
     const d = [(l.b[0] - l.a[0]) / l.L, (l.b[1] - l.a[1]) / l.L], u = [-d[1], d[0]], last = i === legs.length - 1;
-    let s0 = i === 0 ? 0 : t, s1 = last ? l.L : l.L - t; if (s1 - s0 < 0.3) { s0 = 0; s1 = l.L; }      // a leg shorter than its two rooms: draw it whole so the rooms stay closed
+    let s0 = i === 0 ? 0 : plates[i - 1].t, s1 = last ? l.L : l.L - plates[i].t; if (s1 - s0 < 0.3) { s0 = 0; s1 = i === 0 && !l.flights.length ? Math.max(0, s1) : l.L; }      // a leg shorter than its corners: the corner reaches the stair foot (first leg), else the leg is drawn whole
     let s = s0, y = l.y0;
     const pieces = []; for (const f of l.flights) { const fs = Math.max(s0, Math.min(f.s, s1 - f.k * GOING)); if (fs > s + 0.01) pieces.push({ kind: 'lev', s, e: fs, y }); pieces.push({ kind: 'fl', s: fs, e: fs + f.k * GOING, y, k: f.k, r: f.r }); s = fs + f.k * GOING; y += f.k * f.r; }
     if (s1 > s + 0.01) pieces.push({ kind: 'lev', s, e: s1, y });
     for (const pc of pieces) {
       const P0 = [l.a[0] + d[0] * pc.s, l.a[1] + d[1] * pc.s], len = pc.e - pc.s, mid = [l.a[0] + d[0] * (pc.s + pc.e) / 2, l.a[1] + d[1] * (pc.s + pc.e) / 2];
-      // drawn a little longer than walked: into the node rooms (so walls overlap the room's edges) and 3 cm over a flight's
-      // first riser (no seam)
-      const da = pc.kind === 'lev' && pc.s <= s0 + 1e-6 && i > 0 ? 0.3 : 0, db = pc.kind === 'lev' ? (pc.e >= s1 - 1e-6 ? (last ? 0 : 0.3) : 0.03) : 0;
+      // drawn 3 cm over a flight's first riser (no seam); the corners start exactly where the legs end
+      const da = 0, db = pc.kind === 'lev' && pc.e < s1 - 1e-6 ? 0.03 : 0;
       items.push({ ...pc, P0: [P0[0] - d[0] * da, P0[1] - d[1] * da], d, len: len + da + db });
       const top = pc.kind === 'fl' ? Math.max(pc.y, pc.y + pc.k * pc.r) : pc.y;
       for (const sg of [1, -1]) seg([l.a[0] + d[0] * pc.s + u[0] * hw * sg, l.a[1] + d[1] * pc.s + u[1] * hw * sg], [l.a[0] + d[0] * pc.e + u[0] * hw * sg, l.a[1] + d[1] * pc.e + u[1] * hw * sg], Math.min(pc.y, top) - 0.3, top + CLEAR);
-      if (pc.kind === 'lev') { const ea = pc.s <= s0 + 1e-6 && i > 0 ? 0.5 : 0, eb = pc.e >= s1 - 1e-6 && !last ? 0.5 : 0, cm = (pc.s - ea + pc.e + eb) / 2;     // reach into the node rooms
+      if (pc.kind === 'lev') { const ea = pc.s <= s0 + 1e-6 && i > 0 ? 0.5 : 0, eb = pc.e >= s1 - 1e-6 && !last ? 0.5 : 0, cm = (pc.s - ea + pc.e + eb) / 2;     // reach into the corners
         phys.floors.push(l.a[0] + d[0] * cm, l.a[1] + d[1] * cm, u[0], u[1], hw, (len + ea + eb) / 2, pc.y); }
       else { const k = pc.k * pc.r / len; phys.ramps.push(mid[0], mid[1], u[0], u[1], hw, len / 2, pc.y + pc.k * pc.r / 2, d[0] * k, d[1] * k); }
       rect(mid, u, hw + 0.3, len / 2, Math.min(pc.y, pc.y + (pc.k || 0) * (pc.r || 0)), top + CLEAR);
       for (let z = 3; z < len; z += 6) lights.push(P0[0] + d[0] * z, top + CLEAR - 0.1, P0[1] + d[1] * z);
     }
     if (i === 0 && hw > wS + 0.01) for (const sg of [1, -1]) { const a = [l.a[0] + u[0] * wS * sg, l.a[1] + u[1] * wS * sg], b = [l.a[0] + u[0] * hw * sg, l.a[1] + u[1] * hw * sg]; seg(a, b, l.y0, l.y0 + CLEAR); items.push({ kind: 'cap', a, b, y: l.y0 }); }
-    if (!last) {                                     // node at the end of this leg
-      const n = legs[i + 1], v = l.b, dirs = [[-d[0], -d[1]], [(n.b[0] - n.a[0]) / n.L, (n.b[1] - n.a[1]) / n.L]];
-      items.push({ kind: 'node', v, y: l.y1, dirs });
-      phys.floors.push(v[0], v[1], 1, 0, R * 0.62, R * 0.62, l.y1); rect(v, [1, 0], R, R, l.y1, l.y1 + CLEAR);
-      const open = (th) => dirs.some((dd) => { let a = Math.abs(Math.atan2(dd[1], dd[0]) - th) % TAU; if (a > Math.PI) a = TAU - a; return a + Math.PI / NODE_N <= Math.asin(Math.min(1, hw / R)) + 0.02; });
-      for (let k = 0; k < NODE_N; k++) { if (open((k + 0.5) / NODE_N * TAU)) continue; const a0 = k / NODE_N * TAU, a1 = (k + 1) / NODE_N * TAU; seg([v[0] + Math.cos(a0) * R, v[1] + Math.sin(a0) * R], [v[0] + Math.cos(a1) * R, v[1] + Math.sin(a1) * R], l.y1 - 0.3, l.y1 + CLEAR); }
-      lights.push(v[0], l.y1 + CLEAR - 0.1, v[1]);
+    if (!last) {                                     // the corner at the end of this leg (walls, floor, light as a network junction)
+      const pl = plates[i]; accPlate({ items, segs: phys.segs, floors: phys.floors, lights }, l.b, l.y1, pl, hw);
+      rect(l.b, [1, 0], pl.rc, pl.rc, l.y1, l.y1 + CLEAR);
     }
+    if (last && hw > (rt.o.w || 4.5) / 2 + 0.01) for (const sg of [1, -1]) {     // a corridor wider than the vestibule opening: walls beside it
+      const a = [l.b[0] + u[0] * (rt.o.w || 4.5) / 2 * sg, l.b[1] + u[1] * (rt.o.w || 4.5) / 2 * sg], b = [l.b[0] + u[0] * hw * sg, l.b[1] + u[1] * hw * sg];
+      seg(a, b, l.y1 - 0.3, l.y1 + CLEAR); items.push({ kind: 'cap', a, b, y: l.y1 }); }
   });
   const draw = (g, lod, ox) => {
     const Rr = RNG(seedOf('run' + e.id));
     for (const it of items) {
-      if (it.kind === 'node') { g.push(M.translate(it.v[0] - ox[0], it.y, it.v[1] - ox[1])); nodeRoom(g, lod, R, hw, it.dirs, true); g.pop(); continue; }
+      if (it.kind === 'plate') { drawPlate(g, lod, it, ox, true); continue; }
       if (it.kind === 'cap') { const a = [it.a[0] - ox[0], it.a[1] - ox[1]], b = [it.b[0] - ox[0], it.b[1] - ox[1]]; g.quad('marble', [a[0], it.y, a[1]], [b[0], it.y, b[1]], [b[0], it.y + CLEAR, b[1]], [a[0], it.y + CLEAR, a[1]], { color: COL.tile_wall, double: true }); continue; }
       const yaw = Math.atan2(-it.d[0], -it.d[1]); g.push(M.mul(M.translate(it.P0[0] - ox[0], it.y, it.P0[1] - ox[1]), M.rotY(yaw)));
       if (it.kind === 'lev') corridor(g, lod, rt.wc, Rr, it.len, true); else corrFlight(g, lod, rt.wc, it.k, it.r, true);
@@ -842,7 +831,7 @@ function buildSide(e, rt) {
 // legs (which take its level difference with corridor flights) with its own tile, so nothing depends on another tile's
 // terrain.
 // Junction plates: at a node the arms of all its edges are cut back to the same distance t, at which neighbouring arms no
-// longer overlap; the plate between the arm ends is walled where arms leave gaps (rounded over wide gaps).
+// longer overlap; the plate between the arm ends is walled where arms leave gaps, the arms' side walls running on to plain corners.
 const NHW = 2.25;                                   // network corridor half width (4.5 m clear)
 const LLm = (ll) => [(ll[0] - LON0) * KX, -(ll[1] - LAT0) * KZ];
 let NETS = null; const NET_OF = new Map(); export const NET_BAD = [];
@@ -851,13 +840,26 @@ function plateOf(dirs, hw) {
   const gapOf = (i) => (n === 1 ? TAU : ((A[(i + 1) % n].th - A[i].th) + TAU) % TAU || TAU);
   let t = n >= 3 ? hw * 1.25 : 0.3;
   for (let i = 0; i < n; i++) { const D = gapOf(i); if (D < Math.PI - 1e-6) t = Math.max(t, hw / Math.tan(D / 2) + 0.05); }
-  const rc = Math.hypot(t, hw), da = Math.atan(hw / t), P = (th) => [Math.cos(th) * rc, Math.sin(th) * rc];
+  // corners of each arm's end (t along it, hw to its right / left); between two neighbouring arms the walls run on along the
+  // arms' side lines to where they meet (a plain square or mitred corner: the inner corner of a turn or a T, the outer corner
+  // of an L), or straight across where the side lines do not meet nearby (the far side of a T, a dead end)
+  const R = (d) => [d[0] * t + d[1] * hw, d[1] * t - d[0] * hw], Lf = (d) => [d[0] * t - d[1] * hw, d[1] * t + d[0] * hw];
   const ring = [], walls = [];
   for (let i = 0; i < n; i++) {
-    const a0 = A[i].th + da, a1 = A[i].th + gapOf(i) - da, g = a1 - a0;
-    ring.push(P(A[i].th - da), P(a0));                                   // right and left corner of arm i
-    if (g > 1e-3) { const k = g <= 0.5 ? 1 : Math.ceil(g / 0.35), w = [P(a0)]; for (let q = 1; q <= k; q++) w.push(P(a0 + g * q / k)); walls.push(w); for (let q = 1; q < k; q++) ring.push(w[q]); }
+    const d = A[i].d, e = A[(i + 1) % n].d, a = Lf(d), b = R(e);
+    ring.push(R(d), a);                                                  // right and left corner of arm i
+    const cr = d[0] * e[1] - d[1] * e[0];                                // side lines a - s d and b - s' e
+    let X = null;
+    if (Math.abs(cr) > 1e-3) { const dx = b[0] - a[0], dz = b[1] - a[1], s = (dx * e[1] - dz * e[0]) / -cr, s2 = (dx * d[1] - dz * d[0]) / -cr;
+      if (s > 1e-3 && s2 > 1e-3 && s < t + hw + 0.05 && s2 < t + hw + 0.05) X = [a[0] - d[0] * s, a[1] - d[1] * s]; }
+    const g = gapOf(i);
+    if (X) { walls.push([a, X, b]); ring.push(X); }
+    else if (g > Math.PI + 1e-3) {                                       // the outside of a sharp turn: the side walls run on hw past the
+      const k = t + hw, a2 = [a[0] - d[0] * k, a[1] - d[1] * k], b2 = [b[0] - e[0] * k, b[1] - e[1] * k];      // centre, a straight wall between
+      walls.push([a, a2, b2, b]); ring.push(a2, b2);
+    } else if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 1e-3) walls.push([a, b]);
   }
+  const rc = Math.max(...ring.map((q) => Math.hypot(q[0], q[1])));
   return { t, rc, ring, walls, arms: A, n };
 }
 // The drop a network member's stair can take at its usual length: the same riser count with risers of 0.135-0.16 m.
@@ -923,13 +925,15 @@ function accPlate(acc, v, y, pl, hw) {
   acc.items.push({ kind: 'plate', v, y, pl });
   for (const w of pl.walls) for (let i = 0; i < w.length - 1; i++) {
     const a = w[i], b = w[i + 1]; acc.segs.push(v[0] + a[0], v[1] + a[1], v[0] + b[0], v[1] + b[1], y - 0.3, y + CLEAR);
-    const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], h = Math.hypot(m[0], m[1]), c = Math.hypot(b[0] - a[0], b[1] - a[1]);     // the triangle centre-a-b inside a rectangle
-    if (h > 1e-3) acc.floors.push(v[0] + m[0] / 2, v[1] + m[1] / 2, (b[0] - a[0]) / c, (b[1] - a[1]) / c, c / 2, h / 2, y);
+    // the strip between the wall and the parallel line through the centre (stays on the wall's inner side)
+    const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], c = Math.hypot(b[0] - a[0], b[1] - a[1]); if (c < 1e-3) continue;
+    const e = [(b[0] - a[0]) / c, (b[1] - a[1]) / c], h = Math.abs(m[0] * e[1] - m[1] * e[0]), nI = [-(m[0] - e[0] * (m[0] * e[0] + m[1] * e[1])), -(m[1] - e[1] * (m[0] * e[0] + m[1] * e[1]))];
+    if (h > 1e-3) acc.floors.push(v[0] + m[0] + nI[0] / 2, v[1] + m[1] + nI[1] / 2, e[0], e[1], c / 2, h / 2, y);
   }
   for (const A of pl.arms) acc.floors.push(v[0] + A.d[0] * pl.t / 2, v[1] + A.d[1] * pl.t / 2, -A.d[1], A.d[0], hw, pl.t / 2, y);
   acc.lights.push(v[0], y + CLEAR - 0.1, v[1]);
 }
-function drawPlate(g, lod, it, ox) {
+function drawPlate(g, lod, it, ox, dbl = false) {
   const { pl } = it, H = CLEAR, R = pl.ring, n = R.length;
   g.push(M.translate(it.v[0] - ox[0], it.y, it.v[1] - ox[1]));
   for (let i = 0; i < n; i++) {
@@ -938,7 +942,7 @@ function drawPlate(g, lod, it, ox) {
     g.tri('concrete', [0, H, 0], [a[0], H, a[1]], [b[0], H, b[1]], { color: COL.ceiling });
   }
   for (const w of pl.walls) for (let i = 0; i < w.length - 1; i++) {
-    const a = w[i], b = w[i + 1]; g.quad('marble', [a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], H, b[1]], [a[0], H, a[1]], { color: COL.tile_wall });
+    const a = w[i], b = w[i + 1]; g.quad('marble', [a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], H, b[1]], [a[0], H, a[1]], { color: COL.tile_wall, double: dbl });
     if (!lod) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L * 0.02, nz = (b[0] - a[0]) / L * 0.02;      // skirting, toward the centre
       g.quad('marble', [a[0] - nx, 0, a[1] - nz], [b[0] - nx, 0, b[1] - nz], [b[0] - nx, 0.15, b[1] - nz], [a[0] - nx, 0.15, a[1] - nz], { color: COL.granite_dark }); }
   }
@@ -1057,6 +1061,10 @@ export function mentryNets() {
     });
     const net = { id: nid, st: D.st, kind: 'data', o, hw, nodes, edges: D.edges.map(([a, b]) => ({ a: idx.get(a), b: idx.get(b), owner: 'net' })), members: [], anchor: c || [o.x, o.z], plaza: D.plaza ? { c, r: Rp, gates: nodes.map((n, i) => (n.kind === 'gate' ? i : -1)).filter((i) => i >= 0) } : null };
     for (const [eid, nk] of Object.entries(D.stairs || {})) { const e = ENT.get(+eid); if (e && idx.has(nk)) net.members.push(member(e, idx.get(nk))); }
+    // the corridors are at least as wide as each stair arriving off their axis needs (stairs of 4 m and more)
+    for (const m of net.members) { const nd = nodes[m.node], lat = (nd.p[0] - m.head[0]) * -m.d0[1] + (nd.p[1] - m.head[1]) * m.d0[0]; net.hw = Math.max(net.hw, Math.abs(lat) + (VARIANTS[partName(m.e)].w || 4.2) / 2 + 0.1); }
+    net.hw = Math.ceil(net.hw * 20) / 20;
+    key.forEach((k, i) => { const g = D.nodes[k].gate; if (g != null) { const u = ub(g), r = Math.sqrt(Rp * Rp - net.hw * net.hw); nodes[i].p = [c[0] + u[0] * r, c[1] + u[1] * r]; } });
     finish(net); NETS.push(net); for (const m of net.members) NET_OF.set(m.id, { net, m });
   }
   // ---- openings shared by several entrances
@@ -1317,7 +1325,11 @@ function netAcc(net) {
   for (const ed of net.edges) {
     if (ed.owner !== 'net') continue;
     const A = net.nodes[ed.a], B = net.nodes[ed.b], s1 = ed.L - B.t;
-    accEdge(acc, A.p, B.p, A.t, s1, A.y, flightsFor(A.t, s1, B.y - A.y), hw);
+    const { u } = accEdge(acc, A.p, B.p, A.t, s1, A.y, flightsFor(A.t, s1, B.y - A.y), hw);
+    const ow = B.o ? (B.o.w || 4.5) / 2 : hw;
+    if (B.kind === 'open' && hw > ow + 0.01) for (const sg of [1, -1]) {        // a corridor wider than the vestibule opening: walls beside it
+      const a = [B.p[0] + u[0] * ow * sg, B.p[1] + u[1] * ow * sg], b = [B.p[0] + u[0] * hw * sg, B.p[1] + u[1] * hw * sg];
+      acc.segs.push(a[0], a[1], b[0], b[1], B.y - 0.3, B.y + CLEAR); acc.items.push({ kind: 'cap', a, b, y: B.y }); }
   }
   net.nodes.forEach((nd) => { if (nd.owner === 'net' && nd.pl) accPlate(acc, nd.p, nd.y, nd.pl, hw); });
   return (net.acc = acc);

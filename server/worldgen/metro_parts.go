@@ -484,7 +484,7 @@ func (m *metro) openCutHoles() *mHoles {
 				L := norm2(d)
 				u := Pt{d.X / L, d.Y / L}
 				mid := Pt{(c0.X + c1.X) / 2, (c0.Y + c1.Y) / 2}
-				hw := math.Max(p.Sep[a], p.Sep[b])/2 + 2.2 + 0.25
+				hw := math.Max(p.Sep[a], p.Sep[b])/2 + mCellOut + 0.25
 				hl := L/2 + 0.05
 				keys := []([2]int){ownTile(mid.X, mid.Y)}
 				for _, sa := range []float64{-1, 1} {
@@ -966,7 +966,7 @@ func (m *metro) exclusions() []OID {
 			if t == 5 || t == 7 {
 				ex = 2.9
 			} else if t == 2 {
-				ex = 2.8
+				ex = mCellOut + 0.6
 			}
 			hw := p.Sep[i]/2 + ex
 			a, b := p.Q[i], p.Q[i+1]

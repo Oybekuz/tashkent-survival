@@ -20,12 +20,12 @@ func mtR(x float64) float64 { return mtRail + (x-40)*mtGr }
 
 // the tunnel ceiling of fam_metro.js cellCeil
 func mtCeil(l float64) float64 {
-	u, a, c, h := math.Abs(l)-mtSep/2, 2.3, -0.1, 4.85-3.6
+	u, a, c, h := math.Abs(l)-mtSep/2, 2.6, 0.15, 5.3-3.9
 	r := (a*a + h*h) / (2 * h)
 	if math.Abs(u-c) >= a {
-		return 3.6
+		return 3.9
 	}
-	return 4.85 - r + math.Sqrt(r*r-(u-c)*(u-c))
+	return 5.3 - r + math.Sqrt(r*r-(u-c)*(u-c))
 }
 
 func metroSim(t *testing.T) (*Sim, *Tile) {
@@ -46,19 +46,19 @@ func metroSim(t *testing.T) (*Sim, *Tile) {
 	// tunnel x 10..70: per cell the outer and inner walls, the walkway's edge, the bed and the walkway
 	for _, sd := range []float64{-1, 1} {
 		at := func(u float64) float64 { return mtZ + sd*(mtSep/2+u) }
-		wall(10, at(2.2), 70, at(2.2), mtR(10)-0.68, mtR(70)+4.85, 7)
-		wall(10, at(-2.4), 70, at(-2.4), mtR(10)+0.9, mtR(70)+4.85, 7)
+		wall(10, at(2.75), 70, at(2.75), mtR(10)-0.68, mtR(70)+5.3, 7)
+		wall(10, at(-2.45), 70, at(-2.45), mtR(10)+0.9, mtR(70)+5.3, 7)
 		wall(10, at(-1.6), 70, at(-1.6), mtR(10)-0.48, mtR(70)+1.1, 1)
-		ramp(10, 70, math.Min(at(-1.6), at(2.2)), math.Max(at(-1.6), at(2.2)), -0.18)
-		ramp(10, 70, math.Min(at(-2.4), at(-1.6)), math.Max(at(-2.4), at(-1.6)), 1.1)
+		ramp(10, 70, math.Min(at(-1.6), at(2.75)), math.Max(at(-1.6), at(2.75)), -0.18)
+		ramp(10, 70, math.Min(at(-2.45), at(-1.6)), math.Max(at(-2.45), at(-1.6)), 1.1)
 	}
 	for k := 0; k < 20; k++ {
 		x := 10 + 3*float64(k)
 		c := make([]float64, 17)
 		for i := range c {
-			c[i] = mtR(x) + mtCeil(-4.9+9.8*float64(i)/16)
+			c[i] = mtR(x) + mtCeil(-5.45+10.9*float64(i)/16)
 		}
-		tile.Spaces = append(tile.Spaces, &Space{ID: fmt.Sprintf("mt:t7.%d", 100+k), X: x, Z: mtZ, UX: 1, A0: 0, A1: 3, L0: -4.9, L1: 4.9, Y0: mtR(x) - 0.23, GY: mtGr, C: c})
+		tile.Spaces = append(tile.Spaces, &Space{ID: fmt.Sprintf("mt:t7.%d", 100+k), X: x, Z: mtZ, UX: 1, A0: 0, A1: 3, L0: -5.45, L1: 5.45, Y0: mtR(x) - 0.23, GY: mtGr, C: c})
 	}
 	// a parked train in the north cell: floor, sides, the body under the floor
 	fy := mtR(60) + 1.1
@@ -67,12 +67,12 @@ func metroSim(t *testing.T) (*Sim, *Tile) {
 		wall(50, mtZ+2.7+sd*1.3, 69, mtZ+2.7+sd*1.3, fy-0.5, fy+2.4, 7)
 		wall(50, mtZ+2.7+sd*1.35, 69, mtZ+2.7+sd*1.35, fy-1.6, fy-0.1, 7)
 	}
-	// the station hall: x 100..160, rail top -20, platform -5..5 (top -18.9), pits to the track walls at +-8.65, flat ceiling -15.5
+	// the station hall: x 100..160, rail top -20, platform -5..5 (top -18.9), pits to the track walls at +-9.2, flat ceiling -15.5
 	yb, yp := -20.18, -18.9
 	m.addSurf(tile, &Surf{Cx: 130, Cz: mtZ, Ux: 1, Hx: 30, Hz: 5.13, Y: yp})
 	for _, sd := range []float64{-1, 1} {
-		m.addSurf(tile, &Surf{Cx: 130, Cz: mtZ + sd*6.825, Ux: 1, Hx: 30, Hz: 1.825, Y: yb})
-		wall(100, mtZ+sd*8.65, 160, mtZ+sd*8.65, yb-0.5, -15.5, 7)
+		m.addSurf(tile, &Surf{Cx: 130, Cz: mtZ + sd*7.1, Ux: 1, Hx: 30, Hz: 2.1, Y: yb})
+		wall(100, mtZ+sd*9.2, 160, mtZ+sd*9.2, yb-0.5, -15.5, 7)
 		wall(100, mtZ+sd*5, 160, mtZ+sd*5, yb-0.2, yp, 1)
 	}
 	wall(129.7, mtZ+2.2, 130.3, mtZ+2.2, yp, -15.5, 7) // a column
@@ -81,7 +81,7 @@ func metroSim(t *testing.T) (*Sim, *Tile) {
 	for i := range c {
 		c[i] = -15.5
 	}
-	tile.Spaces = append(tile.Spaces, &Space{ID: "mt:sm99", X: 130, Z: mtZ, UX: 1, A0: -30, A1: 30, L0: -8.65, L1: 8.65, Y0: yb - 0.05, C: c})
+	tile.Spaces = append(tile.Spaces, &Space{ID: "mt:sm99", X: 130, Z: mtZ, UX: 1, A0: -30, A1: 30, L0: -9.2, L1: 9.2, Y0: yb - 0.05, C: c})
 	return s, tile
 }
 
@@ -103,7 +103,7 @@ func try(s *Sim, tile *Tile, id, k, g string, i, j, a int, y, px, py, pz float64
 	return why, b
 }
 
-// a tunnel cell closed by three walls: two on the track bed and one on the walkway, their ends in the lining; a fourth one
+// a tunnel cell closed by four walls: three on the track bed and one on the walkway, their ends in the lining; a fifth one
 // would be in the rock; the next segment's grid takes over at the next sample
 func TestMetroWallAcrossTunnel(t *testing.T) {
 	s, tile := metroSim(t)
@@ -118,7 +118,7 @@ func TestMetroWallAcrossTunnel(t *testing.T) {
 		want string
 	}{
 		{"pb1", 1, bed, ""}, {"pb2", 2, bed, ""}, {"pb3", 0, walk, ""},
-		{"pb4", 3, bed, "That would be inside the rock."},
+		{"pb4", 3, bed, ""},
 	} {
 		if why, _ := try(s, tile, c.id, "wall", g, 1, c.j, 1, c.y, px, bed, pz); why != "Build a wall frame there first." && c.want == "" {
 			t.Fatalf("%s: wall without a frame: %q", c.id, why)
@@ -132,6 +132,9 @@ func TestMetroWallAcrossTunnel(t *testing.T) {
 				t.Fatalf("%s: wall on the frame: %q", c.id, why)
 			}
 		}
+	}
+	if why, _ := try(s, tile, "pb5", "frame", g, 1, 4, 1, bed, px, bed, mtZ+4.5); why != "That would be inside the rock." {
+		t.Fatalf("a fifth wall beyond the lining: %q", why)
 	}
 	if why, _ := try(s, tile, "pb9", "frame", g, 3, 1, 1, bed, 27.5, bed, pz); why != "That would be inside the rock." {
 		t.Fatalf("a piece past the segment's end on its grid: %q", why)
@@ -177,12 +180,18 @@ func TestMetroWallRefused(t *testing.T) {
 	if why, _ := try(s, tile, "pb2", "frame", g, 0, 4, 0, bed, px, bed, mtZ+4); why != "That would be inside the rock." {
 		t.Errorf("behind the outer lining: %q", why)
 	}
-	// a wall on a wall: the vault
+	// a wall on a wall fits under the crown (5.3 m over the rail), not under the side of the vault
 	if why, _ := try(s, tile, "pb3", "frame", g, 1, 1, 1, bed, px, bed, pz); why != "" {
 		t.Fatalf("frame: %q", why)
 	}
-	if why, _ := try(s, tile, "pb4", "frame", g, 1, 1, 1, bed+3, px, bed+1.5, pz); why != "The ceiling is in the way." {
+	if why, _ := try(s, tile, "pb4", "frame", g, 1, 1, 1, bed+3, px, bed+1.5, pz); why != "" {
 		t.Errorf("a wall on a wall in the tunnel: %q", why)
+	}
+	if why, _ := try(s, tile, "pb3s", "frame", g, 1, 3, 1, bed, px, bed, pz); why != "" {
+		t.Fatalf("frame by the lining: %q", why)
+	}
+	if why, _ := try(s, tile, "pb4s", "frame", g, 1, 3, 1, bed+3, px, bed+1.5, pz); why == "" {
+		t.Errorf("a wall on a wall under the side of the vault: %q", why)
 	}
 	// through a piece already there (one of a neighbouring segment's grid, at an angle on a curve)
 	other := &Built{K: "frame", G: "mt:t7.106", HP: 60, Y: bed}
@@ -204,8 +213,8 @@ func TestMetroWallRefused(t *testing.T) {
 	if why, _ := try(s, tile, "pb8", "frame", g, 0, 2, 1, bed, 25.1, bed, mtZ+3.5); why != "You are standing in the way." {
 		t.Errorf("on myself: %q", why)
 	}
-	if len(tile.built) != 2 {
-		t.Errorf("%d pieces built, want 2", len(tile.built))
+	if len(tile.built) != 4 {
+		t.Errorf("%d pieces built, want 4", len(tile.built))
 	}
 }
 
@@ -264,7 +273,7 @@ func TestMetroSupport(t *testing.T) {
 	if why, _ := try(s, tile, "pbr", "roof", g, 0, 1, 0, bed+3, px, bed, pz); why != "" { // on the two frames, cell (0, 1)
 		t.Fatalf("roof: %q", why)
 	}
-	if why, _ := try(s, tile, "pbr2", "roof", g, 1, 2, 0, bed+3, px, bed, pz); why != "" { // its edge at the outer lining
+	if why, _ := try(s, tile, "pbr2", "roof", g, 1, 3, 0, bed+3, px, bed, pz); why != "" { // its edge in the outer lining
 		t.Fatalf("roof against the lining: %q", why)
 	}
 	s.RemoveBuilt(tile.built["pbw0"], false)

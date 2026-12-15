@@ -253,13 +253,29 @@ func (m *metro) solve(p *mPiece, stations []*mStation, under []mUnder) ([]float6
 					deep = true
 				}
 			}
+			// the running tunnel under a vestibule (beyond the platform end) keeps its crown and a 0.5 m slab under the
+			// vestibule floor, which vestibules() puts by the lowest ground over it
+			k := min(max(int(math.Round(st.S/mD)), 0), len(p.Q)-1)
+			tl := hyp(p.T[k].X, p.T[k].Y)
+			tx, tz := p.T[k].X/tl, p.T[k].Y/tl
+			gv, gsv := math.Inf(1), math.Inf(1)
+			for _, fe := range []float64{-1, 1} {
+				for _, a := range []float64{st.Lp/2 - 26, st.Lp/2 + mVestLenOut} {
+					for _, u := range []float64{-mVestW / 2, 0, mVestW / 2} {
+						cx, cz := p.Q[k].X+tx*fe*a-tz*u, p.Q[k].Y+tz*fe*a+tx*u
+						gv = math.Min(gv, m.height(cx, cz, false))
+						gsv = math.Min(gsv, m.height(cx, cz, true))
+					}
+				}
+			}
+			hiV := math.Min(gv-mVestFloor, gsv-mVestH-0.3-0.45) - mCrown - 0.5
 			for _, i := range idx {
 				if deep {
 					lo[i] = st.Ground - mDepthDeep
 				} else {
 					lo[i] = st.Ground - mDepthSt
 				}
-				hi[i] = st.Ground - mDepthMin
+				hi[i] = pmin(st.Ground-mDepthMin, pmax(hiV, lo[i]))
 				tgt[i] = yv
 				wt[i] = 1
 			}
@@ -575,7 +591,7 @@ func (m *metro) profiles() {
 		for i, q := range p.Q {
 			p.G[i] = m.height(q.X, q.Y, false)
 			nx, nz := -p.T[i].Y, p.T[i].X
-			hw := p.Sep[i]/2 + 3.5
+			hw := p.Sep[i]/2 + mCellOut + 1.3
 			gs, gm := math.Inf(1), math.Inf(-1)
 			for _, o := range []float64{-hw, -hw / 2, 0, hw / 2, hw} {
 				gs = math.Min(gs, m.height(q.X+nx*o, q.Y+nz*o, true))
@@ -669,7 +685,7 @@ func (m *metro) profiles() {
 						hall = true
 					}
 				}
-				box := 5.6
+				box := mMouthDepth
 				if hall {
 					box = 7.6
 				}

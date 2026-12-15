@@ -35,7 +35,7 @@ for (let pi = 0; pi < NET.pieces.length; pi++) {
       ok(Math.abs(p.y[i + 1] - 2 * p.y[i] + p.y[i - 1]) < 0.02, 'vertical curves smooth (radius >= 450 m)', `piece ${pi} i ${i}`);
     }
     ok(Math.abs(Math.hypot(p.tx[i], p.tz[i]) - 1) < 1e-3, 'unit tangents', `piece ${pi} i ${i}`);
-    if (p.typ[i] === 0) ok(p.y[i] + 5.35 <= p.gs[i] + 0.05, 'tunnel box under the ground', `piece ${pi} i ${i} cover ${(p.gs[i] - p.y[i] - 5.35).toFixed(2)}`);
+    if (p.typ[i] === 0) ok(p.y[i] + 5.8 <= p.gs[i] + 0.05, 'tunnel box under the ground', `piece ${pi} i ${i} cover ${(p.gs[i] - p.y[i] - 5.8).toFixed(2)}`);      // crown 5.3 m over the rail, 0.5 m roof
     if (p.typ[i] === 5 && p.typ[i - 1] === 5 && p.typ[i + 1] === 5) ok(p.y[i] - 2.3 - p.g[i] > 0.5, 'viaduct above the ground', `piece ${pi} i ${i}`);
   }
 }
@@ -133,7 +133,7 @@ for (const k of pick) {
   const t = TB.buildTile(b, json, tx, tz, { ...meta, physics: false }, 2);
   const S = mt.a.map((r) => ({ r, n: r.x.length }));
   const inBore = (x, y, z) => { for (const { r, n } of S) for (let j = 0; j < n; j++) { if (r.typ[j] !== 0) continue; const dx = x - r.x[j], dz = z - r.z[j]; if (dx * dx + dz * dz > 40) continue;
-    if (Math.abs(dx * r.tx[j] + dz * r.tz[j]) > 1.6) continue; const u = Math.abs(-dx * r.tz[j] + dz * r.tx[j]); if (u < r.sep[j] / 2 + 2.1 && y > r.y[j] - 0.1 && y < r.y[j] + 4.7) return true; } return false; };
+    if (Math.abs(dx * r.tx[j] + dz * r.tz[j]) > 1.6) continue; const u = Math.abs(-dx * r.tz[j] + dz * r.tx[j]); if (u < r.sep[j] / 2 + 2.65 && y > r.y[j] - 0.1 && y < r.y[j] + 5.15) return true; } return false; };
   const ox = tx * 256, oz = tz * 256; let bad = 0, ex = '';
   const P = t.terrain.pos; for (let v = 0; v < P.length; v += 3) if (inBore(P[v] + ox, P[v + 1], P[v + 2] + oz)) { bad++; ex = 'terrain'; }
   for (const m in t.meshes) { const Q = t.meshes[m].pos; for (let v = 0; v < Q.length; v += 3) if (inBore(Q[v] + ox, Q[v + 1], Q[v + 2] + oz)) { bad++; ex = m; } }

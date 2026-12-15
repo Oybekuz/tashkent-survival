@@ -33,7 +33,7 @@ import (
 
 const (
 	mD          = 3.0  // final sample spacing along a centreline (m)
-	mSEP        = 5.4  // running track spacing (twin cells, central wall 0.6 m)
+	mSEP        = 5.4  // running track spacing (twin cells of 5.2 m clear, central wall 0.5 m; public/src/kit/fam_metro.js CELL_*)
 	mDepthSt    = 11.6 // underground station: rail top below the street (wanted)
 	mDepthMin   = 10.2 // shallowest station (hall ceiling stays under the vestibule floor)
 	mDepthDeep  = 21.0 // deepest station, only next to a crossing under another line
@@ -43,8 +43,10 @@ const (
 	mViaH       = 9.5  // viaduct rail above the ground: wanted
 	mViaMin     = 7.2  // ... least
 	mGrade      = 0.040
-	mRailDepMin = 7.0 // least depth of the rail under the ground where the tunnel is covered
-	mMouthDepth = 5.6 // rail depth at a tunnel mouth (box top flush with the ground)
+	mRailDepMin = 7.45 // least depth of the rail under the ground where the tunnel is covered
+	mMouthDepth = 6.05 // rail depth at a tunnel mouth (box top flush with the ground: crown 5.3 m over the rail, roof 0.75 m)
+	mCrown      = 5.3  // a running cell's crown over the rail top (fam_metro.js CROWN)
+	mCellOut    = 2.75 // a cell's outer wall from its track centre (fam_metro.js CELL_OUT): the open cut's half width is sep/2 + this
 )
 
 // MetroIn: what the stage reads.

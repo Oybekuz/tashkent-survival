@@ -265,7 +265,7 @@ function buildBridges(json, out, ox, oz) {
     const inCut = (i) => (json.mt && json.mt.h || []).some(([cx, cz, ux, uz, hx, hz]) => { for (let f = -1; f <= 1; f += 0.25) { const px = X[i] + ox - TZ[i] * f * (W2 + 0.4) - cx, pz = Z[i] + oz + TX[i] * f * (W2 + 0.4) - cz; if (Math.abs(px * ux + pz * uz) < hx + 0.7 && Math.abs(-px * uz + pz * ux) < hz + 0.7) return true; } return false; });
     // ... and no abutment or pier reaches down into a metro tunnel or station: stop 0.3 m above the metro's roof (json.mt.a samples)
     const metroRoof = (wx, wz, r) => { let top = -1e9; for (const w of (json.mt && json.mt.a) || []) for (let j = 0; j < w.x.length; j++) { const dx = wx - w.x[j], dz = wz - w.z[j]; if (dx * dx + dz * dz > 400 + r * r * 2) continue;
-      const lat = Math.abs(-dx * w.tz[j] + dz * w.tx[j]), al = Math.abs(dx * w.tx[j] + dz * w.tz[j]); if (al < 1.6 + r && lat < (w.sep[j] || 0) / 2 + 3.2 + r) top = Math.max(top, w.y[j] + (w.typ[j] === 1 ? 7.6 : 5.6)); } return top; };
+      const lat = Math.abs(-dx * w.tz[j] + dz * w.tx[j]), al = Math.abs(dx * w.tx[j] + dz * w.tz[j]); if (al < 1.6 + r && lat < (w.sep[j] || 0) / 2 + 3.75 + r) top = Math.max(top, w.y[j] + (w.typ[j] === 1 ? 7.6 : 6.05)); } return top; };
     const abutBot = (i) => { let b = inCut(i) ? Y[i] - DECK - 0.6 : Math.min(Gd[i], Y[i]) - 8; for (let f = -1; f <= 1; f += 0.25) b = Math.max(b, metroRoof(X[i] + ox - TZ[i] * f * (W2 + 0.4), Z[i] + oz + TX[i] * f * (W2 + 0.4), 0.8) + 0.3); return Math.min(b, Y[i] - DECK - 0.3); };
     // (a raised bridge's embankment ends at the abutment on a 2 m terrain raster: its abutment is 3.6 m thick, reaching 3 m
     // under the deck, so the step of the ground behind it does not show)
@@ -777,7 +777,7 @@ export function buildTile(bin, json, tx = 0, tz = 0, meta0 = {}, detail = 1) {
   if (json.mt && json.mt.a) { const P = terrain.pos, sk = NS * NS;
     for (let v = sk; v < sk + 4 * NS; v++) { const wx = P[v * 3] + ox, wz = P[v * 3 + 2] + oz; let top = -1e9;
       for (const w of json.mt.a) for (let j = 0; j < w.x.length; j++) { const dx = wx - w.x[j], dz = wz - w.z[j]; if (Math.abs(dx * w.tx[j] + dz * w.tz[j]) > 2.0) continue;   // along the tunnel: this sample's slice (twin bores sit far apart across it)
-        if (Math.abs(-dx * w.tz[j] + dz * w.tx[j]) < (w.sep[j] || 0) / 2 + 3.2) top = Math.max(top, w.y[j] + (w.typ[j] === 1 ? 7.6 : 5.6)); }
-      const edge = P[v * 3 + 1] + 4; if (top + 0.2 > P[v * 3 + 1] && top + 0.2 < edge) P[v * 3 + 1] = top + 0.2; } }
+        if (Math.abs(-dx * w.tz[j] + dz * w.tx[j]) < (w.sep[j] || 0) / 2 + 3.75) top = Math.max(top, w.y[j] + (w.typ[j] === 1 ? 7.6 : 6.05)); }
+      const edge = P[v * 3 + 1] + 4; if (top + 0.2 > P[v * 3 + 1] && top + 0.2 < edge + 0.5) P[v * 3 + 1] = Math.min(top + 0.2, edge); } }      // (a roof flush with the surface at a tunnel mouth: no drop)
   return { terrain, meshes, kit, inst, lights: new Float32Array([...kout.lights, ...lamps]), holes: kout.holes, clips: kout.clips || [], camps: kout.camps || [], game, tags: kout.tags, parts: { leaves: kout.leaves, switches: kout.switches, windows: kout.windows } };
 }

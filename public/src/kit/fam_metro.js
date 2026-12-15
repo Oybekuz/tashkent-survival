@@ -41,8 +41,10 @@ const lin = (h) => hex(typeof h === 'string' ? parseInt(h.slice(1), 16) : h);
 const HALL_LIFT = 1.45;          // station finishes are polished and lit: their tints are lifted (the scanned stone textures read dark underground)
 const linH = (h) => mul(lin(h), HALL_LIFT);
 const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
-// cell profile around one track (u lateral from the track centre, positive away from the other track; v above rail top)
-const CELL_IN = -2.4, CELL_WALK = -1.6, CELL_OUT = 2.2, SPRING = 3.6, CROWN = 4.85;
+// cell profile around one track (u lateral from the track centre, positive away from the other track; v above rail top):
+// 5.2 m clear between the walls, crown 5.3 m over the rail top (Soviet-standard running tunnels: 5.1-5.6 m); with the 5.4 m
+// track spacing (server/worldgen/metro.go mSEP) the central wall between the twin cells is 0.5 m thick
+const CELL_IN = -2.45, CELL_WALK = -1.6, CELL_OUT = 2.75, SPRING = 3.9, CROWN = 5.3;
 const WALK_TOP = PLAT_H;
 function cellProfile(lod) {
   const n = lod ? 4 : 8, pts = [[CELL_WALK, BED], [CELL_OUT, BED], [CELL_OUT, SPRING]];
@@ -311,10 +313,11 @@ function polyWall(g, mat, outer, holes, frame, nrm, col) {
     if (cr[0] * nrm[0] + cr[1] * nrm[1] + cr[2] * nrm[2] < 0) o.i.push(base[tris[i]], base[tris[i + 2]], base[tris[i + 1]]); else o.i.push(base[tris[i]], base[tris[i + 1]], base[tris[i + 2]]);
   }
 }
-// wall across the line at sample k (lateral u, height v above rail), with cell-shaped holes; dir = +1 faces forward (+chainage)
-function crossWall(g, S, k, outer, dir, mat, col, lod) {
+// wall across the line at sample k (lateral u, height v above rail), with cell-shaped holes; dir = +1 faces forward (+chainage);
+// cap(u): the holes stop at this height (a station hall lower than the tunnel's crown)
+function crossWall(g, S, k, outer, dir, mat, col, lod, cap = null) {
   const sep = S.sep(k), pts = CELL_PTS[0];
-  const holes = [-1, 1].map((side) => { const h = pts.slice(0, -1).map(([u, v]) => [side * (sep / 2 + u), v]); return side < 0 ? h : h.slice().reverse(); });
+  const holes = [-1, 1].map((side) => { const h = pts.slice(0, -1).map(([u, v]) => { const l = side * (sep / 2 + u); return [l, cap ? Math.min(v, cap(l)) : v]; }); return side < 0 ? h : h.slice().reverse(); });
   const x = S.x(k), z = S.z(k), y = S.y(k), rx = -S.tz(k), rz = S.tx(k);
   polyWall(g, mat, outer, holes, (u, v) => [x + rx * u, y + v, z + rz * u], [S.tx(k) * dir, 0, S.tz(k) * dir], col);
 }
@@ -758,10 +761,19 @@ function drawStationU(ctx, st, lod) {
     if (P.p) swall(P, F, a - 1.2, 0, a + 1.2, 0, yp, yp + 0.5, true);
   }
   // ---- end walls with the two cell openings
+  const capV = (l) => (isVault || isV3 ? vaultY(l) : yc) - yr - 0.02;          // the hall's ceiling over the cell openings (above rail)
   for (const [a, dir] of [[A0, 1], [A1, -1]]) {
     const outer = [[-Wh, BED], [Wh, BED], [Wh, yc - yr], [-Wh, yc - yr]];
     const S1 = { sep: () => sep, x: () => F.X(a, 0), z: () => F.Z(a, 0), y: () => yr, tx: () => F.ax, tz: () => F.az };
-    crossWall(g, S1, 0, outer, dir, wallMat, wall, lod);
+    crossWall(g, S1, 0, outer, dir, wallMat, wall, lod, capV);
+    // where the tunnel's arch rises above the hall's ceiling, a lintel closes the cell at the hall end (seen from the tunnel)
+    const arch = CELL_PTS[0].slice(2, -3);                                      // (CELL_OUT, SPRING) over the crown to (CELL_IN, SPRING)
+    for (const sd of [-1, 1]) for (let i = 0; i < arch.length - 1; i++) {
+      const l0 = sd * (sep / 2 + arch[i][0]), l1 = sd * (sep / 2 + arch[i + 1][0]), v0 = arch[i][1], v1 = arch[i + 1][1], c0 = Math.min(v0, capV(l0)), c1 = Math.min(v1, capV(l1));
+      if (v0 - c0 < 0.005 && v1 - c1 < 0.005) continue;
+      const q = [[a, l0, yr + c0], [a, l1, yr + c1], [a, l1, yr + v1], [a, l0, yr + v0]];      // the first triangle must not be degenerate
+      squad(g, F, wallMat, v1 - c1 < 0.005 ? [q[3], q[0], q[1], q[2]] : q, [-dir, 0, 0], wall);
+    }
     if (P.p) for (const sd of [-1, 1]) swall(P, F, a, sd * (sep / 2 + CELL_IN), a, sd * (sep / 2 - CELL_WALK + 0.0) * 0 + sd * 0.01, yb - 0.5, yc);
   }
   // ---- stairs / escalators and the vestibules
