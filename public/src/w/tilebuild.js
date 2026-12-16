@@ -16,6 +16,7 @@ import { treePart, furnPart } from './instmap.js';
 import { plotTreeSpots } from '../kit/fam_house.js';
 import { G, M, RNG, hex } from '../kit/geo.js';
 import { mentryTile } from '../kit/fam_metroentry.js';
+import { monumentTile } from '../kit/fam_statue.js';
 import { buildRoadTunnels, roadTunnelBelow } from '../kit/fam_roadtunnel.js';
 
 export const SINK = 0.7;
@@ -539,6 +540,17 @@ export function buildKit(json, meta, detail, inst = null, out = null) {
       if (detail < 2 && meta.physics !== false) { for (const k of ['segs', 'segIds', 'floors', 'ramps']) phys[k].push(...E.phys[k]); phys.buildings.push(...E.buildings); }
       for (let i = 0; i < E.lights.length; i += 5) { const tag = powerTag(json, meta, E.lights[i], E.lights[i + 2]); lights.push(E.lights[i], E.lights[i + 1], E.lights[i + 2], tag === 'g' ? -1 : +tag, 0); }
     } catch (e) { console.warn('metro entrances: ' + (e && e.stack || e)); }
+  }
+  // monuments on squares (public/src/kit/fam_statue.js): the statue on its plinth, the plinth's walls and steps
+  if (meta.h) {
+    try {
+      const Mo = monumentTile(meta.tx || 0, meta.tz || 0, (x, z) => heightAt(meta.h, x, z));
+      for (const d of Mo.draws) {
+        const t = split ? target(d.m[3], d.m[11], '0') : g; t.push(d.m); t.add(getPart(d.name, Math.min(detail, 2))); t.pop();
+        if (split) { const t1 = target(d.m[3], d.m[11], '1'); t1.push(d.m); t1.add(getPart(d.name, 1)); t1.pop(); }
+      }
+      if (detail < 2 && meta.physics !== false) for (const k of ['segs', 'segIds', 'floors', 'ramps']) phys[k].push(...Mo.phys[k]);
+    } catch (e) { console.warn('monuments: ' + (e && e.stack || e)); }
   }
   // terraces and car parks: furniture records like the furniture inside buildings (same ids, collision from FURN on both sides);
   // they do not depend on the detail level or the physics flag (only on the tile's data), so browser and server agree

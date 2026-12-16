@@ -93,4 +93,27 @@ for (const key of Object.keys(LANDMARKS)) {
   assert.equal(JSON.stringify(again.levels.map((L) => L.walls)), JSON.stringify(bp.levels.map((L) => L.walls)), `${key}: not deterministic`);
   console.log(`  ${key.padEnd(15)} ${nx}x${nz}  ext lod0 ${String(tr[0]).padStart(6)}  int ${String(ti).padStart(6)}  lod1 ${String(tr[1]).padStart(6)}  lod2 ${String(tr[2]).padStart(5)}  doors ${w.doors}  floor cells ${w.cells}  furniture ${furn}  collision segs ${w.segs}  ${ms} ms`);
 }
+// the Amir Temur statue (fam_statue.js): placed by the tile builder in its tile, budgets per lod, collision of the plinth
+if (!only || only.includes('amir_timur')) {
+  const { monumentTile, MONUMENTS, PLINTH } = await import('../../public/src/kit/fam_statue.js');
+  const mo = MONUMENTS[0], tx = Math.floor(mo.x / 256), tz = Math.floor(mo.z / 256);
+  const T = monumentTile(tx, tz, () => 10), none = monumentTile(tx + 1, tz, () => 10);
+  assert.equal(T.draws.length, 1, 'statue: drawn once in its tile'); assert.equal(none.draws.length, 0, 'statue: not in other tiles');
+  const B = [150000, 15000, 2000], tr = [];
+  for (let lod = 0; lod <= 2; lod++) { const p = getPart(mo.part, lod); tr.push(p.tris); assert.ok(p.tris <= B[lod], `statue lod${lod}: ${p.tris} triangles > ${B[lod]}`); }
+  assert.ok(tr[0] > 60000, 'statue lod0 should be detailed');
+  // steps: a floor per step, each a small rise above the last; walls round the plinth body from the top step up past the horse
+  const fl = []; for (let i = 0; i < T.phys.floors.length; i += 7) fl.push(T.phys.floors[i + 6] - 10);
+  assert.deepEqual(fl.map((y) => +y.toFixed(2)), PLINTH.steps.map((s) => s[2]), 'statue: one floor per step');
+  for (let i = 1; i < fl.length; i++) assert.ok(fl[i] - fl[i - 1] <= 0.25, 'statue: steps can be climbed');
+  for (const [L, W] of PLINTH.steps) assert.ok(Math.min(L - PLINTH.L, W - PLINTH.W) / 2 >= 0.5, 'statue: every step is wide enough to stand on');
+  const sg = T.phys.segs; let len = 0; for (let i = 0; i < sg.length; i += 7) { len += Math.hypot(sg[i + 2] - sg[i], sg[i + 3] - sg[i + 1]); assert.ok(sg[i + 4] - 10 <= fl[fl.length - 1] + 0.01 && sg[i + 5] - 10 >= PLINTH.slab + 7, 'statue: plinth walls from the top step past the horse'); }
+  const perim = 2 * (PLINTH.L + PLINTH.W) - (8 - 2 * Math.PI) * PLINTH.r; assert.ok(Math.abs(len - perim) < 0.6, `statue: walls close round the plinth (${len.toFixed(1)} of ${perim.toFixed(1)} m)`);
+  // walk round the plinth on the top step: every point 0.4 m outside the body is free of the walls
+  const lx = mo.x - tx * 256, lz = mo.z - tz * 256, c = mo.dir[0] / Math.hypot(...mo.dir), s = -mo.dir[1] / Math.hypot(...mo.dir);
+  const dSeg = (px, pz, i) => { const ax = sg[i], az = sg[i + 1], bx = sg[i + 2], bz = sg[i + 3], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(ax + dx * t - px, az + dz * t - pz); };
+  for (let a = 0; a < 64; a++) { const u = Math.cos(a / 64 * 2 * Math.PI), v = Math.sin(a / 64 * 2 * Math.PI), k = Math.min((PLINTH.L / 2 + 0.4) / Math.abs(u || 1e-9), (PLINTH.W / 2 + 0.4) / Math.abs(v || 1e-9));
+    const x = lx + u * k * c + v * k * s, z = lz - u * k * s + v * k * c; let m = 1e9; for (let i = 0; i < sg.length; i += 7) m = Math.min(m, dSeg(x, z, i)); assert.ok(m > 0.25, 'statue: the top step is walkable round the plinth'); }
+  console.log(`  amir_timur statue  lod0 ${tr[0]}  lod1 ${tr[1]}  lod2 ${tr[2]}  steps ${fl.length}  wall segs ${sg.length / 7}`);
+}
 console.log('All tests passed!');
