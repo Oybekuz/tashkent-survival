@@ -8,7 +8,7 @@ import (
 
 func supSim() (*Sim, *Tile) {
 	s := &Sim{Map: NewMap(), Players: map[int64]*Player{}, States: map[string]*TileState{"0_0": {}}, Dirty: map[string]bool{}, grid: map[int64][]*Zombie{}}
-	t := &Tile{Key: "0_0", pieces: map[string]int32{}}
+	t := &Tile{Key: "0_0"}
 	s.Map.Tiles["0_0"] = t
 	return s, t
 }
@@ -151,8 +151,10 @@ func TestCitySupport(t *testing.T) {
 			}
 		}
 	}
-	if len(tile.pieces) != 0 {
-		t.Errorf("%d wall pieces still stand on nothing", len(tile.pieces))
+	standing := 0
+	tile.eachPiece("", func(string) bool { standing++; return true })
+	if standing != 0 {
+		t.Errorf("%d wall pieces still stand on nothing", standing)
 	}
 	if !tile.roofless["b1"] {
 		t.Error("the roof did not come down")

@@ -30,12 +30,13 @@ func mtCeil(l float64) float64 {
 
 func metroSim(t *testing.T) (*Sim, *Tile) {
 	s := &Sim{Map: NewMap(), Players: map[int64]*Player{}, States: map[string]*TileState{"0_0": {}}, Dirty: map[string]bool{}, grid: map[int64][]*Zombie{}}
-	tile := &Tile{Key: "0_0", pieces: map[string]int32{}, Terr: &Terrain{H: make([]float32, terrNA*terrNA)}}
+	tile := &Tile{Key: "0_0", Terr: &Terrain{H: make([]float32, terrNA*terrNA)}}
 	m := s.Map
 	m.Tiles["0_0"] = tile
 	m.byXZ[skey(0, 0)] = tile
 	wall := func(x0, z0, x1, z1, y0, y1 float64, block uint8) {
-		sg := &Seg{X0: x0, Z0: z0, X1: x1, Z1: z1, Y0: y0, Y1: y1, Type: SegWall, Block: block, R: 0.13, Tile: tile}
+		sg := NewSeg(x0, z0, x1, z1, y0, y1, 0.13, SegWall, block)
+		sg.Tile = tile
 		m.Col.Add(sg)
 		tile.segs = append(tile.segs, sg)
 	}

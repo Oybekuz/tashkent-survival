@@ -31,14 +31,14 @@ func (m *Map) navGrid(b *Building, y float64) *navGrid {
 	nx, nz, mid := b.Nx, b.Nz, y+1.0
 	V, H := make([]float64, (nx+1)*nz), make([]float64, nx*(nz+1))
 	for _, s := range b.Tile.segs {
-		if s.Type != SegWall || s.Block&1 == 0 || s.Y0 > mid || s.Y1 < mid || !s.in {
+		if s.Type != SegWall || s.Block&1 == 0 || s.Y0() > mid || s.Y1() < mid || !s.in {
 			continue
 		}
-		if math.Max(s.X0, s.X1) < b.MinX-0.5 || math.Min(s.X0, s.X1) > b.MaxX+0.5 || math.Max(s.Z0, s.Z1) < b.MinZ-0.5 || math.Min(s.Z0, s.Z1) > b.MaxZ+0.5 {
+		if math.Max(s.X0(), s.X1()) < b.MinX-0.5 || math.Min(s.X0(), s.X1()) > b.MaxX+0.5 || math.Max(s.Z0(), s.Z1()) < b.MinZ-0.5 || math.Min(s.Z0(), s.Z1()) > b.MaxZ+0.5 {
 			continue
 		}
-		u0, v0 := b.toCell(s.X0, s.Z0)
-		u1, v1 := b.toCell(s.X1, s.Z1)
+		u0, v0 := b.toCell(s.X0(), s.Z0())
+		u1, v1 := b.toCell(s.X1(), s.Z1())
 		if math.Abs(u0-u1) < 0.05 && math.Abs(u0-math.Round(u0)) < 0.12 {
 			i := int(math.Round(u0))
 			if i < 0 || i > nx {
