@@ -893,6 +893,30 @@ func Classify(m *Map, log func(...any)) *Classified {
 			}
 		}
 	}
+	// a landmark whose map object is not a building itself (a stadium's grounds, a theme park) gives its key to the named
+	// building on it (LandmarkBuilding), unless a building already carries the key
+	for key, sid := range LandmarkBuilding {
+		has := false
+		for _, b := range C.B {
+			has = has || b.LM == key
+		}
+		for _, b := range C.B {
+			if !has && b.SID == sid {
+				b.LM = key
+				if g := C.LmGeo[key]; g == nil || g.Area() < b.P.Area() {
+					C.LmGeo[key] = MPoly{b.P}
+				}
+				break
+			}
+		}
+	}
 	log("kinds ", kindCount)
 	return C
+}
+
+// LandmarkBuilding: the building that carries the key of a landmark whose own map object is an area without a building
+// (the stadium bowl on Pakhtakor's grounds, the castle of Magic City).
+var LandmarkBuilding = map[string]string{
+	"pakhtakor":  "r9094093",
+	"magic_city": "w1156064841",
 }

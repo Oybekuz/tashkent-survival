@@ -534,6 +534,11 @@ func (w *World) Buildings(inp *BuildingsIn) *BuildingsOut {
 			}
 			if I > 0.5*oarea[sm] {
 				dropped[cand[sm]] = true
+				// a landmark drawn inside a larger building (the Hilton tower on its podium): the larger one carries its key
+				lg := i + j - sm
+				if s, l := C.B[cand[sm]], C.B[cand[lg]]; s.LM != "" && l.LM == "" {
+					l.LM = s.LM
+				}
 			}
 		}
 	}
