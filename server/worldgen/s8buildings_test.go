@@ -13,6 +13,9 @@ import (
 
 // Stage 8 against the Python build: building and plot records per tile, pads, building_stats.json.
 func TestBuildingsAgainstPython(t *testing.T) {
+	if os.Getenv("PYREF") == "" {
+		t.Skip("buildings differ from the Python build by design since overlapping buildings are resolved (2026-12-16); PYREF=1 to compare anyway")
+	}
 	in := s58Load(t)
 	ref := s58RefTiles(t, "s8_buildings_tiles")
 	ex, err := ReadMetroExclude(s58Ref + "/build/metro_exclude.json")

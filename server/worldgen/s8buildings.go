@@ -496,12 +496,57 @@ func (w *World) Buildings(inp *BuildingsIn) *BuildingsOut {
 	}
 	var pads []Pad
 	stats := &s8Counter{}
+	// Mapped buildings that overlap (2026-12-16): the map often has a building drawn again inside another (a part, the
+	// relation and its outer way, two imports of one block). When more than half of the smaller one lies in the larger,
+	// the smaller is left out; otherwise the smaller one's grid gives up the cells over the larger, and either one's
+	// cells that only the 0.35 m growth put over its neighbour are cleared, so no two buildings stand in each other.
+	var cand []int
+	for bi, b := range C.B {
+		if !inp.Plots.Handled[bi] && !ex[fmt.Sprint(b.ID())] {
+			cand = append(cand, bi)
+		}
+	}
+	candAt := make(map[int]int, len(cand))
+	obox, oarea := make([]Box, len(cand)), make([]float64, len(cand))
+	for i, bi := range cand {
+		candAt[bi], obox[i], oarea[i] = i, C.B[bi].P.Box(), C.B[bi].P.Area()
+	}
+	otree := NewSTRTree(obox)
+	larger := func(i, j int) bool { // is candidate i the larger of the two (ties: the earlier map object)
+		if oarea[i] != oarea[j] {
+			return oarea[i] > oarea[j]
+		}
+		return cand[i] < cand[j]
+	}
+	dropped := map[int]bool{}
+	for i := range cand {
+		for _, j := range otree.Query(obox[i]) {
+			if j <= i {
+				continue
+			}
+			I := InterArea(MPoly{C.B[cand[i]].P}, MPoly{C.B[cand[j]].P})
+			if I <= 0 {
+				continue
+			}
+			sm := j
+			if larger(j, i) {
+				sm = i
+			}
+			if I > 0.5*oarea[sm] {
+				dropped[cand[sm]] = true
+			}
+		}
+	}
 	for bi, b := range C.B {
 		if inp.Plots.Handled[bi] {
 			continue
 		}
 		if ex[fmt.Sprint(b.ID())] {
 			stats.inc("skip_metro")
+			continue
+		}
+		if dropped[bi] {
+			stats.inc("skip_overlap")
 			continue
 		}
 		poly := b.P
@@ -597,6 +642,32 @@ func (w *World) Buildings(inp *BuildingsIn) *BuildingsOut {
 				q := Pt{cx + lx*ca - lz*sa, cz + lx*sa + lz*ca}
 				wpt[j*gx+i] = q
 				inside[j*gx+i] = grown.hit(q)
+			}
+		}
+		if me, ok := candAt[bi]; ok {
+			carved := false
+			for _, j := range otree.Query(obox[me].Grow(1)) {
+				if j == me || dropped[cand[j]] {
+					continue
+				}
+				other, big := C.B[cand[j]].P, larger(j, me)
+				for c, q := range wpt {
+					if inside[c] && other.Contains(q) && (big || !poly.Contains(q)) {
+						inside[c], carved = false, true
+					}
+				}
+			}
+			if carved {
+				anyIn := false
+				for _, v := range inside {
+					anyIn = anyIn || v
+				}
+				if !anyIn {
+					stats.inc("skip_overlap")
+					pads = pads[:len(pads)-1]
+					continue
+				}
+				stats.inc("carved_overlap")
 			}
 		}
 		// the part over an open cut (trench, its walls and half a cell) is left out: a floor or a wall would hang across
