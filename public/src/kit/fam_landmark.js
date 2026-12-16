@@ -30,6 +30,7 @@ export const LM_DATA = {
   dustlik: { tile: [-13, 1], rec: { x: 121.9, z: 21.5, a: 1.647, nx: 107, nz: 91 }, poly: [-3279.9, 351.8, -3269.8, 352.6, -3269.3, 345.8, -3261.2, 346.4, -3261.7, 353.3, -3224.7, 356.1, -3224.3, 350.2, -3199.4, 352.1, -3199.8, 358.1, -3162.6, 360.9, -3162.1, 354.2, -3152.7, 354.9, -3153.2, 361.2, -3144.3, 361.8, -3139.5, 298.1, -3151.3, 297.2, -3148.7, 263.8, -3140.3, 264.5, -3135.5, 202.7, -3267.4, 192.8, -3272.1, 253.6, -3261.6, 254.4, -3264.2, 288.4, -3275.0, 287.6] },
   circus: { tile: [-12, -6], rec: { x: 4, z: 34, a: -1.513, nx: 95, nz: 61 }, poly: [-3112.2, -1528.2, -3082.3, -1526.6, -3083.1, -1498.7, -3091.6, -1495.2, -3100.0, -1487.9, -3105.6, -1478.5, -3108.1, -1467.7, -3107.0, -1456.7, -3102.5, -1446.6, -3095.1, -1438.4, -3085.4, -1432.9, -3074.5, -1430.7, -3062.5, -1432.2, -3051.7, -1437.7, -3043.5, -1446.5, -3038.7, -1457.5, -3038.0, -1469.5, -3041.4, -1481.0, -3048.5, -1490.8, -3058.2, -1497.3, -3057.4, -1525.3, -3021.0, -1523.4, -3018.5, -1570.7, -3030.5, -1571.4, -3032.0, -1537.2, -3098.2, -1540.8, -3097.0, -1561.3, -3039.6, -1558.0, -3038.8, -1572.0, -3109.4, -1576.1] },
   humo: { tile: [-10, 1], rec: { x: 234.7, z: 98.4, a: 2.094, nx: 132, nz: 79 }, poly: [-2399.6, 396.9, -2399.6, 406.6, -2392.1, 425.3, -2384.6, 433.5, -2368.0, 443.4, -2359.0, 445.7, -2347.6, 444.7, -2336.2, 441.3, -2309.6, 421.5, -2281.9, 391.6, -2270.2, 375.7, -2249.1, 340.9, -2244.9, 322.6, -2247.2, 305.6, -2253.4, 291.1, -2262.4, 279.3, -2273.4, 270.2, -2286.2, 263.9, -2300.6, 260.6, -2314.4, 260.6, -2328.0, 264.4, -2338.5, 270.5, -2349.9, 281.5, -2359.9, 295.7, -2377.6, 327.6, -2391.6, 364.8] },
+  bunyodkor: { tile: [-22, 13], rec: { x: 21.9, z: 143.1, a: 1.608, nx: 144, nz: 120 }, poly: [-5700.2, 3469.5, -5697.8, 3508.6, -5694.0, 3528.9, -5689.6, 3540.8, -5683.9, 3551.4, -5677.6, 3558.7, -5670.2, 3564.6, -5652.7, 3573.7, -5641.7, 3576.5, -5615.5, 3579.1, -5600.2, 3579.3, -5572.4, 3574.8, -5551.3, 3566.4, -5543.1, 3560.2, -5535.6, 3552.4, -5530.2, 3542.5, -5524.1, 3518.3, -5520.6, 3489.8, -5519.9, 3471.3, -5523.2, 3430.2, -5525.9, 3416.0, -5533.8, 3395.7, -5545.0, 3381.9, -5559.4, 3373.0, -5576.9, 3366.7, -5587.7, 3364.9, -5619.1, 3363.0, -5651.8, 3369.8, -5670.5, 3378.4, -5681.8, 3387.8, -5690.4, 3401.4, -5696.7, 3427.3] },
   hotel_uz: { tile: [1, -1], rec: { x: -1.1, z: 233.1, a: 1.485, nx: 60, nz: 25 }, poly: [233.2, -60.5, 248.5, -24.1, 248.7, -16.4, 239.9, 17.1, 258.2, 21.8, 268, -14, 273.6, -14.3, 272.5, -33.1, 264.1, -32.6, 248.8, -67.5] },
 };
 
@@ -653,6 +654,92 @@ defLandmark('humo', {
     let k = 0; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { if (!at(i, j)) continue;
       if (at(i + 1, j) && inA(i, j) !== inA(i + 1, j)) L.walls.push([i + 1, j, 1, 0, k++ % 8 === 0 ? 'door' : 'wall', null]);
       if (at(i, j + 1) && inA(i, j) !== inA(i, j + 1)) L.walls.push([i, j + 1, 0, 0, k++ % 8 === 0 ? 'door' : 'wall', null]); }
+    return bp;
+  },
+});
+
+// ==============================================================================================================================
+// Milliy (Bunyodkor) Stadium (2012): football bowl under a white ring roof, a facade of white fins over glass, the pitch inside.
+// The concourse under the stands is the grid storey; four tunnels lead from it to the pitch; the space under the stands is closed.
+// ==============================================================================================================================
+defMaterial('lm_pitch', { color: [0.11, 0.3, 0.08], rough: 0.95, metal: 0 });
+defMaterial('lm_seat', { color: [1, 1, 1], rough: 0.5, metal: 0 });
+defStyle('lm_stadium', { ext: 'concrete_panel', extTint: [1.15, 1.15, 1.15], int: 'plaster_white', plinth: 'concrete', plinthTint: [0.6, 0.6, 0.6], plinthH: 0.3, floor: 'concrete', floorTint: [0.8, 0.8, 0.78],
+  frames: [hex(0x9a9ea2)], glassLit: 0.25, window: { w: 1.3, h: 3.6, sill: 0.2 } });
+const STAD = { sIn: 0.64, sConc: 0.8, sTop: 0.95, roof0: 1.0, roof1: 0.73, yRoof: 33, yTop: 27, fin: 34, glassIn: 2.6 };
+// the bowl's geometry from the outline alone (model and grid agree): rings, centre, the four tunnels (cell bands)
+function stadGeo(F) {
+  const P1 = resample(inset(F.P, 0.8), 5.5), c = centroid(P1), ring = (s) => P1.map(([x, z]) => [c[0] + (x - c[0]) * s, c[1] + (z - c[1]) * s]);
+  const bj = Math.round(c[1] / CELL - 1.5), bi = Math.round(c[0] / CELL - 1.5);
+  const tunnels = [{ axis: 'x', sg: 1, lo: bj * CELL, hi: (bj + 3) * CELL }, { axis: 'x', sg: -1, lo: bj * CELL, hi: (bj + 3) * CELL }, { axis: 'z', sg: 1, lo: bi * CELL, hi: (bi + 3) * CELL }, { axis: 'z', sg: -1, lo: bi * CELL, hi: (bi + 3) * CELL }];
+  const inBand = (x, z, t) => (t.axis === 'x' ? z > t.lo && z < t.hi && (x - c[0]) * t.sg > 0 : x > t.lo && x < t.hi && (z - c[1]) * t.sg > 0);
+  const Q = ring(STAD.sIn), Qc = ring(STAD.sConc), wall = [];
+  // the pitch wall: the inner ring minus the tunnel mouths
+  for (let i = 0; i < Q.length; i++) { const a = Q[i], b = Q[(i + 1) % Q.length], n = 24; let run = null;
+    for (let k = 0; k <= n; k++) { const t = k / n, p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], open = tunnels.some((T) => inBand(p[0], p[1], T));
+      if (!open && !run) run = [p, p]; else if (!open) run[1] = p; else if (run) { wall.push(run); run = null; } }
+    if (run) wall.push(run); }
+  // tunnel cells: centres in a band, between the pitch ring and the concourse ring
+  const tcell = (i, j) => { const x = (i + 0.5) * CELL, z = (j + 0.5) * CELL; return tunnels.some((T) => inBand(x, z, T)) && inPoly(x, z, Qc) && !inPoly(x, z, Q); };
+  return { P1, c, ring, tunnels, Q, Qc, wall, tcell };
+}
+defLandmark('bunyodkor', {
+  height: 36,
+  model(F) {
+    const S = stadGeo(F), { P1, c, ring } = S, phys = new Phys(), nx = F.D0.rec.nx, nz = F.D0.rec.nz;
+    for (const [a, b] of S.wall) phys.seg(a, b, 0, 4.65, 0);
+    // the band edges between the tunnels' last cells and the pitch ring (no way into the space under the stands)
+    for (const T of S.tunnels) for (const e of [T.lo, T.hi]) { let pin = null, pout = null;
+      for (let t = 0; t <= 400; t++) { const d = t * 0.25, p = T.axis === 'x' ? [c[0] + T.sg * d, e] : [e, c[1] + T.sg * d]; if (!pin && !inPoly(p[0], p[1], S.Q)) pin = p; if (!pout && !inPoly(p[0], p[1], S.Qc)) { pout = p; break; } }
+      if (pin && pout) phys.seg([pin[0] - (T.axis === 'x' ? T.sg * 1.6 : 0), pin[1] - (T.axis === 'z' ? T.sg * 1.6 : 0)], pout, 0, 4.65, 0); }
+    // pitch markings (the pitch 105 x 68 along x)
+    const pl = 52.5, pw = 34;
+    function draw(g, lod) {
+      const W = [1.25, 1.25, 1.25];
+      // facade: fins on every outline point, glass behind, a crown band; the ring roof (both faces)
+      const P2 = inset(F.P, 2.2);
+      extrude(g, 'lm_glass', P2, lod >= 2 ? 0 : 4.65, STAD.fin - 3);
+      for (let i = 0; i < P1.length; i++) { const p = P1[i], q = P1[(i + 1) % P1.length], d = [q[0] - p[0], q[1] - p[1]], L = Math.hypot(...d), u = [d[0] / L, d[1] / L], nn = [u[1], -u[0]];
+        const out = inPoly(p[0] + nn[0] * 0.5, p[1] + nn[1] * 0.5, P1) ? [-nn[0], -nn[1]] : nn, f = { a: p, u, n: out, L };
+        if (lod < 2) { g.push(facetM(f)); g.box('concrete_panel', -0.35, 0, -1.4, 0.35, STAD.fin, 0, { skip: 'yz', color: W }); g.pop(); } }
+      extrude(g, 'concrete_panel', P1, STAD.fin - 3, STAD.fin, { color: W });
+      const R0 = ring(STAD.roof0), R1 = ring(STAD.roof1);
+      for (let i = 0; i < R0.length; i++) { const j = (i + 1) % R0.length;
+        g.quad('lm_alu', [R0[i][0], STAD.fin, R0[i][1]], [R1[i][0], STAD.yRoof, R1[i][1]], [R1[j][0], STAD.yRoof, R1[j][1]], [R0[j][0], STAD.fin, R0[j][1]], { color: [1.2, 1.2, 1.2], double: true });
+        if (lod < 2) g.quad('lm_alu', [R1[i][0], STAD.yRoof, R1[i][1]], [R1[i][0], STAD.yRoof - 1.2, R1[i][1]], [R1[j][0], STAD.yRoof - 1.2, R1[j][1]], [R1[j][0], STAD.yRoof, R1[j][1]], { color: [1.1, 1.1, 1.1], double: true }); }
+      // stands: risers and treads from the pitch wall up to the back row; two tiers of colour
+      const K = lod >= 2 ? 3 : lod ? 6 : 26, yA = 4.65, yB = STAD.yTop;
+      for (let k = 0; k < K; k++) { const s0 = STAD.sIn + (STAD.sTop - STAD.sIn) * k / K, s1 = STAD.sIn + (STAD.sTop - STAD.sIn) * (k + 1) / K, A = ring(s0), B = ring(s1), y = yA + (yB - yA) * k / K, y1 = yA + (yB - yA) * (k + 1) / K;
+        const col = k < K * 0.45 ? [0.12, 0.3, 0.75] : k < K * 0.5 ? [0.9, 0.9, 0.9] : [0.1, 0.24, 0.62];
+        for (let i = 0; i < A.length; i++) { const j = (i + 1) % A.length;
+          if (lod < 2) g.quad('concrete', [A[j][0], y, A[j][1]], [A[i][0], y, A[i][1]], [A[i][0], y1, A[i][1]], [A[j][0], y1, A[j][1]], { color: [0.75, 0.75, 0.74], double: true });
+          g.quad(lod < 2 ? 'lm_seat' : 'lm_seat', [A[i][0], lod < 2 ? y1 : y, A[i][1]], [B[i][0], y1, B[i][1]], [B[j][0], y1, B[j][1]], [A[j][0], lod < 2 ? y1 : y, A[j][1]], { color: col, double: true }); } }
+      // pitch wall (with the tunnel mouths), pitch, markings, goals
+      for (const [a, b] of S.wall) { const d = [b[0] - a[0], b[1] - a[1]], L = Math.hypot(...d); if (L < 0.05) continue; const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], n = [m[0] - c[0], m[1] - c[1]], nl = Math.hypot(...n);
+        wallQuad(g, 'concrete', a, b, 0, yA + 0.9, [-n[0] / nl, -n[1] / nl], { color: [0.8, 0.8, 0.78] }); }
+      cap(g, 'lm_pitch', S.Q, 0.15, true, { color: [0.95, 1.0, 0.95] });
+      if (lod < 2) { for (let k = 0; k < 14; k++) if (k % 2) g.box('lm_pitch', c[0] - pl + k * 2 * pl / 14, 0.155, c[1] - pw, c[0] - pl + (k + 1) * 2 * pl / 14, 0.16, c[1] + pw, { only: 'Y', color: [1.25, 1.3, 1.2] });
+        const line = (x0, z0, x1, z1) => g.box('plaster_white', Math.min(x0, x1) - 0.06, 0.165, Math.min(z0, z1) - 0.06, Math.max(x0, x1) + 0.06, 0.17, Math.max(z0, z1) + 0.06, { only: 'Y', color: [1.3, 1.3, 1.3] });
+        line(c[0] - pl, c[1] - pw, c[0] + pl, c[1] - pw); line(c[0] - pl, c[1] + pw, c[0] + pl, c[1] + pw); line(c[0] - pl, c[1] - pw, c[0] - pl, c[1] + pw); line(c[0] + pl, c[1] - pw, c[0] + pl, c[1] + pw); line(c[0], c[1] - pw, c[0], c[1] + pw);
+        for (const sg of [-1, 1]) { const x = c[0] + sg * pl, x1 = x - sg * 16.5; line(x1, c[1] - 20.15, x1, c[1] + 20.15); line(x, c[1] - 20.15, x1, c[1] - 20.15); line(x, c[1] + 20.15, x1, c[1] + 20.15);
+          for (const z of [-3.66, 3.66]) g.bar('plaster_white', [x, 0, c[1] + z], [x, 2.44, c[1] + z], 0.06, 0.06, { seg: 6, color: [1.4, 1.4, 1.4] });
+          g.bar('plaster_white', [x, 2.44, c[1] - 3.66], [x, 2.44, c[1] + 3.66], 0.06, 0.06, { seg: 6, color: [1.4, 1.4, 1.4] }); }
+        if (!lod) for (let k = 0; k < 24; k++) { const a0 = k / 24 * Math.PI * 2, a1 = (k + 1) / 24 * Math.PI * 2; g.bar('plaster_white', [c[0] + Math.cos(a0) * 9.15, 0.17, c[1] + Math.sin(a0) * 9.15], [c[0] + Math.cos(a1) * 9.15, 0.17, c[1] + Math.sin(a1) * 9.15], 0.06, 0.06, { seg: 3, color: [1.3, 1.3, 1.3] }); } }
+    }
+    return { draw, phys };
+  },
+  grid(spec, F) {
+    const S = stadGeo(F), { nx, nz } = spec, out = cellsIn(spec, inset(F.P, STAD.glassIn)), fm = new Uint8Array(nx * nz);
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = (i + 0.5) * CELL, z = (j + 0.5) * CELL; if ((out[i + j * nx] && !inPoly(x, z, S.Qc)) || (spec.mask[i + j * nx] && S.tcell(i, j))) fm[i + j * nx] = 1; }
+    const inner = (i, j) => inPoly((i + 0.5) * CELL, (j + 0.5) * CELL, S.Qc);
+    const piece = (i, j, axis, face, side) => { const oi = axis === 1 ? (face > 0 ? i : i - 1) : i, oj = axis === 0 ? (face > 0 ? j : j - 1) : j; return inner(oi, oj) ? 'wall' : 'win_tall'; };
+    const doors = []; for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2 + 0.13; let p = null; for (let d = 40; d < 140; d += 0.5) { const q = [S.c[0] + Math.cos(a) * d, S.c[1] + Math.sin(a) * d]; if (!inPoly(q[0], q[1], inset(F.P, STAD.glassIn))) { p = q; break; } } if (p) doors.push(p); }
+    for (const T of S.tunnels) { const m = (T.lo + T.hi) / 2; let p = null; for (let d = 30; d < 120; d += 0.25) { const q = T.axis === 'x' ? [S.c[0] + T.sg * d, m] : [m, S.c[1] + T.sg * d]; if (!inPoly(q[0], q[1], S.Q)) { p = q; break; } } if (p) doors.push(p); }
+    const cuts = []; for (let i = 12; i < nx - 6; i += 14) cuts.push([1, i, 4]); for (let j = 12; j < nz - 6; j += 14) cuts.push([0, j, 4]);
+    const typeAt = (i, j, n) => (S.tcell(i, j) ? 'corridor' : n <= 3 ? 'bath' : n <= 24 ? 'office' : n <= 80 ? 'shop' : 'lm_foyer');
+    const bp = hall(spec, keepLargest(fm, nx, nz), { style: 'lm_stadium', h: 4.5, piece, doors, door: 'door_glass', cuts, typeAt });
+    // the tunnels stay open through the partitions
+    const L = bp.levels[0]; L.walls = L.walls.filter((w) => w[3] !== 0 || !(w[2] === 1 ? S.tcell(w[0] - 1, w[1]) && S.tcell(w[0], w[1]) : S.tcell(w[0], w[1] - 1) && S.tcell(w[0], w[1])));
     return bp;
   },
 });
