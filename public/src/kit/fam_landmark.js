@@ -29,6 +29,7 @@ export const LM_DATA = {
   senate: { tile: [-3, 1], rec: { x: 142.6, z: 156.8, a: -2.842, nx: 110, nz: 72 }, poly: [-696.6, 363.7, -630.8, 384.2, -634.9, 397.9, -657.3, 391.0, -665.3, 416.6, -680.3, 411.9, -684.6, 425.0, -669.5, 429.9, -677.0, 453.7, -580.2, 483.6, -573.8, 463.1, -569.6, 464.4, -568.6, 461.3, -555.3, 465.5, -549.9, 448.3, -563.2, 444.2, -562.4, 441.5, -566.4, 440.3, -560.4, 421.0, -627.4, 400.3, -623.0, 386.6, -556.9, 407.1, -552.3, 392.3, -614.5, 373.0, -610.6, 360.7, -624.7, 356.2, -628.7, 368.5, -692.0, 348.9] },
   dustlik: { tile: [-13, 1], rec: { x: 121.9, z: 21.5, a: 1.647, nx: 107, nz: 91 }, poly: [-3279.9, 351.8, -3269.8, 352.6, -3269.3, 345.8, -3261.2, 346.4, -3261.7, 353.3, -3224.7, 356.1, -3224.3, 350.2, -3199.4, 352.1, -3199.8, 358.1, -3162.6, 360.9, -3162.1, 354.2, -3152.7, 354.9, -3153.2, 361.2, -3144.3, 361.8, -3139.5, 298.1, -3151.3, 297.2, -3148.7, 263.8, -3140.3, 264.5, -3135.5, 202.7, -3267.4, 192.8, -3272.1, 253.6, -3261.6, 254.4, -3264.2, 288.4, -3275.0, 287.6] },
   circus: { tile: [-12, -6], rec: { x: 4, z: 34, a: -1.513, nx: 95, nz: 61 }, poly: [-3112.2, -1528.2, -3082.3, -1526.6, -3083.1, -1498.7, -3091.6, -1495.2, -3100.0, -1487.9, -3105.6, -1478.5, -3108.1, -1467.7, -3107.0, -1456.7, -3102.5, -1446.6, -3095.1, -1438.4, -3085.4, -1432.9, -3074.5, -1430.7, -3062.5, -1432.2, -3051.7, -1437.7, -3043.5, -1446.5, -3038.7, -1457.5, -3038.0, -1469.5, -3041.4, -1481.0, -3048.5, -1490.8, -3058.2, -1497.3, -3057.4, -1525.3, -3021.0, -1523.4, -3018.5, -1570.7, -3030.5, -1571.4, -3032.0, -1537.2, -3098.2, -1540.8, -3097.0, -1561.3, -3039.6, -1558.0, -3038.8, -1572.0, -3109.4, -1576.1] },
+  humo: { tile: [-10, 1], rec: { x: 234.7, z: 98.4, a: 2.094, nx: 132, nz: 79 }, poly: [-2399.6, 396.9, -2399.6, 406.6, -2392.1, 425.3, -2384.6, 433.5, -2368.0, 443.4, -2359.0, 445.7, -2347.6, 444.7, -2336.2, 441.3, -2309.6, 421.5, -2281.9, 391.6, -2270.2, 375.7, -2249.1, 340.9, -2244.9, 322.6, -2247.2, 305.6, -2253.4, 291.1, -2262.4, 279.3, -2273.4, 270.2, -2286.2, 263.9, -2300.6, 260.6, -2314.4, 260.6, -2328.0, 264.4, -2338.5, 270.5, -2349.9, 281.5, -2359.9, 295.7, -2377.6, 327.6, -2391.6, 364.8] },
   hotel_uz: { tile: [1, -1], rec: { x: -1.1, z: 233.1, a: 1.485, nx: 60, nz: 25 }, poly: [233.2, -60.5, 248.5, -24.1, 248.7, -16.4, 239.9, 17.1, 258.2, 21.8, 268, -14, 273.6, -14.3, 272.5, -33.1, 264.1, -32.6, 248.8, -67.5] },
 };
 
@@ -602,3 +603,56 @@ defLandmark('circus', {
 });
 // the record's mask rebuilt from the outline (for the parts drawn without a spec: viewer and export); cells whose centre is inside
 function maskOf(F, nx, nz) { const m = new Uint8Array(nx * nz); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (inPoly((i + 0.5) * CELL, (j + 0.5) * CELL, F.P)) m[i + j * nx] = 1; return m; }
+
+// an outline resampled to points about `step` metres apart (corners kept)
+export function resample(P, step) { const out = []; for (const f of facets(P)) { const n = Math.max(1, Math.round(f.L / step)); for (let k = 0; k < n; k++) out.push([f.a[0] + f.u[0] * f.L * k / n, f.a[1] + f.u[1] * f.L * k / n]); } return out; }
+const centroid = (P) => { let x = 0, z = 0, A = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length], c = p[0] * q[1] - q[0] * p[1]; A += c; x += (p[0] + q[0]) * c; z += (p[1] + q[1]) * c; } return [x / (3 * A), z / (3 * A)]; };
+
+// ==============================================================================================================================
+// Humo Arena (2019): the ice arena under a long cushion roof of silver panels with dark glazed grooves running down to its edge
+// (the wings of the Humo bird), the edge overhanging a glass hall all round.
+// ==============================================================================================================================
+defMaterial('lm_alu', { color: [0.78, 0.8, 0.82], rough: 0.32, metal: 0.55 });                        // aluminium roof and fascia panels
+defStyle('lm_humo', { ext: 'concrete_panel', extTint: [1.1, 1.12, 1.15], int: 'plaster_white', plinth: 'concrete', plinthTint: [0.6, 0.6, 0.6], plinthH: 0.3, floor: 'tiles_floor', floorTint: [0.85, 0.85, 0.85],
+  frames: [hex(0x9a9ea2)], glassLit: 0.3, window: { w: 1.3, h: 3.6, sill: 0.2 } });
+const HUMO = { edge: 15.5, top: 31, under: 12.5, glassIn: 3.6, rows: 9 };
+defLandmark('humo', {
+  height: 33,
+  model(F) {
+    const P1 = resample(inset(F.P, 0.8), 6.5), P3 = inset(F.P, HUMO.glassIn), c = centroid(P1), K = HUMO.rows, phys = new Phys();
+    const ring = (s) => P1.map(([x, z]) => [c[0] + (x - c[0]) * s, c[1] + (z - c[1]) * s]);
+    const rowS = (k) => 1 - 0.93 * k / K, rowY = (k) => HUMO.edge + (HUMO.top - HUMO.edge) * Math.sqrt(1 - (rowS(k) - 0.07) ** 2 / 0.93 ** 2 * 0.98);
+    function draw(g, lod) {
+      // the glass hall under the edge, an aluminium band at the top of the grid storey, mullions
+      extrude(g, 'lm_glass', P3, lod >= 2 ? 0 : 5.4, HUMO.under);
+      if (lod < 2) { extrude(g, 'lm_alu', P3, 4.65, 5.4, { color: [1.1, 1.1, 1.1] });
+        if (!lod) for (const f of facets(P3)) { const n = Math.max(1, Math.round(f.L / 3)); g.push(facetM(f)); for (let k = 0; k < n; k++) g.box('lm_alu', k * f.L / n - 0.08, 5.4, 0, k * f.L / n + 0.08, HUMO.under, 0.25, { skip: 'yYz' }); g.pop(); } }
+      // the roof edge: fascia, soffit back to the glass
+      const R0 = ring(1); extrude(g, 'lm_alu', R0, HUMO.under, HUMO.edge, { color: [1.15, 1.15, 1.15] });
+      if (lod < 2) cap(g, 'lm_alu', R0, HUMO.under, false, { color: [0.85, 0.86, 0.88] });
+      // the cushion roof: rows from the edge to the crown; every third strip a dark glazed groove down to the edge
+      const step = lod >= 2 ? 3 : lod ? 2 : 1, rows = []; for (let k = 0; k <= K; k += step) rows.push(k); if (rows[rows.length - 1] !== K) rows.push(K);
+      const n = P1.length;
+      for (let r = 0; r < rows.length - 1; r++) { const A = ring(rowS(rows[r])), B = ring(rowS(rows[r + 1])), ya = rowY(rows[r]), yb = rowY(rows[r + 1]);
+        for (let i = 0; i < n; i++) { const j = (i + 1) % n, groove = lod < 2 && i % 3 === 0 && rows[r] < K * 0.7;
+          const e1 = [B[i][0] - A[i][0], B[i][1] - A[i][1]], e2 = [A[j][0] - A[i][0], A[j][1] - A[i][1]], up = e1[1] * e2[0] - e1[0] * e2[1] > 0;
+          const q = up ? [[A[i], ya], [B[i], yb], [B[j], yb], [A[j], ya]] : [[A[j], ya], [B[j], yb], [B[i], yb], [A[i], ya]];
+          g.quad(groove ? 'lm_glass' : 'lm_alu', ...q.map(([p, y]) => [p[0], y, p[1]]), { color: groove ? [1, 1, 1] : [1.12, 1.13, 1.15] }); } }
+      const T = ring(rowS(K)); cap(g, 'lm_alu', T, rowY(K), true, { color: [1.12, 1.13, 1.15] });
+      if (!lod) for (let i = 0; i < n; i += 3) g.bar('lm_alu', [P1[i][0], HUMO.edge + 0.1, P1[i][1]], [c[0] + (P1[i][0] - c[0]) * rowS(K * 0.7), rowY(K * 0.7) + 0.1, c[1] + (P1[i][1] - c[1]) * rowS(K * 0.7)], 0.12, 0.12, { seg: 4, color: [1.2, 1.2, 1.2] });
+    }
+    return { draw, phys };
+  },
+  grid(spec, F) {
+    const fm = cellsIn(spec, inset(F.P, HUMO.glassIn + 0.4)), { nx, nz } = spec, P = inset(F.P, HUMO.glassIn + 0.4), c = centroid(P), doors = [];
+    for (let k = 0; k < 10; k++) { const t = k / 10; const f = facets(P); let L = f.reduce((s, q) => s + q.L, 0) * t; for (const q of f) { if (L <= q.L) { doors.push([q.a[0] + q.u[0] * L, q.a[1] + q.u[1] * L]); break; } L -= q.L; } }
+    const typeAt = (i, j, n) => (Math.hypot(((i + 0.5) * CELL - c[0]) / 62, ((j + 0.5) * CELL - c[1]) / 34) < 1 ? 'lm_hall' : n > 120 ? 'lm_foyer' : n <= 3 ? 'bath' : n <= 30 ? 'office' : 'storage');
+    const bp = hall(spec, fm, { style: 'lm_humo', h: 4.5, piece: 'win_tall', doors, door: 'door_glass', cuts: [], typeAt });
+    // the rink hall: an oval partition with doors (the foyer ring outside it)
+    const L = bp.levels[0], inA = (i, j) => Math.hypot(((i + 0.5) * CELL - c[0]) / 62, ((j + 0.5) * CELL - c[1]) / 34) < 1, f = L.floor, at = (i, j) => i >= 0 && j >= 0 && i < nx && j < nz && f[i + j * nx];
+    let k = 0; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { if (!at(i, j)) continue;
+      if (at(i + 1, j) && inA(i, j) !== inA(i + 1, j)) L.walls.push([i + 1, j, 1, 0, k++ % 8 === 0 ? 'door' : 'wall', null]);
+      if (at(i, j + 1) && inA(i, j) !== inA(i, j + 1)) L.walls.push([i, j + 1, 0, 0, k++ % 8 === 0 ? 'door' : 'wall', null]); }
+    return bp;
+  },
+});
