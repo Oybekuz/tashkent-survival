@@ -362,7 +362,8 @@ defPiece('relig_niche', {}, (g, lod, c) => {
   if (t === 2) surround(g, lod, c, op, { top: c.opt?.top }); else if (t === 0) surround(g, lod, c, op);
 });
 // Arched doorway: opening to 2.25 m, timber frame, lattice or glass in the arch head.
-defPiece('relig_arch_door', { open: 'door', door: [0.28, 1.22] }, (g, lod, c) => {
+// The leaf is a doors.js 'wood' leaf (varnished: colour 2) up to the springing of the arch; the piece's timber frame stands round it.
+defPiece('relig_arch_door', { open: 'door', door: [0.28, 1.22], leafLook: (c) => ({ look: 'wood', h: Math.round((Math.min(2.25, Math.min(c.h - 0.15, 2.9) - 0.45) - 0.12) * 100) / 100, frame: false, ci: 2 }) }, (g, lod, c) => {
   const S = c.style, kind = archKind(S, lod), ya = Math.min(c.h - 0.15, 2.9), ys = Math.min(2.25, ya - 0.45), op = [0.2, 1.3, 0, ys, ya, kind];
   archSlab(g, lod, c, op); surround(g, lod, c, op, { top: c.opt?.top });
   if (lod) { archFill(g, 'planks', 0.2, 1.3, ys, ys, ya, WT / 2 + 0.035, { kind, color: mul3(TIMBER_DK, 0.5) }); return; }
@@ -412,8 +413,9 @@ function yardGate(g, lod, c, u0, u1) {
   g.box(tm, -0.03, 2.4, -WT / 2 - 0.04, W + 0.03, 2.5, WT / 2 + 0.04, { color: S.trimTint });
   for (const x of [u0 - 0.2, u1]) g.box(tm, x, y0, -WT / 2 - 0.05, x + 0.2, 2.62, WT / 2 + 0.05, { skip: 'y', color: S.trimTint });
 }
-defPiece('relig_gate', { cells: 2, open: 'door', door: [0.3, 2.7], h: 2.4, leaf: { look: 'metal', h: 2.18, double: true } }, (g, lod, c) => yardGate(g, lod, c, 0.3, 2.7));
-defPiece('relig_wicket', { open: 'door', door: [0.3, 1.2], h: 2.4, leaf: { look: 'metal', h: 2.1 } }, (g, lod, c) => yardGate(g, lod, c, 0.3, 1.2));
+// (the leaves are doors.js gate looks: painted steel, two for the gate, one for the wicket; the piece draws the opening and its piers)
+defPiece('relig_gate', { cells: 2, open: 'door', door: [0.3, 2.7], h: 2.4, leafLook: { look: 'gmetal', h: 2.15, double: true, frame: false, ci: 12 } }, (g, lod, c) => yardGate(g, lod, c, 0.3, 2.7));
+defPiece('relig_wicket', { open: 'door', door: [0.3, 1.2], h: 2.4, leafLook: { look: 'gped', h: 2.1, frame: false, ci: 12 } }, (g, lod, c) => yardGate(g, lod, c, 0.3, 1.2));
 // Invisible wall (custom): collision round minaret bases and portal pylons, which are drawn by the generator.
 defPiece('relig_blank', { player: false, lods: 1 }, () => {});
 

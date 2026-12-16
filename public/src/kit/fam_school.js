@@ -59,6 +59,14 @@ function panes(g, lod, c, u0, u1, y0, y1, o = {}) {
 // Door leaves in a recess: single or double, glazed upper halves, a top light, handles.
 function door(g, lod, R, op, z, o) {
   const [u0, u1, y0, y1] = op; const col = o.col, zl = z - 0.05;
+  if (o.leafH) {                                     // the world hangs swinging leaves up to leafH (doors.js): only the top light over them
+    const yt = y0 + o.leafH + 0.02; if (y1 - yt < 0.03) return;
+    if (lod) { g.box('frame', u0, yt, WT / 2 + 0.004, u1, y1, WT / 2 + 0.005, { only: 'Z', color: col.map((v) => v * 0.6) }); return; }
+    g.box('frame', u0, yt, -0.04, u1, y1, 0.04, { only: 'Zzy', color: col });
+    if (y1 - yt > 0.3) g.box('glass', u0 + 0.08, yt + 0.08, 0.04, u1 - 0.08, y1 - 0.08, 0.05, { only: 'Z', color: glassTint(R) });
+    g.box('concrete', u0, y0 - 0.02, zl - 0.02, u1, y0 + 0.02, WT / 2 + 0.04, { only: 'YZ' });                // threshold
+    return;
+  }
   if (lod) { g.box('frame', u0, y0, WT / 2 + 0.004, u1, y1, WT / 2 + 0.005, { only: 'Z', color: col.map((v) => v * 0.6) }); return; }
   g.box('frame', u0, y0, zl - 0.02, u1, y1, zl, { only: 'Zz', color: col });
   const t = 0.09, yt = Math.min(y1 - 0.12, y0 + 2.15), zp = zl + 0.012, tint = glassTint(R);
@@ -118,13 +126,16 @@ defPiece('school_gym_win', { open: 'window', family: 'school' }, (g, lod, c) => 
   wallSlab(g, lod, c, [h]); panes(g, lod, c, ...h, { nx: 2, ny: Math.max(2, Math.round((y1 - y0) / 0.8)), glass: c.R.chance(0.15) ? 'glass_curtain' : 'glass' });
   if (c.outside) g.box(c.style.trim, h[0] - 0.07, y0 - 0.07, WT / 2 - 0.02, h[1] + 0.07, y0, WT / 2 + 0.07, { only: 'ZYxX', color: c.style.trimTint });
 });
-defPiece('school_door', { open: 'door', door: [0.1, 1.4], family: 'school' }, (g, lod, c) => {   // main entrance: double door with a top light
+// The leaves swing (doors.js looks, grid.js LEAF / meta.leafLook): glazed wooden double doors at the main entrance, a steel door at
+// the side exits; the piece draws the opening, the top light over the leaves and the threshold.
+const SCHOOL_LEAF = { look: 'house', h: 2.12, double: true }, EXIT_LEAF = { look: 'metal', h: 2.08 };
+defPiece('school_door', { open: 'door', door: [0.1, 1.4], family: 'school', leafLook: SCHOOL_LEAF }, (g, lod, c) => {   // main entrance: double door with a top light
   const top = Math.min(c.h - 0.3, 2.75), op = [0.1, 1.4, 0, top];
-  wallSlab(g, lod, c, lod ? [] : [op]); door(g, lod, c.R, op, WT / 2 - 0.1, { col: c.style.doorTint });
+  wallSlab(g, lod, c, lod && !c.noLeaf ? [] : [op]); door(g, lod, c.R, op, WT / 2 - 0.1, { col: c.style.doorTint, leafH: c.noLeaf ? SCHOOL_LEAF.h : 0 });
 });
-defPiece('school_exit', { open: 'door', door: [0.3, 1.2], family: 'school' }, (g, lod, c) => {   // side / yard exit
+defPiece('school_exit', { open: 'door', door: [0.3, 1.2], family: 'school', leafLook: EXIT_LEAF }, (g, lod, c) => {   // side / yard exit
   const op = [0.3, 1.2, 0, Math.min(c.h - 0.4, 2.45)];
-  wallSlab(g, lod, c, lod ? [] : [op]); door(g, lod, c.R, op, WT / 2 - 0.1, { col: c.style.door2Tint || hex(0x8a8f92), single: true });
+  wallSlab(g, lod, c, lod && !c.noLeaf ? [] : [op]); door(g, lod, c.R, op, WT / 2 - 0.1, { col: c.style.door2Tint || hex(0x8a8f92), single: true, leafH: c.noLeaf ? EXIT_LEAF.h : 0 });
   if (c.outside && !lod) g.box(c.style.trim, 0.2, op[3], WT / 2, 1.3, op[3] + 0.12, WT / 2 + 0.05, { skip: 'z', color: c.style.trimTint });
 });
 
