@@ -67,7 +67,9 @@ for (const f of fs.readdirSync(tdir)) {
   if (!f.endsWith('.json')) continue; const [tx, tz] = f.slice(0, -5).split('_').map(Number);
   if (!Object.values(LM_DATA).some((D) => D.tile[0] === tx && D.tile[1] === tz)) continue;
   const t = JSON.parse(fs.readFileSync(tdir + f, 'utf8'));
-  (t.b || []).forEach((r) => { if (r[12] && LANDMARKS[r[12]]) found[r[12]] = r; });
+  (t.b || []).forEach((r, ri) => { if (r[12] && LANDMARKS[r[12]]) found[r[12]] = r;
+    // a record that gets its key only with the next world build (LM_DATA.id): found by its map id, given the key here
+    for (const [k, D] of Object.entries(LM_DATA)) if (D.id && t.bi && t.bi[ri] === D.id && D.tile[0] === tx && D.tile[1] === tz && !found[k]) { const c = r.slice(); c[12] = k; found[k] = c; } });
 }
 for (const key of Object.keys(LANDMARKS)) {
   if (only && !only.includes(key)) continue;
