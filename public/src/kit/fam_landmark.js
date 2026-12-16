@@ -26,6 +26,7 @@ defMaterial('lm_glass', { color: [0.06, 0.09, 0.11], rough: 0.08, metal: 0.9 });
 export const LM_DATA = {
   forums: { tile: [0, 0], rec: { x: 240.8, z: 177.9, a: -2.493, nx: 76, nz: 58 }, poly: [169.2, 178.0, 259.6, 246.5, 312.3, 177.9, 222.0, 109.4] },
   navoi: { tile: [-3, 0], rec: { x: 84.4, z: 213.5, a: 0.296, nx: 70, nz: 31 }, poly: [-738.7, 212.9, -730.2, 215.5, -732.5, 222.9, -655.4, 246.3, -654.8, 244.2, -641.5, 248.3, -639.6, 242.2, -637.4, 242.8, -629.0, 215.4, -631.2, 214.7, -629.2, 208.4, -642.5, 204.4, -641.8, 202.1, -718.8, 178.6, -721.1, 186.2, -729.6, 183.6] },
+  senate: { tile: [-3, 1], rec: { x: 142.6, z: 156.8, a: -2.842, nx: 110, nz: 72 }, poly: [-696.6, 363.7, -630.8, 384.2, -634.9, 397.9, -657.3, 391.0, -665.3, 416.6, -680.3, 411.9, -684.6, 425.0, -669.5, 429.9, -677.0, 453.7, -580.2, 483.6, -573.8, 463.1, -569.6, 464.4, -568.6, 461.3, -555.3, 465.5, -549.9, 448.3, -563.2, 444.2, -562.4, 441.5, -566.4, 440.3, -560.4, 421.0, -627.4, 400.3, -623.0, 386.6, -556.9, 407.1, -552.3, 392.3, -614.5, 373.0, -610.6, 360.7, -624.7, 356.2, -628.7, 368.5, -692.0, 348.9] },
   hotel_uz: { tile: [1, -1], rec: { x: -1.1, z: 233.1, a: 1.485, nx: 60, nz: 25 }, poly: [233.2, -60.5, 248.5, -24.1, 248.7, -16.4, 239.9, 17.1, 258.2, 21.8, 268, -14, 273.6, -14.3, 272.5, -33.1, 264.1, -32.6, 248.8, -67.5] },
 };
 
@@ -413,3 +414,70 @@ defLandmark('navoi', {
   },
 });
 function cellsKeep(m, nx, nz) { return keepLargest(m, nx, nz); }
+
+// A windowed front on a facet frame: wall from y0 to y1, bays of window strips (one pane per storey, spandrel between), pilasters
+// between bays (o.pil depth) and a plinth. o: { bay, win (window width), st (storey), y0, y1, mat, col, glass, pil, u0, u1, sill, head }
+export function facade(g, lod, f, o) {
+  const { y0, y1, mat, col, st = 3.6, bay = 3.0, win = 1.6, pil = 0.3, glass = 'lm_glass', sill = 0.9, head = 0.5 } = o, u0 = o.u0 ?? 0, u1 = o.u1 ?? f.L;
+  g.push(facetM(f)); const n = Math.max(1, Math.round((u1 - u0) / bay)), bw = (u1 - u0) / n;
+  g.box(mat, u0, y0, -0.3, u1, y1, 0, { only: 'Z', color: col });
+  if (lod < 2) for (let b = 0; b < n; b++) { const c = u0 + (b + 0.5) * bw;
+    for (let y = y0; y + st <= y1 + 0.01; y += st) g.box(glass, c - win / 2, y + sill, 0, c + win / 2, y + st - head, 0.02, { only: 'Z' });
+    if (!lod && pil) g.box(mat, u0 + b * bw - 0.3, y0, 0, u0 + b * bw + 0.3, y1, pil, { skip: 'yz', color: col }); }
+  g.pop();
+}
+
+// ==============================================================================================================================
+// Senate (2005): white marble government building on the west side of Independence Square; a columned portico on the projection
+// toward the square (-x here), four storeys of tall windows between pilasters, a heavy cornice; a lower office bar behind.
+// ==============================================================================================================================
+defStyle('lm_senate', { ext: 'marble', extTint: WHITE, int: 'plaster_white', plinth: 'marble', plinthTint: [0.82, 0.82, 0.8], plinthH: 0.6, trim: 'marble', trimTint: WHITE,
+  floor: 'marble', floorTint: [0.9, 0.88, 0.85], frames: [hex(0xcfd2d4)], glassLit: 0.3, window: { w: 1.2, h: 2.8, sill: 0.8 } });
+const SEN = { base: 0.6, gh: 4.5, top: 19.2, bar: 13.8, colTop: 16.8 };
+const SEN_BLK = { main: [18.8, 0.4, 119.2, 64.9], porch: [0.4, 24.8, 18.8, 41.9], back: [119.2, 25.2, 134.8, 38.2], link: [88.5, 64.9, 95.6, 79.9], bar: [19.2, 79.9, 164.5, 94.9], tail: [84.3, 94.9, 98.1, 107.7] };
+const rectP = ([x0, z0, x1, z1]) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+defLandmark('senate', {
+  height: 25,
+  model(F) {
+    const B = SEN_BLK, phys = new Phys(), P = B.porch, yb = SEN.base + SEN.gh;
+    const cols = []; for (let k = 0; k < 6; k++) cols.push([P[0] + 2.0, P[1] + 1.4 + (P[3] - P[1] - 2.8) * k / 5]); cols.push([P[0] + 7.5, P[1] + 1.4], [P[0] + 7.5, P[3] - 1.4]);
+    for (const [x, z] of cols) phys.post(x, z, 0.75, SEN.base, SEN.colTop);
+    phys.floor((P[0] + 13) / 2, (P[1] + P[3]) / 2, [1, 0], (13 - P[0]) / 2, (P[3] - P[1]) / 2, SEN.base);
+    steps({ push() {}, pop() {}, box() {} }, 0, [P[0], P[3]], [P[0], P[1]], [-1, 0], SEN.base, 4, 0.4, WHITE, phys);
+    function block(g, lod, r, top, skipFront) {
+      const Pp = rectP(r);
+      for (const f of facets(Pp)) { if (skipFront && skipFront(f)) continue; if (lod >= 2) { wallQuad(g, 'marble', f.a, f.b, 0, top, f.n, { color: WHITE }); continue; }
+        facade(g, lod, f, { y0: yb, y1: top - 1.6, mat: 'marble', col: WHITE, st: 3.6, bay: 3.0, win: 1.4, pil: 0.35 }); wallQuad(g, 'marble', f.a, f.b, top - 1.6, top, f.n, { color: WHITE }); }
+      cap(g, 'concrete_cracked', Pp, top + (lod < 2 ? 0.9 : 0), true, { color: [0.7, 0.7, 0.68] });
+      if (lod < 2) cornice(g, Pp, top, 0.9, 0.55, 'marble', WHITE);
+    }
+    function draw(g, lod) {
+      block(g, lod, B.main, SEN.top, (f) => f.n[0] < -0.5 && false); block(g, lod, B.back, SEN.top, null); block(g, lod, B.bar, SEN.bar, null); block(g, lod, B.link, SEN.bar, null); block(g, lod, B.tail, SEN.bar, null);
+      // the portico: stylobate, steps, columns, entablature and attic over it
+      const top = SEN.colTop;
+      g.box('marble', P[0], -0.5, P[1], P[2], SEN.base, P[3], { skip: 'y', color: [1.1, 1.1, 1.08] });
+      if (lod < 2) steps(g, lod, [P[0], P[3]], [P[0], P[1]], [-1, 0], SEN.base, 4, 0.4, [1.1, 1.1, 1.08]);
+      for (const [x, z] of cols) column(g, lod, x, z, SEN.base, top, 0.75);
+      g.box('marble', P[0] + 0.6, top, P[1] + 0.2, P[2], SEN.top - 0.2, P[3] - 0.2, { skip: 'yX', color: WHITE });
+      g.box('marble', P[0] + 0.3, SEN.top - 0.2, P[1], P[2], SEN.top + 0.9, P[3], { skip: 'yX', color: WHITE });
+      if (lod < 2) { cap(g, 'marble', rectP([P[0] + 0.6, P[1] + 0.2, P[2], P[3] - 0.2]), top, false, { color: [0.95, 0.95, 0.94] });
+        g.box('marble', P[0] + 0.3, SEN.top + 0.9, (P[1] + P[3]) / 2 - 4, P[0] + 1.3, SEN.top + 2.4, (P[1] + P[3]) / 2 + 4, { skip: 'y', color: WHITE });              // attic panel with the state emblem's place
+        g.box('gold', P[0] + 0.2, SEN.top + 1.1, (P[1] + P[3]) / 2 - 0.7, P[0] + 0.3, SEN.top + 2.2, (P[1] + P[3]) / 2 + 0.7, { only: 'x' }); }
+      // the porch's back wall above the grid storey (glass between pilasters)
+      if (lod < 2) { const f = { a: [13, P[3]], u: [0, -1], n: [-1, 0], L: P[3] - P[1] }; facade(g, lod, f, { y0: yb, y1: top, mat: 'marble', col: WHITE, st: 3.0, bay: 3.0, win: 2.2, pil: 0.25, sill: 0.2, head: 0.2 }); }
+      else wallQuad(g, 'marble', [13, P[1]], [13, P[3]], 0, top, [-1, 0], { color: WHITE });
+      cap(g, 'concrete_cracked', rectP([13, P[1], P[2], P[3]]), top, true, { color: [0.7, 0.7, 0.68] });
+    }
+    return { draw, phys };
+  },
+  grid(spec) {
+    const { nx, nz } = spec, fm = new Uint8Array(nx * nz), B = SEN_BLK;
+    const inR = (x, z, r) => x > r[0] && x < r[2] && z > r[1] && z < r[3];
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = (i + 0.5) * CELL, z = (j + 0.5) * CELL;
+      if (spec.mask[i + j * nx] && (inR(x, z, B.main) || inR(x, z, B.back) || inR(x, z, B.link) || inR(x, z, B.bar) || inR(x, z, B.tail) || inR(x, z, [13, B.porch[1], 19, B.porch[3]]))) fm[i + j * nx] = 1; }
+    const zc = (B.porch[1] + B.porch[3]) / 2;
+    const doors = [[13, zc], [13, zc - 4.5], [13, zc + 4.5], [60, 0], [60, 65], [100, 95], [30, 95], [91, 108], [135, 31]];
+    const typeAt = (i, j, n) => (n > 150 && i < 30 ? 'lm_lobby' : n > 150 ? 'lm_foyer' : n <= 3 ? 'bath' : 'office');
+    return hall(spec, keepLargest(fm, nx, nz), { style: 'lm_senate', h: SEN.gh, base: SEN.base, piece: 'win_tall', doors, door: 'door_glass', cuts: [[1, 20, 5], [1, 40, 5], [1, 60, 5], [0, 14, 6], [0, 30, 6], [1, 30, 4], [1, 80, 4]], typeAt });
+  },
+});
