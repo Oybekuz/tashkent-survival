@@ -27,6 +27,7 @@ export const LM_DATA = {
   forums: { tile: [0, 0], rec: { x: 240.8, z: 177.9, a: -2.493, nx: 76, nz: 58 }, poly: [169.2, 178.0, 259.6, 246.5, 312.3, 177.9, 222.0, 109.4] },
   navoi: { tile: [-3, 0], rec: { x: 84.4, z: 213.5, a: 0.296, nx: 70, nz: 31 }, poly: [-738.7, 212.9, -730.2, 215.5, -732.5, 222.9, -655.4, 246.3, -654.8, 244.2, -641.5, 248.3, -639.6, 242.2, -637.4, 242.8, -629.0, 215.4, -631.2, 214.7, -629.2, 208.4, -642.5, 204.4, -641.8, 202.1, -718.8, 178.6, -721.1, 186.2, -729.6, 183.6] },
   senate: { tile: [-3, 1], rec: { x: 142.6, z: 156.8, a: -2.842, nx: 110, nz: 72 }, poly: [-696.6, 363.7, -630.8, 384.2, -634.9, 397.9, -657.3, 391.0, -665.3, 416.6, -680.3, 411.9, -684.6, 425.0, -669.5, 429.9, -677.0, 453.7, -580.2, 483.6, -573.8, 463.1, -569.6, 464.4, -568.6, 461.3, -555.3, 465.5, -549.9, 448.3, -563.2, 444.2, -562.4, 441.5, -566.4, 440.3, -560.4, 421.0, -627.4, 400.3, -623.0, 386.6, -556.9, 407.1, -552.3, 392.3, -614.5, 373.0, -610.6, 360.7, -624.7, 356.2, -628.7, 368.5, -692.0, 348.9] },
+  dustlik: { tile: [-13, 1], rec: { x: 121.9, z: 21.5, a: 1.647, nx: 107, nz: 91 }, poly: [-3279.9, 351.8, -3269.8, 352.6, -3269.3, 345.8, -3261.2, 346.4, -3261.7, 353.3, -3224.7, 356.1, -3224.3, 350.2, -3199.4, 352.1, -3199.8, 358.1, -3162.6, 360.9, -3162.1, 354.2, -3152.7, 354.9, -3153.2, 361.2, -3144.3, 361.8, -3139.5, 298.1, -3151.3, 297.2, -3148.7, 263.8, -3140.3, 264.5, -3135.5, 202.7, -3267.4, 192.8, -3272.1, 253.6, -3261.6, 254.4, -3264.2, 288.4, -3275.0, 287.6] },
   hotel_uz: { tile: [1, -1], rec: { x: -1.1, z: 233.1, a: 1.485, nx: 60, nz: 25 }, poly: [233.2, -60.5, 248.5, -24.1, 248.7, -16.4, 239.9, 17.1, 258.2, 21.8, 268, -14, 273.6, -14.3, 272.5, -33.1, 264.1, -32.6, 248.8, -67.5] },
 };
 
@@ -479,5 +480,47 @@ defLandmark('senate', {
     const doors = [[13, zc], [13, zc - 4.5], [13, zc + 4.5], [60, 0], [60, 65], [100, 95], [30, 95], [91, 108], [135, 31]];
     const typeAt = (i, j, n) => (n > 150 && i < 30 ? 'lm_lobby' : n > 150 ? 'lm_foyer' : n <= 3 ? 'bath' : 'office');
     return hall(spec, keepLargest(fm, nx, nz), { style: 'lm_senate', h: SEN.gh, base: SEN.base, piece: 'win_tall', doors, door: 'door_glass', cuts: [[1, 20, 5], [1, 40, 5], [1, 60, 5], [0, 14, 6], [0, 30, 6], [1, 30, 4], [1, 80, 4]], typeAt });
+  },
+});
+
+// ==============================================================================================================================
+// Palace of Peoples' Friendship (1981): a vast white box under a heavy crown band, ringed by tall slender pylons in front of dark
+// glass, the entrances in deep recesses; the stage and hall volume rises over the middle of the roof.
+// ==============================================================================================================================
+const DUS_COL = [1.2, 1.2, 1.18];
+defStyle('lm_dustlik', { ext: 'concrete_precast', extTint: DUS_COL, int: 'plaster_white', plinth: 'marble', plinthTint: [0.7, 0.68, 0.66], plinthH: 0.4, floor: 'marble', floorTint: [0.8, 0.76, 0.72],
+  frames: [hex(0x3a3c3e)], glassLit: 0.3, window: { w: 1.2, h: 3.0, sill: 0.3 } });
+const DUS = { crown0: 21.5, crown1: 27.0, hall: 33.0, pit: 3.2 };
+defLandmark('dustlik', {
+  height: 35,
+  model(F) {
+    const P1 = inset(F.P, 0.6), P2 = inset(F.P, 2.4), phys = new Phys(), fins = [];
+    for (const f of facets(P1)) { if (f.L < 2.5) continue; const n = Math.max(1, Math.round(f.L / DUS.pit)); for (let k = 0; k <= n; k++) fins.push([f, k * f.L / n]); }
+    for (const [f, u] of fins) { const x = f.a[0] + f.u[0] * u - f.n[0] * 0.75, z = f.a[1] + f.u[1] * u - f.n[1] * 0.75; phys.post(x, z, 0.32, 0, DUS.crown0, f.u, 0.75); }
+    const xs = P2.map((p) => p[0]), zs = P2.map((p) => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+    const hall = rectP([cx - 42, cz - 36, cx + 42, cz + 36]);
+    function draw(g, lod) {
+      const m = 'concrete_precast', C = DUS_COL;
+      extrude(g, 'lm_glass', P2, lod >= 2 ? 0 : 4.65, DUS.crown0);                                             // glass behind the pylons
+      for (const [f, u] of fins) { g.push(M.mul(facetM(f), M.translate(u, 0, 0))); if (lod >= 2) g.box(m, -0.3, 0, -1.5, 0.3, DUS.crown0, 0, { only: 'Z', color: C });
+        else g.box(m, -0.3, 0, -1.5, 0.3, DUS.crown0, 0, { skip: 'yYz', color: C }); g.pop(); }
+      // the crown band: deep, with a row of square coffers and a thin top edge
+      extrude(g, m, P1, DUS.crown0, DUS.crown1, { color: C }); cap(g, 'concrete', P1, DUS.crown0, false, { color: [0.75, 0.75, 0.73] });
+      cap(g, 'concrete_cracked', P1, DUS.crown1, true, { color: [0.66, 0.66, 0.64] });
+      if (!lod) for (const f of facets(P1)) { if (f.L < 6) continue; g.push(facetM(f)); const n = Math.round(f.L / 3.2);
+        for (let k = 0; k < n; k++) { const a = (k + 0.5) * f.L / n; g.box(m, a - 0.9, DUS.crown0 + 1.4, 0, a + 0.9, DUS.crown0 + 3.6, 0.22, { skip: 'z', color: C.map((v) => v * 0.94) }); }
+        g.box(m, 0, DUS.crown1 - 0.35, 0, f.L, DUS.crown1, 0.4, { skip: 'zxX', color: C }); g.pop(); }
+      // the raised hall volume over the middle
+      extrude(g, m, hall, DUS.crown1, DUS.hall, { color: C.map((v) => v * 0.97) }); cap(g, 'concrete_cracked', hall, DUS.hall, true, { color: [0.66, 0.66, 0.64] });
+      if (lod < 2) cornice(g, hall, DUS.hall - 0.6, 0.6, 0.3, m, C);
+    }
+    return { draw, phys };
+  },
+  grid(spec, F) {
+    const fm = cellsIn(spec, inset(F.P, 4.2)), { nx, nz } = spec;
+    const P = F.P, doors = [];
+    for (const f of facets(inset(P, 4.2))) { if (f.L < 20) continue; for (const t of [0.5, 0.5 + 1.5 / f.L, 0.5 - 1.5 / f.L, 0.2, 0.8]) doors.push([f.a[0] + f.u[0] * f.L * t, f.a[1] + f.u[1] * f.L * t]); }
+    const typeAt = (i, j, n) => (i >= 26 && i < 81 && j >= 22 && j < 69 ? 'lm_hall' : n > 200 ? 'lm_foyer' : n <= 3 ? 'bath' : n <= 30 ? 'office' : 'storage');
+    return hall(spec, fm, { style: 'lm_dustlik', h: 4.5, piece: 'win_tall', doors, door: 'door_glass', cuts: [[1, 26, 6], [1, 81, 6], [0, 22, 6], [0, 69, 6], [1, 13, 5], [1, 94, 5]], typeAt });
   },
 });
