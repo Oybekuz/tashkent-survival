@@ -543,7 +543,7 @@ Light and atmosphere only; material colours (`public/src/kit/palette.js`, concep
   Separate switches: shadows off, haze/fog off, view distance (1-5 rings, capped by the server's view), field of view, mouse
   sensitivity, invert Y, master / effects / ambience volume (audio buses `fxBus` / `ambBus`), FPS / worst frame / ping counter
   (`{t:"ping",c}` -> `{t:"pong",c}`). Tools: `?gfx=<preset>`, `?rings=` (or the old `?rb=` = rings + 3) set them without saving.
-  Cost (`PORT=<static> node tools/gfxbench.mjs`, offline, 1600x900, noon, RTX-class GPU, synced frame time median, draw calls,
+  Cost (`PORT=<static> node tools/gfxbench.mjs`, offline, 1600x900, noon, RTX 3060, synced frame time median, draw calls,
   triangles; view capped at 2 rings as the default server):
   | place | low | medium | high | ultra |
   |---|---|---|---|---|
