@@ -24,6 +24,7 @@ defMaterial('lm_glass', { color: [0.06, 0.09, 0.11], rough: 0.08, metal: 0.9 });
 // Map records: tile, record (x, z tile-local m, a rad, grid nx x nz) and the outline in world metres (world/meta.json landmarks)
 // ------------------------------------------------------------------------------------------------------------------------------
 export const LM_DATA = {
+  forums: { tile: [0, 0], rec: { x: 240.8, z: 177.9, a: -2.493, nx: 76, nz: 58 }, poly: [169.2, 178.0, 259.6, 246.5, 312.3, 177.9, 222.0, 109.4] },
   hotel_uz: { tile: [1, -1], rec: { x: -1.1, z: 233.1, a: 1.485, nx: 60, nz: 25 }, poly: [233.2, -60.5, 248.5, -24.1, 248.7, -16.4, 239.9, 17.1, 258.2, 21.8, 268, -14, 273.6, -14.3, 272.5, -33.1, 264.1, -32.6, 248.8, -67.5] },
 };
 
@@ -120,6 +121,7 @@ export function hall(spec, fm, o) {
     let best = null, bd = 1e9; for (const w of walls) { if (w[4] === (o.door || 'door_glass')) continue; const m = mid(w), d = Math.hypot(m[0] - p[0], m[1] - p[1]); if (d < bd) { bd = d; best = w; } }
     if (best) best[4] = o.door || 'door_glass';
   }
+  if (o.typeAt) { bp.roomTypes = (k, rm, info) => info.map((r) => { const cs = rm.rooms[r.ri].cells, c = cs[cs.length >> 1], i = c % nx; return r.stair ? null : o.typeAt(i, (c - i) / nx, r.n); }); return bp; }
   const main = o.main || 'lm_lobby', other = o.other || ((n) => (n <= 3 ? 'bath' : n <= 16 ? 'office' : 'storage'));
   bp.roomTypes = (k, rm, info) => { const t = [], big = info.filter((r) => !r.stair).sort((a, b) => b.n - a.n); let wc = 0;
     big.forEach((r, x) => { t[r.ri] = x === 0 ? main : r.n < 2 ? null : r.n <= 3 && wc++ ? 'storage' : other(r.n, r); }); return t; };
@@ -127,7 +129,7 @@ export function hall(spec, fm, o) {
 }
 defProgram('lm_lobby', [['counter', 'free', 1, 2, 1], ['sofa', 'low', 2, 8, 0.95], ['armchair', 'low', 2, 8, 0.85], ['table_set', 'grid', 1, 2, 0.8], ['terrace_planter_black', 'free', 2, 6, 0.8], ['cabinet', 'wall', 0, 2, 0.4], ['retail_atm', 'wall', 0, 1, 0.5]]);
 defProgram('lm_foyer', [['sofa', 'low', 1, 6, 0.8], ['mkt_bench', 'free', 2, 8, 0.9], ['counter', 'free', 0, 1, 0.6], ['cabinet', 'wall', 0, 2, 0.3]]);
-defProgram('lm_hall', [['mkt_seats', 'free', 4, 40, 1]]);
+defProgram('lm_hall', [['mkt_seats', 'grid', 4, 10, 1]]);
 
 // ------------------------------------------------------------------------------------------------------------------------------
 // Registration
@@ -223,6 +225,103 @@ defLandmark('hotel_uz', {
     const mid = [(c[1][0] + c[2][0]) / 2, (c[1][1] + c[2][1]) / 2 - 3.2], we = [c[0][0] * 0.8 + c[1][0] * 0.2, c[0][1] * 0.8 + c[1][1] * 0.2 - 3], ee = [c[3][0] * 0.8 + c[2][0] * 0.2, c[3][1] * 0.8 + c[2][1] * 0.2 - 3];
     const back = [(c[6][0] + c[7][0]) / 2, c[6][1] + 3];
     const bp = hall(spec, fm, { style: 'lm_hotel', h: 4.5, piece: 'win_tall', doors: [mid, [mid[0] + 1.5, mid[1]], we, ee, back], cuts: [[1, 9, 4], [1, 51, 4], [0, 9, 6]], main: 'lm_lobby' });
+    return bp;
+  },
+});
+
+// ------------------------------------------------------------------------------------------------------------------------------
+// Shared pieces of the classical landmarks: columns, stepped stylobates, domes
+// ------------------------------------------------------------------------------------------------------------------------------
+defMaterial('lm_dome_blue', { color: hex(0x2f6fb4), rough: 0.32, metal: 0.15 });                // glazed blue dome cladding
+defMaterial('lm_dome_turq', { color: hex(0x2c9aa6), rough: 0.32, metal: 0.1 });
+const WHITE = [1.22, 1.26, 1.32];                                                                    // white marble / limestone (marble texture is grey-veined)
+// a column: square plinth, round shaft (slight entasis), plain capital block; lod 2 draws a box
+export function column(g, lod, x, z, y0, y1, r, col = WHITE, mat = 'marble') {
+  if (lod >= 2) { g.box(mat, x - r, y0, z - r, x + r, y1, z + r, { skip: 'y', color: col }); return; }
+  g.box(mat, x - r * 1.35, y0, z - r * 1.35, x + r * 1.35, y0 + 0.6, z + r * 1.35, { skip: 'y', color: col });
+  g.cyl(mat, x, z, y0 + 0.6, y1 - 0.9, r, r * 0.88, { seg: lod ? 8 : 16, color: col });
+  g.cyl(mat, x, z, y1 - 0.9, y1 - 0.5, r * 0.88, r * 1.15, { seg: lod ? 8 : 16, color: col });
+  g.box(mat, x - r * 1.3, y1 - 0.5, z - r * 1.3, x + r * 1.3, y1, z + r * 1.3, { skip: 'Y', color: col });
+}
+// steps along the outer edge of a raised platform: n risers up to height h, treads t deep, on the facet frame of edge A-B (outward n)
+export function steps(g, lod, A, B, nrm, h, n, t, col = WHITE, phys = null, mat = 'marble') {
+  const L = Math.hypot(B[0] - A[0], B[1] - A[1]), u = [(B[0] - A[0]) / L, (B[1] - A[1]) / L], f = { a: A, u, n: nrm }; g.push(facetM(f));
+  for (let k = 0; k < n; k++) g.box(mat, 0, 0, -(k + 1) * t - (lod ? 0 : 0), L, (k + 1) * h / n, -k * t, { skip: 'y' + (k < n - 1 ? 'z' : '') + 'xX', color: col.map((v) => v * (lod ? 0.95 : 1)) });
+  g.pop();
+  if (phys) { const d = n * t, c = [(A[0] + B[0]) / 2 - nrm[0] * d / 2, (A[1] + B[1]) / 2 - nrm[1] * d / 2], k = h / d;      // one ramp: rises inward
+    phys.ramps.push(r3(c[0]), r3(c[1]), r3(nrm[0]), r3(nrm[1]), r3(d / 2), r3(L / 2), r3(h / 2), r3(-nrm[0] * k), r3(-nrm[1] * k)); }
+}
+// a dome on the lathe: profile points [r, y] from the springing up; ribs (lod 0) follow the profile
+export function dome(g, lod, x, z, prof, mat, col, ribs = 0, ribCol = WHITE) {
+  const P = lod ? prof.filter((_, i) => i % 2 === 0 || i === prof.length - 1) : prof, R0 = prof[0][0];
+  g.lathe(mat, x, z, P, { seg: lod >= 2 ? 16 : lod ? 24 : 48, color: col, ur: R0 });
+  if (!lod && ribs) for (let k = 0; k < ribs; k++) { const a = k / ribs * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+    for (let i = 0; i < prof.length - 2; i++) { const [r0, y0] = prof[i], [r1, y1] = prof[i + 1]; g.bar('marble', [x + c * (r0 + 0.12), y0, z + s * (r0 + 0.12)], [x + c * (r1 + 0.12), y1, z + s * (r1 + 0.12)], 0.22, 0.22, { seg: 4, color: ribCol }); } }
+}
+
+// ==============================================================================================================================
+// Palace of International Forums (2009): white block on a stepped stylobate, a giant white colonnade on the front toward Amir Timur
+// Square (+x here) and along both sides, a heavy entablature, the blue dome over the great hall in the middle.
+// ==============================================================================================================================
+defStyle('lm_forums', { ext: 'marble', extTint: WHITE, int: 'plaster_white', plinth: 'marble', plinthTint: [1.1, 1.08, 1.04], plinthH: 0.3, floor: 'marble', floorTint: [0.95, 0.93, 0.9],
+  frames: [hex(0xd9d6cf)], glassLit: 0.35, window: { w: 1.1, h: 3.2, sill: 0.6 } });
+const FOR = { fi: 70, sj: 5, base: 0.75, gh: 6.0, colTop: 22.0, ent: 3.2, attic: 2.2, colR: 0.8 };
+defLandmark('forums', {
+  height: 50,
+  model(F) {
+    const W = F.W, D = F.D, X1 = FOR.fi * CELL, Z0 = FOR.sj * CELL, Z1 = D - FOR.sj * CELL, top = FOR.colTop + FOR.ent, phys = new Phys();
+    const e = 0.45, cx = X1 / 2 + 3, cz = D / 2, R = 19.5;                                         // outer edge inset; dome centre and radius
+    // the colonnade zone: platform at base height, steps on its outer edges
+    const zones = [[X1, e, W - e, D - e], [6, e, X1, Z0], [6, Z1, X1, D - e]];                     // [x0, z0, x1, z1]
+    for (const [x0, z0, x1, z1] of zones) phys.floor((x0 + x1) / 2, (z0 + z1) / 2, [1, 0], (x1 - x0) / 2, (z1 - z0) / 2, FOR.base);
+    const cols = [];
+    const nF = 13; for (let k = 0; k < nF; k++) cols.push([W - e - 3.2, Z0 - 1.5 + (Z1 - Z0 + 3) * k / (nF - 1)]);
+    const nS = 16; for (let k = 0; k < nS - 1; k++) { const x = 9 + (W - e - 3.2 - 9) * k / (nS - 1); cols.push([x, e + 3.2], [x, D - e - 3.2]); }
+    for (const [x, z] of cols) phys.post(x, z, FOR.colR * 1.05, FOR.base, FOR.colTop);
+    const stepEdges = [[[W - e, e], [W - e, D - e], [1, 0]], [[6, e], [W - e, e], [0, -1]], [[W - e, D - e], [6, D - e], [0, 1]]];
+    for (const [A, B, n] of stepEdges) { const rp = new Phys(); steps({ push() {}, pop() {}, box() {} }, 0, A, B, n, FOR.base, 5, 0.38, WHITE, phys); void rp; }
+    function draw(g, lod) {
+      const mat = 'marble';
+      // stylobate and steps
+      for (const [x0, z0, x1, z1] of zones) g.box(mat, x0, -0.6, z0, x1, FOR.base, z1, { skip: 'y', color: [1.15, 1.13, 1.08] });
+      if (lod < 2) for (const [A, B, n] of stepEdges) steps(g, lod, A, B, n, FOR.base, 5, 0.38, [1.15, 1.13, 1.08]);
+      // columns, entablature over the colonnade, the block above the grid storey
+      for (const [x, z] of cols) column(g, lod, x, z, FOR.base, FOR.colTop, FOR.colR);
+      const ent = (x0, z0, x1, z1) => { g.box(mat, x0, FOR.colTop, z0, x1, top, z1, { color: WHITE });
+        if (!lod) { g.box(mat, x0 - 0.35, top - 0.6, z0 - 0.35, x1 + 0.35, top, z1 + 0.35, { color: WHITE }); g.box(mat, x0 - 0.1, FOR.colTop + 1.1, z0 - 0.1, x1 + 0.1, FOR.colTop + 1.3, z1 + 0.1, { skip: 'yY', color: WHITE.map((v) => v * 0.92) }); } };
+      ent(X1 - 0.2, e, W - e, D - e); ent(6, e, X1, Z0); ent(6, Z1, X1, D - e);
+      const yb = FOR.base + FOR.gh;
+      g.box(mat, 0, yb, Z0, X1, top, Z1, { skip: 'y', color: WHITE });                                   // block over the ground storey
+      if (lod < 2) {                                                                                     // glazing behind the colonnade, pilasters on the back
+        g.push(M.translate(X1, 0, 0)); for (let z = Z0 + 1.5; z < Z1 - 1; z += 3) { g.box('lm_glass', 0, yb + 0.6, z - 1.2, 0.06, FOR.colTop - 0.6, z + 1.2, { only: 'X' }); if (!lod) g.box(mat, 0, yb, z + 1.2, 0.2, FOR.colTop, z + 1.8, { skip: 'yYx', color: WHITE }); } g.pop();
+        for (const zz of [Z0, Z1]) for (let x = 9; x < X1 - 1; x += 3) g.box('lm_glass', x - 1.0, yb + 1.2, zz + (zz === Z0 ? -0.06 : 0), x + 1.0, FOR.colTop - 1.5, zz + (zz === Z0 ? 0 : 0.06), { only: zz === Z0 ? 'z' : 'Z' });
+        if (!lod) for (let z = Z0 + 3; z < Z1 - 2; z += 6) g.box(mat, -0.25, yb, z - 0.4, 0, top, z + 0.4, { skip: 'yYX', color: WHITE.map((v) => v * 0.95) });
+      }
+      // soffit of the colonnade, roof, attic
+      cap(g, 'marble', [[X1, e], [W - e, e], [W - e, D - e], [X1, D - e]], FOR.colTop, false, { color: [1.0, 0.98, 0.95] });
+      cap(g, 'marble', [[6, e], [X1, e], [X1, Z0], [6, Z0]], FOR.colTop, false, { color: [1.0, 0.98, 0.95] }); cap(g, 'marble', [[6, Z1], [X1, Z1], [X1, D - e], [6, D - e]], FOR.colTop, false, { color: [1.0, 0.98, 0.95] });
+      cap(g, 'marble', [[0, e], [W - e, e], [W - e, D - e], [0, D - e]], top, true, { color: [0.95, 0.96, 0.98] });
+      g.box(mat, 8, top, 4, W - 6, top + FOR.attic, D - 4, { skip: 'y', color: WHITE });
+      // drum and dome over the great hall
+      const y0 = top + FOR.attic;
+      g.cyl(mat, cx, cz, y0, y0 + 4.2, R + 0.6, R + 0.6, { seg: lod >= 2 ? 16 : lod ? 32 : 64, color: WHITE });
+      if (!lod) { for (let k = 0; k < 32; k++) { const a = (k + 0.5) / 32 * Math.PI * 2; g.push(M.mul(M.translate(cx + Math.cos(a) * (R + 0.62), y0 + 1.0, cz + Math.sin(a) * (R + 0.62)), M.rotY(-a + Math.PI / 2))); g.box('lm_glass', -0.9, 0, 0, 0.9, 2.4, 0.03, { only: 'Z' }); g.pop(); }
+        g.cyl(mat, cx, cz, y0 + 4.2, y0 + 4.8, R + 1.4, R + 1.4, { seg: 64, color: WHITE, caps: 'b' }); }
+      const prof = []; for (let i = 0; i <= 10; i++) { const t = i / 10 * Math.PI / 2; prof.push([Math.max(0.4, R * Math.cos(t)), y0 + 4.8 + 14.5 * Math.sin(t)]); }
+      dome(g, lod, cx, cz, prof, 'lm_dome_blue', [1, 1, 1], 24);
+      g.cyl(mat, cx, cz, y0 + 19.2, y0 + 21.0, 1.6, 1.2, { seg: lod ? 8 : 16, color: WHITE, caps: 't' });
+      if (lod < 2) g.cyl('gold', cx, cz, y0 + 21.0, y0 + 23.5, 0.35, 0.05, { seg: 8 });
+    }
+    return { draw, phys };
+  },
+  grid(spec) {
+    const { nx, nz } = spec, fm = new Uint8Array(nx * nz);
+    for (let j = FOR.sj; j < nz - FOR.sj; j++) for (let i = 0; i < FOR.fi; i++) fm[i + j * nx] = spec.mask[i + j * nx];
+    const X1 = FOR.fi * CELL, cz = nz * CELL / 2;
+    const piece = (i, j, axis, face, side) => (side === 'right' ? 'win_tall' : side === 'left' ? 'win' : 'win_tall');
+    const doors = [[X1, cz], [X1, cz - 1.5], [X1, cz - 13.5], [X1, cz + 13.5], [0, cz], [30, FOR.sj * CELL], [30, nz * CELL - FOR.sj * CELL], [80, FOR.sj * CELL], [80, nz * CELL - FOR.sj * CELL]];
+    const typeAt = (i, j, n) => (i >= 58 ? 'lm_foyer' : i >= 14 && j >= 12 && j < nz - 12 ? 'lm_hall' : n <= 3 ? 'bath' : n <= 24 ? 'office' : 'lm_foyer');
+    const bp = hall(spec, fm, { style: 'lm_forums', h: FOR.gh, base: FOR.base, piece, doors, door: 'door_glass', cuts: [[1, 58, 6], [1, 14, 6], [0, 12, 5], [0, nz - 12, 5]], typeAt });
     return bp;
   },
 });
