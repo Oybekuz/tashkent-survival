@@ -56,7 +56,7 @@ func (m *Map) flatAt(x, z, y, tol float64) bool {
 // a wall (city or built, blocking) under the point with its top at y
 func wallUnder(segs []*Seg, x, z, y float64) bool {
 	for _, s := range segs {
-		if s.Type == SegWall && s.Block&BlockMove != 0 && math.Abs(s.Y1-y) < 0.3 && segDist(x, z, s) < 0.3 {
+		if s.Type == SegWall && s.Block&BlockMove != 0 && math.Abs(s.Y1()-y) < 0.3 && segDist(x, z, s) < 0.3 {
 			return true
 		}
 	}
@@ -256,7 +256,7 @@ func (s *Sim) pristineDist(b *Building, k int) []int16 {
 	var walls []*Seg
 	pre := b.ID + ":w"
 	for _, w := range t.walls0 {
-		if strings.HasPrefix(w.Pid, pre) && math.Abs(w.Y1-y) <= 0.3 {
+		if strings.HasPrefix(w.Pid(), pre) && math.Abs(w.Y1()-y) <= 0.3 {
 			walls = append(walls, w)
 		}
 	}
@@ -436,7 +436,7 @@ func (s *Sim) cityHeld(t *Tile, id string) bool {
 			return true
 		}
 		for _, sg := range segs {
-			if m.wallHeld(sg.X0, sg.Z0, sg.X1, sg.Z1, sg.Y0) {
+			if m.wallHeld(sg.X0(), sg.Z0(), sg.X1(), sg.Z1(), sg.Y0()) {
 				return true
 			}
 		}
@@ -475,12 +475,9 @@ func (s *Sim) cityHeld(t *Tile, id string) bool {
 			return true
 		}
 		pre := b.ID + ":w" + strconv.Itoa(len(b.Levels)-1) + ":"
-		for pid := range t.pieces {
-			if strings.HasPrefix(pid, pre) {
-				return true
-			}
-		}
-		return false
+		found := false
+		t.eachPiece(pre, func(string) bool { found = true; return false })
+		return found
 	}
 	return true
 }
@@ -496,9 +493,9 @@ func (s *Sim) cityBounds(t *Tile, id string) (x0, z0, x1, z1, y0, y1 float64, ok
 		}
 		x0, z0, x1, z1, y0, y1 = 1e18, 1e18, -1e18, -1e18, 1e18, -1e18
 		for _, sg := range segs {
-			x0, z0 = math.Min(x0, math.Min(sg.X0, sg.X1)), math.Min(z0, math.Min(sg.Z0, sg.Z1))
-			x1, z1 = math.Max(x1, math.Max(sg.X0, sg.X1)), math.Max(z1, math.Max(sg.Z0, sg.Z1))
-			y0, y1 = math.Min(y0, sg.Y0), math.Max(y1, sg.Y1)
+			x0, z0 = math.Min(x0, math.Min(sg.X0(), sg.X1())), math.Min(z0, math.Min(sg.Z0(), sg.Z1()))
+			x1, z1 = math.Max(x1, math.Max(sg.X0(), sg.X1())), math.Max(z1, math.Max(sg.Z0(), sg.Z1()))
+			y0, y1 = math.Min(y0, sg.Y0()), math.Max(y1, sg.Y1())
 		}
 		return x0, z0, x1, z1, y0, y1, true
 	case "floor":
@@ -548,15 +545,15 @@ func (s *Sim) wakeAround(x0, z0, x1, z1, y0, y1 float64) {
 	}
 	// walls standing on it (city pieces and built wall-type pieces)
 	for _, sg := range m.Col.query(x0, z0, x1, z1) {
-		if sg.Type != SegWall || sg.Tile == nil || !inY(sg.Y0) {
+		if sg.Type != SegWall || sg.Tile == nil || !inY(sg.Y0()) {
 			continue
 		}
-		if rt, ok := sg.Owner.(*BuiltRT); ok {
+		if rt, ok := sg.Owner().(*BuiltRT); ok {
 			add(rt.Tile, rt.ID)
-		} else if sg.Pid != "" && DemoKind(sg.Pid) == "wall" {
-			add(sg.Tile, sg.Pid)
-			if k, _ := cityLevel(sg.Pid, 'w'); k >= 0 {
-				if b := sg.Tile.building(sg.Pid); b != nil && k == len(b.Levels)-1 {
+		} else if sg.Pid() != "" && DemoKind(sg.Pid()) == "wall" {
+			add(sg.Tile, sg.Pid())
+			if k, _ := cityLevel(sg.Pid(), 'w'); k >= 0 {
+				if b := sg.Tile.building(sg.Pid()); b != nil && k == len(b.Levels)-1 {
 					add(sg.Tile, b.ID+":roof")
 				}
 			}
@@ -672,16 +669,21 @@ func (s *Sim) fallCity(t *Tile, id string) {
 	}
 	kind := DemoKind(id)
 	if kind == "floor" { // furniture on the cell goes down with it
-		for pid := range t.pieces {
+		var take []string
+		t.eachPiece("", func(pid string) bool {
 			segs := t.Pieces(pid)
 			if DemoKind(pid) != "furn" || len(segs) == 0 {
-				continue
+				return true
 			}
 			sg := segs[0]
-			mx, mz := (sg.X0+sg.X1)/2, (sg.Z0+sg.Z1)/2
-			if math.Abs(sg.Y0-y0) < 0.3 && mx > x0+0.3 && mx < x1-0.3 && mz > z0+0.3 && mz < z1-0.3 {
-				s.takeCity(t, pid)
+			mx, mz := (sg.X0()+sg.X1())/2, (sg.Z0()+sg.Z1())/2
+			if math.Abs(sg.Y0()-y0) < 0.3 && mx > x0+0.3 && mx < x1-0.3 && mz > z0+0.3 && mz < z1-0.3 {
+				take = append(take, pid)
 			}
+			return true
+		})
+		for _, pid := range take {
+			s.takeCity(t, pid)
 		}
 	}
 	cx, cz := (x0+x1)/2, (z0+z1)/2

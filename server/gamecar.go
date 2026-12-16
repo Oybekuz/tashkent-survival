@@ -690,7 +690,7 @@ func (w *World) syncCarSegs() {
 		}
 		drop(id)
 		h, fx, fz := t.L/2-t.W/2, math.Sin(yaw), math.Cos(yaw)
-		s := &game.Seg{X0: x - fx*h, Z0: z - fz*h, X1: x + fx*h, Z1: z + fz*h, Y0: y, Y1: y + 1.6, Type: game.SegCar, Block: game.BlockMove, R: t.W / 2, Owner: id}
+		s := game.NewSeg(x-fx*h, z-fz*h, x+fx*h, z+fz*h, y, y+1.6, t.W/2, game.SegCar, game.BlockMove).With(id, "")
 		col.Add(s)
 		cs.seg[id], cs.at[id] = s, [3]float64{x, z, yaw}
 	}

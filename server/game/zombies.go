@@ -869,7 +869,7 @@ func (s *Sim) updateZombie(z *Zombie, dt, dark float64) {
 				z.State, z.T, z.Stuck = "idle", 1+s.rng.Float64()*3, 0
 			} else if z.Avoid == nil && z.HitSeg != nil {
 				sg := z.HitSeg
-				ex, ez := sg.X1-sg.X0, sg.Z1-sg.Z0
+				ex, ez := sg.X1()-sg.X0(), sg.Z1()-sg.Z0()
 				l := math.Hypot(ex, ez)
 				sgn := z.AvoidSide
 				if sgn == 0 {
@@ -1003,8 +1003,8 @@ func (s *Sim) updateZombie(z *Zombie, dt, dark float64) {
 			if hit != nil {
 				z.HitSeg = hit
 				if (hit.Type == SegDoor || hit.Type == SegWindow || ThumpsBuilt(hit)) && (z.State == "chase" || z.State == "alert") {
-					ex, ez := hit.X1-hit.X0, hit.Z1-hit.Z0
-					cx, cz := (hit.X0+hit.X1)/2, (hit.Z0+hit.Z1)/2
+					ex, ez := hit.X1()-hit.X0(), hit.Z1()-hit.Z0()
+					cx, cz := (hit.X0()+hit.X1())/2, (hit.Z0()+hit.Z1())/2
 					side, mine := (gx-cx)*-ez+(gz-cz)*ex, (z.X-cx)*-ez+(z.Z-cz)*ex
 					if side*mine < 0 {
 						s.startThump(z, hit)
@@ -1233,7 +1233,7 @@ func (s *Sim) doThump(z *Zombie, dt float64) {
 		z.Thump = nil
 		return
 	}
-	cx, cz := (sg.X0+sg.X1)/2, (sg.Z0+sg.Z1)/2
+	cx, cz := (sg.X0()+sg.X1())/2, (sg.Z0()+sg.Z1())/2
 	z.Yaw += angDiff(math.Atan2(cx-z.X, cz-z.Z), z.Yaw) * clamp(dt*6, 0, 1)
 	if math.Hypot(cx-z.X, cz-z.Z) > 1.7 {
 		z.Thump = nil
@@ -1244,7 +1244,7 @@ func (s *Sim) doThump(z *Zombie, dt float64) {
 		return
 	}
 	th.T = 0.75 + s.rng.Float64()*0.5
-	if rt, ok := sg.Owner.(*BuiltRT); ok { // a piece players built (build.go)
+	if rt, ok := sg.Owner().(*BuiltRT); ok { // a piece players built (build.go)
 		if !ThumpsBuilt(sg) || (rt.P.K == "door" && rt.P.Open && rt.P.Bars == 0) {
 			z.Thump = nil
 			return
@@ -1257,7 +1257,7 @@ func (s *Sim) doThump(z *Zombie, dt float64) {
 		return
 	}
 	if sg.Type == SegDoor {
-		d := sg.Owner.(*Door)
+		d := sg.Owner().(*Door)
 		if !DoorBlocks(d) {
 			sgn := math.Copysign(1, (z.X-d.CX)*d.NX+(z.Z-d.CZ)*d.NZ)
 			z.Thump = nil
@@ -1267,7 +1267,7 @@ func (s *Sim) doThump(z *Zombie, dt float64) {
 		s.HitDoor(d, 5+s.rng.Float64()*6, "zombie")
 		return
 	}
-	w := sg.Owner.(*Window)
+	w := sg.Owner().(*Window)
 	side := math.Copysign(1, (z.X-w.X)*w.NX+(z.Z-w.Z)*w.NZ)
 	if w.Bars > 0 {
 		s.hitWinBars(w, 7+s.rng.Float64()*6)

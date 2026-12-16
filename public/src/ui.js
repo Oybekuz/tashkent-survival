@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { clamp, fmtTime, KIND_NAMES } from './util.js';
 import { ITEMS, SKILLS, XP_LEVELS, OCCUPATIONS, RECIPES, itemWeight, freshness, itemName } from './items.js';
 import { ZONES, ZONE_NAMES, INJ } from './player.js';
+import { usePreset, presetOf } from './settings.js';
 
 const $ = (id) => document.getElementById(id);
 const CATS = [['melee', 'Weapons'], ['gun', 'Firearms'], ['ammo', 'Ammunition'], ['food', 'Food'], ['drink', 'Drink'], ['med', 'Medical'], ['wear', 'Clothing & bags'], ['tool', 'Tools'], ['mat', 'Materials'], ['book', 'Reading'], ['misc', 'Other']];
@@ -27,7 +28,7 @@ export class UI {
     const g = this.game;
     $('m-new').onclick = () => { this.click(); this.buildNew(); this.showMenu('new'); };
     $('m-continue').onclick = () => { this.click(); g.continueGame(); };
-    $('m-settings').onclick = () => { this.click(); this.back = 'main'; this.showMenu('settings'); };
+    $('m-settings').onclick = () => { this.click(); this.back = 'main'; this.showSettings(); this.showMenu('settings'); };
     $('m-help').onclick = () => { this.click(); this.back = 'main'; this.showMenu('help'); };
     $('m-back1').onclick = () => this.showMenu('main');
     $('m-back2').onclick = () => { g.saveOpts(); this.showMenu(this.back || 'main'); };
@@ -35,20 +36,34 @@ export class UI {
     $('m-start').onclick = () => { this.click(); g.newGame(this.sel.spawn, this.sel.occ); };
     $('p-resume').onclick = () => g.resume();
     $('p-help').onclick = () => { this.back = 'pause'; this.showMenu('help'); };
-    $('p-settings').onclick = () => { this.back = 'pause'; this.showMenu('settings'); };
+    $('p-settings').onclick = () => { this.back = 'pause'; this.showSettings(); this.showMenu('settings'); };
     $('p-quit').onclick = () => g.quitToMenu();
     $('p-debug').onclick = () => g.copyDebug($('p-debug'));
     $('d-menu').onclick = () => g.quitToMenu();
     $('takeall').onclick = () => this.takeAll();
     $('note').onclick = () => { $('note').classList.add('hidden'); if (!this.win) this.relock(); };
     document.querySelectorAll('#win-char .tabs button').forEach((b) => (b.onclick = () => { this.tab = b.dataset.tab; this.click(); this.renderChar(); }));
-    const o = g.opts;
-    const bindOpt = (id, key, num = true, cb) => { const el = $(id); el.value = o[key]; el.oninput = () => { o[key] = num ? Number(el.value) : el.value; if (cb) cb(); }; };
-    bindOpt('s-sens', 'sensUI', true, () => (o.sens = 0.0022 * o.sensUI));
-    bindOpt('s-fov', 'fov'); bindOpt('s-view', 'viewTiles', true, () => { if (g.world) g.world.RB = o.viewTiles; });
-    bindOpt('s-vol', 'volume', true, () => { if (g.audio.master) g.audio.master.gain.value = o.volume; g.audio.vol = o.volume; });
-    bindOpt('s-shadow', 'shadowSize', true, () => g.applyShadow());
-    if (!o.gfx) o.gfx = 'high'; bindOpt('s-gfx', 'gfx', false);       // light, shadow and post quality (src/w/env.js GFX); read when the page loads
+    // settings (public/src/settings.js): every control names its setting in data-opt; a change is applied and saved at once
+    const o = g.opts, ctl = [...document.querySelectorAll('#menu-settings [data-opt]')];
+    const show = () => {
+      for (const el of ctl) {
+        const v = o[el.dataset.opt];
+        if (el.type === 'checkbox') el.checked = !!v; else el.value = String(v);
+        if (el.type === 'range' && el.nextElementSibling) el.nextElementSibling.textContent = el.dataset.opt === 'fov' ? v + '°' : el.dataset.opt.startsWith('vol') ? Math.round(v * 100) : (+v).toFixed(1);
+      }
+      const cap = g.env && g.env.view, el = $('s-viewcap');
+      if (el) el.textContent = cap && o.rings > Math.ceil(cap / 256) ? `This server shows the city up to about ${Math.round(cap)} m.` : '';
+    };
+    for (const el of ctl) {
+      el.addEventListener(el.type === 'range' ? 'input' : 'change', () => {
+        const k = el.dataset.opt, v = el.type === 'checkbox' ? el.checked : 'num' in el.dataset ? Number(el.value) : el.value;
+        if (k === 'preset') usePreset(o, v); else { o[k] = v; o.preset = presetOf(o); }
+        $('s-reload').classList.toggle('hidden', !g.applyOpts()); g.saveOpts(); show();
+      });
+      el.addEventListener('keydown', (e) => e.stopPropagation());
+    }
+    $('s-reload-btn').onclick = () => { g.saveOpts(); if (g.running && g.save) g.save(); location.reload(); };
+    this.showSettings = show; show();
     document.addEventListener('mousedown', (e) => { if (!$('ctx').classList.contains('hidden') && !$('ctx').contains(e.target)) { this.hideCtx(); if (this.ctxWorld) { this.ctxWorld = false; if (!this.win) this.relock(); } } });
     // map interaction
     const mc = $('mapc');

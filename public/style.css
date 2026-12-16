@@ -146,8 +146,15 @@ button.primary { background: #1f5a62; border-color: var(--teal); } button.primar
 .card:hover { border-color: var(--gold); } .card.on { border-color: var(--teal); background: #1b3438; }
 .card b { display: block; font: 600 15px var(--serif); margin-bottom: 3px; } .card small { color: var(--muted); line-height: 1.35; display: block; }
 .mrow { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; }
-#menu-settings label { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 7px 0; text-align: left; }
+#menu-settings label { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 5px 0; text-align: left; }
 #menu-settings input, #menu-settings select { width: 190px; accent-color: var(--teal); background: #2c2620; color: var(--text); border: 1px solid var(--line); padding: 3px; }
+#menu-settings input[type=checkbox] { width: 18px; height: 18px; margin: 0 4px; }
+#menu-settings .sgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 34px; }
+#menu-settings h4 { font: 600 12px var(--sans); letter-spacing: 2px; text-transform: uppercase; color: var(--gold); margin: 10px 0 4px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+#menu-settings .sval { display: flex; align-items: center; gap: 8px; } #menu-settings .sval input { width: 150px; } #menu-settings output { width: 32px; text-align: right; font-size: 12px; color: var(--gold); }
+#menu-settings .snote { font-size: 12px; color: rgba(233,223,203,0.6); margin: -2px 0 4px; text-align: left; } #menu-settings .snote button { padding: 3px 9px; margin-left: 8px; font-size: 12px; }
+#perf { position: absolute; right: 16px; bottom: 6px; font: 12px/1 ui-monospace, monospace; color: rgba(233,223,203,0.8); text-shadow: 0 1px 2px #000; }
+@media (max-width: 760px) { #menu-settings .sgrid { grid-template-columns: 1fr; } }
 .help { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; line-height: 1.8; margin-bottom: 12px; } .help b { color: var(--gold); font-weight: 600; }
 .tips { margin: 0 0 14px; padding-left: 18px; color: #cfc5b0; line-height: 1.6; } .tips b { color: var(--text); }
 .lbar { height: 6px; background: #000; border: 1px solid var(--line); margin: 14px 0; } .lbar i { display: block; height: 100%; width: 0; background: var(--teal); transition: width 0.2s; }

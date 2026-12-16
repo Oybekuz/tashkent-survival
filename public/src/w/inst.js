@@ -9,6 +9,8 @@ import { MATERIALS } from '../kit/materials.js';
 import { ensureDoorPart, farLeaf } from '../kit/doors.js';
 
 const LOD0 = 70, LOD1 = 300;            // metres: full detail / simplified / silhouette
+// distance scales from the player's settings (public/src/settings.js): kit objects, trees and low plants; Instances.relod applies a change
+export const INST_LOD = { kit: 1, trees: 1 };
 // Trees switch earlier (a plane tree is ~2,400 triangles in full and ~450 simplified, a dozen as a silhouette), and low plants
 // (grass, weeds, shrubs, hedges, young trees) are not drawn at all past a few hundred metres, where they are under a pixel
 const TREE_LOD0 = 50, TREE_LOD1 = 170;
@@ -86,7 +88,7 @@ export class Instances {
   setTile(key, tx, tz, lists) {
     this.removeTile(key);
     const t = { key, tx, tz, parts: [], chunk: this.chunkOf(tx, tz) };
-    for (const name in lists) { const base = name.split('#')[0]; if (!PARTS[base] && !ensureDoorPart(base)) continue; const a = lists[name]; const td = treeDist(base); t.parts.push({ name, a, n: a.length / 8, lods: Math.min(3, PARTS[base].lods), max: PARTS[base].maxDist || (td ? td.max : 0), l0: td ? td.l0 : LOD0, l1: td ? td.l1 : LOD1, far: farOf(base) }); }
+    for (const name in lists) { const base = name.split('#')[0]; if (!PARTS[base] && !ensureDoorPart(base)) continue; const a = lists[name]; const td = treeDist(base); t.parts.push({ name, a, n: a.length / 8, lods: Math.min(3, PARTS[base].lods), max: PARTS[base].maxDist || (td ? td.max : 0), l0: td ? td.l0 : LOD0, l1: td ? td.l1 : LOD1, far: farOf(base), tree: !!td }); }
     if (!t.parts.length) return;
     if (!t.chunk.tiles.size) t.chunk.sphere.center.y = t.parts[0].a[1];
     this.tiles.set(key, t); t.chunk.tiles.add(key); this.mark(t.chunk, t.parts.map((p) => p.name));
@@ -141,8 +143,9 @@ export class Instances {
       const total = list.reduce((s, [, p]) => s + p.n, 0), cnt = new Map();
       for (const [t, p] of list) {
         const a = p.a, dx = t.tx * TILE - ox, dz = t.tz * TILE - oz, cx = cam.x - t.tx * TILE, cz = cam.z - t.tz * TILE, sets = [null, null, null];
+        const K = p.tree ? INST_LOD.trees : INST_LOD.kit, l0 = p.l0 * K, l1 = p.l1 * K, mx = p.max * (p.tree ? INST_LOD.trees : 1);
         for (let i = 0; i < p.n; i++) {
-          const o = i * 8, d2 = (a[o] - cx) ** 2 + (a[o + 2] - cz) ** 2; if (p.max && d2 > p.max * p.max) continue; let lod = d2 < p.l0 * p.l0 ? 0 : d2 < p.l1 * p.l1 ? 1 : 2; if (lod >= p.lods) lod = p.lods - 1;
+          const o = i * 8, d2 = (a[o] - cx) ** 2 + (a[o + 2] - cz) ** 2; if (mx && d2 > mx * mx) continue; let lod = d2 < l0 * l0 ? 0 : d2 < l1 * l1 ? 1 : 2; if (lod >= p.lods) lod = p.lods - 1;
           const far = p.far && lod >= p.far.lod, mn = far ? p.far.name : p.name, ck = mn + '#' + lod;
           const set = sets[lod] || (sets[lod] = this.meshSet(c, mn, lod, total, g)); const k = cnt.get(ck) || 0; cnt.set(ck, k + 1);
           const s = a[o + 4], sx = far ? s * p.far.sx : s, sy = far ? s * p.far.sy : s, co = Math.cos(a[o + 3]), si = Math.sin(a[o + 3]);
@@ -154,13 +157,15 @@ export class Instances {
       for (const mn of G) { const L = c.meshes.get(mn); for (let l = 0; l < 3; l++) if (L[l]) { const n = cnt.get(mn + '#' + l) || 0; for (const m of L[l]) { m.count = n; m.visible = n > 0 && !m.userData.cold; if (n) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } } } }
     }
   }
+  // the distance scales changed: every chunk sorts again at the next update
+  relod() { this.last.set(1e9, 0, 0); for (const c of this.chunks.values()) c.zone = -1; }
   update(cam) {
     if (Math.abs(cam.x - this.last.x) + Math.abs(cam.z - this.last.z) < 7) { if (this.dirty.size && !(performance.now() - this.flushed < 250)) this.flush(); return; }
     this.last.copy(cam);
     for (const c of this.chunks.values()) {
       const x0 = c.cx * CH * TILE, z0 = c.cz * CH * TILE, S = CH * TILE;
       const d = Math.hypot(Math.max(x0 - cam.x, 0, cam.x - x0 - S), Math.max(z0 - cam.z, 0, cam.z - z0 - S));
-      const zone = d < LOD0 ? 0 : d < LOD1 ? 1 : 2;
+      const K = Math.max(INST_LOD.kit, INST_LOD.trees), zone = d < LOD0 * K ? 0 : d < LOD1 * K ? 1 : 2;
       if (this.dirty.has(c) || (c.tiles.size && (zone < 2 || c.zone !== zone))) { this.sortChunk(c, cam); c.zone = zone; }
     }
     this.dirty.clear(); this.flushed = performance.now();

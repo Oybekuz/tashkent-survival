@@ -53,7 +53,7 @@ func WallKnockK(segs []*Seg) float64 {
 		if sg.Block&2 != 0 {
 			walk = false
 		}
-		h = math.Max(h, sg.Y1-sg.Y0)
+		h = math.Max(h, sg.Y1()-sg.Y0())
 	}
 	switch {
 	case len(segs) == 0:
@@ -339,7 +339,7 @@ func (s *Sim) CheckDemolish(t *Tile, id string, p *Player) string {
 			return "There is nothing there."
 		}
 		sg := segs[0]
-		if segDist(p.X, p.Z, sg) > 2.6 || math.Abs(sg.Y0-p.Y) > 1.6 {
+		if segDist(p.X, p.Z, sg) > 2.6 || math.Abs(sg.Y0()-p.Y) > 1.6 {
 			return "Too far away."
 		}
 		return ""
@@ -369,7 +369,7 @@ func (s *Sim) CheckDemolish(t *Tile, id string, p *Player) string {
 			}
 		}
 		for _, sg := range s.Map.Col.query(x-1, z-1, x+1, z+1) {
-			if sg.Type == SegFurn && math.Abs(sg.Y0-y) < 0.3 && inCell((sg.X0+sg.X1)/2, (sg.Z0+sg.Z1)/2) {
+			if sg.Type == SegFurn && math.Abs(sg.Y0()-y) < 0.3 && inCell((sg.X0()+sg.X1())/2, (sg.Z0()+sg.Z1())/2) {
 				return "Take the furniture off it first."
 			}
 		}
@@ -428,7 +428,7 @@ func (t *Tile) DemoPos(id string) (x, y, z float64, ok bool) {
 	case "wall", "furn":
 		if segs := t.Pieces(id); len(segs) > 0 {
 			sg := segs[0]
-			return (sg.X0 + sg.X1) / 2, sg.Y0, (sg.Z0 + sg.Z1) / 2, true
+			return (sg.X0() + sg.X1()) / 2, sg.Y0(), (sg.Z0() + sg.Z1()) / 2, true
 		}
 	case "floor":
 		v := ints(id[strings.IndexByte(id, ':')+2:])

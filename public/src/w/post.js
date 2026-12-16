@@ -1,6 +1,7 @@
 // Post stack: HDR MSAA scene -> depth AO (half res, bilateral) -> atmosphere + light shafts -> eye adaptation -> bloom ->
 // grade / tone map / grain.
-// Quality from renderer.gfx (GFX in env.js). Debug views by query: look=ao (AO term), look=aoraw (AO before the blur), look=depth.
+// Quality from renderer.gfx (GFX in env.js: AO samples, bloom, shafts, fog, MSAA samples; the game sizes it by the render scale).
+// Debug views by query: look=ao (AO term), look=aoraw (AO before the blur), look=depth.
 import * as THREE from 'three';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { gfxOf } from './env.js';
@@ -16,7 +17,7 @@ export class Post {
   constructor(renderer, W, H) {
     this.r = renderer; this.W = W; this.H = H; const G = this.gfx = gfxOf(renderer);
     const depth = new THREE.DepthTexture(W, H, THREE.FloatType); depth.minFilter = depth.magFilter = THREE.NearestFilter;
-    this.sceneRT = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4, depthTexture: depth });
+    this.sceneRT = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: G.msaa ?? 4, depthTexture: depth });
     const hw = W >> 1, hh = H >> 1; const half = () => new THREE.WebGLRenderTarget(hw, hh, { type: THREE.HalfFloatType, depthBuffer: false });
     this.aoRT = half(); this.aoRT2 = half();
     this.compRT = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, depthBuffer: false });

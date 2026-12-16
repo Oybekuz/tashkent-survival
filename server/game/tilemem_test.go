@@ -61,7 +61,15 @@ func TestTileMemory(t *testing.T) {
 	}
 	h1 := heap()
 	per := float64(h1-h0) / float64(len(names)) / 1e6
-	t.Logf("%d tiles: %.2f MB per tile, %d segments per tile", len(names), per, segs/len(names))
+	fl := 0 // segments whose numbers are not whole millimetres (doors, windows: worked out from the file's numbers)
+	for _, tl := range m.Tiles {
+		for _, s := range tl.segs {
+			if s.fl {
+				fl++
+			}
+		}
+	}
+	t.Logf("%d tiles: %.2f MB per tile, %d segments per tile (%d kept as float64)", len(names), per, segs/len(names), fl/len(names))
 	if p := os.Getenv("TILEMEM_PROF"); p != "" { // a heap profile with the tiles loaded: go tool pprof -list 'Map..Load' <file>
 		f, _ := os.Create(p)
 		pprof.WriteHeapProfile(f)

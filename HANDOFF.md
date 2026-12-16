@@ -529,15 +529,28 @@ Project Zomboid-style electricity, district by district (owner's choice).
 ## 13b-2. Look: shadows, light and post (2026-11-24)
 
 Light and atmosphere only; material colours (`public/src/kit/palette.js`, concepts c01/c02) are unchanged.
-- **Quality presets:** `GFX` in `public/src/w/env.js` (`low` / `medium` / `high`, default `high`). The game sets `renderer.gfx` where
-  the renderer is created (`public/src/main.js`: `?gfx=` query, else `opts.gfx`); `Env`, `Post` and `Mats` read it. Changing it needs
-  a reload (shaders are built for it). There is no menu entry yet (would go in `ui.js` next to the shadow size).
-  | preset | sun shadow | AO samples | sky occlusion | shafts |
+- **Settings and quality presets** (2026-12-16): `public/src/settings.js` holds the player's settings (localStorage
+  `toshkent_opts_v1`, older saves migrated) and the presets; the Settings panel (start screen and pause menu, `index.html`
+  `#menu-settings`, bound by `data-opt` in `ui.js`) applies every change at once (`applySettings`) except the shadow filter
+  and sky occlusion, whose shaders are built when the page loads (the panel then offers a reload). `renderer.gfx` is an object
+  of switches (`gfxFrom`); `Env`, `Post` and `Mats` read it through `gfxOf` in env.js (a preset name still works).
+  | preset | view | sun shadow | scale | MSAA | AO | bloom / shafts / sky occl. | detail / trees / interiors | lamps |
+  |---|---|---|---|---|---|---|---|---|
+  | low | 1 ring | 1024, ±70 m, three's PCF | 0.75 | off | off | off / off / off | 0.7 / 0.6 / 30 m | 2 |
+  | medium | 2 rings | 2048, ±95 m, PCSS 8/6 | 1 | 2x | 8 | on / off / on | 0.85 / 0.8 / 40 m | 4 |
+  | high (default, the look before) | 2 rings | 4096, ±110 m, PCSS 12/10 | 1 | 4x | 12 | on / on / on | 1 / 1 / 45 m | 8 |
+  | ultra | 3 rings | 4096, ±150 m, PCSS 16/14 | 1 | 4x | 16 | on / on / on | 1.4 / 1.5 / 70 m | 12 |
+  Separate switches: shadows off, haze/fog off, view distance (1-5 rings, capped by the server's view), field of view, mouse
+  sensitivity, invert Y, master / effects / ambience volume (audio buses `fxBus` / `ambBus`), FPS / worst frame / ping counter
+  (`{t:"ping",c}` -> `{t:"pong",c}`). Tools: `?gfx=<preset>`, `?rings=` (or the old `?rb=` = rings + 3) set them without saving.
+  Cost (`PORT=<static> node tools/gfxbench.mjs`, offline, 1600x900, noon, RTX 3060, synced frame time median, draw calls,
+  triangles; view capped at 2 rings as the default server):
+  | place | low | medium | high | ultra |
   |---|---|---|---|---|
-  | low | 2048, ±80 m, three's PCF soft | off | off | off |
-  | medium | 2048, ±95 m, contact-hardening 8 / 6 taps | 8 | on | on |
-  | high | 4096, ±110 m, contact-hardening 12 / 10 taps | 12 | on | on |
-  The old `opts.shadowSize` setting still resizes the map at run time (the filter works at any size).
+  | Broadway (Sayilgoh) street | 3.5 ms, 470 calls, 2.5 M tris | 6.7 ms, 613, 3.7 M | 8.3 ms, 654, 3.8 M | 9.6 ms, 775, 4.2 M |
+  | Chilonzor spawn (apartment blocks) | 4.5 ms, 434, 3.9 M | 6.7 ms, 596, 5.6 M | 7.9 ms, 600, 6.1 M | 8.7 ms, 650, 6.6 M |
+  High matches the code before the settings (7.9 / 8.9 ms, 654 / 600 calls at the same places). Low draws a 9-tile city and
+  75 % of the pixels; on a fill-bound laptop GPU the gain is larger than on this GPU. `node tools/settingstest.mjs` checks the panel in the game.
 - **Sun shadows** (`installShadows` in env.js, replaces three's `getShadow` for the sun only): blocker search over a 0.4 m disc,
   penumbra = blocker distance x 0.012 (sharp where a wall meets the ground, soft under a canopy), filter taps with bilinear
   weights (no noise, nothing crawls), receiver-plane depth bias from screen derivatives, fade over the last 5 % of the map.
@@ -918,8 +931,17 @@ The game is multiplayer only (owner's decision): `index.html` connects to the Go
   a new heading on each server fix). Every 10 s it prints the server's `load` from `/api/status` (game-loop busy %, tick average
   and worst over the last 10 s) and what each bot receives. Run it against a throwaway server (`-addr :8095 -db <scratch>/bots.db
   -cache <scratch>/gamedata -config <scratch>/game.json`). `-pprof localhost:6060` serves Go profiles (`/debug/pprof/`) on a
-  separate local address (off by default). 100 bots: tick 6-9 ms of the 100 ms budget, ~7 KB/s down per player (two thirds zombies, one third other
-  players: positions 10 / 5 / 2.5 times a second within 120 / 250 / 450 m), ~2.3 GB resident. Memory goes with loaded tiles (3 x 3 around each player, kept until 5 x 5): ~7 MB of live heap per tile
+  separate local address (off by default). 100 bots (2026-12-04): tick 6-9 ms of the 100 ms budget, ~7 KB/s down per player, ~2.3 GB resident.
+  Since 2026-12-16 zombies and other players reach game clients as binary deltas (`server/zsnap.go`; JSON stays for world
+  viewers): per record a uvarint id and flag bits, a full record (cm, angles, state, type) when first seen, then only what
+  changed (int16 cm deltas, yaw byte, state, pitch), a gone record when out of range. Zombies every tick within 30 m, every
+  2nd to 60 m, every 4th beyond and when dead (a state change goes at once); players 10 / 5 / 2.5 times a second within
+  120 / 250 / 450 m. The client (`mp.js` zSample / zUpdate, `w/net.js` playersBin) interpolates between server-tick stamped
+  samples about one send period + 70 ms behind. 30 bots, 150 s, same world: 8.0 -> 0.9 KB/s down per player (zombies
+  29.9 -> 1.5 MB, players 4.2 -> 0.9 MB), tick 5.2 -> 4.5 ms; `node tools/zsmooth.mjs` (zombie motion jerk at a spawn) mean
+  1.2 -> 0.5 mm. Memory goes with loaded tiles (3 x 3 around each player, kept until 5 x 5): ~5.4 MB of live heap per tile
+  (was ~7.1 MB: segment ends in int32 millimetres, exact for the 3-decimal tile files, doors / built pieces / cars keep float64
+  aside; piece ids in one sorted table per tile; raw collision queries ~15 % slower for the divisions)
   (`TILEMEM=<gamedata/s..> go test ./game/ -run TestTileMemory -v` measures it; `/api/status` load shows `tiles` and
   `heapMB`). Segments are compact (no stored cell list, small ints, one block per tile), pieces index one shared list, and
   the support check keeps pointers to the generated walls and floors instead of the tile file. Go lets the heap grow to

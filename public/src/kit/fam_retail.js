@@ -384,7 +384,7 @@ F('retail_bread_rack', [1.38, 0.5, 1.9, 'wall'], 'tandoor', (g, lod) => {
   for (let k = 0; k < 4; k++) { const y = 0.3 + k * 0.42; g.box('wood', -0.72, y, -0.22, 0.72, y + 0.03, 0.25, { color: [0.62, 0.45, 0.3] });
     if (!lod) for (let x = -0.62; x < 0.6; x += 0.22) g.cyl('retail_gloss', x, 0.0, y + 0.03, y + 0.09, 0.09, 0.08, { seg: 6, caps: 't', color: k === 3 ? [0.86, 0.66, 0.38] : [0.78, 0.5, 0.25] }); }
 });
-F('retail_cake_case', [1.5, 0.8, 1.35, 'free', 1.2], 'shelf_food', (g, lod) => {
+F('retail_cake_case', [1.5, 0.8, 1.35, 'free', 1.2], 'cake_case', (g, lod) => {
   g.box('wood', -0.75, 0, -0.4, 0.75, 0.82, 0.4, { color: [0.71, 0.54, 0.35] }); g.box('glass', -0.73, 0.82, -0.38, 0.73, 1.33, 0.38, { skip: 'y' });
   if (!lod) for (let s = 0; s < 2; s++) { const y = 0.84 + s * 0.24; for (let x = -0.5; x < 0.6; x += 0.36) g.cyl('retail_gloss', x, -0.12 + s * 0.2, y, y + 0.11, 0.13, 0.13, { seg: 7, caps: 't', color: [[0.48, 0.28, 0.16], [0.95, 0.92, 0.85], [0.85, 0.35, 0.4]][Math.floor((x + 1) * 3 + s) % 3] }); }
 });
@@ -395,23 +395,23 @@ F('retail_med_wall', [1.38, 0.5, 2.3, 'wall'], 'shelf_med', (g, lod) => {
   for (let k = 0; k < 4; k++) { const y = 1.0 + k * 0.33; g.box('plastic', -0.72, y, -0.2, 0.72, y + 0.02, 0.1, { color: W1 }); g.box('retail_gloss', -0.72, y - 0.02, 0.1, 0.72, y + 0.02, 0.11, { only: 'Z', color: [0.95, 0.77, 0.0] });
     if (!lod) for (let x = -0.68; x < 0.66; x += 0.11) g.box('retail_gloss', x, y + 0.02, -0.15, x + 0.08, y + 0.14 + (Math.round(x * 20) % 3) * 0.03, 0.05, { color: [[0.95, 0.95, 0.95], [0.3, 0.55, 0.8], [0.9, 0.4, 0.3], [0.4, 0.7, 0.45]][Math.abs(Math.round(x * 9 + k)) % 4] }); }
 });
-F('retail_phone_table', [1.8, 0.9, 1.0, 'free', 1.2], 'shelf_misc', (g, lod) => {
+F('retail_phone_table', [1.8, 0.9, 1.0, 'free', 1.2], 'shelf_tech', (g, lod) => {
   g.box('wood', -0.9, 0.85, -0.45, 0.9, 0.9, 0.45, { color: [0.93, 0.93, 0.92] }); g.box('wood', -0.85, 0, -0.4, 0.85, 0.85, 0.4, { skip: 'y', color: [0.25, 0.25, 0.27] });
   if (!lod) for (let x = -0.7; x < 0.75; x += 0.35) for (const z of [-0.2, 0.2]) { g.box('plastic', x - 0.04, 0.9, z - 0.02, x + 0.04, 1.0, z + 0.02, { color: BLK }); g.box('retail_gloss', x - 0.04, 0.92, z + 0.02, x + 0.04, 1.0, z + 0.025, { only: 'Z', color: [0.2, 0.4, 0.6] }); }
 });
-F('retail_phone_wall', [1.38, 0.4, 2.2, 'wall'], 'shelf_misc', (g, lod) => {
+F('retail_phone_wall', [1.38, 0.4, 2.2, 'wall'], 'shelf_tech', (g, lod) => {
   g.box('plastic', -0.75, 0, -0.2, 0.75, 0.9, 0.2, { color: [0.15, 0.15, 0.16] }); g.box('wood', -0.75, 0.9, -0.2, 0.75, 2.2, -0.17, { color: W1 });
   if (!lod) for (let y = 1.0; y < 2.0; y += 0.22) for (let x = -0.65; x < 0.6; x += 0.2) g.box('retail_gloss', x, y, -0.17, x + 0.12, y + 0.17, -0.12, { color: [[0.15, 0.15, 0.2], [0.85, 0.85, 0.88], [0.35, 0.55, 0.85], [0.9, 0.3, 0.3]][Math.abs(Math.round(x * 10 + y * 7)) % 4] });
   g.box('lamp_room_lit', -0.7, 2.15, -0.17, 0.7, 2.2, 0.0, { only: 'y' });
 });
-F('retail_tv_rack', [1.8, 0.8, 1.9, 'free', 1.4], 'shelf_misc', (g, lod) => {
+F('retail_tv_rack', [1.8, 0.8, 1.9, 'free', 1.4], 'shelf_tech', (g, lod) => {
   const Y = [1.0, 0.76, 0.05], K = [0.1, 0.1, 0.1];
   for (const x of [-0.9, 0.86]) g.box('metal_paint', x, 0, -0.4, x + 0.04, 1.9, 0.4, { color: Y }); g.box('metal_paint', -0.9, 1.75, -0.4, 0.9, 1.9, 0.4, { color: Y });
   for (const y of [0.05, 0.75]) g.box('metal_paint', -0.86, y, -0.38, 0.86, y + 0.04, 0.38, { color: K });
   for (const s of [-1, 1]) { g.box('plastic', -0.8, 0.9, s * 0.05 - 0.02, 0.8, 1.6, s * 0.05 + 0.02, { color: K }); g.box('retail_gloss', -0.78, 0.92, s > 0 ? 0.072 : -0.077, 0.78, 1.58, s > 0 ? 0.077 : -0.072, { only: s > 0 ? 'Z' : 'z', color: [0.2, 0.35, 0.5] }); }
   if (!lod) for (const x of [-0.45, 0.45]) g.box('plastic', x - 0.3, 0.09, -0.3, x + 0.3, 0.7, 0.3, { color: W1 });
 });
-F('retail_till_rack', [1.3, 0.35, 2.0, 'wall'], 'shelf_food', (g, lod) => {
+F('retail_till_rack', [1.3, 0.35, 2.0, 'wall'], 'till', (g, lod) => {
   g.box('wood', -0.7, 0, -0.17, 0.7, 2.0, -0.14, { color: [0.3, 0.22, 0.16] }); for (let y = 0.4; y < 2.0; y += 0.3) { g.box('wood', -0.7, y, -0.14, 0.7, y + 0.02, 0.17, { color: [0.3, 0.22, 0.16] });
     if (!lod) for (let x = -0.65; x < 0.6; x += 0.09) g.box('retail_gloss', x, y + 0.02, -0.1, x + 0.07, y + 0.13, 0.12, { color: [[0.9, 0.9, 0.9], [0.8, 0.2, 0.15], [0.2, 0.3, 0.6], [0.95, 0.75, 0.2]][Math.abs(Math.round(x * 13 + y * 5)) % 4] }); }
 });
@@ -421,11 +421,11 @@ F('retail_produce', [1.5, 0.9, 1.0, 'low'], 'fridge', (g, lod) => {
     g.box('retail_gloss', x - 0.16, y + 0.18, z - 0.18, x + 0.16, y + 0.24, z + 0.18, { only: 'Y', color: [[0.8, 0.15, 0.1], [0.95, 0.6, 0.1], [0.4, 0.65, 0.2], [0.7, 0.55, 0.3]][Math.abs(Math.round(x * 5 + k)) % 4] }); }
 });
 // --- bank
-F('retail_atm', [0.8, 0.75, 1.75, 'wall'], 'register', (g, lod) => {
+F('retail_atm', [0.8, 0.75, 1.75, 'wall'], 'atm', (g, lod) => {
   g.box('retail_panel', -0.4, 0, -0.37, 0.4, 1.75, 0.3, { color: [0.12, 0.36, 0.24] }); g.box('plastic', -0.33, 0.95, 0.3, 0.33, 1.5, 0.32, { only: 'Z', color: [0.85, 0.85, 0.85] });
   g.box('retail_gloss', -0.22, 1.2, 0.32, 0.22, 1.45, 0.325, { only: 'Z', color: [0.25, 0.45, 0.7] }); g.box('plastic', -0.33, 0.95, 0.3, 0.33, 1.0, 0.45, { color: [0.2, 0.2, 0.2] });
 });
-F('retail_safe', [0.9, 0.75, 1.5, 'wall'], 'register', (g, lod) => {
+F('retail_safe', [0.9, 0.75, 1.5, 'wall'], 'safe', (g, lod) => {
   g.box('metal_paint', -0.45, 0, -0.37, 0.45, 1.5, 0.37, { color: [0.3, 0.32, 0.3] }); if (!lod) { g.cyl('steel', 0.15, 0.37, 0.85, 0.87, 0.1, 0.1, { seg: 8, color: SS }); g.box('steel', -0.43, 0.05, 0.37, -0.4, 1.45, 0.39, { color: SS }); }
 });
 F('retail_bench', [2.0, 0.6, 0.85, 'low'], null, (g, lod) => {

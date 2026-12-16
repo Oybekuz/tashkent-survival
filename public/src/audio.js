@@ -7,7 +7,7 @@ export class AudioSys {
     this.ctx = null;
     this.lx = 0; this.lz = 0; this.lyaw = 0;
     this.loops = {};
-    this.vol = 0.8;
+    this.vol = 0.8; this.volFx = 1; this.volAmb = 1;     // master, effects (the world, the car, the body), ambience (wind, rain, crickets, music)
     this.muffle = 0;
   }
 
@@ -21,7 +21,9 @@ export class AudioSys {
     this.master.connect(comp); comp.connect(ctx.destination);
     // world bus goes through a low-pass we can close when indoors
     this.worldLP = ctx.createBiquadFilter(); this.worldLP.type = 'lowpass'; this.worldLP.frequency.value = 18000;
-    this.worldLP.connect(this.master);
+    this.fxBus = ctx.createGain(); this.fxBus.gain.value = this.volFx; this.fxBus.connect(this.master);
+    this.ambBus = ctx.createGain(); this.ambBus.gain.value = this.volAmb; this.ambBus.connect(this.master);
+    this.worldLP.connect(this.fxBus);
     // cheap slap-back echo for gunshots / big hits
     this.echo = ctx.createDelay(1); this.echo.delayTime.value = 0.21;
     const fb = ctx.createGain(); fb.gain.value = 0.34;
@@ -32,6 +34,13 @@ export class AudioSys {
     this.noiseBuf = buf;
     this.pluckCache = {};
     this.startAmbience();
+  }
+
+  // volumes from the settings (0..1 each)
+  setVolumes(master, fx, amb) {
+    this.vol = master; this.volFx = fx; this.volAmb = amb;
+    if (!this.ctx) return;
+    this.master.gain.value = master; this.fxBus.gain.value = fx; this.ambBus.gain.value = amb;
   }
 
   setListener(x, z, yaw, indoors) {
@@ -53,12 +62,12 @@ export class AudioSys {
     return { g, p };
   }
 
-  out(g, p, echo) {
+  out(g, p, echo, amb) {
     const ctx = this.ctx, gain = ctx.createGain();
     gain.gain.value = g;
     let node = gain;
     if (ctx.createStereoPanner) { const pn = ctx.createStereoPanner(); pn.pan.value = p; gain.connect(pn); node = pn; }
-    node.connect(this.worldLP);
+    node.connect(amb ? this.ambBus : this.worldLP);
     if (echo) { const eg = ctx.createGain(); eg.gain.value = echo; node.connect(eg); eg.connect(this.echo); }
     return gain;
   }
@@ -195,7 +204,7 @@ export class AudioSys {
       const src = ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;
       const f = ctx.createBiquadFilter(); f.type = ftype; f.frequency.value = freq; f.Q.value = q;
       const g = ctx.createGain(); g.gain.value = 0;
-      src.connect(f); f.connect(g); g.connect(this.master); src.start();
+      src.connect(f); f.connect(g); g.connect(this.ambBus); src.start();
       return { g, f };
     };
     this.loops.wind = mk('bandpass', 420, 0.6);
@@ -206,13 +215,13 @@ export class AudioSys {
     const elp = ctx.createBiquadFilter(); elp.type = 'lowpass'; elp.frequency.value = 500;
     const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(); o1.type = 'sawtooth'; o2.type = 'square'; o1.frequency.value = 50; o2.frequency.value = 25;
     const o2g = ctx.createGain(); o2g.gain.value = 0.5;
-    o1.connect(elp); o2.connect(o2g); o2g.connect(elp); elp.connect(eg); eg.connect(this.master); o1.start(); o2.start();
+    o1.connect(elp); o2.connect(o2g); o2g.connect(elp); elp.connect(eg); eg.connect(this.fxBus); o1.start(); o2.start();
     this.loops.engine = { g: eg, o1, o2, lp: elp };
     this.loops.skid = mk('bandpass', 1150, 4);                 // tyres sliding
     // tension drone
     const dg = ctx.createGain(); dg.gain.value = 0;
     const d1 = ctx.createOscillator(), d2 = ctx.createOscillator(); d1.type = 'sine'; d2.type = 'sine'; d1.frequency.value = 55; d2.frequency.value = 58.3;
-    d1.connect(dg); d2.connect(dg); dg.connect(this.master); d1.start(); d2.start();
+    d1.connect(dg); d2.connect(dg); dg.connect(this.ambBus); d1.start(); d2.start();
     this.loops.drone = { g: dg };
     this.windPhase = 0; this.cricket = 0; this.musicT = 0; this.musicStep = 0; this.heartT = 0;
   }
@@ -239,14 +248,14 @@ export class AudioSys {
       this.cricket -= dt;
       if (this.cricket <= 0) {
         this.cricket = 0.35 + Math.random() * 1.6;
-        const g = this.out(st.indoors ? 0.012 : 0.04, Math.random() * 1.6 - 0.8), f = 3800 + Math.random() * 900;
+        const g = this.out(st.indoors ? 0.012 : 0.04, Math.random() * 1.6 - 0.8, 0, true), f = 3800 + Math.random() * 900;
         for (let i = 0; i < 3; i++) this.tone(g, t + i * 0.055, 0.035, 1, 'sine', f, f * 1.01, 0.005);
       }
     }
     // heartbeat under panic
     if (st.panic > 45) {
       this.heartT -= dt;
-      if (this.heartT <= 0) { this.heartT = 1.05 - st.panic * 0.006; const o = this.ctx.createGain(); o.gain.value = Math.min(0.5, (st.panic - 40) / 110); o.connect(this.master); this.tone(o, t, 0.1, 0.8, 'sine', 62, 38); this.tone(o, t + 0.17, 0.12, 0.55, 'sine', 54, 34); }
+      if (this.heartT <= 0) { this.heartT = 1.05 - st.panic * 0.006; const o = this.ctx.createGain(); o.gain.value = Math.min(0.5, (st.panic - 40) / 110); o.connect(this.fxBus); this.tone(o, t, 0.1, 0.8, 'sine', 62, 38); this.tone(o, t + 0.17, 0.12, 0.55, 'sine', 54, 34); }
     }
     // sparse guitar phrases: menu, death, and now and then in the quiet
     if (st.music > 0) {
@@ -254,7 +263,7 @@ export class AudioSys {
       if (this.musicT <= 0) {
         const scale = [146.83, 164.81, 174.61, 196.0, 220.0, 233.08, 261.63, 293.66];
         const ph = PHRASES[Math.floor(Math.random() * PHRASES.length)];
-        const g = this.ctx.createGain(); g.gain.value = 0.22 * st.music; g.connect(this.master);
+        const g = this.ctx.createGain(); g.gain.value = 0.22 * st.music; g.connect(this.ambBus);
         const eg = this.ctx.createGain(); eg.gain.value = 0.3; g.connect(eg); eg.connect(this.echo);
         let tt = t + 0.05;
         for (const [n, d] of ph) { this.pluck(g, tt, scale[n], 0.9); tt += d * 0.34; }

@@ -8,7 +8,9 @@ func climbMap() *Map {
 	t := &Tile{Key: TileKey(0, 0), Terr: &Terrain{H: make([]float32, terrNA*terrNA)}}
 	m.Tiles[t.Key], m.byXZ[skey(0, 0)] = t, t
 	wall := func(x0, z0, x1, z1, y0, y1 float64) {
-		m.Col.Add(&Seg{X0: x0, Z0: z0, X1: x1, Z1: z1, Y0: y0, Y1: y1, R: 0.13, Type: SegWall, Block: 7, Tile: t})
+		s := NewSeg(x0, z0, x1, z1, y0, y1, 0.13, SegWall, 7)
+		s.Tile = t
+		m.Col.Add(s)
 	}
 	// a 6 x 6 m building centred at (cx, 100); levels [y, h]: a floor on each, its west wall per level
 	house := func(id string, cx float64, levels [][2]float64) {
@@ -54,7 +56,7 @@ func TestClimbRoom(t *testing.T) {
 		t.Error("no climb over a railing on a flat roof")
 	}
 	// the landing taken: no room to stand
-	m.Col.Add(&Seg{X0: 160.7, Z0: 99.8, X1: 160.7, Z1: 100.2, Y0: 0, Y1: 1.8, R: 0.3, Type: SegFurn, Block: 1})
+	m.Col.Add(NewSeg(160.7, 99.8, 160.7, 100.2, 0, 1.8, 0.3, SegFurn, 1))
 	if m.ClimbRoom(159.4, 100, 0, 160, 100, 2.3, 160.75, 100, 0) {
 		t.Error("landed in a cupboard")
 	}
