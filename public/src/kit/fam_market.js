@@ -317,7 +317,7 @@ F('mkt_meat', [2.0, 1.0, 1.25, 'free'], 'freezer', (g, lod) => {
   if (!lod) for (let i = 0; i < 4; i++) g.box('cloth', -0.9 + i * 0.46, 0.85, -0.3, -0.5 + i * 0.46, 0.95, 0.35, { color: i % 2 ? [0.72, 0.22, 0.2] : [0.95, 0.9, 0.8] });
 });
 // lockable stall cabin of a covered bazaar: steel box with an open shutter and goods inside (back against a wall)
-F('mkt_stall', [2.8, 1.8, 2.5, 'wall'], 'shelf_misc', (g, lod) => {
+F('mkt_stall', [2.8, 1.8, 2.5, 'wall'], 'bazaar_stall', (g, lod) => {
   const c = [0.72, 0.76, 0.78];
   g.box('metal_sheet', -1.4, 0, -0.9, 1.4, 2.5, -0.86, { color: c }); for (const x of [-1.4, 1.36]) g.box('metal_sheet', x, 0, -0.9, x + 0.04, 2.5, 0.9, { color: c });
   g.box('metal_sheet', -1.4, 2.46, -0.9, 1.4, 2.5, 0.9, { color: c }); g.box('metal_shutter', -1.36, 2.1, 0.85, 1.36, 2.46, 0.9, { color: c });
@@ -352,7 +352,7 @@ F('mkt_fc_table', [1.7, 1.7, 0.95, 'free'], null, (g, lod) => {
   g.box('plastic', -0.45, 0.72, -0.45, 0.45, 0.75, 0.45, { color: [0.92, 0.9, 0.86] }); g.bar('steel', [0, 0, 0], [0, 0.72, 0], 0.04, 0.04, { seg: 5 });
   for (const [x, z] of [[0, -0.72], [0, 0.72], [-0.72, 0], [0.72, 0]]) { g.box('plastic', x - 0.2, 0.44, z - 0.2, x + 0.2, 0.47, z + 0.2, { color: [0.9, 0.55, 0.15] }); if (!lod) g.box('plastic', x - 0.2 + (x > 0 ? 0.36 : x < 0 ? 0 : 0), 0.47, z - 0.2 + (z > 0 ? 0.36 : z < 0 ? 0 : 0), x - 0.2 + (x > 0 ? 0.4 : x < 0 ? 0.04 : 0.4), 0.85, z - 0.2 + (z > 0 ? 0.4 : z < 0 ? 0.04 : 0.4), { color: [0.9, 0.55, 0.15] }); }
 });
-F('mkt_fc_counter', [2.4, 0.8, 1.15, 'free'], 'counter', (g, lod) => {
+F('mkt_fc_counter', [2.4, 0.8, 1.15, 'free'], 'fastfood', (g, lod) => {
   g.box('plastic', -1.2, 0, -0.4, 1.2, 1.05, 0.4, { color: [0.85, 0.3, 0.15] }); g.box('marble', -1.22, 1.05, -0.42, 1.22, 1.1, 0.42, { color: [0.3, 0.3, 0.3] });
   if (!lod) { g.box('plastic', 0.5, 1.1, -0.2, 0.8, 1.25, 0.1, { color: BLACK }); g.box('steel', -1.0, 1.1, -0.35, -0.3, 1.15, -0.05, { color: STEEL }); }
 });
@@ -361,7 +361,7 @@ F('mkt_fc_counter', [2.4, 0.8, 1.15, 'free'], 'counter', (g, lod) => {
 const FC_CHAINS = { kfc: ['kefsi', 0xc8102e, 'KEFSI', 0xf2f2f2], evos: ['yevos', 0x00843d, 'Yevos', 0xf2f2f2], oqtepa: ['qoratepa', 0xe30613, 'Qoratepa Lavash', 0x3a3a3c],
   bellissimo: ['barakalla', 0xd7141a, 'Barakalla pitsa', 0xf2f2f2], feedup: ['feedtepa', 0x141414, 'FeedTepa', 0xffcc00], maxway: ['maksyol', 0x4a2a8a, 'Maks Yo\'l', 0xffd400],
   look: ['loothere', 0xd71920, 'Loot here', 0xffd200] };
-for (const [look, col, word, stripe] of Object.values(FC_CHAINS)) F('mkt_fc_' + look, [2.4, 0.8, 2.6, 'free'], 'counter', (g, lod) => {
+for (const [look, col, word, stripe] of Object.values(FC_CHAINS)) F('mkt_fc_' + look, [2.4, 0.8, 2.6, 'free'], 'fastfood', (g, lod) => {
   g.box('plastic', -1.2, 0, -0.4, 1.2, 1.05, 0.4, { color: lin(col) }); g.box('marble', -1.22, 1.05, -0.42, 1.22, 1.1, 0.42, { color: [0.85, 0.85, 0.85] });
   if (!lod) for (let k = 0; k < 6; k++) g.box('plastic', -1.1 + k * 0.4, 0.15, 0.4, -0.95 + k * 0.4, 0.95, 0.41, { only: 'Z', color: lin(stripe) });
   g.box('steel', -0.05, 1.1, -0.35, 0.05, 2.0, -0.3, { color: STEEL });
@@ -392,8 +392,8 @@ F('mkt_vending', [1.0, 0.85, 1.9, 'wall'], 'vending', (g, lod) => {
   if (!lod) for (let y = 0.8; y < 1.75; y += 0.24) goodsRow(g, -0.4, 0.22, y, 0.2, 0.4, Math.floor(y * 8), 0.12);
 });
 // building materials and car parts
-F('mkt_bricks', [1.2, 1.0, 1.1, 'free'], 'crate', (g, lod) => { g.box('planks', -0.6, 0, -0.5, 0.6, 0.14, 0.5, { color: [0.8, 0.7, 0.55] }); g.box('brick_red', -0.55, 0.14, -0.45, 0.55, 1.05, 0.45, { color: [1.1, 1.0, 0.95] }); });
-F('mkt_cement', [1.2, 1.0, 0.9, 'free'], 'crate', (g, lod) => {
+F('mkt_bricks', [1.2, 1.0, 1.1, 'free'], 'buildmat', (g, lod) => { g.box('planks', -0.6, 0, -0.5, 0.6, 0.14, 0.5, { color: [0.8, 0.7, 0.55] }); g.box('brick_red', -0.55, 0.14, -0.45, 0.55, 1.05, 0.45, { color: [1.1, 1.0, 0.95] }); });
+F('mkt_cement', [1.2, 1.0, 0.9, 'free'], 'buildmat', (g, lod) => {
   g.box('planks', -0.6, 0, -0.5, 0.6, 0.14, 0.5, { color: [0.8, 0.7, 0.55] });
   for (let l = 0; l < (lod ? 1 : 5); l++) for (const x of [-0.3, 0.3]) g.box('cloth', x - 0.27, 0.14 + l * 0.15, -0.45, x + 0.27, 0.28 + l * 0.15, 0.45, { color: l % 2 ? [0.78, 0.76, 0.7] : [0.72, 0.68, 0.58] });
   if (lod) g.box('cloth', -0.57, 0.28, -0.45, 0.57, 0.88, 0.45, { color: [0.75, 0.72, 0.64] });
@@ -406,7 +406,7 @@ F('mkt_tyre_rack', [2.0, 0.6, 2.0, 'wall'], 'metalshelf', (g, lod) => {
   for (const x of [-1.0, 0.97]) g.box('metal_paint', x, 0, -0.3, x + 0.03, 2.0, 0.3, { color: [0.8, 0.45, 0.12] });
   for (const y of [0.05, 1.0]) { g.box('metal_paint', -1.0, y, -0.3, 1.0, y + 0.05, 0.3, { color: [0.8, 0.45, 0.12] }); for (let x = -0.8; x < 0.9; x += 0.4) g.bar('rubber', [x, y + 0.42, -0.28], [x, y + 0.42, 0.28], 0.33, 0.33, { seg: lod ? 6 : 10 }); }
 });
-F('mkt_parts', [2.0, 0.6, 2.2, 'wall'], (kind) => (kind === 'HARDWARE' ? 'metalshelf' : 'shelf_misc'), (g, lod) => {
+F('mkt_parts', [2.0, 0.6, 2.2, 'wall'], (kind) => (kind === 'HARDWARE' ? 'metalshelf' : 'carparts'), (g, lod) => {
   g.box('metal_paint', -1.0, 0, -0.3, 1.0, 2.2, -0.28, { color: [0.45, 0.5, 0.55] }); for (const x of [-1.0, 0.97]) g.box('metal_paint', x, 0, -0.3, x + 0.03, 2.2, 0.3, { color: [0.45, 0.5, 0.55] });
   for (let y = 0.1; y < 2.1; y += 0.5) { g.box('metal_paint', -0.97, y, -0.28, 0.97, y + 0.03, 0.3, { color: [0.45, 0.5, 0.55] }); if (!lod) for (let x = -0.9; x < 0.85; x += 0.3) g.box('plastic', x, y + 0.03, -0.2, x + 0.24, y + 0.2 + ((x * 10) % 3) * 0.04, 0.22, { color: x > 0 ? CARD : [0.25, 0.27, 0.3] }); }
 });

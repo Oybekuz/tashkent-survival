@@ -275,6 +275,17 @@ export const T = {          // loot tables (also exported for the server: tools/
   camp_crate: { rolls: [1, 3], it: [['stew', 5], ['sprats', 3], ['peas', 3], ['crackers', 3], ['noodles', 3], ['condmilk', 2], ['water', 5], ['bottle', 3], ['bandage', 3], ['painkillers', 2], ['disinfectant', 1], ['antibiotics', 0.5], ['candle', 3], ['matches', 3], ['lighter', 2], ['battery', 2], ['flashlight', 1.5], ['canopener', 2], ['pot', 1], ['hammer', 1], ['nails', 1, 4, 12], ['ducttape', 1.5], ['plank', 1], ['a9', 0.6, 3, 8], ['a12', 0.4, 2, 5], ['newspaper', 1], ['letter', 2]] },
   camp_bag: { rolls: [1, 2], it: [['water', 4], ['crackers', 3], ['candybar', 3], ['turshak', 2], ['walnuts', 2], ['bandage', 3], ['rag', 2], ['painkillers', 2], ['calmers', 1.5], ['lighter', 2], ['matches', 2], ['flashlight', 1], ['battery', 2], ['sheet', 2], ['socks', 1], ['hoodie', 1], ['pichoq', 1], ['screwdriver', 1], ['radio', 0.6], ['a9', 0.5, 2, 6], ['letter', 2]] },
   corpse_survivor: { rolls: [1, 3], it: [['water', 4], ['crackers', 3], ['stew', 2], ['bandage', 4], ['rag', 2], ['painkillers', 2], ['lighter', 2], ['flashlight', 2], ['battery', 2], ['pichoq', 1.5], ['bat', 1], ['pipe', 1], ['hikingpack', 1], ['schoolbag', 1], ['hoodie', 1], ['jeans', 1], ['sneakers', 1], ['pm', 0.4], ['a9', 0.8, 2, 8], ['letter', 3]] },
+  // shop furniture that had only a generic table (2026-12-16, loot balance): phone and electronics shops, the rack by the till,
+  // cake counters, fast-food counters, bazaar stalls, car-parts shelves, building materials, safes and cash machines
+  shelf_tech: { rolls: [1, 4], it: [['phonecase', 6], ['earbuds', 5], ['powerbank', 5], ['phone', 2], ['battery', 5], ['flashlight', 2], ['radio', 1.5], ['ducttape', 1]] },
+  till: { rolls: [2, 4], it: [['chocolate', 6], ['candybar', 6], ['chips', 4], ['cookies', 3], ['lighter', 4], ['matches', 2], ['battery', 4], ['energy', 2], ['water', 2]] },
+  cake_case: { rolls: [1, 3], it: [['cookies', 6], ['chocolate', 4], ['halva', 4], ['candybar', 3], ['condmilk', 2], ['non', 1]] },
+  fastfood: { rolls: [1, 3], it: [['somsa', 4], ['non', 3], ['shashlik', 2], ['chips', 4], ['cola', 5], ['juice', 3], ['water', 3], ['coldtea', 3], ['pot', 0.5], ['kitchenknife', 0.5]] },
+  bazaar_stall: { rolls: [2, 4], it: [['mayiz', 5], ['walnuts', 5], ['turshak', 3], ['halva', 3], ['apple', 4], ['pomegranate', 3], ['grapes', 3], ['melon', 2], ['tomato', 3], ['onion', 3], ['carrot', 3], ['potato', 3, 1, 3], ['tealeaves', 2], ['bazaarbag', 1]] },
+  carparts: { rolls: [1, 4], it: [['spareparts', 6], ['wrench', 3], ['screwdriver', 3], ['ducttape', 3], ['gascan', 2], ['workgloves', 2], ['battery', 2], ['flashlight', 1]] },
+  buildmat: { rolls: [1, 3], it: [['brick', 8, 2, 6], ['plank', 4, 1, 3], ['nails', 3, 6, 16], ['pipe', 2], ['shovel', 1], ['workgloves', 1.5], ['bucket', 1]] },
+  safe: { rolls: [1, 3], it: [['money', 8, 2, 8], ['letter', 2], ['pm', 0.2], ['a9', 0.3, 3, 8], ['carkey', 1]] },
+  atm: { rolls: [0, 2], it: [['money', 10, 2, 6]] },
   // kind-specific overrides
   // homes (owner, 2026-12-16: "increase chances of spawning axe at homes"): cellar and storage shelves of houses (0) and flats (1)
   // hold the household's tools, often a bolta for firewood
@@ -304,7 +315,7 @@ T.hbed = { rolls: [1, 3], it: [['bandage', 6], ['painkillers', 5], ['disinfectan
 // offices is never empty. Bins, bodies, car boots and gloveboxes may still be.
 for (const [k, t] of Object.entries(T)) {
   if (t.kit) continue;                      // fixed kits (fire boards) roll what they hold, nothing more
-  const mayBeEmpty = /^(dumpster|corpse|glovebox|trunk)/.test(k);
+  const mayBeEmpty = /^(dumpster|corpse|glovebox|trunk|atm)/.test(k);
   t.rolls = [mayBeEmpty ? t.rolls[0] : Math.max(1, t.rolls[0]) + (t.rolls[0] >= 1 ? 1 : 0), Math.ceil(t.rolls[1] * 1.6)];
 }
 
