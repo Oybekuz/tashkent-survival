@@ -398,6 +398,7 @@ export class Multi {
         const what = m.type === 'deep' ? ' - a deep wound' : m.type ? ' - a cut' : '';
         G.msg(m.by + (m.gun ? ' shot you' : ' hit you') + what + '.', 'bad'); break;
       }
+      case 'pong': this.ping = performance.now() - m.c; break;                       // the ping counter (main.js perfHud)
       case 'pwear': { this.wearOf.set(m.id, m.w); const o = this.net.others.get(m.id); if (o) o.look = null; break; }   // others draw them in those clothes
       case 'char': this.applyChar(m.c); break;
       case 'cm': G.vehicles.netMove(m.c); break;

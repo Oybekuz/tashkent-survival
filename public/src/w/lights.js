@@ -12,8 +12,15 @@ const PICK_EVERY = 0.25;                       // seconds between re-picks (inte
 
 export class LightPool {
   constructor(scene, n = 8) {
-    this.n = n; this.lights = []; this.slots = []; this.since = 1e9; this.lastPos = new THREE.Vector3(1e9, 0, 0);
-    for (let i = 0; i < n; i++) { const l = new THREE.PointLight(0xffffff, 0, 10, 2); l.castShadow = false; scene.add(l); this.lights.push(l); }
+    this.scene = scene; this.n = 0; this.lights = []; this.slots = []; this.since = 1e9; this.lastPos = new THREE.Vector3(1e9, 0, 0);
+    this.resize(n);
+  }
+  // a new pool size (player settings): every lit shader is built again once, so only on a settings change
+  resize(n) {
+    if (n === this.n && this.lights.length === n) return;
+    for (const l of this.lights) { this.scene.remove(l); l.dispose(); }
+    this.n = n; this.lights = []; this.slots = []; this.since = 1e9;
+    for (let i = 0; i < n; i++) { const l = new THREE.PointLight(0xffffff, 0, 10, 2); l.castShadow = false; this.scene.add(l); this.lights.push(l); }
   }
   // supply(di, x, z) -> 0..1 (di = district index, -1 = generator); flick(di) -> 0..1 per frame; dusk = street-lamp factor 0..1
   update(world, pos, supply, flick, dusk, dt) {

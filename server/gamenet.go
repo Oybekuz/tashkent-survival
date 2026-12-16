@@ -11,6 +11,7 @@ package main
 //   {t:"zdmg", id, dmg, dx, dz, knock, push, head, legs, crit, gun, stab}   my blow / shot hit this zombie
 //   {t:"zshove", id, dx, dz, power}
 //   {t:"noise", x, z, r, kind}
+//   {t:"ping", c}                                  answered with {t:"pong", c} (the ping counter)
 //   {t:"cont", tile, id}                           open a container (furniture id, "z:<zombie id>" a body, "g:.." a ground pile)
 //   {t:"respawn"}                                  give up the live character (a new one spawns next)
 //   character actions (take, put, use, craft ...): see gamechar.go
@@ -175,6 +176,10 @@ func (w *World) onGameMsg(c *client, m msg) {
 	g := c.g
 	p := g.p
 	switch m["t"] {
+	case "ping": // the round trip for the ping counter (the settings' FPS / ping display)
+		if v, ok := num(m, "c"); ok {
+			w.send(c, msg{"t": "pong", "c": v})
+		}
 	case "link":
 		w.linkMsg(c, m)
 	case "pos":

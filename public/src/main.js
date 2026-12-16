@@ -21,8 +21,8 @@ import { Links } from './links.js';
 import { ITEMS, makeItem } from './items.js';
 import { RNG } from './kit/geo.js';
 import { GATE_KIND0, wicketFree } from './gamedata.js';
+import { loadOpts, saveOpts, usePreset, gfxFrom, applySettings, PRESETS } from './settings.js';
 
-const OPT_KEY = 'toshkent_opts_v1';
 const FURN_NAMES = {
   fridge: 'Fridge', counter: 'Kitchen cupboard', stove: 'Stove', sink: 'Sink', wardrobe: 'Wardrobe', bed: 'Bed', hbed: 'Hospital bed', bookshelf: 'Bookshelf', dresser: 'Dresser',
   chest: 'Sandiq chest', sofa: 'Sofa', medcab: 'Medicine cabinet', shelf_food: 'Food shelves', shelf_drink: 'Drinks shelves', shelf_med: 'Pharmacy shelves', shelf_tools: 'Hardware shelves',
@@ -68,16 +68,20 @@ class Game {
   constructor() {
     const q = new URLSearchParams(location.search);
     this.q = q;
-    this.opts = Object.assign({ sensUI: 1, sens: 0.0022, fov: 75, viewTiles: 5, volume: 0.8, dayLen: 3600, shadowSize: 2048 }, JSON.parse(localStorage.getItem(OPT_KEY) || '{}'));
+    this.opts = loadOpts();                                             // the player's settings (public/src/settings.js)
     this.opts.auto = q.has('auto');
-    if (q.has('rb')) this.opts.viewTiles = Number(q.get('rb'));
+    // tools: ?gfx=<preset> (its graphics switches, the view distance stays), ?rings=1..5 or the older ?rb= (rings + 3)
+    this.optsFromQuery = PRESETS[q.get('gfx')] || q.has('rb') || q.has('rings');
+    if (PRESETS[q.get('gfx')]) { const rings = this.opts.rings; usePreset(this.opts, q.get('gfx')); this.opts.rings = rings; }
+    if (q.has('rb')) this.opts.rings = Math.max(1, Math.min(5, Number(q.get('rb')) - 3));
+    if (q.has('rings')) this.opts.rings = Math.max(1, Math.min(5, Number(q.get('rings'))));
     const canvas = document.getElementById('c');
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: this.opts.auto });
     this.renderer.setPixelRatio(1);   // (the world is drawn into a 4x MSAA target in w/post.js; antialias above covers the hands and weapon drawn on top)
     this.renderer.setSize(innerWidth, innerHeight);
     this.renderer.toneMapping = THREE.NoToneMapping;                 // the post stack grades the image
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.gfx = q.get('gfx') || this.opts.gfx || 'high';         // look quality preset 'low' | 'medium' | 'high' (GFX in src/w/env.js; sets the sun shadow filter)
+    this.renderer.gfx = gfxFrom(this.opts); this.renderer.gfxName = this.opts.preset;   // graphics switches (src/settings.js), read by Env, Post and Mats (src/w/env.js gfxOf)
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(this.opts.fov, innerWidth / innerHeight, 0.08, 9000);
     this.scene.add(this.camera);
@@ -93,7 +97,7 @@ class Game {
     this.time = { day: 0, hour: 9 };
     this.state = this.freshState();
     this.input = new Input(this);
-    this.audio = new AudioSys(this); this.audio.vol = this.opts.volume;
+    this.audio = new AudioSys(this); this.audio.setVolumes(this.opts.volume, this.opts.volFx, this.opts.volAmb);
     this.world = new GameWorld(this);
     this.sky = { setWeather() {}, update() {}, weather: 'clear', rain: 0, darkness: 0, sun: { shadow: { mapSize: { set() {} } } } };   // EnvSky after the world is loaded
     this.fx = new FX(this);
@@ -125,6 +129,7 @@ class Game {
     this.ui.showMenu('load'); this.ui.loading(0.1, 'Unrolling the map of Tashkent…');
     await this.world.init();
     { const w = this.sky.weather; this.sky = new EnvSky(this, this.world); this.sky.setWeather(w); }
+    this.applyOpts();                                               // detail distances, lights, volumes ... from the settings
     this.landmarks.init();
     try { this.overview = await (await fetch('overview.json')).json(); } catch (e) { this.overview = null; }
     this.ui.loading(0.5, 'Loading the city centre…');
@@ -144,8 +149,9 @@ class Game {
   }
 
   // ------------------------------------------------------------------ options / save
-  saveOpts() { const o = Object.assign({}, this.opts); delete o.auto; delete o.dayLen; localStorage.setItem(OPT_KEY, JSON.stringify(o)); this.camera.fov = this.opts.fov; this.camera.updateProjectionMatrix(); }
-  applyShadow() { const s = this.sky.sun.shadow; s.mapSize.set(this.opts.shadowSize, this.opts.shadowSize); if (s.map) { s.map.dispose(); s.map = null; } }
+  saveOpts() { if (!this.optsFromQuery) saveOpts(this.opts); }                // (not the values a tool's address set)
+  // a settings change: in place at once (true when some of it shows only after a reload)
+  applyOpts() { this.renderer.gfxName = this.opts.preset; return applySettings(this); }
   hasSave() { return !!(this.mp && this.mp.char && !this.mp.char.dead); }     // a live character on the server
   // The character and the world are the server's. This browser keeps only its notes for the character that the server does not
   // have, per account: the home marker (map, compass), where the story began, the landmarks discovered, the helicopter's day.
@@ -834,6 +840,18 @@ class Game {
     this.renderer.autoClear = false;
     this.view.render(this.renderer);
     this.input.end();
+    if (this.opts.showFps) this.perfHud(now);
+  }
+
+  // the FPS / ping counter (settings): frames per second over half a second, the worst frame, the round trip to the server
+  perfHud(now) {
+    const h = this.perfH || (this.perfH = { t0: now, n: 0, worst: 0, el: document.getElementById('perf') });
+    h.n++; h.worst = Math.max(h.worst, now - (h.prev || now)); h.prev = now;
+    if (this.mp && this.mp.ready && now - (h.pingAt || 0) > 2000) { h.pingAt = now; this.mp.send({ t: 'ping', c: Math.round(now) }); }
+    if (now - h.t0 < 500 || !h.el) return;
+    const fps = h.n * 1000 / (now - h.t0), ping = this.mp && this.mp.ping != null ? Math.round(this.mp.ping) + ' ms' : '–';
+    h.el.textContent = `${fps.toFixed(0)} fps · ${h.worst.toFixed(0)} ms worst · ping ${ping}`;
+    h.t0 = now; h.n = 0; h.worst = 0;
   }
 
   newDay() {

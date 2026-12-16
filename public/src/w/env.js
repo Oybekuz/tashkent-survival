@@ -8,17 +8,19 @@ float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
 float fbm(vec2 p){ float a = .5, s = 0.; for(int i=0;i<4;i++){ s += a*vnoise(p); p = p*2.03 + 17.1; a *= .5; } return s; }
 `;
 
-// Quality presets (renderer.gfx = 'low' | 'medium' | 'high', set where the renderer is created; default 'high').
-//   shadowRes / shadowRange: sun shadow map size and half-width in metres
+// Quality (renderer.gfx, set where the renderer is created; the game sets an object made from the player's settings,
+// public/src/settings.js gfxFrom, and changes it in place; a name picks one of these for tools and viewers; default 'high').
+//   shadowRes / shadowRange: sun shadow map size and half-width in metres;  shadows: false = no sun shadows
 //   pcss: contact-hardening sun shadows (blocker search + filter taps); off = three's PCF soft
-//   ao: screen-space AO samples (0 = off); shafts: light shafts on screen; bloom: bloom pass
+//   ao: screen-space AO samples (0 = off); shafts: light shafts on screen; bloom: bloom pass; fog: atmospheric haze
 //   skyOcc: sky light is dimmed under roofs and floors (top-down depth map around the viewer, see SkyOcc)
+//   msaa: samples of the world image; scale: render scale (Post)
 export const GFX = {
   low: { shadowRes: 2048, shadowRange: 80, pcss: null, ao: 0, shafts: false, bloom: true, skyOcc: false },
   medium: { shadowRes: 2048, shadowRange: 95, pcss: { block: 8, filter: 6 }, ao: 8, shafts: true, bloom: true, skyOcc: true },
   high: { shadowRes: 4096, shadowRange: 110, pcss: { block: 12, filter: 10 }, ao: 12, shafts: true, bloom: true, skyOcc: true },
 };
-export const gfxOf = (renderer) => GFX[renderer && renderer.gfx] || GFX.high;
+export const gfxOf = (renderer) => (renderer && renderer.gfx && typeof renderer.gfx === 'object' ? renderer.gfx : GFX[renderer && renderer.gfx] || GFX.high);
 
 // Sun shadows with a contact-hardening edge. The sun's map is orthographic, so the distance from a receiver to its blocker
 // is just a depth difference: the penumbra grows with it (sharp where a wall meets the ground, soft under a high canopy).
@@ -320,14 +322,14 @@ export class Env {
   constructor(renderer, scene, post, opt = {}) {
     const G = gfxOf(renderer), shadowRes = opt.shadowRes || G.shadowRes, shadowRange = opt.shadowRange || G.shadowRange;
     this.r = renderer; this.scene = scene; this.post = post; this.gfx = G;
-    installShadows(G.pcss); renderer.shadowMap.type = G.pcss ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    installShadows(G.pcss); renderer.shadowMap.type = G.pcss ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; this.pcss = G.pcss;
     this.sky = makeSky(); this.sky.mesh.scale.setScalar(4000); scene.add(this.sky.mesh);
     this.skyScene = new THREE.Scene(); this.skyProbe = makeSky(); this.skyProbe.mesh.scale.setScalar(100); this.skyScene.add(this.skyProbe.mesh);
     // the environment map: the sky probe rendered into one cube target, filtered into one reused PMREM target. (pmrem.fromScene
     // made and disposed a background material and a new target on every refresh: a shader compile, ~25-40 ms, every 0.1 hour.)
     this.pmrem = new THREE.PMREMGenerator(renderer); this.envRT = null; this.envKey = '';
     this.cubeRT = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: false }); this.cubeCam = new THREE.CubeCamera(0.1, 1000, this.cubeRT);
-    this.sun = new THREE.DirectionalLight(0xffffff, 1); this.sun.castShadow = true; this.sun.shadow.mapSize.set(shadowRes, shadowRes);
+    this.sun = new THREE.DirectionalLight(0xffffff, 1); this.sun.castShadow = G.shadows !== false; renderer.shadowMap.enabled = G.shadows !== false; this.sun.shadow.mapSize.set(shadowRes, shadowRes);
     this.sun.shadow.bias = -0.00025; this.sun.shadow.normalBias = 0.05; this.range = shadowRange;
     if (G.pcss) this.sun.shadow.radius = 2 * shadowRange;           // map width in metres, read by the contact-hardening filter
     // sky occlusion map: only solid shadow casters count; the sky dome, instanced objects (trees, lamps, street furniture),
@@ -341,6 +343,17 @@ export class Env {
     this.lightDir = new THREE.Vector3(0.3, 0.9, 0.3); this.sunDir = new THREE.Vector3(); this.moonDir = new THREE.Vector3();
     this.C = null; this.hours = 13; this.weather = 'clear'; this.weatherAmt = 0;
     this.set(13, 'clear', 0);
+  }
+  // the sun's shadow after a settings change (renderer.gfx): on / off, map size, width. Turning shadows on or off rebuilds the
+  // lit shaders (a short pause); the filter (pcss) stays as the page loaded it.
+  setShadows() {
+    const G = this.gfx, s = this.sun.shadow, on = G.shadows !== false;
+    if (on !== this.sun.castShadow) { this.sun.castShadow = on; this.r.shadowMap.enabled = on; this.r.shadowMap.needsUpdate = true; }
+    if (s.mapSize.x !== G.shadowRes) { s.mapSize.set(G.shadowRes, G.shadowRes); if (s.map) { s.map.dispose(); s.map = null; } }
+    if (this.range !== G.shadowRange) {
+      this.range = G.shadowRange; if (this.pcss) this.sun.shadow.radius = 2 * G.shadowRange;
+      const c = s.camera; c.left = c.bottom = -G.shadowRange; c.right = c.top = G.shadowRange; c.updateProjectionMatrix();
+    }
   }
   // hours 0..24; weather 'clear' | 'rain' | 'snow' | 'fog' with amount 0..1
   set(hours, weather = this.weather, amt = weather === 'clear' ? 0 : 1) {
@@ -384,7 +397,7 @@ export class Env {
     }
     this.scene.environmentIntensity = C.envI;
     const p = this.post; if (!p) return;
-    const c = p.compMat.uniforms; c.uFogCol.value.copy(col(C.fogCol)); c.uFogSun.value.copy(col(C.fogSun)); c.uLightDir.value.copy(this.lightDir); c.uFogD.value = C.fogD; c.uFogK.value = C.fogK; c.uFogMax.value = C.fogMax; c.uFogSunPow.value = C.fogSunPow;
+    const c = p.compMat.uniforms; c.uFogCol.value.copy(col(C.fogCol)); c.uFogSun.value.copy(col(C.fogSun)); c.uLightDir.value.copy(this.lightDir); c.uFogD.value = C.fogD; c.uFogK.value = C.fogK; c.uFogMax.value = p.gfx.fog === false ? 0 : C.fogMax; c.uFogSunPow.value = C.fogSunPow;
     c.uAO.value = p.gfx.ao ? C.ao : 0; c.uShaft.value = p.gfx.shafts ? C.shaft : 0; c.uLitLum.value = Math.max(0.05, C.lightI * 0.32 + C.hemiI * 0.1); c.uShaftCol.value.copy(col(C.shaftCol));
     const f = p.finalMat.uniforms; f.uExposure.value = C.exposure; f.uContrast.value = C.contrast; f.uSat.value = C.sat; f.uVig.value = C.vig; f.uGrain.value = C.grain; f.uShadowTint.value.copy(col(C.shadowTint)); f.uHighTint.value.copy(col(C.highTint)); f.uToe.value = C.toe; f.uKey.value = C.adapt;
     p.bloom.strength = p.gfx.bloom ? C.bloom[0] : 0; p.bloom.radius = C.bloom[1]; p.bloom.threshold = C.bloom[2] / C.exposure;
@@ -407,7 +420,7 @@ export class Env {
       const u = this.post.compMat.uniforms, under = Math.min(1, Math.max(0, (groundY - 1.0 - (camera.position.y - 1.7)) / 2.5));
       this.under = under;
       u.uFogY0.value = under > 0 ? Math.min(groundY, camera.position.y - 1.7) : groundY;
-      if (this.C) { u.uFogD.value = this.C.fogD * (1 - 0.9 * under); u.uFogMax.value = this.C.fogMax * (1 - 0.6 * under); }
+      if (this.C) { u.uFogD.value = this.C.fogD * (1 - 0.9 * under); u.uFogMax.value = this.post.gfx.fog === false ? 0 : this.C.fogMax * (1 - 0.6 * under); }
     }
     // Metro halls and their deep passages (5 m and more under the street) are lit by their own lamps, not by the sky: a warm
     // fill that follows the power. A house cellar or a block's podval (2.3 - 2.5 m) gets no fill: it is dark except for its

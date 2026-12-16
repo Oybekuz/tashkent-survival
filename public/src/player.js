@@ -280,7 +280,7 @@ export class Player {
     // look
     if (locked) {
       const sens = g.opts.sens * (this.aiming ? 0.6 : 1);
-      this.yaw -= inp.mdx * sens; this.pitch = clamp(this.pitch - inp.mdy * sens, -1.5, 1.5);
+      this.yaw -= inp.mdx * sens; this.pitch = clamp(this.pitch - inp.mdy * sens * (g.opts.invertY ? -1 : 1), -1.5, 1.5);
     }
     if (inp.pressed.has('KeyC') || inp.pressed.has('ControlLeft')) { this.crouch = !this.crouch; }
     if (inp.pressed.has('KeyF') && locked) this.toggleLight();
