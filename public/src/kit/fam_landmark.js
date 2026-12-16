@@ -31,6 +31,7 @@ export const LM_DATA = {
   circus: { tile: [-12, -6], rec: { x: 4, z: 34, a: -1.513, nx: 95, nz: 61 }, poly: [-3112.2, -1528.2, -3082.3, -1526.6, -3083.1, -1498.7, -3091.6, -1495.2, -3100.0, -1487.9, -3105.6, -1478.5, -3108.1, -1467.7, -3107.0, -1456.7, -3102.5, -1446.6, -3095.1, -1438.4, -3085.4, -1432.9, -3074.5, -1430.7, -3062.5, -1432.2, -3051.7, -1437.7, -3043.5, -1446.5, -3038.7, -1457.5, -3038.0, -1469.5, -3041.4, -1481.0, -3048.5, -1490.8, -3058.2, -1497.3, -3057.4, -1525.3, -3021.0, -1523.4, -3018.5, -1570.7, -3030.5, -1571.4, -3032.0, -1537.2, -3098.2, -1540.8, -3097.0, -1561.3, -3039.6, -1558.0, -3038.8, -1572.0, -3109.4, -1576.1] },
   humo: { tile: [-10, 1], rec: { x: 234.7, z: 98.4, a: 2.094, nx: 132, nz: 79 }, poly: [-2399.6, 396.9, -2399.6, 406.6, -2392.1, 425.3, -2384.6, 433.5, -2368.0, 443.4, -2359.0, 445.7, -2347.6, 444.7, -2336.2, 441.3, -2309.6, 421.5, -2281.9, 391.6, -2270.2, 375.7, -2249.1, 340.9, -2244.9, 322.6, -2247.2, 305.6, -2253.4, 291.1, -2262.4, 279.3, -2273.4, 270.2, -2286.2, 263.9, -2300.6, 260.6, -2314.4, 260.6, -2328.0, 264.4, -2338.5, 270.5, -2349.9, 281.5, -2359.9, 295.7, -2377.6, 327.6, -2391.6, 364.8] },
   bunyodkor: { tile: [-22, 13], rec: { x: 21.9, z: 143.1, a: 1.608, nx: 144, nz: 120 }, poly: [-5700.2, 3469.5, -5697.8, 3508.6, -5694.0, 3528.9, -5689.6, 3540.8, -5683.9, 3551.4, -5677.6, 3558.7, -5670.2, 3564.6, -5652.7, 3573.7, -5641.7, 3576.5, -5615.5, 3579.1, -5600.2, 3579.3, -5572.4, 3574.8, -5551.3, 3566.4, -5543.1, 3560.2, -5535.6, 3552.4, -5530.2, 3542.5, -5524.1, 3518.3, -5520.6, 3489.8, -5519.9, 3471.3, -5523.2, 3430.2, -5525.9, 3416.0, -5533.8, 3395.7, -5545.0, 3381.9, -5559.4, 3373.0, -5576.9, 3366.7, -5587.7, 3364.9, -5619.1, 3363.0, -5651.8, 3369.8, -5670.5, 3378.4, -5681.8, 3387.8, -5690.4, 3401.4, -5696.7, 3427.3] },
+  timurid_museum: { tile: [-1, -2], rec: { x: 196.2, z: 232.4, a: -0.775, nx: 49, nz: 49 }, poly: [-96.4, -276.2, -93.1, -264.2, -85.9, -254, -75.6, -246.8, -63.6, -243.4, -51, -244.2, -39.5, -249.1, -30.8, -257, -25, -267.2, -22.8, -278.7, -24.3, -290.3, -29.4, -300.9, -37.6, -309.3, -48.1, -314.7, -59.8, -316.5, -71.4, -314.6, -81.9, -309.1, -90.5, -300.1, -95.5, -288.7] },
   hotel_uz: { tile: [1, -1], rec: { x: -1.1, z: 233.1, a: 1.485, nx: 60, nz: 25 }, poly: [233.2, -60.5, 248.5, -24.1, 248.7, -16.4, 239.9, 17.1, 258.2, 21.8, 268, -14, 273.6, -14.3, 272.5, -33.1, 264.1, -32.6, 248.8, -67.5] },
 };
 
@@ -740,6 +741,62 @@ defLandmark('bunyodkor', {
     const bp = hall(spec, keepLargest(fm, nx, nz), { style: 'lm_stadium', h: 4.5, piece, doors, door: 'door_glass', cuts, typeAt });
     // the tunnels stay open through the partitions
     const L = bp.levels[0]; L.walls = L.walls.filter((w) => w[3] !== 0 || !(w[2] === 1 ? S.tcell(w[0] - 1, w[1]) && S.tcell(w[0], w[1]) : S.tcell(w[0], w[1] - 1) && S.tcell(w[0], w[1])));
+    return bp;
+  },
+});
+
+// ==============================================================================================================================
+// Amir Timur Museum (1996): a round white hall ringed by slender columns under a deep cornice band, a second, set-back storey,
+// and on top the ribbed blue dome with a gilded finial.
+// ==============================================================================================================================
+defStyle('lm_museum', { ext: 'marble', extTint: WHITE, int: 'plaster_white', plinth: 'marble', plinthTint: [0.8, 0.78, 0.76], plinthH: 0.4, floor: 'marble', floorTint: [0.85, 0.82, 0.78],
+  frames: [hex(0x8a7a52)], glassLit: 0.35, window: { w: 1.2, h: 3.2, sill: 0.3 } });
+const MUS = { c: [36.75, 36.75], rG: 32.2, rC: 34.4, nC: 32, colTop: 13.5, band: 16.5, r2: 27, top2: 22.5, rD: 17.5, drum: 25, rise: 13.5 };
+defLandmark('timurid_museum', {
+  height: 45,
+  model() {
+    const { c, rC, nC } = MUS, phys = new Phys(), ringP = (r, n) => Array.from({ length: n }, (_, k) => [c[0] + Math.cos(-k / n * Math.PI * 2) * r, c[1] + Math.sin(-k / n * Math.PI * 2) * r]);
+    for (let k = 0; k < nC; k++) { const a = (k + 0.5) / nC * Math.PI * 2; phys.post(c[0] + Math.cos(a) * rC, c[1] + Math.sin(a) * rC, 0.75, 0, MUS.colTop, [1, 0], 0.75); }
+    function draw(g, lod) {
+      const W = WHITE, n = lod >= 2 ? 24 : 64;
+      // glass wall of the ground hall (grid walls inside), columns, the deep band with a frieze line
+      if (lod >= 2) extrude(g, 'lm_glass', ringP(MUS.rG, n), 0, MUS.colTop);
+      else g.cyl('lm_glass', c[0], c[1], 4.65, MUS.colTop, MUS.rG + 0.1, MUS.rG + 0.1, { seg: n });
+      for (let k = 0; k < nC; k++) { const a = (k + 0.5) / nC * Math.PI * 2; column(g, lod, c[0] + Math.cos(a) * rC, c[1] + Math.sin(a) * rC, 0.15, MUS.colTop, 0.62, W); }
+      g.cyl('marble', c[0], c[1], MUS.colTop, MUS.band, rC + 0.9, rC + 0.9, { seg: n, color: W });
+      g.lathe('marble', c[0], c[1], [[MUS.rG, MUS.colTop], [rC + 0.9, MUS.colTop]], { seg: n, color: W.map((v) => v * 0.85) });
+      if (lod < 2) { g.cyl('marble', c[0], c[1], MUS.band - 0.5, MUS.band, rC + 1.25, rC + 1.25, { seg: n, color: W }); g.lathe('marble', c[0], c[1], [[rC + 0.9, MUS.band - 0.5], [rC + 1.25, MUS.band - 0.5]], { seg: n, color: W });
+        g.cyl('lm_dome_blue', c[0], c[1], MUS.colTop + 1.2, MUS.colTop + 1.8, rC + 0.95, rC + 0.95, { seg: n }); }
+      g.lathe('marble', c[0], c[1], [[rC + 1.25, MUS.band], [MUS.r2, MUS.band]], { seg: n, color: [0.95, 0.95, 0.95] });
+      // the set-back upper storey: tall windows between pilasters
+      g.cyl('marble', c[0], c[1], MUS.band, MUS.top2, MUS.r2, MUS.r2, { seg: n, color: W });
+      if (lod < 2) for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; g.push(M.mul(M.translate(c[0] + Math.cos(a) * (MUS.r2 + 0.03), 0, c[1] + Math.sin(a) * (MUS.r2 + 0.03)), M.rotY(Math.PI / 2 - a)));
+        g.box('lm_glass', -1.1, MUS.band + 1.2, 0, 1.1, MUS.top2 - 1.2, 0.02, { only: 'Z' }); g.pop(); }
+      g.cyl('marble', c[0], c[1], MUS.top2, MUS.top2 + 0.7, MUS.r2 + 0.6, MUS.r2 + 0.6, { seg: n, color: W });
+      g.lathe('marble', c[0], c[1], [[MUS.r2 + 0.6, MUS.top2 + 0.7], [MUS.rD + 0.5, MUS.top2 + 0.7]], { seg: n, color: [0.95, 0.95, 0.95] });
+      // drum, blue ribbed dome, finial
+      g.cyl('marble', c[0], c[1], MUS.top2 + 0.7, MUS.drum, MUS.rD + 0.5, MUS.rD + 0.5, { seg: n, color: W });
+      if (lod < 2) g.cyl('lm_dome_blue', c[0], c[1], MUS.drum - 1.0, MUS.drum - 0.4, MUS.rD + 0.55, MUS.rD + 0.55, { seg: n });
+      const prof = []; for (let i = 0; i <= 10; i++) { const t = i / 10; prof.push([Math.max(0.6, MUS.rD * Math.cos(t * Math.PI / 2)), MUS.drum + MUS.rise * Math.sin(t * Math.PI / 2)]); }
+      dome(g, lod, c[0], c[1], prof, 'lm_dome_blue', [1, 1, 1], 32, WHITE);
+      const yt = MUS.drum + MUS.rise; g.cyl('gold', c[0], c[1], yt - 0.4, yt + 1.2, 1.0, 0.25, { seg: 12 });
+      if (lod < 2) { g.cyl('gold', c[0], c[1], yt + 1.2, yt + 3.5, 0.12, 0.05, { seg: 6 }); g.cyl('gold', c[0], c[1], yt + 1.6, yt + 2.3, 0.5, 0.5, { seg: 10 }); }
+    }
+    return { draw, phys };
+  },
+  grid(spec) {
+    const { nx, nz } = spec, fm = new Uint8Array(nx * nz), c = MUS.c;
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { let ok = true; for (const [a, b] of [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]]) if (Math.hypot(a * CELL - c[0], b * CELL - c[1]) > MUS.rG - 0.4) ok = false; if (ok) fm[i + j * nx] = 1; }
+    const doors = []; for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; doors.push([c[0] + Math.cos(a) * MUS.rG, c[1] + Math.sin(a) * MUS.rG]); }
+    const inner = (i, j) => Math.hypot((i + 0.5) * CELL - c[0], (j + 0.5) * CELL - c[1]) < 13;
+    const typeAt = (i, j, n) => (inner(i, j) ? 'lm_hall' : n > 60 ? 'lm_foyer' : n <= 3 ? 'bath' : n <= 30 ? 'office' : 'storage');
+    const bp = hall(spec, fm, { style: 'lm_museum', h: 4.5, piece: 'win_tall', doors, door: 'door_glass', cuts: [], typeAt });
+    // the central round exhibition hall, four wide openings
+    const L = bp.levels[0], f = L.floor, at = (i, j) => i >= 0 && j >= 0 && i < nx && j < nz && f[i + j * nx];
+    const ax = (i, j) => Math.abs((i + 0.5) * CELL - c[0]) < 2.3 || Math.abs((j + 0.5) * CELL - c[1]) < 2.3;
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { if (!at(i, j)) continue;
+      if (at(i + 1, j) && inner(i, j) !== inner(i + 1, j)) L.walls.push([i + 1, j, 1, 0, ax(i, j) ? 'door' : 'wall', null]);
+      if (at(i, j + 1) && inner(i, j) !== inner(i, j + 1)) L.walls.push([i, j + 1, 0, 0, ax(i, j) ? 'door' : 'wall', null]); }
     return bp;
   },
 });
