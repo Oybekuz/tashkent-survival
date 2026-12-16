@@ -156,7 +156,7 @@ function horse(F) {
   const K = 0.07;
   // trunk
   const trunk = new Field();
-  trunk.add([ellipsoid(rp(0.02, 1.16), [0.7, 0.37, 0.33], PITCH), ellipsoid(rp(0.56, 1.18), [0.36, 0.44, 0.32], PITCH - 0.25), ellipsoid(rp(-0.6, 1.22), [0.42, 0.35, 0.27], PITCH + 0.1),
+  trunk.add([ellipsoid(rp(0.0, 1.16), [0.74, 0.37, 0.33], PITCH), ellipsoid(rp(0.6, 1.18), [0.36, 0.44, 0.32], PITCH - 0.25), ellipsoid(rp(-0.64, 1.22), [0.42, 0.35, 0.27], PITCH + 0.1),
     ellipsoid(rp(0.22, 1.0), [0.42, 0.26, 0.27], PITCH - 0.1), ellipsoid(rp(0.48, 1.44), [0.32, 0.13, 0.12], PITCH - 0.15), ellipsoid(rp(-0.25, 1.06), [0.3, 0.22, 0.25], PITCH + 0.25)], K);
   for (const s of [1, -1]) trunk.add([ellipsoid(rp(-0.58, 1.14, 0.11 * s), [0.34, 0.3, 0.17], PITCH + 0.3), ellipsoid(rp(0.55, 1.12, 0.15 * s), [0.2, 0.36, 0.15], PITCH - 0.45),
     ellipsoid(rp(0.72, 1.02, 0.11 * s), [0.14, 0.17, 0.11], PITCH)], K);   // hindquarters, shoulders, breast muscles
@@ -167,8 +167,8 @@ function horse(F) {
   F.add(chain([rpt([0.5, 1.5, 0, 0.12]), [0.72, 2.05, 0, 0.12], [0.87, 2.33, 0, 0.09], [H.poll[0] - 0.05, H.poll[1] + 0.06, 0, 0.06]], 0.5), 0.08);   // crest
   F.add(ellipsoid([0.86, 1.7, 0], [0.16, 0.26, 0.15], -0.5), 0.08);                                                               // throat / underside of the neck
   F.add([ellipsoid([H.poll[0] + 0.02, H.poll[1] - 0.03, 0], [0.12, 0.12, 0.1], -1.2), ellipsoid([H.poll[0] + 0.03, H.poll[1] - 0.15, 0], [0.09, 0.12, 0.075], -1.1)], 0.05);   // poll, jowls
-  F.add(cone([H.poll[0] + 0.03, H.poll[1] - 0.02, 0], [H.muz[0] - 0.01, H.muz[1] + 0.05, 0], 0.092, 0.072, 0.82), 0.05);           // face
-  F.add(ellipsoid([H.muz[0], H.muz[1], 0], [0.08, 0.095, 0.072], -0.15), 0.04);                                                    // muzzle
+  F.add(cone([H.poll[0] + 0.03, H.poll[1] - 0.02, 0], [H.muz[0] - 0.01, H.muz[1] + 0.05, 0], 0.1, 0.078, 1.0), 0.05);           // face
+  F.add(ellipsoid([H.muz[0], H.muz[1], 0], [0.085, 0.1, 0.08], -0.15), 0.04);                                                    // muzzle
   F.add(ellipsoid([H.muz[0] - 0.035, H.muz[1] - 0.05, 0], [0.06, 0.04, 0.05], -0.2), 0.02);                                       // lower lip / chin
   for (const s of [1, -1]) {
     F.add(cone([H.poll[0] - 0.03, H.poll[1] + 0.07, 0.055 * s], [H.poll[0] - 0.02, H.poll[1] + 0.21, 0.07 * s], 0.035, 0.008), 0.025);   // ears
@@ -188,10 +188,10 @@ function horse(F) {
     F.add(cone([-0.33 + fw, 0.035, z * 0.85], [-0.3 + fw, 0.0, z * 0.85], 0.06, 0.07), 0.015);                                    // hoof
   }
   const sh = (z) => rp(0.58, 1.02, z);
-  F.add(chain([[...sh(0.16), 0.13], [0.78, 0.98, 0.15, 0.115], [0.95, 0.56, 0.14, 0.075], [0.98, 0.5, 0.14, 0.069], [1.13, 0.16, 0.13, 0.048], [1.16, 0.11, 0.13, 0.057], [1.22, 0.06, 0.13, 0.052]]), 0.05);   // left fore
-  F.add(cone([1.22, 0.065, 0.13], [1.26, 0.035, 0.13], 0.06, 0.07), 0.015);
-  F.add(chain([[...sh(-0.16), 0.13], [0.82, 1.18, -0.16, 0.115], [1.12, 1.33, -0.16, 0.075], [1.16, 1.3, -0.16, 0.069], [1.05, 0.95, -0.16, 0.048], [1.06, 0.88, -0.16, 0.057], [1.14, 0.83, -0.16, 0.052]]), 0.05);   // right fore, raised
-  F.add(cone([1.14, 0.83, -0.16], [1.2, 0.8, -0.16], 0.06, 0.068), 0.015);
+  F.add(chain([[...sh(-0.16), 0.13], [0.84, 0.97, -0.15, 0.115], [1.1, 0.6, -0.14, 0.075], [1.14, 0.54, -0.14, 0.069], [1.36, 0.2, -0.13, 0.048], [1.4, 0.14, -0.13, 0.057], [1.47, 0.07, -0.13, 0.052]]), 0.05);   // right fore, stepping far forward
+  F.add(cone([1.47, 0.075, -0.13], [1.51, 0.035, -0.13], 0.06, 0.07), 0.015);
+  F.add(chain([[...sh(0.16), 0.13], [0.82, 1.18, 0.16, 0.115], [1.12, 1.33, 0.16, 0.075], [1.16, 1.3, 0.16, 0.069], [1.05, 0.95, 0.16, 0.048], [1.06, 0.88, 0.16, 0.057], [1.14, 0.83, 0.16, 0.052]]), 0.05);   // left fore, raised
+  F.add(cone([1.14, 0.83, 0.16], [1.2, 0.8, 0.16], 0.06, 0.068), 0.015);
   // tail: thick and flowing back, its end on the ground slab (a support of the bronze)
   F.add(chain([[...rp(-0.98, 1.32), 0.07], [-1.2, 1.24, -0.02, 0.1], [-1.4, 1.02, -0.05, 0.11], [-1.5, 0.72, -0.04, 0.12], [-1.48, 0.42, 0.0, 0.11], [-1.38, 0.2, 0.02, 0.09], [-1.3, 0.05, 0.0, 0.09]], 0.45), 0.06);
   for (let i = 0; i < 6; i++) { const t = (i + 0.5) / 6; F.add(chain([[-1.25 - 0.22 * t, 1.18 - 0.6 * t, -0.03, 0.05], [-1.42 - 0.12 * Math.sin(i * 1.7), 0.9 - 0.75 * t, 0.04 * Math.sin(i * 2.1), 0.045], [-1.4 - 0.1 * Math.cos(i), 0.5 - 0.4 * t, 0.03 * Math.cos(i * 1.3), 0.035]], 0.5), 0.04); }   // locks of the tail
@@ -246,11 +246,12 @@ function riderBody(F) {
   F.add(ellipsoid([hx + 0.12, hy - 0.01, 0], [0.03, 0.022, 0.016]), 0.01);                                                         // nose
   F.add(ellipsoid([hx - 0.01, hy + 0.07, 0], [0.125, 0.12, 0.12]), 0.01);                                                     // helmet bowl
   F.add(cone([hx - 0.01, hy + 0.05, 0], [hx - 0.01, hy + 0.09, 0], 0.13, 0.126), 0.008);                                          // rim band
-  F.add(cone([hx - 0.015, hy + 0.15, 0], [hx - 0.03, hy + 0.3, 0], 0.07, 0.012), 0.03);                                           // point
-  F.add(chain([[hx - 0.03, hy + 0.27, 0, 0.022], [hx - 0.1, hy + 0.36, 0, 0.03], [hx - 0.2, hy + 0.4, 0.01, 0.024], [hx - 0.3, hy + 0.39, 0.02, 0.016]], 0.7), 0.015);   // plume swept back
+  F.add(cone([hx - 0.015, hy + 0.14, 0], [hx - 0.025, hy + 0.24, 0], 0.07, 0.014), 0.03);                                          // point
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; F.add(ellipsoid([hx - 0.01 + Math.cos(a) * 0.128, hy + 0.08, Math.sin(a) * 0.125], [0.022, 0.03, 0.022]), 0.008); }   // crown studs
+  F.add(chain([[hx - 0.025, hy + 0.22, 0, 0.02], [hx - 0.08, hy + 0.3, 0, 0.026], [hx - 0.16, hy + 0.33, 0.01, 0.02], [hx - 0.24, hy + 0.32, 0.02, 0.014]], 0.7), 0.015);   // plume swept back
   F.add(chain([[hx - 0.09, hy + 0.03, -0.09, 0.03], [hx - 0.13, hy - 0.08, -0.08, 0.025], [hx - 0.13, hy - 0.08, 0.08, 0.025], [hx - 0.09, hy + 0.03, 0.09, 0.03]], 0.9), 0.02);   // neck guard
   // right arm stretched forward and up, open palm with the fingers up; left hand holds the reins
-  const shR = [px + 0.06, py + 0.5, -0.22], elR = [px + 0.3, py + 0.66, -0.31], wrR = [px + 0.5, py + 0.86, -0.36];
+  const shR = [px + 0.06, py + 0.5, -0.22], elR = [px + 0.33, py + 0.62, -0.3], wrR = [px + 0.6, py + 0.78, -0.34];
   F.add(chain([[...shR, 0.075], [...elR, 0.058], [...wrR, 0.045]]), K);
   F.add(rbox([wrR[0] + 0.03, wrR[1] + 0.07, wrR[2]], [0.022, 0.06, 0.05], 0.02), 0.02);                                         // palm
   for (let f = 0; f < 4; f++) { const z = wrR[2] - 0.035 + f * 0.023; F.add(cone([wrR[0] + 0.035, wrR[1] + 0.12, z], [wrR[0] + 0.045 + 0.004 * f, wrR[1] + 0.2 - 0.01 * Math.abs(f - 1.5), z + (f - 1.5) * 0.008], 0.013, 0.01), 0.006); }
@@ -274,9 +275,9 @@ function cloak(g, lod, S, sh) {
   const [shL, shR] = sh;
   const pos = (u, v) => {
     const seamZ = shL[2] + (shR[2] - shL[2]) * v, seamY = shL[1] + 0.02 - 0.05 * Math.sin(v * Math.PI);
-    const x = shL[0] - 0.12 - 1.45 * u - 0.1 * Math.sin(v * Math.PI) * u + 0.12 * u * u * Math.sin(v * 9), top = seamY + 0.28 * u - 0.08 * u * u, bottom = seamY - 0.5 * u + 0.1 * u * u;
+    const x = shL[0] - 0.12 - 1.45 * u - 0.1 * Math.sin(v * Math.PI) * u + 0.12 * u * u * Math.sin(v * 9), top = seamY + 0.28 * u - 0.08 * u * u, bottom = seamY - 0.78 * u + 0.18 * u * u;
     const y = top + (bottom - top) * v * Math.min(1, u * 2.2), zMid = 0.12 * u;
-    const fold = (0.01 + 0.08 * u) * Math.sin(v * Math.PI * 5 + u * 3.5);
+    const fold = (0.012 + 0.05 * u) * Math.sin(v * Math.PI * 4 + u * 3.5) * (1 - 0.4 * u * u);
     const z = seamZ * (1 - Math.min(0.75, u * 1.1)) + zMid + fold + 0.06 * u * Math.sin(u * 6);
     return [x + fold * 0.3, y + (v - 0.5) * 0.06 * (1 - u), z];
   };
@@ -295,8 +296,8 @@ function cloak(g, lod, S, sh) {
 // ------------------------------------------------------------------------------------------------------------------------------
 // The monument: plinth (local frame: centre of the plinth on the ground, +x the way the horse faces)
 // ------------------------------------------------------------------------------------------------------------------------------
-export const PLINTH = { L: 9.4, W: 4.2, r: 0.55, steps: [[12.2, 7.0, 0.2], [11.4, 6.2, 0.4], [10.6, 5.4, 0.6]], top: 3.5, slab: 3.8, slabOut: 0.15 };
-export const STATUE_S = 2.3;
+export const PLINTH = { L: 10.2, W: 4.4, r: 0.55, steps: [[13.0, 7.2, 0.2], [12.2, 6.4, 0.4], [11.4, 5.6, 0.6]], top: 2.75, slab: 3.0, slabOut: 0.15 };
+export const STATUE_S = 2.55;
 const GRANITE = [1, 1, 1], SLAB = [1.25, 1.18, 1.15];
 function rrPts(L, W, r, n) { const P = []; for (const [cx, cz, q] of [[L / 2 - r, W / 2 - r, 0], [-L / 2 + r, W / 2 - r, 1], [-L / 2 + r, -W / 2 + r, 2], [L / 2 - r, -W / 2 + r, 3]]) for (let k = 0; k <= n; k++) { const a = (q + k / n) * Math.PI / 2; P.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]); } return P; }
 function slabRR(g, mat, L, W, r, y0, y1, n, col) {
@@ -321,24 +322,27 @@ function letters(g, text, x, y, h, w, sp) {
 function inscription(g, lod) {
   // drawn on a plane facing +z at z = 0, centred on x; placed on the plinth's front face by the caller
   if (lod >= 2) return;
-  letters(g, 'AMIR TEMUR', 0, 2.55, 0.32, 0.22, 0.07);
+  letters(g, 'AMIR TEMUR', 0, 2.05, 0.3, 0.21, 0.07);
   if (lod) return;
-  [[1.9, 2.05], [1.6, 2.35], [1.3, 1.95], [1.0, 1.4]].forEach(([y, w]) => { const n = Math.round(w / 0.085); for (let k = 0; k < n; k++) { if (k % 7 === 6) continue; const x = -w / 2 + k * w / n; g.box('lm_gilt', x, y, 0, x + w / n * 0.7, y + 0.12, 0.01, { skip: 'z' }); } });
+  [[1.68, 2.05], [1.43, 2.35], [1.18, 1.95], [0.93, 1.4]].forEach(([y, w]) => { const n = Math.round(w / 0.085); for (let k = 0; k < n; k++) { if (k % 7 === 6) continue; const x = -w / 2 + k * w / n; g.box('lm_gilt', x, y, 0, x + w / n * 0.7, y + 0.12, 0.01, { skip: 'z' }); } });
 }
 let FIELD = null;
 const fieldOf = () => { if (FIELD) return FIELD; const F = new Field(); const trunk = horse(F); const R = rider(F, trunk);
-  F.add(rbox([0.0, -0.03, 0], [1.75, 0.07, 0.62], 0.06), 0.05);                                // the bronze ground slab
-  F.add(ellipsoid([1.2, -0.02, 0.1], [0.32, 0.1, 0.3]), 0.08); F.add(ellipsoid([-1.3, -0.02, 0], [0.3, 0.08, 0.25]), 0.08);   // rock under the hooves and the tail
+  F.add(rbox([0.05, -0.03, 0], [1.85, 0.07, 0.62], 0.06), 0.05);                                // the bronze ground slab
+  F.add(ellipsoid([1.45, -0.02, -0.1], [0.32, 0.1, 0.3]), 0.08); F.add(ellipsoid([-1.3, -0.02, 0], [0.3, 0.08, 0.25]), 0.08);   // rock under the hooves and the tail
   FIELD = { F, R }; return FIELD; };
 export function drawMonument(g, lod) {
   // plinth: three low steps, the body with rounded corners, the lighter top slab with a small overhang
   for (const [L, W, y] of PLINTH.steps) slabRR(g, 'lm_granite_red', L, W, PLINTH.r + (L - PLINTH.L) / 2, y - 0.2 - (y === 0.2 ? 0.6 : 0), y, lod ? 3 : 6, GRANITE);
   slabRR(g, 'lm_granite_red', PLINTH.L, PLINTH.W, PLINTH.r, PLINTH.steps[2][2], PLINTH.top, lod ? 3 : 8, GRANITE);
   slabRR(g, 'lm_granite_red', PLINTH.L + PLINTH.slabOut * 2, PLINTH.W + PLINTH.slabOut * 2, PLINTH.r + PLINTH.slabOut, PLINTH.top, PLINTH.slab, lod ? 3 : 8, SLAB);
-  if (lod < 2) { slabRR(g, 'lm_granite_red', PLINTH.L - 0.1, PLINTH.W - 0.1, PLINTH.r - 0.05, PLINTH.top - 0.35, PLINTH.top - 0.3, lod ? 3 : 8, SLAB); }   // a thin band under the slab
+  if (!lod) {                                                                                     // joints between the granite slabs of the long faces
+    const y0 = PLINTH.steps[2][2], y1 = PLINTH.top, n = 6, u0 = -PLINTH.L / 2 + PLINTH.r, u1 = PLINTH.L / 2 - PLINTH.r;
+    for (const sd of [1, -1]) for (let k = 1; k < n; k++) { const x = u0 + (u1 - u0) * k / n; g.box('lm_granite_red', x - 0.012, y0, sd > 0 ? PLINTH.W / 2 : -PLINTH.W / 2 - 0.004, x + 0.012, y1, sd > 0 ? PLINTH.W / 2 + 0.004 : -PLINTH.W / 2, { only: sd > 0 ? 'Z' : 'z', color: [0.7, 0.66, 0.66] }); }
+  }
   g.push(M.mul(M.translate(PLINTH.L / 2 + 0.002, 0, 0), M.rotY(Math.PI / 2))); inscription(g, lod); g.pop();
   // bronze
-  const { F, R } = fieldOf(), S = STATUE_S, h = lod >= 2 ? 0.19 : lod ? 0.064 : 0.021;
+  const { F, R } = fieldOf(), S = STATUE_S, h = lod >= 2 ? 0.19 : lod ? 0.067 : 0.021;
   g.push(M.translate(0, PLINTH.slab, 0));
   surfaceNets(F, h, S, (P, N, C, T) => { const o = g._buf('lm_bronze'), base = [];
     for (let i = 0; i < P.length / 3; i++) base.push(g._v(o, P[i * 3], P[i * 3 + 1], P[i * 3 + 2], N[i * 3], N[i * 3 + 1], N[i * 3 + 2], P[i * 3] * 0.5, P[i * 3 + 1] * 0.5, [C[i], C[i], C[i]]));
