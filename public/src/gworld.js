@@ -105,29 +105,36 @@ EnvSky.prototype.roofSource = function () {
 export class GameWorld {
   constructor(game) {
     this.game = game; this.scene = game.scene; this.col = new Collision(); this.surf = new Surfaces(); this.fsurf = new Surfaces();   // fsurf: furniture tops (standAt)
-    this.gtiles = new Map(); this.nearTiles = []; this.animDoors = []; this.planksDirty = true; this.RB = game.opts.viewTiles || 5; this.loadedBase = 0;
+    this.gtiles = new Map(); this.nearTiles = []; this.animDoors = []; this.planksDirty = true; this.loadedBase = 0;
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._p = new THREE.Vector3(); this._s = new THREE.Vector3(); this._e = new THREE.Euler();
   }
   // tile rings the city is drawn to: the player's view setting, but no farther than the server's view distance (metres)
-  ringsFor(view) { const mine = Math.max(1, Math.min(5, this.RB - 3)); return view ? Math.min(mine, Math.max(1, Math.ceil(view / 256))) : mine; }
+  ringsFor(view) { const mine = Math.max(1, Math.min(5, this.game.opts.rings || 2)); return view ? Math.min(mine, Math.max(1, Math.ceil(view / 256))) : mine; }
+  // the post stack at the render scale of the settings (again after a resize or a change of scale, samples or AO)
+  makePost() {
+    const g = this.game, k = (g.renderer.gfx && g.renderer.gfx.scale) || 1;
+    if (this.post) this.post.dispose();
+    this.post = new Post(g.renderer, Math.max(64, Math.round(innerWidth * k)), Math.max(64, Math.round(innerHeight * k)));
+    if (g.sky && g.sky.env) { g.sky.env.post = this.post; g.sky.env.apply(); }
+  }
   async init() {
     const g = this.game;
     this.mats = new Mats(g.renderer);
-    this.post = new Post(g.renderer, innerWidth, innerHeight);
+    this.makePost();
     this.city = new City(this.scene, this.mats, { rings: this.ringsFor(g.env && g.env.view) });     // view distance setting 5 -> 2 rings (5 x 5 tiles, ~500 m); draw calls grow fast with more
     this.city.physics = true;                                       // the worker adds gameplay records (walls, floors, stairs, spawns)
     this.meta = await this.city.init();
     this.boundary = this.meta.boundary;
     const pm = g.env && g.env.power;                                  // multiplayer: the server's grid settings
     this.power = new Power(this.meta.districts || ['Outskirts'], pm ? pm.seed || 1 : (g.state && g.state.seed) || 1, pm || {}); this.city.power = this.power;
-    this.pool = new LightPool(this.scene, 8);
+    this.pool = new LightPool(this.scene, g.opts.lights || 8);
     this.city.onGameTile = (t, data, parts) => this.applyGame(t, data, parts);   // steps, run by the city (World.arrive)
     this.city.precompile = this.city.merge.precompile = this.city.inst.precompile = (obj) => this.prewarm(obj);   // a tile's new kit (and merged chunks) compile in the background before they are shown
     this.city.onDropTile = (t) => this.dropGame(t.tx + '_' + t.tz);
     // barricade planks (one pool for doors and windows)
     this.planks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.17, 0.045), new THREE.MeshStandardMaterial({ color: 0x9a7650, roughness: 0.85 }), 600);
     this.planks.count = 0; this.planks.frustumCulled = false; this.planks.castShadow = true; this.scene.add(this.planks);
-    addEventListener('resize', () => { this.post.dispose(); this.post = new Post(g.renderer, innerWidth, innerHeight); if (g.sky && g.sky.env) { g.sky.env.post = this.post; g.sky.env.apply(); } });
+    addEventListener('resize', () => this.makePost());
   }
   get queue() { return this.city.queue; }
   get results() { return this.city.jobs; }                         // tiles back from the workers, not all in place yet

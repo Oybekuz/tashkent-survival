@@ -133,7 +133,7 @@ func (m *Map) roomFrame(g string, x, z float64) (GridFrame, bool) {
 
 // structural: part of the city or the metro itself (tunnel lining, platform edges, columns, parked trains), not something
 // players built or can move
-func structural(s *Seg) bool { return s.Owner == nil && s.Type == SegWall }
+func structural(s *Seg) bool { return s.Owner() == nil && s.Type == SegWall }
 
 // floorNear: a floor, a stair flight or a sloped track bed within tol of y at (x, z)
 func (m *Map) floorNear(x, z, y, tol float64) bool {
@@ -216,7 +216,7 @@ func (m *Map) roomHolds(sp *Space, f GridFrame, i, j int, y float64) bool {
 			return true
 		}
 		for _, s := range m.Col.query(ex-0.6, ez-0.6, ex+0.6, ez+0.6) {
-			if structural(s) && s.Block&BlockMove != 0 && s.Y0 < y-0.05 && s.Y1 > y+0.05 && segDist(ex, ez, s) < 0.35+s.R {
+			if structural(s) && s.Block&BlockMove != 0 && s.Y0() < y-0.05 && s.Y1() > y+0.05 && segDist(ex, ez, s) < 0.35+s.R() {
 				return true
 			}
 		}

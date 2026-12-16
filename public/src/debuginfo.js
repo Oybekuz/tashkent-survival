@@ -66,7 +66,7 @@ export async function debugInfo(g) {
   L.push(`time       day ${g.time.day}, ${String(Math.floor(g.time.hour)).padStart(2, '0')}:${String(Math.floor(g.time.hour % 1 * 60)).padStart(2, '0')}, weather ${g.sky.weather || '-'}${g.powerOn ? ', power ' + (g.powerOn(pos.x, pos.z) ? 'on' : 'off') : ''}${C ? `, exposure ${f2(C.exposure)}` : ''}`);
   L.push(`player     hp ${Math.round(P.hp)}, light ${P.light || 'none'}${P.dead ? ', dead' : ''}${P.crouch ? ', crouching' : ''}`);
   L.push(`screen     ${innerWidth} x ${innerHeight} css px, pixel ratio ${devicePixelRatio} (render ${r.getPixelRatio()}), canvas ${r.domElement.width} x ${r.domElement.height}${document.fullscreenElement ? ', fullscreen' : ''}`);
-  L.push(`graphics   ${fps.toFixed(0)} fps (last 5 s, worst frame ${worst.toFixed(0)} ms, ${slow} over 50 ms), preset ${r.gfx || '-'}, ${inf.calls} draw calls per frame, ${(inf.triangles / 1e6).toFixed(2)} M triangles, ${r.info.programs ? r.info.programs.length : '?'} shaders, ${W.nearTiles ? W.nearTiles.length : '?'} tiles near`);
+  L.push(`graphics   ${fps.toFixed(0)} fps (last 5 s, worst frame ${worst.toFixed(0)} ms, ${slow} over 50 ms), preset ${r.gfxName || (typeof r.gfx === 'string' ? r.gfx : '-')}, ${inf.calls} draw calls per frame, ${(inf.triangles / 1e6).toFixed(2)} M triangles, ${r.info.programs ? r.info.programs.length : '?'} shaders, ${W.nearTiles ? W.nearTiles.length : '?'} tiles near`);
   L.push(`gpu        ${gpuName(r)}`);
   if (performance.memory) L.push(`memory     ${(performance.memory.usedJSHeapSize / 1048576).toFixed(0)} MB script heap`);
   L.push(`browser    ${navigator.userAgent}`);

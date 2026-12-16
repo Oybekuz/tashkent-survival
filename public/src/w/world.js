@@ -19,6 +19,7 @@ const INT_IN = 45, INT_OUT = 60;                  // interiors (upper floors, pa
 export class World {
   constructor(scene, mats, { base = '/', rings = 5, workers = Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) - 2)) } = {}) {
     this.scene = scene; this.mats = mats; this.base = base; this.rings = rings;
+    this.lodK = 1; this.intIn = INT_IN;    // detail distances: scale for the kit detail levels (NEAR / FAR / EXT), interiors within intIn m (player settings)
     this.tiles = new Map(); this.state = new Map(); this.pending = 0;   // state: tile key -> { rooms, windows, doors } changed by the player
     this.queue = []; this.meta = null; this.have = new Set();
     this.jobs = []; this.budget = 5;       // tiles back from the workers, put in place a step at a time: ms of steps per update (World.work)
@@ -91,8 +92,8 @@ export class World {
     }
     for (const [k, t] of this.tiles) {
       if (Math.abs(t.tx - ctx) > R + 1 || Math.abs(t.tz - ctz) > R + 1) { this.drop(k); continue; }
-      const e = this.edgeDist(t, pos); const w0 = t.want ?? (e < NEAR_IN ? 0 : e > FAR_OUT ? 2 : 1); t.dist = e;
-      t.want = e < NEAR_IN ? 0 : e > FAR_OUT ? 2 : w0 === 0 ? (e > NEAR_OUT ? 1 : 0) : w0 === 2 ? (e < FAR_IN ? 1 : 2) : 1;
+      const K = this.lodK, e = this.edgeDist(t, pos); const w0 = t.want ?? (e < NEAR_IN * K ? 0 : e > FAR_OUT * K ? 2 : 1); t.dist = e;
+      t.want = e < NEAR_IN * K ? 0 : e > FAR_OUT * K ? 2 : w0 === 0 ? (e > NEAR_OUT * K ? 1 : 0) : w0 === 2 ? (e < FAR_IN * K ? 1 : 2) : 1;
       if (t.terrain) {
         const d = Math.hypot((t.tx + 0.5) * TILE - pos.x, (t.tz + 0.5) * TILE - pos.z);
         let l = 0; while (l < LOD_DIST.length && d > LOD_DIST[l]) l++;
@@ -129,7 +130,7 @@ export class World {
         if (!b) continue;
         const x0 = t.tx * TILE + b.bx * BLOCK, z0 = t.tz * TILE + b.bz * BLOCK;
         const d = Math.hypot(Math.max(x0 - pos.x, 0, pos.x - x0 - BLOCK), Math.max(z0 - pos.z, 0, pos.z - z0 - BLOCK));
-        const ext = b.ext ? d < EXT_OUT : d < EXT_IN, int = b.int ? d < INT_OUT : d < INT_IN;
+        const ext = b.ext ? d < EXT_OUT * this.lodK : d < EXT_IN * this.lodK, int = b.int ? d < this.intIn + (INT_OUT - INT_IN) : d < this.intIn;
         if (ext !== b.ext || b.ext === undefined) { b.ext = ext; for (const m of b.sets['0']) m.visible = ext; for (const m of b.sets['1']) m.visible = !ext; }
         if (int !== b.int || b.int === undefined) { b.int = int; for (const m of b.sets.i) m.visible = int; }
         if (b.stand) { for (const m of b.stand['0']) m.visible = ext; for (const m of b.stand['1']) m.visible = !ext; for (const m of b.stand.i) m.visible = int; }

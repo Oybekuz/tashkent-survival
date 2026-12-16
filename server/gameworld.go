@@ -264,7 +264,6 @@ func (w *World) applyLimits() {
 	c := &w.env.conf
 	VIEW = clampf(orf(c.Distance.View, 450), 100, 1500)
 	ZFAR = clampf(orf(c.Distance.Zombies, 150), 40, 400)
-	ZNEAR = math.Min(90, ZFAR*0.6)
 	game.ActiveRing = int(clampf(float64(c.Distance.SimTiles), 1, 3))
 	game.MaxZombies = int(clampf(float64(c.Zombies.Max), 0, 20000))
 	if w.sim != nil {

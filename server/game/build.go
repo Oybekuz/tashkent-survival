@@ -244,7 +244,8 @@ func (b *Built) Mid() (float64, float64) {
 func (m *Map) addBuilt(t *Tile, id string, b *Built) *BuiltRT {
 	rt := &BuiltRT{ID: id, P: b, Tile: t}
 	for _, sp := range wallSegs(b) {
-		s := &Seg{X0: b.X + b.UX*sp.u0, Z0: b.Z + b.UZ*sp.u0, X1: b.X + b.UX*sp.u1, Z1: b.Z + b.UZ*sp.u1, Y0: b.Y + sp.y0, Y1: b.Y + sp.y1, Type: SegWall, Block: uint8(sp.block), R: sp.r, Pid: id, Tile: t, Owner: rt}
+		s := NewSeg(b.X+b.UX*sp.u0, b.Z+b.UZ*sp.u0, b.X+b.UX*sp.u1, b.Z+b.UZ*sp.u1, b.Y+sp.y0, b.Y+sp.y1, sp.r, SegWall, uint8(sp.block)).With(rt, id)
+		s.Tile = t
 		m.Col.Add(s)
 		t.segs = append(t.segs, s)
 		rt.Segs = append(rt.Segs, s)
@@ -348,22 +349,22 @@ func (m *Map) slotOwner(slots []string, x, z float64) *BuiltRT {
 
 // ---------------------------------------------------------------------------------------------------- checks
 func segDist(x, z float64, s *Seg) float64 {
-	ex, ez := s.X1-s.X0, s.Z1-s.Z0
+	ex, ez := s.X1()-s.X0(), s.Z1()-s.Z0()
 	l2 := ex*ex + ez*ez
 	t := 0.0
 	if l2 > 0 {
-		t = math.Max(0, math.Min(1, ((x-s.X0)*ex+(z-s.Z0)*ez)/l2))
+		t = math.Max(0, math.Min(1, ((x-s.X0())*ex+(z-s.Z0())*ez)/l2))
 	}
-	return math.Hypot(x-s.X0-ex*t, z-s.Z0-ez*t)
+	return math.Hypot(x-s.X0()-ex*t, z-s.Z0()-ez*t)
 }
 
 // blockedAt: a blocking segment (not one of `skip`'s) within r of (x, z) overlapping heights y0..y1
 func (m *Map) blockedAt(x, z, r, y0, y1 float64, skip *BuiltRT) *Seg {
 	for _, s := range m.Col.query(x-r-0.6, z-r-0.6, x+r+0.6, z+r+0.6) {
-		if (s.Block&BlockMove == 0 && s.Type != SegDoor && s.Type != SegWindow) || s.Y1 <= y0 || s.Y0 >= y1 || (skip != nil && s.Owner == skip) {
+		if (s.Block&BlockMove == 0 && s.Type != SegDoor && s.Type != SegWindow) || s.Y1() <= y0 || s.Y0() >= y1 || (skip != nil && s.Owner() == skip) {
 			continue
 		}
-		if segDist(x, z, s) < r+s.R {
+		if segDist(x, z, s) < r+s.R() {
 			return s
 		}
 	}
@@ -373,7 +374,7 @@ func (m *Map) blockedAt(x, z, r, y0, y1 float64, skip *BuiltRT) *Seg {
 // wallTopAt: a blocking wall (city or built) under the point whose top is at about y
 func (m *Map) wallTopAt(x, z, y float64) bool {
 	for _, s := range m.Col.query(x-0.8, z-0.8, x+0.8, z+0.8) {
-		if s.Type == SegWall && s.Block&BlockMove != 0 && math.Abs(s.Y1-y) < 0.45 && segDist(x, z, s) < 0.3 {
+		if s.Type == SegWall && s.Block&BlockMove != 0 && math.Abs(s.Y1()-y) < 0.45 && segDist(x, z, s) < 0.3 {
 			return true
 		}
 	}
@@ -636,7 +637,7 @@ func (s *Sim) HitBuilt(rt *BuiltRT, dmg float64) {
 
 // ThumpsBuilt: is this segment part of a built piece zombies may batter (anything but a floor or stairs)?
 func ThumpsBuilt(sg *Seg) bool {
-	rt, ok := sg.Owner.(*BuiltRT)
+	rt, ok := sg.Owner().(*BuiltRT)
 	return ok && rt.Tile != nil && rt.Tile.built[rt.ID] == rt
 }
 
@@ -650,10 +651,10 @@ func (s *Sim) CheckKnock(t *Tile, pid string, p *Player) string {
 	near := false
 	y0, y1 := 1e9, -1e9
 	for _, sg := range segs {
-		if segDist(p.X, p.Z, sg) < 2.4 && p.Y+1.0 > sg.Y0 && p.Y+1.0 < sg.Y1 {
+		if segDist(p.X, p.Z, sg) < 2.4 && p.Y+1.0 > sg.Y0() && p.Y+1.0 < sg.Y1() {
 			near = true
 		}
-		y0, y1 = math.Min(y0, sg.Y0), math.Max(y1, sg.Y1)
+		y0, y1 = math.Min(y0, sg.Y0()), math.Max(y1, sg.Y1())
 	}
 	if !near {
 		return "Too far away."
@@ -664,7 +665,7 @@ func (s *Sim) CheckKnock(t *Tile, pid string, p *Player) string {
 	}
 	// basement walls hold the earth back
 	sg := segs[0]
-	mx, mz := (sg.X0+sg.X1)/2, (sg.Z0+sg.Z1)/2
+	mx, mz := (sg.X0()+sg.X1())/2, (sg.Z0()+sg.Z1())/2
 	if g, ok := s.Map.Ground(mx, mz); ok && g > y0+1.2 {
 		return "This wall holds the earth back."
 	}

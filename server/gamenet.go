@@ -11,12 +11,13 @@ package main
 //   {t:"zdmg", id, dmg, dx, dz, knock, push, head, legs, crit, gun, stab}   my blow / shot hit this zombie
 //   {t:"zshove", id, dx, dz, power}
 //   {t:"noise", x, z, r, kind}
+//   {t:"ping", c}                                  answered with {t:"pong", c} (the ping counter)
 //   {t:"cont", tile, id}                           open a container (furniture id, "z:<zombie id>" a body, "g:.." a ground pile)
 //   {t:"respawn"}                                  give up the live character (a new one spawns next)
 //   character actions (take, put, use, craft ...): see gamechar.go
 //   {t:"build", op, ...}                           build mode (place, dismantle, door, knock): see gamebuild.go
 // Server -> client (game):
-//   {t:"z", z:[[id, x, y, z, yaw, state, type, look, pitch], ..], full}      zombies near me (10 Hz)
+//   zombies near me: a binary message, only what changed, at a rate falling with distance (zsnap.go)
 //   {t:"ev", e:[event, ..]}         sounds, kills, doors, windows near me
 //   {t:"zhit", id, s, type, zone, stopped}   a zombie hit me (s: "behind" | "car" | ""); the server applied the wound
 //   {t:"fix", x, y, z}              the server did not accept my move: go back there
@@ -33,8 +34,7 @@ var zstate = map[string]int{"idle": 0, "wander": 1, "alert": 2, "chase": 3, "att
 var ztype = map[string]int{"walk": 0, "fast": 1, "run": 2}
 
 var (
-	ZNEAR = 90.0  // zombies sent every tick
-	ZFAR  = 150.0 // zombies sent every 4th tick (config distance.zombies)
+	ZFAR = 150.0 // zombies sent this far (config distance.zombies; how often: zsnap.go)
 )
 
 const (
@@ -66,7 +66,8 @@ type gstate struct {
 	keyFor  string    // a taxi driver's car key, given once the car's tile is loaded
 	keyT    float64
 	lastPos time.Time
-	trav    *travel // climbing a ladder / riding a lift (gametower.go): moves are ignored until it ends
+	trav    *travel          // climbing a ladder / riding a lift (gametower.go): moves are ignored until it ends
+	zk      map[int64]*zsent // zombies this client was told about and what it was last sent (zsnap.go)
 }
 
 func (w *World) simStep(dt float64) {
@@ -93,7 +94,6 @@ func (w *World) simStep(dt float64) {
 	}
 	w.sim.Respawn(dt * w.rate) // new zombies outside the city (server config "zombies")
 	w.gtick++
-	full := w.gtick%4 == 0
 	evs := w.sim.Events
 	w.sim.Events = nil
 	for _, c := range w.gclients() {
@@ -104,19 +104,9 @@ func (w *World) simStep(dt float64) {
 		c.g.xpT = math.Min(30, c.g.xpT+dt*0.33)
 		w.tickChars(c, dt)
 		w.travelStep(c)
-		zs := make([][]float64, 0, 64)
-		for _, z := range w.sim.Zombies {
-			d := math.Hypot(z.X-p.X, z.Z-p.Z)
-			if d > ZFAR || (d > ZNEAR && !full) || (z.Dead && !full) { // bodies: every 4th tick, as far as the living
-				continue
-			}
-			st := zstate[z.State]
-			if z.Thump != nil {
-				st = 5
-			}
-			zs = append(zs, []float64{float64(z.ID), r2(z.X), r2(z.Y), r2(z.Z), r2(z.Yaw), float64(st), float64(ztype[z.Type]), float64(z.Look), z.Pitch, float64(z.Var*2 + game.VariantSex(z.Seed, z.Var))}) // what it wears: variant * 2 + 1 for a woman
+		if b := w.zombieMsg(c.g, uint32(w.gtick)); b != nil { // zombies near (binary, only what changed: zsnap.go)
+			w.sendRaw(c, b)
 		}
-		w.send(c, msg{"t": "z", "z": zs, "full": full})
 		var mine []game.Event
 		for _, e := range evs {
 			d := math.Hypot(e.X-p.X, e.Z-p.Z)
@@ -186,6 +176,10 @@ func (w *World) onGameMsg(c *client, m msg) {
 	g := c.g
 	p := g.p
 	switch m["t"] {
+	case "ping": // the round trip for the ping counter (the settings' FPS / ping display)
+		if v, ok := num(m, "c"); ok {
+			w.send(c, msg{"t": "pong", "c": v})
+		}
 	case "link":
 		w.linkMsg(c, m)
 	case "pos":

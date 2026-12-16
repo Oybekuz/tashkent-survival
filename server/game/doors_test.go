@@ -23,7 +23,7 @@ func TestDoorStrength(t *testing.T) {
 	if n := blows(4, "zombie", 8); n > 12 {
 		t.Fatalf("a sheet gate takes %.0f zombie blows: too strong", n)
 	}
-	if WallKnockK([]*Seg{{Y0: 0, Y1: 1.1, Block: 1}}) != 0.4 || WallKnockK([]*Seg{{Y0: 0, Y1: 2.4, Block: 7}}) != 0.6 || WallKnockK([]*Seg{{Y0: 0, Y1: 3.0, Block: 7}}) != 1 {
+	if WallKnockK([]*Seg{NewSeg(0, 0, 0, 0, 0, 1.1, 0, 0, 1)}) != 0.4 || WallKnockK([]*Seg{NewSeg(0, 0, 0, 0, 0, 2.4, 0, 0, 7)}) != 0.6 || WallKnockK([]*Seg{NewSeg(0, 0, 0, 0, 0, 3.0, 0, 0, 7)}) != 1 {
 		t.Fatal("wall knock factors")
 	}
 }
@@ -57,8 +57,8 @@ func TestWicket(t *testing.T) {
 	if wk.Parent != leaf || leaf.Wicket != wk || a.Wicket != nil || a.Parent != nil {
 		t.Fatal("parent / wicket links")
 	}
-	if leaf.Seg.X0 != wk.EX || leaf.Seg.X1 != leaf.EX || wk.Seg.X0 != wk.X {
-		t.Fatalf("the leaf's segment should start past the wicket: %.2f..%.2f", leaf.Seg.X0, leaf.Seg.X1)
+	if leaf.Seg.X0() != wk.EX || leaf.Seg.X1() != leaf.EX || wk.Seg.X0() != wk.X {
+		t.Fatalf("the leaf's segment should start past the wicket: %.2f..%.2f", leaf.Seg.X0(), leaf.Seg.X1())
 	}
 	blk := func(lab string, l, w int) {
 		t.Helper()

@@ -33,11 +33,11 @@ export async function startMulti(game) {
 
 export class Multi {
   constructor(game, session) {
-    this.g = game; this.session = session; this.ready = false; this.zById = new Map(); this.gsubbed = new Set(); this.sendT = 0; this.pending = new Map();
+    this.g = game; this.session = session; this.ready = false; this.zById = new Map(); this.zq = new Map(); this.gsubbed = new Set(); this.sendT = 0; this.pending = new Map();
     this.wearOf = new Map();                                             // account id -> what that player wears (server "pwear")
     this.welcomed = new Promise((res) => { this.onWelcomed = res; });
     this.net = new Net(game.scene, session, {
-      onWelcome: (m) => this.welcome(m), onClock: (c) => this.clock(c), onGame: (m) => this.onMsg(m),
+      onWelcome: (m) => this.welcome(m), onClock: (c) => this.clock(c), onGame: (m) => this.onMsg(m), onBinary: (b) => this.onBinary(b),
       onChat: (name, text) => (game.chat ? game.chat.add(name, text) : game.msg(`${name}: ${text}`, '')), onKick: (r) => { this.kicked = r; if (!this.net.everOpen) this.expired = true; game.msg('Disconnected from the server: ' + r, 'bad'); if (this.onKicked) this.onKicked(r); },
       onStatus: (s) => this.onStatus(s),
       onJoin: (name) => game.chat && game.chat.add('', `${name} joined the game.`), onLeave: (name) => game.chat && game.chat.add('', `${name} left.`),
@@ -59,7 +59,7 @@ export class Multi {
     this.bodies = new Map(); for (const b of m.bodies || []) this.bodies.set(b.id, b);   // dead players' bodies (server/gamebody.go)
     if (m.env) this.env(m.env);
     if (again && this.g.running) this.rejoin(m);
-    this.gsubbed.clear(); this.zById.clear();
+    this.gsubbed.clear(); this.zById.clear(); this.zq.clear(); this.zOff = undefined;   // the server starts this connection's zombie updates afresh
     for (const t of this.g.world.nearTiles || []) this.gsub(t.key);
     this.onWelcomed();
   }
@@ -141,16 +141,34 @@ export class Multi {
   gsub(k) { this.gsubbed.delete(k); }
 
   // ------------------------------------------------------------------ zombies (puppets of the server's)
+  // Positions come as samples stamped with the server's tick (10 a second); each puppet is drawn a little in the past, between
+  // the two samples around that moment, so it moves evenly whatever rate it is sent at (every tick near, every 2nd / 4th
+  // farther: server/zsnap.go). The delay is one sending interval plus a margin for uneven arrival.
   zUpdate(dt) {
-    const Z = this.g.zombies, now = performance.now(), k = 1 - Math.exp(-dt * 12);
+    const Z = this.g.zombies, now = performance.now();
+    const st = this.zOff === undefined ? 0 : (now - this.zOff) / 100;      // the server's tick now
     for (let i = Z.list.length - 1; i >= 0; i--) {
       const z = Z.list[i];
-      if (now - z.seen > (z.dead ? 90000 : 1600)) { this.zById.delete(z.sid); Z.removeAt(i); continue; }      // out of range or gone (a corpse stays a while)
-      const ox = z.x, oz = z.z;
-      z.x += (z.nx - z.x) * k; z.z += (z.nz - z.z) * k; z.y += (z.ny - z.y) * k;
-      if (Math.hypot(z.nx - z.x, z.nz - z.z) > 6) { z.x = z.nx; z.z = z.nz; z.y = z.ny; }
-      let d = z.nyaw - z.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); z.yaw += d * k;
-      const sp = Math.hypot(z.x - ox, z.z - oz) / Math.max(dt, 1e-3); z.phase += dt * (z.state === 'thump' ? 6 : sp * 3.4);
+      if (now - z.seen > (z.dead ? 90000 : 6000)) { this.zById.delete(z.sid); Z.removeAt(i); continue; }      // out of range or gone (a corpse stays a while)
+      const ox = z.x, oz = z.z, nb = z.nb;
+      if (nb && nb.length) {
+        const want = (z.per || 1) + 0.7;
+        z.dl = z.dl === undefined ? want : z.dl + (want - z.dl) * Math.min(1, dt * 2);
+        const rt = st - z.dl;
+        let j = 0; while (j < nb.length && nb[j].t <= rt) j++;
+        if (j > 1) { nb.splice(0, j - 1); j = 1; }                          // older samples are done with
+        let x, y, zz, yaw;
+        if (j === 0) ({ x, y, z: zz, yaw } = nb[0]);
+        else if (j >= nb.length) ({ x, y, z: zz, yaw } = nb[nb.length - 1]);
+        else {
+          const a = nb[j - 1], b = nb[j], f = (rt - a.t) / Math.max(1e-6, b.t - a.t);
+          x = a.x + (b.x - a.x) * f; y = a.y + (b.y - a.y) * f; zz = a.z + (b.z - a.z) * f;
+          let d = b.yaw - a.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); yaw = a.yaw + d * f;
+        }
+        z.x = x; z.y = y; z.z = zz;
+        let d = yaw - z.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); z.yaw += d * Math.min(1, dt * 20);
+      }
+      const sp = Math.hypot(z.x - ox, z.z - oz) / Math.max(dt, 1e-3); z.phase += dt * (z.state === 'thump' ? 6 : Math.min(sp, 8) * 3.4);
       if (z.dead) z.pitch += (z.pitchT - z.pitch) * Math.min(1, dt * 9);
       else if (z.state === 'down') z.pitch += (z.pitchT - z.pitch) * Math.min(1, dt * 10);
       else if (z.state === 'rise') z.pitch += (0 - z.pitch) * Math.min(1, dt * 3.2);
@@ -158,21 +176,54 @@ export class Multi {
     }
     Z.awareCount = 0; for (const z of Z.list) if (!z.dead && (z.state === 'chase' || z.state === 'attack' || z.state === 'thump')) Z.awareCount++;
   }
-  zSnapshot(list) {
-    const Z = this.g.zombies, now = performance.now();
-    for (const [id, x, y, zz, yaw, st, ty, look, pitch, vs] of list) {
-      let z = this.zById.get(id);
-      if (!z) {
-        z = Z.make(x, zz, mulberry32(look * 2654435761 >>> 0), { y, vs, look }); if (!z) continue;   // vs: what it wears (variant * 2 + 1 for a woman); look: also rolls its hat, gloves, bag (bodies.js variantWorn)
-        z.sid = id; z.type = ZTYPE[ty] || 'walk'; z.yaw = yaw; this.zById.set(id, z);
+  // the server's zombie message (binary, server/zsnap.go): per zombie only what changed since it last told this client
+  onBinary(buf) {
+    const v = new DataView(buf); if (v.byteLength < 5 || v.getUint8(0) !== 1) return;
+    const now = performance.now(), tick = v.getUint32(1, true);
+    const off = now - tick * 100;                                         // local time of tick 0: from the fastest message, creeping up slowly
+    if (this.zOff === undefined || off < this.zOff || off - this.zOff > 3000) this.zOff = off; else this.zOff += Math.min(off - this.zOff, 0.5);
+    let o = 5;
+    while (o < v.byteLength) {
+      let id = 0, mul = 1, b; do { b = v.getUint8(o++); id += (b & 127) * mul; mul *= 128; } while (b & 128);
+      const fl = v.getUint8(o++);
+      if (fl & 32) { this.zq.delete(id); const z = this.zById.get(id); if (z && !z.dead) z.seen = -1e9; continue; }   // out of range or gone (a body stays a while)
+      let q = this.zq.get(id);
+      if (fl & 1) {
+        q = { x: v.getInt32(o, true), y: v.getInt32(o + 4, true), z: v.getInt32(o + 8, true), yaw: v.getUint8(o + 12), st: v.getUint8(o + 13), pitch: v.getInt8(o + 14), ty: v.getUint8(o + 15), look: v.getInt32(o + 16, true), vs: v.getInt8(o + 20) };
+        o += 21; this.zq.set(id, q);
+      } else {
+        const n = (fl & 2 ? 6 : 0) + (fl & 4 ? 1 : 0) + (fl & 8 ? 1 : 0) + (fl & 16 ? 1 : 0);
+        if (!q) { o += n; continue; }                                       // (cannot happen: the server starts every zombie with a full record)
+        if (fl & 2) { q.x += v.getInt16(o, true); q.y += v.getInt16(o + 2, true); q.z += v.getInt16(o + 4, true); o += 6; }
+        if (fl & 4) q.yaw = v.getUint8(o++);
+        if (fl & 8) q.st = v.getUint8(o++);
+        if (fl & 16) q.pitch = v.getInt8(o++);
       }
-      z.nx = x; z.ny = y; z.nz = zz; z.nyaw = yaw; z.seen = now;
-      const s = ZSTATE[st] || 'idle';
-      z.aware = s === 'chase' || s === 'attack' || s === 'thump' || s === 'alert';
-      if (s === 'dead' && !z.dead) { z.dead = true; z.corpseT = 0; z.pitchT = pitch || -1.5; }
-      if (s === 'down' && z.state !== 'down') z.pitchT = pitch || -1.5;
-      if (!z.dead) z.state = s;
+      q.per = [1, 2, 4, 4][fl >> 6];
+      this.zSample(id, q, tick, fl & 23, now);
     }
+  }
+  zSample(id, q, tick, moved, now) {
+    const Z = this.g.zombies, x = q.x / 100, y = q.y / 100, zz = q.z / 100, yaw = q.yaw * Math.PI / 128, pitch = q.pitch / 50;
+    let z = this.zById.get(id);
+    if (!z) {
+      z = Z.make(x, zz, mulberry32(q.look * 2654435761 >>> 0), { y, vs: q.vs, look: q.look }); if (!z) return;   // vs: what it wears (variant * 2 + 1 for a woman); look: also rolls its hat, gloves, bag (bodies.js variantWorn)
+      z.sid = id; z.type = ZTYPE[q.ty] || 'walk'; z.yaw = yaw; this.zById.set(id, z);
+    }
+    z.per = q.per; z.seen = now;
+    if (!z.nb) z.nb = [];
+    if (moved || !z.nb.length) {
+      const nb = z.nb, last = nb[nb.length - 1];
+      if (last && tick - last.t > q.per) nb.push({ t: tick - q.per, x: last.x, y: last.y, z: last.z, yaw: last.yaw });   // it stood still until then
+      if (last && tick <= last.t) nb.length = 0;
+      nb.push({ t: tick, x, y, z: zz, yaw }); if (nb.length > 16) nb.shift();
+    }
+    z.nx = x; z.ny = y; z.nz = zz; z.nyaw = yaw;
+    const s = ZSTATE[q.st] || 'idle';
+    z.aware = s === 'chase' || s === 'attack' || s === 'thump' || s === 'alert';
+    if (s === 'dead' && !z.dead) { z.dead = true; z.corpseT = 0; z.pitchT = pitch || -1.5; }
+    if (s === 'down' && z.state !== 'down') z.pitchT = pitch || -1.5;
+    if (!z.dead) z.state = s;
   }
   zombie(id) { return this.zById.get(id) || null; }
 
@@ -333,7 +384,6 @@ export class Multi {
   onMsg(m) {
     const G = this.g, W = G.world;
     switch (m.t) {
-      case 'z': this.zSnapshot(m.z); break;
       case 'ev': for (const e of m.e) this.event(e); break;
       case 'zhit': if (!G.player.dead && G.running) G.player.zombieHitFx(m); break;            // the server applied the wound
       case 'crush': {                                                      // something fell on me (the wound comes as char / vit)
@@ -348,6 +398,7 @@ export class Multi {
         const what = m.type === 'deep' ? ' - a deep wound' : m.type ? ' - a cut' : '';
         G.msg(m.by + (m.gun ? ' shot you' : ' hit you') + what + '.', 'bad'); break;
       }
+      case 'pong': this.ping = performance.now() - m.c; break;                       // the ping counter (main.js perfHud)
       case 'pwear': { this.wearOf.set(m.id, m.w); const o = this.net.others.get(m.id); if (o) o.look = null; break; }   // others draw them in those clothes
       case 'char': this.applyChar(m.c); break;
       case 'cm': G.vehicles.netMove(m.c); break;

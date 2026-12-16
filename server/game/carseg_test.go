@@ -19,7 +19,7 @@ func TestZombiesBumpCars(t *testing.T) {
 			L, W := 4.4, 1.72
 			y := s.Map.FloorAt(x, z, 50)
 			h, fx, fz := L/2-W/2, math.Sin(yaw), math.Cos(yaw)
-			seg := &Seg{X0: x - fx*h, Z0: z - fz*h, X1: x + fx*h, Z1: z + fz*h, Y0: y, Y1: y + 1.6, Type: SegCar, Block: BlockMove, R: W / 2}
+			seg := NewSeg(x-fx*h, z-fz*h, x+fx*h, z+fz*h, y, y+1.6, W/2, SegCar, BlockMove)
 			// the player on one side, the zombie on the other, both on free ground
 			lx, lz := math.Cos(yaw), -math.Sin(yaw)
 			px, pz, zx, zz := x+lx*(W/2+1.2), z+lz*(W/2+1.2), x-lx*(W/2+1.0), z-lz*(W/2+1.0)
@@ -38,9 +38,9 @@ func TestZombiesBumpCars(t *testing.T) {
 			for step := 0; step < 200; step++ { // 10 s
 				s.updateZombies(0.05, 0)
 				p.Hits = nil
-				ex, ez := seg.X1-seg.X0, seg.Z1-seg.Z0
-				u := math.Max(0, math.Min(1, ((zb.X-seg.X0)*ex+(zb.Z-seg.Z0)*ez)/(ex*ex+ez*ez)))
-				d := math.Hypot(zb.X-(seg.X0+ex*u), zb.Z-(seg.Z0+ez*u)) - seg.R - zb.R
+				ex, ez := seg.X1()-seg.X0(), seg.Z1()-seg.Z0()
+				u := math.Max(0, math.Min(1, ((zb.X-seg.X0())*ex+(zb.Z-seg.Z0())*ez)/(ex*ex+ez*ez)))
+				d := math.Hypot(zb.X-(seg.X0()+ex*u), zb.Z-(seg.Z0()+ez*u)) - seg.R() - zb.R
 				worst = math.Min(worst, d)
 			}
 			s.Map.Col.Remove(seg)
