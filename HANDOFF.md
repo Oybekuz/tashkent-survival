@@ -570,7 +570,20 @@ Light and atmosphere only; material colours (`public/src/kit/palette.js`, concep
   glazed top), `pvc` (balcony). Part names `door_<look>_<w cm>_<h cm>_<colour>`, registered on demand (`ensureDoorPart`).
   `LEAF` in `grid.js` maps door pieces to looks (door, door_glass, balcony_door, house_door, apt9_entry (double),
   apt9_shop_door); those pieces skip their own baked leaf when `c.noLeaf` is set. Every leaf gets the same architrave
-  (`doorFrame`). School / public / industrial doors are still baked (to do).
+  (`doorFrame`). Industrial doors have leaves (`ind_door`, `ind_gdoor`, `ind_gate_swing`, `ind_tpdoor`); since 2026-12-16 school,
+  public and religious doors too, through piece `meta.leafLook`: `school_door` (double `house` leaves 2.12 m under a glazed top
+  light), `school_exit` (`metal`), `pub_door2` (double `glass`), `pub_garage` (double `metal` up to 4 m, fire station / garage
+  bays; the shutter and glass strip go when the leaves are drawn), `relig_gate` (double `gmetal`), `relig_wicket` (`gped`),
+  `relig_arch_door` (`wood` under the arch). With `c.noLeaf` these pieces cut the hole at every LOD and skip the baked slab. They
+  become ordinary door records (ids `bid:key`), so the 30 % "outside door locked" rule now reaches them and buildings with a locked
+  outer door get most windows shut fast. Market doors (sliding / shutters) and `aptpanel` stay baked. Check: kit viewer
+  `kit.html?gen=school&...&leaves=1` (also `pub_fire`, `pub_clinic`, `relig_mahalla`).
+- **Locking city doors (2026-12-16)**: a closed, whole, unplanked door can be locked from inside (`{t:"build", op:"lock", tile,
+  i, on}`, `game.LockDoor`; refused from outside, on wickets). From outside a locked door is not unlocked any more (the old
+  instant "door unlock" from outside is refused): it is pried with a crowbar, a timed action (`build op:"pry"`, `PryTime` 4.5 s
+  minus 0.25 s per strength level, min 2.2; noise 14, strength XP; `ForceDoor` opens it and costs 10 % HP), or broken down as
+  before (kick / weapon / sledgehammer). Doors generated locked are only outer doors (inside a building a player is never shut in:
+  every locked door opens from its inside).
 - **Yard gates are doors (2026-12-03; owner: "homes in mahallas ... have big doors (darvoza) ... not interactive ... if they are made
   from weak materials they must get broken ... Sledgehammer may break more doors, walls. Random homes may be barricaded")**: the
   fam_house gate pieces (`house_gate_metal / _wood / _forged / _sheet / _plank`, `house_ped`, `house_fencegate`) give
@@ -1025,8 +1038,35 @@ checks), `server/gamebuild.go` (protocol), `public/src/build.js` (drawing, colli
   itself materials; never set it live), everything in `data/test/`; then
   `RESTART="tools/testserver.sh" node tools/buildtest.mjs http://localhost:8090 [shotdir]` (protocol checks; with a dir also a browser pass:
   every piece through the real client, screenshots, a city wall knocked down and walked through).
-- Not done: barricading built windows / doors with planks; pitched roofs per cell (a city roof comes off whole); the ground floor
-  slab; rubble piles from collapses (pieces vanish with dust; container contents on a fallen floor are lost); per-building zombie
+- **Built doors and windows (2026-12-16)** (`server/game/builtopen.go`; ops in gamebuild.go; menu actions in build.js). Every
+  state lives on the piece (`Built`): `bars` (planks across, up to 4) and `bs` (which side they were nailed on, +-1 against the
+  normal (-uz, ux)), `lock` (a door's bolt: the side it was shot from), `w` (a window: 0 shut, 1 open, 2 smashed, 3 cleared).
+  - Planks (`op:"bar", id`, timed `bar:<id>`, `BarTime` 3.4 s minus 0.2 s per carpentry level, min 1.6; hammer, a plank and 2
+    nails; carpentry XP; noise): only on a shut door or any window. Two or more planks also stop sight through a window. A
+    planked door does not open. `op:"unbar"` takes one off (plank back), `op:"repair"` mends the planks first. Dismantling gives
+    the planks back too. Blows (players `bash` kind `built`, zombies) go to the planks first (`hitBuiltBars`).
+  - Bolt (`op:"lock", id, on`): a shut door, bolted from the side you stand on; it is unbolted only from that side or by its
+    builder; from the other side it is pried with a crowbar (`op:"pry", id`, timed `pry:<id>`, `PryTime`; 10 % hp) or broken.
+    `op:"door"` with `unlock` opens a bolted door from the bolt side in one go.
+  - Windows (`op:"win", id, state`): open / shut (not with planks), smash (glass sound and noise), clear the glass. An open,
+    smashed or cleared window with no planks is climbed through (the client's `climb`, server `Sim.windowPass` ->
+    `builtWindowPass`); a shut or planked one stops the move. Zombies at a shut window break the glass about half the time, else
+    thump it; at an open or broken one they climb through (`zombieOnBuilt`). Drawing: the sash swung open, the pane
+    `glass_broken` or gone, planks (`barsPart`) mirrored to their side.
+- **Pitched roofs (2026-12-16)** (`server/game/slope.go`, owner: "pitched roofs per cell"): piece `slope` (3 planks, 5 nails,
+  hammer + saw, carpentry 2): one 1.5 m cell rising `SlopeRise` = 0.75 m in its direction (A 0..3 like stairs, R rotates); boards
+  on rafters with a fascia at the low edge and half a ridge cap at the high edge, so two slopes meeting high edge to high edge
+  make a ridge. It is a walkable ramp (a `Surf` with a gradient, 27 degrees) and covers like a flat roof (`Map.Covered`). A slope
+  is anchored when a wall top (city or built) runs under any of its edges at the slope's height there, or its low edge rests on a
+  deck; otherwise it hangs from a same-grid neighbour whose shared edge is at the same height, up to `builtSpan` cells
+  (`slopeHeld`, used by support.go: it falls when its walls go). A second row starts on the high edge of the first (the preview
+  puts it there). Piece `gable` (2 planks, 4 nails, hammer + saw, carpentry 2): the triangle that closes a slope's side, built on
+  a wall top edge: `h` = how many rows it climbs (0..3), the high end follows A & 2; the preview picks both from the slope next to
+  it. Collision: 3 steps. Hips are not made (the surface model is planar per piece); gable ends close the sides instead.
+- Test: `node tools/openingstest.mjs http://localhost:8090` (bolt from the other side refused, pried, planks on / off, window open
+  -> climb accepted, shut -> sent back, smashed, cleared, planked -> sent back, blows take planks off, slope and gable, tile state
+  for a late subscriber); Go `go test ./game -run 'TestBuiltOpenings|TestSlopedRoof'`.
+- Not done: hip ends; pitched roofs per cell for the city (a city roof comes off whole); the ground floor slab; rubble piles from collapses (pieces vanish with dust; container contents on a fallen floor are lost); per-building zombie
   paths ignore built walls outside the building's own footprint; hanging salvaged doors in player-built doorways.
 
 **Building in the metro** (owner, 2026-12-16: "Implement buildings in metro. It must work like in the game Rust: players can build

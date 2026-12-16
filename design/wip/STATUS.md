@@ -3,6 +3,16 @@
 Everything needed to continue is in the repository. Worker plans that were not yet code are in `design/wip/<name>/PLAN.md`
 (written on pause); unmerged code and old versions are kept beside them.
 
+## 2026-12-16: built doors and windows, pitched roofs, more door leaves, locks (owner's list)
+- Built doors / windows take planks (side kept), bolts (from one side; the other side pries with a crowbar), windows open /
+  shut / smash / clear; open or broken ones are climbed through, zombies too (server/game/builtopen.go, HANDOFF 13i).
+- Pitched roofs per cell: `slope` pieces (0.75 m rise, walkable, cover, held by wall tops, fall with them) and `gable` ends
+  (server/game/slope.go). No hips.
+- Door leaves for school, public (doors, fire / garage bays) and religious buildings (gates, wickets, arch doors); city doors
+  lock from inside, from outside only a crowbar (timed) or force (HANDOFF 13c). New door records for those buildings: the
+  gamedata cache regenerates by itself (code hash); untouched windows in buildings that now have a locked door may roll "shut".
+- Test: tools/openingstest.mjs (protocol), Go TestBuiltOpenings / TestSlopedRoof.
+
 ## 2026-12-16: invisible floor, metro at real size (owner)
 - "Walking on invisible ground" over metro entrance pits: a vault started in mid-jump kept the jump's rise and carried the body
   across the pit at street height. Vaults now start only from the ground (player.js tryVault); tools/pitjump.mjs checks a pit.
@@ -138,7 +148,8 @@ To resume a family, give a worker: `public/src/kit/README.md` (section "Construc
   boarded; clear glass is see-through; stairs rebuilt with three looks per building. Owner's bug reports fixed: gap at shop doors
   (glass and frames sat 30 cm inside the room, now inside the wall), "weird" floating stair treads.
 - To do: leaves for school / public / industrial doors and mahalla gates (still baked); collision for doors and windows (needs the
-  game merge); locked doors; opening windows (sash), not only smashing; sounds.
+  game merge); locked doors; opening windows (sash), not only smashing; sounds. (All but sounds done by 2026-12-16: leaves for
+  school / public / religious doors, locking from inside and prying with a crowbar, HANDOFF 13c.)
 
 ## 2026-11-20: interiors (owner: "add something inside buildings ... random ... playable, no places where player stucks, realistic")
 - Done (HANDOFF 13d): furniture parts, room typing, placer with walk tests, independent interior test; owner's bug reports fixed
@@ -308,7 +319,8 @@ Done 2026-12-02:
    snap preview, build menu (N); dismantle; zombies batter built pieces; city walls knocked down with a sledgehammer (bricks).
    Later the same day: city floors, ceilings, stairs, roofs and furniture can be taken down (clearing whole buildings), a
    craftable plank roof (counts as cover), repairs, prying planks off barricades. Test `tools/buildtest.mjs`.
-   Still open: barricading built windows / doors, per-cell pitched roofs, collapse of unsupported pieces.
+   Collapse of unsupported pieces done 2026-11-26; planks / bolts / opening windows on built pieces and per-cell pitched
+   roofs (slopes + gables) done 2026-12-16 (HANDOFF 13i). Still open: hip ends, the city's own roofs per cell.
 4. ~~Zombie respawn / migration over days~~ **done 2026-11-25** (outskirts respawn, drift and background migration toward the
    centre, all in the server config; PvP as a config switch). Chat box and smooth reconnecting done the same day. Left: hordes drawn
    by noise (the owner: later).
