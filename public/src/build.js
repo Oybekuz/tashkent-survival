@@ -28,8 +28,12 @@ export const PIECE_DEFS = {
   roof2: { n: 'Plank roof 2 × 2', planks: 10, nails: 14, tools: ['hammer', 'saw'], skill: 2, time: 16, hp: 360, size: 2, d: 'Four cells of flat plank roof in one piece. Also the floor of the next level.' },
   roof3: { n: 'Plank roof 3 × 3', planks: 21, nails: 30, tools: ['hammer', 'saw'], skill: 3, time: 30, hp: 700, size: 3, d: 'Nine cells of flat plank roof in one piece, on the walls of a room. Also the floor of the next level.' },
   stairs: { n: 'Wooden stairs', planks: 8, nails: 12, tools: ['hammer', 'saw'], skill: 3, time: 14, hp: 200, d: 'A flight up one storey, three cells long.' },
+  slope: { n: 'Sloped roof', planks: 3, nails: 5, tools: ['hammer', 'saw'], skill: 2, time: 7, hp: 130, d: 'One cell of pitched plank roof, rising 0.75 m across the cell (R turns it). On wall tops; the next row goes on its high edge, two rows meet in a ridge. Keeps the rain off; you can walk on it.' },
+  gable: { n: 'Gable end', planks: 2, nails: 4, tools: ['hammer', 'saw'], skill: 2, time: 6, hp: 140, wall: true, d: 'Planks on a wall top closing the end of a sloped roof (R turns it); its top follows the slope over it.' },
 };
-const ORDER = ['frame', 'wall', 'window', 'door', 'barrier', 'floor', 'roof', 'roof2', 'roof3', 'stairs'];
+const ORDER = ['frame', 'wall', 'window', 'door', 'barrier', 'floor', 'roof', 'roof2', 'roof3', 'slope', 'gable', 'stairs'];
+export const SLOPE_RISE = 0.75;                                  // server/game/slope.go SlopeRise
+const isOpening = (k) => k === 'door' || k === 'window';
 const sizeOf = (k) => (PIECE_DEFS[k] && PIECE_DEFS[k].size) || 1;
 const isDeck = (k) => k === 'floor' || k === 'roof' || k === 'roof2' || k === 'roof3';
 const isRoof = (k) => k === 'roof' || k === 'roof2' || k === 'roof3';
@@ -95,14 +99,15 @@ function frameOf(b) {
 // world geometry of a piece from its grid position (GridFrame.Place)
 function placeOn(f, p) {
   const at = (u, v) => [f.ox + f.ux * u * CELL - f.uz * v * CELL, f.oz + f.uz * u * CELL + f.ux * v * CELL];
-  if (isWall(p.k)) { [p.x, p.z] = at(p.i, p.j); [p.ux, p.uz] = p.a === 0 ? [f.ux, f.uz] : [-f.uz, f.ux]; }
+  if (isWall(p.k)) { [p.x, p.z] = at(p.i, p.j); [p.ux, p.uz] = (p.a & 1) === 0 ? [f.ux, f.uz] : [-f.uz, f.ux]; }
   else if (isDeck(p.k)) { const h = sizeOf(p.k) / 2; [p.x, p.z] = at(p.i + h, p.j + h); p.ux = f.ux; p.uz = f.uz; }
+  else if (p.k === 'slope') { const d = STAIR_DIR[p.a & 3]; [p.x, p.z] = at(p.i + 0.5, p.j + 0.5); p.ux = f.ux * d[0] - f.uz * d[1]; p.uz = f.uz * d[0] + f.ux * d[1]; }
   else { const d = STAIR_DIR[p.a & 3]; [p.x, p.z] = at(p.i + 0.5 + d[0], p.j + 0.5 + d[1]); p.ux = f.ux * d[0] - f.uz * d[1]; p.uz = f.uz * d[0] + f.ux * d[1]; }
   return p;
 }
 function slots(p) {
   const y = Math.round(p.y * 10);
-  if (isWall(p.k)) return [`${p.g || ''}|${y}|e|${p.i}|${p.j}|${p.a}`];
+  if (isWall(p.k)) return [`${p.g || ''}|${y}|e|${p.i}|${p.j}|${p.a & 1}`];
   if (p.k === 'stairs') { const d = STAIR_DIR[p.a & 3]; return [0, 1, 2].map((k) => `${p.g || ''}|${y}|c|${p.i + k * d[0]}|${p.j + k * d[1]}`); }
   const n = sizeOf(p.k), out = []; for (let dj = 0; dj < n; dj++) for (let di = 0; di < n; di++) out.push(`${p.g || ''}|${y}|c|${p.i + di}|${p.j + dj}`);
   return out;
@@ -113,16 +118,22 @@ function wallSegs(p) {
     case 'frame': return [[0, CELL, 0, STOREY, 1, 0.08]];
     case 'wall': return [[0, CELL, 0, STOREY, 7, 0.13]];
     case 'barrier': return [[0, CELL, 0, 1.2, 1, 0.12]];
-    case 'window': return [[0, CELL, 0, 0.95, 7, 0.13], [0, 0.3, 0.95, STOREY, 7, 0.13], [1.2, CELL, 0.95, STOREY, 7, 0.13], [0.3, 1.2, 2.35, STOREY, 7, 0.13], [0.3, 1.2, 0.95, 2.35, 1, 0.1]];
-    case 'door': return [[0, 0.25, 0, STOREY, 7, 0.13], [1.25, CELL, 0, STOREY, 7, 0.13], [0.25, 1.25, 2.1, STOREY, 7, 0.13], [0.25, 1.25, 0, 2.1, p.open ? 0 : 7, 0.07, true]];
+    case 'window': return [[0, CELL, 0, 0.95, 7, 0.13], [0, 0.3, 0.95, STOREY, 7, 0.13], [1.2, CELL, 0.95, STOREY, 7, 0.13], [0.3, 1.2, 2.35, STOREY, 7, 0.13], [0.3, 1.2, 0.95, 2.35, (p.bars || 0) >= 2 ? 3 : 1, 0.1, true]];
+    case 'door': return [[0, 0.25, 0, STOREY, 7, 0.13], [1.25, CELL, 0, STOREY, 7, 0.13], [0.25, 1.25, 2.1, STOREY, 7, 0.13], [0.25, 1.25, 0, 2.1, p.open && !p.bars ? 0 : 7, 0.07, true]];
+    case 'gable': return [0, 1, 2].map((k) => { const u0 = k * CELL / 3, u1 = (k + 1) * CELL / 3; let t = (u0 + u1) / 2 / CELL; if (p.a & 2) t = 1 - t; return [u0, u1, 0, Math.max(0.2, (p.h || 0) * SLOPE_RISE + t * SLOPE_RISE), 7, 0.1]; });   // slope.go gableSegs
   }
   return [];
 }
 function pieceSurfs(p) {
   if (isDeck(p.k)) { const h = sizeOf(p.k) * CELL / 2 + 0.01; return [{ cx: p.x, cz: p.z, ux: p.ux, uz: p.uz, hx: h, hz: h, y: p.y, gx: 0, gz: 0 }]; }
   if (p.k === 'stairs') { const k = STOREY / (3 * CELL); return [{ cx: p.x, cz: p.z, ux: p.ux, uz: p.uz, hx: 1.5 * CELL, hz: 0.72, y: p.y + STOREY / 2, gx: p.ux * k, gz: p.uz * k }]; }
+  if (p.k === 'slope') { const k = SLOPE_RISE / CELL; return [{ cx: p.x, cz: p.z, ux: p.ux, uz: p.uz, hx: CELL / 2 + 0.01, hz: CELL / 2 + 0.01, y: p.y + SLOPE_RISE / 2, gx: p.ux * k, gz: p.uz * k }]; }
   return [];
 }
+// height of a slope over (x, z) (slope.go slopeH)
+const slopeH = (p, x, z) => p.y + SLOPE_RISE / 2 + ((x - p.x) * p.ux + (z - p.z) * p.uz) * SLOPE_RISE / CELL;
+// which side of a wall-type piece's edge (x, z) is on: 1 its normal side (-uz, ux), -1 the other (builtopen.go SideOf)
+export const sideOf = (p, x, z) => ((x - p.x) * -p.uz + (z - p.z) * p.ux >= 0 ? 1 : -1);
 // ------------------------------------------------------------------------------------------------ metro rooms
 // The metro's rooms (gamedata.js spaces, from fam_metro.js Phys.space): every tunnel segment, station (hall and vestibules) and
 // transfer passage leg has its own grid, so pieces follow the tunnel; the rules are server/game/metrobuild.go's.
@@ -139,7 +150,7 @@ const structural = (s) => !s.owner && s.type === SEG.WALL;   // the city's or th
 const segDist = (x, z, s) => { const ex = s.x1 - s.x0, ez = s.z1 - s.z0, l2 = ex * ex + ez * ez; const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - s.x0) * ex + (z - s.z0) * ez) / l2)) : 0; return Math.hypot(x - s.x0 - ex * t, z - s.z0 - ez * t); };
 
 // ------------------------------------------------------------------------------------------------ geometry (kit builder)
-function drawPiece(k, seed = 1) {
+function drawPiece(k, seed = 1, v = {}) {
   const g = new Geo(), wood = hex(0xc9ad8a), dark = hex(0x8f6e4e);
   const c = { style: STYLES.player_planks, h: STOREY, R: RNG(seed), outside: true, ground: false, top: false, level: 0, bp: { seed }, opt: null, u0: 0, v0: 0, cells: 1 };
   const frame = () => {
@@ -156,7 +167,18 @@ function drawPiece(k, seed = 1) {
   switch (k) {
     case 'frame': frame(); break;
     case 'wall': PIECES.wall.build(g, 0, c); break;
-    case 'window': PIECES.win.build(g, 0, c); break;
+    case 'window': {                                             // v.w: 0 closed, 1 open (sash swung in), 2 smashed, 3 glass cleared out
+      const w = v.w || 0, r0 = g.remap;
+      if (w >= 2) { g.pane = { cleared: w === 3, remap: r0 }; g.remap = { ...r0, glass: w === 3 ? null : 'glass_broken', glass_in: null, ...(w === 3 ? { glass_broken: null } : {}) }; }
+      else if (w === 1) g.remap = { ...r0, glass: null, glass_in: null };
+      PIECES.win.build(g, 0, c); g.pane = null; g.remap = r0;
+      if (w === 1) {                                             // the casement, hinged at the left jamb, open into the -z side
+        g.push(M.mul(M.translate(0.3, 0.95, -WT / 2 + 0.03), M.rotY(1.25)));
+        for (const [a, b, p, q] of [[0, 0.06, 0, 1.4], [0.84, 0.9, 0, 1.4], [0.06, 0.84, 0, 0.06], [0.06, 0.84, 1.34, 1.4]]) g.box('planks', a, p, -0.025, b, q, 0.025, { color: dark });
+        g.box('glass', 0.06, 0.06, -0.004, 0.84, 1.34, 0.004, { only: 'Zz', fit: true }); g.pop();
+      }
+      break;
+    }
     case 'door': PIECES.door.build(g, 0, c); g.box('planks', 0.18, 2.1, -WT / 2 - 0.02, 1.32, 2.2, WT / 2 + 0.02, { color: dark }); break;
     case 'barrier':
       for (const x of [0.02, 1.38]) g.box('planks', x, 0, -0.06, x + 0.1, 1.2, 0.06, { color: dark });
@@ -175,12 +197,46 @@ function drawPiece(k, seed = 1) {
       for (let b = 0; b < 6 * n; b++) { const x0 = -H + b * 0.25; g.box('planks', x0 + 0.004, -0.03, -H, x0 + 0.246, 0.0, H, { color: wood.map((v) => v * shade[(b * 7 + n) % 9]) }); }
       break;
     }
+    case 'slope': {
+      // boards down the slope on two rafters, a fascia board along the low edge and half a ridge cap on the high edge (two
+      // slopes meeting make the whole cap); local x up the slope, the cell centred on the origin
+      const L = Math.hypot(CELL, SLOPE_RISE), a = Math.atan2(SLOPE_RISE, CELL), H = L / 2, shade = [1, 0.93, 1.05, 0.97, 1.02, 0.9];
+      g.push(M.mul(M.translate(0, SLOPE_RISE / 2, 0), M.rotZ(a)));
+      for (const z of [-0.6, 0.6]) g.box('planks', -H, -0.17, z - 0.045, H, -0.03, z + 0.045, { color: dark });
+      for (let b = 0; b < 6; b++) { const z0 = -CELL / 2 + b * 0.25; g.box('planks', -H, -0.03, z0 + 0.004, H, 0, z0 + 0.246, { color: wood.map((q) => q * shade[(b * 7) % 6]) }); }
+      g.box('planks', -H - 0.02, -0.16, -CELL / 2, -H + 0.02, 0.01, CELL / 2, { color: dark });
+      g.pop();
+      g.push(M.mul(M.translate(CELL / 2, SLOPE_RISE, 0), M.rotZ(a))); g.box('planks', -0.16, 0, -CELL / 2, 0.005, 0.035, CELL / 2, { color: dark }); g.pop();
+      break;
+    }
+    case 'gable': {
+      // planks on the wall top, the top edge following the slope (v.h rows under it, high end at x = 1.5 unless v.hi)
+      const y0 = (v.h || 0) * SLOPE_RISE, top = (x) => y0 + SLOPE_RISE * (v.hi ? 1 - x / CELL : x / CELL), t = WT / 2 - 0.02;
+      const A = [0, 0], B = [CELL, 0], C = [CELL, top(CELL)], D = [0, top(0)];
+      g.quad('planks', [A[0], A[1], t], [B[0], B[1], t], [C[0], C[1], t], [D[0], D[1], t], { color: wood });
+      g.quad('planks', [B[0], B[1], -t], [A[0], A[1], -t], [D[0], D[1], -t], [C[0], C[1], -t], { color: wood });
+      g.quad('planks', [D[0], D[1], t], [C[0], C[1], t], [C[0], C[1], -t], [D[0], D[1], -t], { color: dark });
+      if (D[1] > 0.01) g.quad('planks', [0, 0, -t], [0, 0, t], [0, D[1], t], [0, D[1], -t], { color: dark });
+      if (C[1] > 0.01) g.quad('planks', [CELL, 0, t], [CELL, 0, -t], [CELL, C[1], -t], [CELL, C[1], t], { color: dark });
+      for (const x of [0.5, 1.0]) g.box('planks', x - 0.04, 0, t, x + 0.04, top(x) - 0.03, t + 0.02, { color: dark });   // battens
+      break;
+    }
     case 'stairs': {
       const n = 16, rise = STOREY / n, go = 3 * CELL / n, L = Math.hypot(3 * CELL, STOREY), a = Math.atan2(STOREY, 3 * CELL);
       for (const s of [-0.68, 0.68]) { g.push(M.mul(M.translate(0, STOREY / 2 - 0.08, s), M.rotZ(a))); g.box('planks', -L / 2, -0.14, -0.035, L / 2, 0.1, 0.035, { color: dark }); g.pop(); }
       for (let i = 0; i < n; i++) { const x0 = -1.5 * CELL + i * go, top = (i + 1) * rise; g.box('planks', x0 - 0.02, top - 0.045, -0.7, x0 + go + 0.02, top, 0.7, { color: wood }); }
       break;
     }
+  }
+  return g.part();
+}
+// planks nailed across a built door (u 0.25..1.25, 0..2.1) or window (0.3..1.2, 0.95..2.35): n of them on the +z side, crooked
+function barsPart(k, n) {
+  const g = new Geo(), [u0, u1, v0, v1] = k === 'door' ? [0.25, 1.25, 0.1, 2.0] : [0.3, 1.2, 1.0, 2.3], R = RNG(n * 31 + (k === 'door' ? 7 : 3));
+  for (let b = 0; b < n; b++) {
+    const y = v0 + (b + 0.5) * (v1 - v0) / n, tilt = (R() - 0.5) * 0.3, z = WT / 2 + 0.03 + b * 0.012;
+    g.push(M.mul(M.translate((u0 + u1) / 2, y, z), M.rotZ(tilt))); g.box('planks', -(u1 - u0) / 2 - 0.12, -0.09, -0.012, (u1 - u0) / 2 + 0.12, 0.09, 0.012, { color: hex(0xc2a27c) });
+    for (const x of [-(u1 - u0) / 2 - 0.06, (u1 - u0) / 2 + 0.06]) g.box('steel', x - 0.008, -0.008, 0.012, x + 0.008, 0.008, 0.016, { only: 'Z' }); g.pop();
   }
   return g.part();
 }
@@ -209,16 +265,25 @@ export class Build {
   get W() { return this.g.world; }
 
   // ---------------------------------------------------------------------------------------------- pieces from the server
-  proto(k) {
-    if (!this.protos[k]) this.protos[k] = { geos: toGeos(drawPiece(k, 7)), leaf: k === 'door' ? toGeos(leafPart()) : null };
-    return this.protos[k];
+  // the look of a piece: its kind and what changes its drawing (a window's state, a gable's shape)
+  static look(p) { return p.k === 'window' ? 'window:' + (p.w || 0) : p.k === 'gable' ? `gable:${p.h || 0}:${(p.a & 2) ? 1 : 0}` : p.k; }
+  proto(key) {
+    if (!this.protos[key]) {
+      const [k, a, b] = key.split(':');
+      this.protos[key] = { geos: toGeos(k === 'bars' ? barsPart(a, +b) : drawPiece(k, 7, k === 'window' ? { w: +a } : k === 'gable' ? { h: +a, hi: +b } : {})), leaf: k === 'door' ? toGeos(leafPart()) : null };
+    }
+    return this.protos[key];
   }
-  meshGroup(k, mat) {
-    const P = this.proto(k), grp = new THREE.Group(), mats = this.W.mats;
-    for (const { geo, name } of P.geos) { const m = new THREE.Mesh(geo, mat || mats.get('k:' + name)); m.castShadow = !mat; m.receiveShadow = !mat; grp.add(m); }
-    if (P.leaf) {
-      const pivot = new THREE.Group(); pivot.position.set(0.25, 0, 0); grp.add(pivot); grp.userData.leaf = pivot;
-      for (const { geo, name } of P.leaf) { const m = new THREE.Mesh(geo, mat || mats.get('k:' + name)); m.castShadow = !mat; m.receiveShadow = !mat; pivot.add(m); }
+  meshGroup(p, mat) {
+    const key = typeof p === 'string' ? p : Build.look(p), P = this.proto(key), grp = new THREE.Group(), mats = this.W.mats;
+    grp.userData.look = key;
+    const put = (geos, to) => { for (const { geo, name } of geos) { const m = new THREE.Mesh(geo, mat || mats.get('k:' + name)); m.castShadow = !mat; m.receiveShadow = !mat; to.add(m); } };
+    put(P.geos, grp);
+    if (P.leaf) { const pivot = new THREE.Group(); pivot.position.set(0.25, 0, 0); grp.add(pivot); grp.userData.leaf = pivot; put(P.leaf, pivot); }
+    if (!mat && typeof p !== 'string' && isOpening(p.k) && p.bars > 0) {     // planks across it, on the side they were nailed from
+      const bars = new THREE.Group(); put(this.proto(`bars:${p.k}:${Math.min(4, p.bars)}`).geos, bars);
+      if ((p.bs || 1) < 0) { bars.position.set(CELL, 0, 0); bars.rotation.y = Math.PI; }
+      grp.add(bars);
     }
     return grp;
   }
@@ -232,7 +297,7 @@ export class Build {
       s.y0 = p.y + y0; s.y1 = p.y + y1; s.block = block; s.r = rad; s.pid = id; s.owner = r; W.col.add(s); r.segs.push(s); if (leaf) r.leaf = s;
     }
     for (const s of pieceSurfs(p)) { s.built = true; W.surf.add(s); r.surfs.push(s); }
-    r.group = this.meshGroup(p.k); this.pose(r.group, p); this.g.scene.add(r.group);
+    r.group = this.meshGroup(p); this.pose(r.group, p); this.g.scene.add(r.group);
     tm.set(id, r);
   }
   remove(key, id) {
@@ -242,11 +307,11 @@ export class Build {
   }
   upsert(key, id, p) {
     const r = this.tiles.get(key) && this.tiles.get(key).get(id);
-    if (r && r.p.k === p.k && r.p.x === p.x && r.p.z === p.z && r.p.y === p.y) { this.setOpen(r, !!p.open); r.p = { ...r.p, ...p }; return; }
+    if (r && r.p.k === p.k && r.p.x === p.x && r.p.z === p.z && r.p.y === p.y && Build.look(r.p) === Build.look(p) && (r.p.bars || 0) === (p.bars || 0) && (r.p.bs || 0) === (p.bs || 0)) { r.p = { ...p }; this.setOpen(r, !!p.open); return; }
     if (r) this.remove(key, id);
     this.add(key, id, p);
   }
-  setOpen(r, open) { r.p.open = open; if (r.leaf) r.leaf.block = open ? 0 : 7; this.pose(r.group, r.p); }
+  setOpen(r, open) { r.p.open = open; if (r.leaf && r.p.k === 'door') r.leaf.block = open && !r.p.bars ? 0 : 7; this.pose(r.group, r.p); }
   // the whole tile as the server has it (gtiles): built pieces, and the city pieces players took away (`p`)
   setTile(key, b) {
     const tm = this.tiles.get(key);
@@ -295,6 +360,9 @@ export class Build {
     if (m.ok && m.op === 'dismantle') this.g.msg('Taken apart.', '');
     if (m.ok && m.op === 'repair') this.g.msg('Repaired.', 'good');
     if (m.ok && m.op === 'unbar') this.g.msg('You pry a plank off.', '');
+    if (m.ok && m.op === 'bar') this.g.msg('Nailed a plank across it.', '');
+    if (m.ok && m.op === 'pry') this.g.msg('The lock gives with a crack.', 'good');
+    if (m.ok && m.op === 'lock') this.g.msg('Click.', '');
     if (m.ok && m.op === 'unhinge') this.g.msg('The door comes off its hinges.', 'good');
     if (m.ok && m.op === 'hang') this.g.msg('The door hangs in the doorway again.', 'good');
   }
@@ -348,7 +416,8 @@ export class Build {
   aim(kind, rot) {
     const G = this.g, P = G.player, W = this.W, o = G.camera.position, d = P.fwd, feet = P.pos.y || 0;
     let px, pz;
-    if (isRoof(kind) && d.y > 0.05) { const s = (feet + STOREY - o.y) / d.y; px = o.x + d.x * s; pz = o.z + d.z * s; }
+    const high = isRoof(kind) || kind === 'slope' || kind === 'gable';   // goes on the wall tops: aim up at them
+    if (high && d.y > 0.05) { const s = (feet + STOREY - o.y) / d.y; px = o.x + d.x * s; pz = o.z + d.z * s; }
     else if (d.y < -0.08) { const s = (feet - o.y) / d.y; px = o.x + d.x * s; pz = o.z + d.z * s; }
     else { const h = Math.hypot(d.x, d.z) || 1; px = o.x + d.x / h * 2.6; pz = o.z + d.z / h * 2.6; }
     const hd = Math.hypot(px - P.pos.x, pz - P.pos.z); if (hd > 3.0) { px = P.pos.x + (px - P.pos.x) * 3.0 / hd; pz = P.pos.z + (pz - P.pos.z) * 3.0 / hd; }
@@ -359,14 +428,27 @@ export class Build {
     const snap = (f) => {
       const rx = px - f.ox, rz = pz - f.oz, u = (rx * f.ux + rz * f.uz) / CELL, v = (-rx * f.uz + rz * f.ux) / CELL;
       const p = { k: kind, g: f.g, a: 0, i: 0, j: 0, y: feet };
-      if (isWall(kind)) { p.a = rot & 1; if (p.a === 0) { p.i = Math.floor(u); p.j = Math.round(v); } else { p.i = Math.round(u); p.j = Math.floor(v); } }
+      if (isWall(kind)) { p.a = rot & (kind === 'gable' ? 3 : 1); if ((p.a & 1) === 0) { p.i = Math.floor(u); p.j = Math.round(v); } else { p.i = Math.round(u); p.j = Math.floor(v); } }
       else if (isDeck(kind)) { const n = sizeOf(kind); p.i = Math.floor(u - (n - 1) / 2); p.j = Math.floor(v - (n - 1) / 2); }
       else { p.a = rot & 3; p.i = Math.floor(u); p.j = Math.floor(v); }
       placeOn(f, p);
       // height: the floor under the piece when it is near the feet, else the level of the feet (building into the air from a stair top)
       const [mx, mz] = midOf(p), fy = W.floorAt(mx, mz, feet + 0.3);
-      if (isRoof(kind)) p.y = feet + STOREY;
+      if (isRoof(kind) || (high && d.y > 0.05)) p.y = feet + STOREY;
       else if (fy !== null && Math.abs(fy - feet) < 0.45) p.y = fy;
+      if (kind === 'slope') {                                     // the next row up: on the high edge of the slope behind it
+        const dd = STAIR_DIR[p.a & 3];
+        for (const r of this.near(mx, mz, 3)) if (r.p.k === 'slope' && r.p.g === p.g && r.p.a === p.a && r.p.i === p.i - dd[0] && r.p.j === p.j - dd[1] && Math.abs(r.p.y - p.y) < 2) p.y = r.p.y + SLOPE_RISE;
+      }
+      if (kind === 'gable') {                                     // closing a slope: its rows and its high end from the slope over the edge
+        placeOn(f, p);
+        for (const r of this.near(mx, mz, 3)) {
+          const q = r.p; if (q.k !== 'slope' || q.g !== p.g || q.y < p.y - 0.05 || q.y > p.y + 4 * SLOPE_RISE) continue;
+          const ex = mx - q.x, ez = mz - q.z;
+          if (Math.abs(ex * q.ux + ez * q.uz) > 0.1 || Math.abs(Math.hypot(ex, ez) - CELL / 2) > 0.1) continue;   // a side edge of q
+          p.h = Math.round((q.y - p.y) / SLOPE_RISE); p.a = (p.a & 1) | (q.ux * p.ux + q.uz * p.uz < 0 ? 2 : 0); break;
+        }
+      }
       if (PIECE_DEFS[kind].onFrame) { for (const r of this.near(mx, mz, 2)) if (r.p.k === 'frame' && r.p.g === p.g && r.p.i === p.i && r.p.j === p.j && r.p.a === p.a && Math.abs(r.p.y - p.y) < 0.8) p.y = r.p.y; }
       p.y = Math.round(p.y * 100) / 100;
       placeOn(f, p);
@@ -401,7 +483,7 @@ export class Build {
     const blocked = (x, z, r, y0, y1) => !!this.blockedSeg(x, z, r, y0, y1, skip);
     const wallTop = (x, z, y) => this.wallTop(x, z, y);
     const surfAt = (x, z, y, dy) => { const h = W.surf.top(x, z, y + dy, 0); return h > -1e8 && h >= y - dy; };
-    const h = p.k === 'barrier' ? 1.2 : STOREY;
+    const h = p.k === 'barrier' ? 1.2 : p.k === 'gable' ? ((p.h || 0) + 1) * SLOPE_RISE : STOREY;
     const room = isRoomGrid(p.g) ? this.roomOf(p.g, mx, mz, p.y + 0.3) : null;   // in the metro (metrobuild.go)
     if (isRoomGrid(p.g)) { if (!room) return 'That would be inside the rock.'; const why = this.roomCheck(room, p, h, skip); if (why) return why; }
     if (d.wall) {
@@ -424,6 +506,10 @@ export class Build {
       if (room) for (let cj = 0; cj < n; cj++) for (let ci = 0; ci < n; ci++) { const ca = (ci - (n - 1) / 2) * CELL, cb = (cj - (n - 1) / 2) * CELL; if (this.roomHolds(room, p.x + p.ux * ca + vx * cb, p.z + p.uz * ca + vz * cb, p.ux, p.uz, p.y)) ok = true; }
       if (!ok) return p.k !== 'floor' ? 'A roof needs walls under it (or a roof next to it).' : 'A floor needs the ground, a wall or another floor next to it.';
       if (!this.held(p, wallTop)) return 'Too far from the walls holding it up. Build a wall under it first.';
+    } else if (p.k === 'slope') {
+      const vx = -p.uz, vz = p.ux;
+      for (const [a, b] of [[0, 0], [0.5, 0.5], [-0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]]) { const x = p.x + p.ux * a + vx * b, z = p.z + p.uz * a + vz * b; if (surfAt(x, z, slopeH(p, x, z), 0.12)) return 'There is a roof or a floor here already.'; }
+      if (!this.slopeHeld(p)) return 'A sloped roof needs a wall under one of its edges (or a roof next to it).';
     } else {
       const f = W.floorAt(p.x - p.ux * CELL, p.z - p.uz * CELL, p.y + 0.3); if (f === null || f < p.y - 0.4 || f > p.y + 0.3) return 'The stairs need a floor or the ground at the foot.';
       const vx = -p.uz, vz = p.ux;
@@ -458,6 +544,33 @@ export class Build {
       if (!found) return false;
     }
     return true;
+  }
+  // slope.go slopeHeld: a wall top under one of its edges at the slope's height there, a flat roof / floor its low edge rests on,
+  // or slopes joined edge to edge (at most 2 away) to one that is
+  slopeAnchored(p) {
+    const W = this.W, h = CELL / 2, vx = -p.uz, vz = p.ux, at = (a, b) => [p.x + p.ux * a + vx * b, p.z + p.uz * a + vz * b];
+    for (const [e, [a0, b0], [a1, b1]] of [[0, [-h, -h], [-h, h]], [1, [h, -h], [h, h]], [2, [-h, -h], [h, -h]], [3, [-h, h], [h, h]]]) for (const t of [0.2, 0.5, 0.8]) {
+      const [x, z] = at(a0 + (a1 - a0) * t, b0 + (b1 - b0) * t);
+      if (this.wallTop(x, z, slopeH(p, x, z))) return true;
+      if (e === 0) { const q = W.surf.top(x - p.ux * 0.3, z - p.uz * 0.3, p.y + 0.08, 0); if (q > p.y - 0.08) return true; }
+    }
+    const gr = W.city.ground(p.x, p.z); return gr !== null && gr >= p.y - 0.3;
+  }
+  slopeNeighbours(p) {
+    const out = [];
+    for (const r of this.near(p.x, p.z, 2)) {
+      const o = r.p; if (o === p || o.k !== 'slope' || o.g !== p.g) continue;
+      const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < CELL - 0.1 || d > CELL + 0.1) continue;
+      const mx = (o.x + p.x) / 2, mz = (o.z + p.z) / 2, ex = -(o.z - p.z) / CELL, ez = (o.x - p.x) / CELL;
+      if ([-0.6, 0.6].every((t) => Math.abs(slopeH(o, mx + ex * t, mz + ez * t) - slopeH(p, mx + ex * t, mz + ez * t)) <= 0.06)) out.push(o);
+    }
+    return out;
+  }
+  slopeHeld(p) {
+    if (this.slopeAnchored(p)) return true;
+    const seen = new Set([p]); let front = [p];
+    for (let d = 0; d < 2 && front.length; d++) { const next = []; for (const c of front) for (const n of this.slopeNeighbours(c)) { if (seen.has(n)) continue; seen.add(n); if (this.slopeAnchored(n)) return true; next.push(n); } front = next; }
+    return false;
   }
   // a blocking segment near (x, z) over heights y0..y1 (build.go blockedAt), not one of `skip`'s
   blockedSeg(x, z, r, y0, y1, skip) {
@@ -516,9 +629,9 @@ export class Build {
     }
     return false;
   }
-  ghost(k) {
-    if (!this.ghosts[k]) { const g = this.meshGroup(k, this.ghostOk); g.renderOrder = 6; this.g.scene.add(g); this.ghosts[k] = g; }
-    return this.ghosts[k];
+  ghost(key) {
+    if (!this.ghosts[key]) { const g = this.meshGroup(key, this.ghostOk); g.renderOrder = 6; this.g.scene.add(g); this.ghosts[key] = g; }
+    return this.ghosts[key];
   }
   // something lost its support and came down (server/game/support.go): dust and debris
   onFall(e) {
@@ -533,8 +646,9 @@ export class Build {
     if (this.sweepT <= 0) { this.sweepT = 1; for (const [k, tm] of this.tiles) if (!this.W.gtiles.has(k)) { for (const id of [...tm.keys()]) this.remove(k, id); this.tiles.delete(k); } }
     if (!this.mode || P.dead || P.vehicle || G.sleeping) { if (this.mode && (P.dead || P.vehicle)) this.cancel(true); this.hideGhost(); return; }
     const m = this.mode, p = P.action && this.pending ? this.pending : this.aim(m.kind, m.rot), why = P.action ? '' : this.check(p);
-    for (const k in this.ghosts) if (k !== m.kind) this.ghosts[k].visible = false;
-    const gh = this.ghost(m.kind); gh.visible = !G.ui.win; this.pose(gh, p);
+    const gk = Build.look(p);
+    for (const k in this.ghosts) if (k !== gk) this.ghosts[k].visible = false;
+    const gh = this.ghost(gk); gh.visible = !G.ui.win; this.pose(gh, p);
     const mat = why ? this.ghostBad : this.ghostOk; gh.traverse((o) => { if (o.isMesh) o.material = mat; });
     const d = PIECE_DEFS[m.kind];
     if (this.hint) { this.hint.classList.add('on'); this.hint.innerHTML = `<b>${d.n}</b> ${d.planks} planks · ${d.nails} nails${why ? ` <span class="bad">${why}</span>` : ''}<small><kbd>Click</kbd>build <kbd>R</kbd>rotate <kbd>N</kbd>menu <kbd>Esc</kbd>cancel</small>`; }
@@ -553,7 +667,7 @@ export class Build {
     this.pending = p;
     const ok = P.startAction(`Building: ${d.n.toLowerCase()}`, buildTime(p.k, P.lv('carpentry')), () => {
       this.pending = null;
-      G.mp.send({ t: 'build', op: 'place', k: p.k, g: p.g, i: p.i, j: p.j, a: p.a, y: p.y });
+      G.mp.send({ t: 'build', op: 'place', k: p.k, g: p.g, i: p.i, j: p.j, a: p.a, y: p.y, ...(p.k === 'gable' ? { h: p.h || 0 } : {}) });
     }, { sound: 'hammer', loop: 0.7 });
     if (ok) P.action.noise = 20; else this.pending = null;
   }
@@ -573,7 +687,8 @@ export class Build {
     const G = this.g, P = G.player, W = this.W, o = G.camera.position, d = P.fwd, feet = P.pos.y || 0;
     for (const r of this.near(P.pos.x, P.pos.z, 3)) {
       const p = r.p, [mx, mz] = midOf(p), mk = () => ({ type: 'bpiece', build: true, r, title: PIECE_DEFS[p.k].n });
-      if (isWall(p.k)) test(mx, p.y + (p.k === 'barrier' ? 0.75 : 1.3), mz, 0.8, mk);
+      if (isWall(p.k)) test(mx, p.y + (p.k === 'barrier' ? 0.75 : p.k === 'gable' ? ((p.h || 0) + 0.5) * SLOPE_RISE : 1.3), mz, 0.8, mk);
+      else if (p.k === 'slope') { if (d.y > 0.4) test(p.x, p.y + 0.2, p.z, 0.75, mk); else if (d.y < -0.55 && Math.abs(slopeH(p, P.pos.x, P.pos.z) - feet) < 0.5) test(p.x, slopeH(p, p.x, p.z) + 0.05, p.z, 0.75, mk); }
       else if (p.k === 'floor') { if (d.y < -0.55 && Math.abs(p.y - feet) < 0.3) test(p.x, p.y + 0.05, p.z, 0.72, mk); }
       else if (isRoof(p.k)) { if (d.y > 0.4) test(p.x, p.y - 0.1, p.z, 0.75 * sizeOf(p.k), mk); else if (d.y < -0.55 && Math.abs(p.y - feet) < 0.3) test(p.x, p.y + 0.05, p.z, 0.75 * sizeOf(p.k), mk); }
       else test(p.x, p.y + 1.6, p.z, 1.0, mk);
@@ -641,7 +756,28 @@ export class Build {
     if (D[tg.type]) { A.push([D[tg.type], () => this.knock(tg)]); return A; }
     if (tg.type === 'cdoorway') { A.push(['Hang a door here', () => this.hang(tg)]); return A; }
     const r = tg.r, p = r.p, d = PIECE_DEFS[p.k], hp = Math.max(0, Math.round(p.hp));
-    if (p.k === 'door') A.push([p.open ? 'Close door' : 'Open door', () => this.door(r, !p.open)]);
+    const side = sideOf(p, P.pos.x, P.pos.z), mine = G.mp && p.by && p.by === G.mp.uid, bars = p.bars || 0;
+    const canBar = P.has('hammer') && P.count('nails') >= 2 && P.has('plank'), pry = P.inv.some((it) => ITEMS[it.id].pry);
+    if (bars > 0) A.push([`Remove a plank (${bars} on it)`, () => this.unbar(r)]);
+    if (p.k === 'door' && !bars) {
+      const canUnlock = !p.lock || p.lock === side || mine;
+      if (p.open) A.push(['Close door', () => this.door(r, false)]);
+      else if (canUnlock) A.push([p.lock ? 'Unlock and open' : 'Open door', () => this.door(r, true)]);
+      else {
+        if (pry) A.push(['Pry open with crowbar', () => this.pry({ id: r.id })]);
+        A.push(['Try the door', () => { G.audio.play('locked', p.x, p.z); G.msg('Bolted from the other side. Pry it or batter it down.', 'warn'); }]);
+      }
+      if (!p.open && !p.lock) A.push(['Lock (bolt it from this side)', () => this.lock(r, true)]);
+      if (!p.open && p.lock && canUnlock) A.push(['Unlock', () => this.lock(r, false)]);
+    }
+    if (p.k === 'window' && !bars) {
+      const w = this.winOf(r);
+      if (p.w === 1) { A.push(['Close window', () => this.win(r, 0)]); A.push(['Climb through', () => G.climb(w)]); }
+      else if (!p.w) { A.push(['Open window', () => this.win(r, 1)]); A.push(['Smash window', () => this.win(r, 2)]); }
+      else if (p.w === 2) { A.push(['Clear the glass', () => this.clearGlass(r)]); A.push(['Climb through the glass', () => G.climb(w)]); }
+      else A.push(['Climb through', () => G.climb(w)]);
+    }
+    if (isOpening(p.k) && bars < 4 && !(p.k === 'door' && p.open) && canBar) A.push(['Barricade with a plank', () => this.bar(r)]);
     if (p.k === 'barrier') A.push([`Remove a plank (${p.n || d.planks} left)`, () => this.unbar(r)]);
     A.push([`Inspect (${hp} / ${d.hp})`, () => G.msg(`${d.n}: ${condition(hp / d.hp)} (${hp} / ${d.hp}).`, '')]);
     if (hp < d.hp) A.push(['Repair (plank, 2 nails)', () => this.repair({ id: r.id })]);
@@ -666,9 +802,48 @@ export class Build {
   }
   door(r, open) {
     const G = this.g, [mx, mz] = midOf(r.p);
-    this.setOpen(r, open); G.mp.send({ t: 'build', op: 'door', id: r.id, open });
+    this.setOpen(r, open); G.mp.send({ t: 'build', op: 'door', id: r.id, open, unlock: open && !!r.p.lock });
     G.audio.play(open ? 'doorOpen' : 'doorClose', mx, mz); G.noise(mx, mz, 6, 'door');
   }
+  // a built window as the game's window climb sees it (main.js climb): opening, normal, sill and head heights, state
+  winOf(r) { const p = r.p, [x, z] = midOf(p); return { id: r.id, x, z, nx: -p.uz, nz: p.ux, y0: p.y + 0.95, y1: p.y + 2.35, w: 0.9, state: p.w || 0, bars: p.bars || 0, grille: false }; }
+  lock(r, on) { const G = this.g, [mx, mz] = midOf(r.p); G.mp.send({ t: 'build', op: 'lock', id: r.id, on }); G.audio.play('locked', mx, mz, 0.5); }
+  win(r, state) {
+    const G = this.g, [mx, mz] = midOf(r.p);
+    G.mp.send({ t: 'build', op: 'win', id: r.id, state });
+    if (state === 2) { G.fx.shards(mx, r.p.y + 1.65, mz, -r.p.uz, r.p.ux); const P = G.player; if (!P.weapon && Math.random() < 0.5 && Math.random() > P.protection('hands', false)) { P.injure('cut', 'hands'); P.hurt(3, 'broken glass'); } }
+    else G.audio.play(state ? 'doorOpen' : 'doorClose', mx, mz, 0.5);
+  }
+  clearGlass(r) { const G = this.g, P = G.player; P.startAction('Clearing the glass', P.weapon ? 1.4 : 2.2, () => { if (r.p.w === 2) G.mp.send({ t: 'build', op: 'win', id: r.id, state: 3 }); }, { sound: 'scrape', loop: 0.6 }); }
+  bar(r) {
+    const G = this.g, P = G.player;
+    G.mp.send({ t: 'build', op: 'start', what: 'bar:' + r.id });
+    const ok = P.startAction('Barricading', Math.max(1.6, 3.4 - P.lv('carpentry') * 0.2), () => G.mp.send({ t: 'build', op: 'bar', id: r.id }), { sound: 'hammer', loop: 0.7 });
+    if (ok) P.action.noise = 20;
+  }
+  // a locked door forced with a crowbar (gamebuild.go buildPry): o = { id } a built door, { tile, i } a city door
+  pry(o) {
+    const G = this.g, P = G.player, key = o.id || `${o.tile}/door/${o.i}`;
+    G.mp.send({ t: 'build', op: 'start', what: 'pry:' + key });
+    const ok = P.startAction('Prying the door', Math.max(2.2, 4.5 - P.lv('strength') * 0.25), () => G.mp.send({ t: 'build', op: 'pry', ...o }), { sound: 'locked', loop: 0.9 });
+    if (ok) P.action.noise = 14;
+  }
+  // the built door / window / barricade / wall under a swing (player.js): the nearest piece whose edge the ray crosses within reach
+  hitTarget(o, d, reach) {
+    let best = null, bt = reach;
+    for (const r of this.near(o.x, o.z, reach + 2)) {
+      const p = r.p; if (!isWall(p.k) || p.k === 'frame') continue;
+      const nx = -p.uz, nz = p.ux, den = d.x * nx + d.z * nz; if (Math.abs(den) < 1e-4) continue;
+      const t = ((p.x - o.x) * nx + (p.z - o.z) * nz) / den; if (t < 0 || t > bt) continue;
+      const x = o.x + d.x * t, z = o.z + d.z * t, y = o.y + d.y * t, u = (x - p.x) * p.ux + (z - p.z) * p.uz;
+      const top = p.k === 'barrier' ? 1.2 : p.k === 'gable' ? ((p.h || 0) + 1) * SLOPE_RISE : STOREY;
+      if (u < 0 || u > CELL || y < p.y || y > p.y + top) continue;
+      if (p.k === 'door' && p.open && !p.bars && u > 0.25 && u < 1.25 && y < p.y + 2.1) continue;   // through the open doorway
+      best = r; bt = t;
+    }
+    return best;
+  }
+  bash(r, dmg) { const G = this.g, [mx, mz] = midOf(r.p); G.mp.send({ t: 'bash', kind: 'built', id: r.id, dmg: Math.round(dmg) }); G.fx.splinters(mx, r.p.y + 1.2, mz, 4); }
   dismantle(r) {
     const G = this.g, P = G.player;
     if (!P.has('hammer') && !P.has('crowbar')) { G.msg('You need a hammer or a crowbar.', 'warn'); return; }

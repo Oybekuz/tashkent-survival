@@ -97,11 +97,23 @@ func (w *World) buildMsg(c *client, m msg) {
 			return
 		}
 		mx, mz := rt.P.Mid()
-		if !near(p, mx, rt.P.Y, mz, 3.2) || !w.sim.SetBuiltDoor(rt, boolv(m, "open")) {
+		open := boolv(m, "open")
+		if open && rt.P.Lock != 0 && boolv(m, "unlock") && near(p, mx, rt.P.Y, mz, 3.2) { // unbolted on the way (its side, or the key)
+			w.sim.LockBuilt(rt, false, rt.P.SideOf(p.X, p.Z), rt.P.By == c.id)
+		}
+		if !near(p, mx, rt.P.Y, mz, 3.2) || !w.sim.SetBuiltDoor(rt, open) {
 			w.sim.Events = append(w.sim.Events, game.Event{T: "bp", X: mx, Y: rt.P.Y, Z: mz, Tile: rt.Tile.Key, S: rt.ID, B: rt.P}) // undo what the browser showed
 			return
 		}
 		w.sim.Noise(mx, mz, 6, "door", rt.P.Y)
+	case "lock":
+		w.buildLock(c, m)
+	case "bar":
+		w.buildBar(c, m)
+	case "win":
+		w.buildWin(c, m)
+	case "pry":
+		w.buildPry(c, m)
 	case "knock":
 		w.buildKnock(c, m)
 	case "repair":
@@ -149,8 +161,11 @@ func (w *World) buildPlace(c *client, m msg) {
 	if k == "barrier" {
 		b.N = d.Planks
 	}
-	if d.Wall {
+	if d.Wall && k != "gable" {
 		b.A &= 1
+	}
+	if k == "gable" { // rows of slope under it (the client sees the roof it closes)
+		b.H = max(0, min(3, intv(m, "h", 0)))
 	}
 	f, ok := w.sim.Map.Frame(b.G, p.X, p.Z)
 	if !ok {
@@ -212,6 +227,7 @@ func (w *World) buildDismantle(c *client, m msg) {
 		return
 	}
 	pl, na := dismantleReturns(rt.P.K)
+	pl += rt.P.Bars // the planks across a door / window
 	w.sim.RemoveBuilt(rt, false)
 	if pl > 0 {
 		ch.Add(game.MakeItem("plank", pl, w.clock.Day))
@@ -354,11 +370,11 @@ func (w *World) buildRepair(c *client, m msg) {
 			refuse("Too far away.")
 			return
 		}
-		if rt.P.HP >= game.PieceDefs[rt.P.K].HP {
+		if rt.P.HP >= game.PieceDefs[rt.P.K].HP && !game.BarsWorn(rt) {
 			refuse("It is in good repair.")
 			return
 		}
-		do = func() bool { return w.sim.RepairBuilt(rt) }
+		do = func() bool { return w.sim.RepairBuiltBars(rt) || w.sim.RepairBuilt(rt) }
 	} else {
 		t := w.tileOf(m)
 		i := intv(m, "i", -1)
@@ -410,7 +426,7 @@ func (w *World) buildUnbar(c *client, m msg) {
 	id := str(m, "id")
 	refuse := func(why string) { w.buildRes(c, "unbar", false, why, id) }
 	rt := w.sim.Map.FindBuilt(id, p.X, p.Z)
-	if rt == nil || rt.P.K != "barrier" {
+	if rt == nil || (rt.P.K != "barrier" && !(rt.P.Opening() && rt.P.Bars > 0)) {
 		refuse("There is no barricade there.")
 		return
 	}
@@ -427,7 +443,11 @@ func (w *World) buildUnbar(c *client, m msg) {
 		refuse("You stopped working.")
 		return
 	}
-	w.sim.UnbarBuilt(rt)
+	if rt.P.K == "barrier" {
+		w.sim.UnbarBuilt(rt)
+	} else {
+		w.sim.UnbarOpening(rt)
+	}
 	ch.Add(game.MakeItem("plank", 1, w.clock.Day))
 	w.sim.Noise(mx, mz, 14, "work", rt.P.Y)
 	w.buildRes(c, "unbar", true, "", id)
@@ -553,4 +573,182 @@ func clampKind(k int) int {
 		return 0
 	}
 	return k
+}
+
+// ---------------------------------------------------------------------------------------------------- built doors and windows
+// (game/builtopen.go) planks across them, bolts, windows that open; prying locked doors (built and city ones).
+
+func (w *World) builtNear(c *client, m msg, op string, r float64) *game.BuiltRT {
+	p := c.g.p
+	id := str(m, "id")
+	rt := w.sim.Map.FindBuilt(id, p.X, p.Z)
+	if rt == nil {
+		w.buildRes(c, op, false, "It is not there any more.", id)
+		return nil
+	}
+	mx, mz := rt.P.Mid()
+	if !near(p, mx, rt.P.Y, mz, r) {
+		w.buildRes(c, op, false, "Too far away.", id)
+		return nil
+	}
+	return rt
+}
+
+func BarTime(carp int) float64 { return math.Max(1.6, 3.4-float64(carp)*0.2) }
+
+// buildBar: one plank (hammer, 2 nails) across a built door or window, from the side the player stands on.
+func (w *World) buildBar(c *client, m msg) {
+	ch, p := c.g.ch, c.g.p
+	rt := w.builtNear(c, m, "bar", 3.2)
+	if rt == nil {
+		return
+	}
+	refuse := func(why string) { w.buildRes(c, "bar", false, why, rt.ID) }
+	if why := game.CheckBarBuilt(rt); why != "" {
+		refuse(why)
+		return
+	}
+	if !ch.Has("hammer") || ch.Count("nails") < 2 || !ch.Has("plank") {
+		refuse("You need a hammer, a plank and 2 nails.")
+		return
+	}
+	if !timed(c, "bar:"+rt.ID, BarTime(ch.Lv("carpentry"))) {
+		refuse("You stopped working.")
+		return
+	}
+	ch.Consume("plank", 1)
+	ch.Consume("nails", 2)
+	ch.AddXP("carpentry", 18)
+	w.sim.BarBuilt(rt, rt.P.SideOf(p.X, p.Z), ch.Lv("carpentry"))
+	mx, mz := rt.P.Mid()
+	w.sim.Noise(mx, mz, 20, "work", rt.P.Y)
+	w.buildRes(c, "bar", true, "", rt.ID)
+	w.charAfter(c)
+}
+
+// buildLock: {id, on} bolt / unbolt a built door (from the side the player stands on; the builder from either side), or
+// {tile, i, on} lock / unlock a city door from the inside.
+func (w *World) buildLock(c *client, m msg) {
+	p := c.g.p
+	on := boolv(m, "on")
+	if str(m, "id") == "" {
+		d := w.doorOf(c, m, "lock")
+		if d == nil {
+			return
+		}
+		key := d.Tile.Key + "/door/" + strconv.Itoa(d.Idx)
+		if why := w.sim.LockDoor(d, on, (p.X-d.CX)*d.NX+(p.Z-d.CZ)*d.NZ > 0); why != "" {
+			w.buildRes(c, "lock", false, why, key)
+			w.send(c, msg{"t": "ev", "e": []game.Event{game.DoorEvent(d)}})
+			return
+		}
+		w.buildRes(c, "lock", true, "", key)
+		return
+	}
+	rt := w.builtNear(c, m, "lock", 3.2)
+	if rt == nil {
+		return
+	}
+	if why := w.sim.LockBuilt(rt, on, rt.P.SideOf(p.X, p.Z), rt.P.By == c.id); why != "" {
+		w.buildRes(c, "lock", false, why, rt.ID)
+		return
+	}
+	w.buildRes(c, "lock", true, "", rt.ID)
+}
+
+// buildWin: {id, state} open / close / smash / clear a built window.
+func (w *World) buildWin(c *client, m msg) {
+	rt := w.builtNear(c, m, "win", 3.2)
+	if rt == nil {
+		return
+	}
+	st := intv(m, "state", -1)
+	if !game.BuiltWindowMove(rt, st) {
+		w.buildRes(c, "win", false, "", rt.ID)
+		mx, mz := rt.P.Mid()
+		w.send(c, msg{"t": "ev", "e": []game.Event{{T: "bp", X: mx, Y: rt.P.Y, Z: mz, Tile: rt.Tile.Key, S: rt.ID, B: rt.P}}}) // the real state
+		return
+	}
+	w.sim.SetBuiltWindow(rt, st)
+	mx, mz := rt.P.Mid()
+	switch st {
+	case 0, 1:
+		w.sim.Noise(mx, mz, 4, "door", rt.P.Y)
+	case 3:
+		w.sim.Noise(mx, mz, 10, "glass", rt.P.Y)
+	}
+	w.buildRes(c, "win", true, "", rt.ID)
+}
+
+// PryTime: forcing a locked door with a crowbar (stronger is quicker).
+func PryTime(str int) float64 { return math.Max(2.2, 4.5-float64(str)*0.25) }
+
+// buildPry: a locked door forced with a crowbar from outside: {tile, i} a city door, {id} a bolted built door. Takes time
+// (the browser shows it), makes noise, and the lock gives.
+func (w *World) buildPry(c *client, m msg) {
+	ch := c.g.ch
+	pry := false
+	for _, it := range ch.Inv {
+		if game.Items[it.ID].Pry != 0 {
+			pry = true
+		}
+	}
+	if str(m, "id") == "" {
+		d := w.doorOf(c, m, "pry")
+		if d == nil {
+			return
+		}
+		key := d.Tile.Key + "/door/" + strconv.Itoa(d.Idx)
+		refuse := func(why string) {
+			w.buildRes(c, "pry", false, why, key)
+			w.send(c, msg{"t": "ev", "e": []game.Event{game.DoorEvent(d)}})
+		}
+		switch {
+		case !pry:
+			refuse("You need a crowbar.")
+			return
+		case d.Broken || !d.Locked || d.Open:
+			refuse("It is not locked.")
+			return
+		case d.Bars > 0 || !game.WicketFree(d):
+			refuse("The planks hold it shut.")
+			return
+		}
+		if !timed(c, "pry:"+key, PryTime(ch.Lv("strength"))) {
+			refuse("You stopped working.")
+			return
+		}
+		w.sim.ForceDoor(d)
+		w.sim.Noise(d.CX, d.CZ, 14, "door", d.Y)
+		ch.AddXP("strength", 6)
+		w.buildRes(c, "pry", true, "", key)
+		w.charAfter(c)
+		return
+	}
+	rt := w.builtNear(c, m, "pry", 3.2)
+	if rt == nil {
+		return
+	}
+	refuse := func(why string) { w.buildRes(c, "pry", false, why, rt.ID) }
+	switch {
+	case !pry:
+		refuse("You need a crowbar.")
+		return
+	case rt.P.K != "door" || rt.P.Lock == 0:
+		refuse("It is not locked.")
+		return
+	case rt.P.Bars > 0:
+		refuse("The planks hold it shut.")
+		return
+	}
+	if !timed(c, "pry:"+rt.ID, PryTime(ch.Lv("strength"))) {
+		refuse("You stopped working.")
+		return
+	}
+	w.sim.ForceBuilt(rt)
+	mx, mz := rt.P.Mid()
+	w.sim.Noise(mx, mz, 14, "door", rt.P.Y)
+	ch.AddXP("strength", 6)
+	w.buildRes(c, "pry", true, "", rt.ID)
+	w.charAfter(c)
 }

@@ -50,7 +50,7 @@ export class Multi {
   // ------------------------------------------------------------------ session
   welcome(m) {
     const again = this.ready || this.lost;                    // a reconnect, not the first welcome
-    this.ready = true; this.seed = m.seed; this.spawn = m.spawn || null; this.clock(m.clock); this.char = m.char || null;
+    this.ready = true; this.seed = m.seed; this.spawn = m.spawn || null; this.clock(m.clock); this.char = m.char || null; this.uid = m.id;   // (my account: the pieces I built)
     // cars the server keeps (moved or changed): where they are now
     this.cars = {}; for (const [id, x, y, z, yaw, fuel, hp, hot, glass, driver] of m.cars || []) this.cars[id] = { x, y, z, yaw, fuel, hp, hot, glass, driver };
     this.fires = m.fires || []; if (this.g.running) this.g.setFires(this.fires);

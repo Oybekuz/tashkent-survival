@@ -348,6 +348,8 @@ func (s *Sim) builtHeld(b *Built, extra bool) bool {
 		return true
 	case d.Wall:
 		return m.wallHeld(b.X, b.Z, b.X+b.UX*BCell, b.Z+b.UZ*BCell, b.Y)
+	case b.IsSlope():
+		return s.slopeHeld(b)
 	case b.K == "stairs":
 		fx, fz := b.X-b.UX*(1.5*BCell+0.3), b.Z-b.UZ*(1.5*BCell+0.3) // just before the first step
 		cx, cz := b.X-b.UX*BCell, b.Z-b.UZ*BCell                     // under the first cell
@@ -390,6 +392,8 @@ func (b *Built) bounds() (float64, float64, float64, float64, float64, float64) 
 		h := BStorey
 		if b.K == "barrier" {
 			h = 1.2
+		} else if b.K == "gable" {
+			h = b.gableTop()
 		}
 		x1, z1 := b.X+b.UX*BCell, b.Z+b.UZ*BCell
 		return math.Min(b.X, x1), math.Min(b.Z, z1), math.Max(b.X, x1), math.Max(b.Z, z1), b.Y, b.Y + h
@@ -398,6 +402,9 @@ func (b *Built) bounds() (float64, float64, float64, float64, float64, float64) 
 		return b.X - r, b.Z - r, b.X + r, b.Z + r, b.Y, b.Y + BStorey
 	}
 	r := float64(b.Size()) * BCell * 0.71
+	if b.IsSlope() {
+		return b.X - r, b.Z - r, b.X + r, b.Z + r, b.Y, b.Y + SlopeRise
+	}
 	return b.X - r, b.Z - r, b.X + r, b.Z + r, b.Y, b.Y
 }
 

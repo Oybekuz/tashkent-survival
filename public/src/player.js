@@ -652,6 +652,9 @@ export class Player {
       const dm = rand(d.dmg[0], d.dmg[1]) * (this.weapon && this.weapon.id === 'sledgehammer' ? 2.0 : d.chop ? 1.6 : d.skill === 'blunt' ? 0.8 : 0.3) * (1 + str * 0.05);   // sledgehammer: server SledgeDoorK (owner, 2026-12-03); the door's material is the server's
       g.hitDoor(tgt.t, tgt.i, dm);
       this.shakeAmt += 0.2; g.view.impact();
+    } else if (!tgt && g.build) {                                // a piece players built: its planks, its glass, the piece (server: BashBuilt)
+      const r = g.build.hitTarget(g.camera.position, this.fwd, d.range + 0.3);
+      if (r) { g.build.bash(r, rand(d.dmg[0], d.dmg[1]) * (this.weapon && this.weapon.id === 'sledgehammer' ? 2.0 : d.chop ? 1.6 : d.skill === 'blunt' ? 0.8 : 0.3) * (1 + str * 0.05)); this.shakeAmt += 0.2; g.view.impact(); }
     }
   }
 
@@ -688,6 +691,7 @@ export class Player {
         g.breakWindow(tgt.t, tgt.i);
         if (Math.random() > this.protection('hands', false) && Math.random() < 0.5) { this.injure('cut', 'hands'); this.hurt(3, 'broken glass'); }
       } else if (tgt && tgt.type === 'door' && !tgt.o.open) g.hitDoor(tgt.t, tgt.i, 6 + this.lv('strength') * 1.5);
+      else if (!tgt && g.build) { const r = g.build.hitTarget(g.camera.position, this.fwd, 1.9); if (r) g.build.bash(r, 6 + this.lv('strength') * 1.5); }   // a kick at a built door
     }
   }
 
