@@ -18,6 +18,7 @@ function connect(token) {
     const ws = new WebSocket(`${ws0}/ws?token=${encodeURIComponent(token)}&mode=game`);
     const S = { ws, char: null, env: null, events: [], notes: [], send: (m) => ws.send(JSON.stringify(m)) };
     ws.onmessage = (e) => {
+      if (typeof e.data !== 'string') return;          // binary zombie / player updates (server/zsnap.go): not needed here
       const m = JSON.parse(e.data);
       if (m.t === 'welcome') { S.welcome = m; S.env = m.env; S.char = m.char; res(S); }
       if (m.t === 'env') S.env = m;

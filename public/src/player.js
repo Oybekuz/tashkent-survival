@@ -400,8 +400,10 @@ export class Player {
     if (!W.standAt || this.crouch || this.vehicle || this.climb || this.inWater || this.endur < 4 || this.vy !== 0) return false;
     let dx = mx, dz = mz; if (!dx && !dz) { dx = -Math.sin(this.yaw); dz = -Math.cos(this.yaw); }
     const L = Math.hypot(dx, dz); dx /= L; dz /= L;
-    const h = W.col.ray(this.pos.x, this.pos.z, this.pos.x + dx * (R + 1.1), this.pos.z + dz * (R + 1.1), BLOCK.MOVE, null, this.pos.y + 0.3);   // the piece's middle line
-    const top = h && h.seg.top; if (!top) return false;
+    // the ray meets a piece at its middle line: reach that far, but its near edge (the line less the piece's radius) must be in reach
+    // (a deep guest table's line lies 1.2 m in)
+    const h = W.col.ray(this.pos.x, this.pos.z, this.pos.x + dx * (R + 2.4), this.pos.z + dz * (R + 2.4), BLOCK.MOVE, null, this.pos.y + 0.3);
+    const top = h && h.seg.top; if (!top || Math.hypot(h.x - this.pos.x, h.z - this.pos.z) - (h.seg.r || 0) > R + 1.1) return false;
     const up = top.y - this.pos.y; if (up < 0.25 || up > (this.hasLegInjury() || this.weight() > this.capacity() ? 0.95 : 1.16)) return false;
     // where to land: just past the near edge (deep beds: not across), kept inside the top
     const back = Math.max(0, h.seg.r - 0.4), px = h.x - dx * back - top.cx, pz = h.z - dz * back - top.cz;
@@ -418,7 +420,7 @@ export class Player {
   }
 
   // Over a wall: running into it (or Space against it) vaults a low wall or fence (top up to 1 m above the feet) and climbs a
-  // yard wall up to 2.4 m (slower, costs breath, not with an injured leg or overloaded), when there is free floor right
+  // yard wall up to 2.5 m (slower, costs breath, not with an injured leg or overloaded), when there is free floor right
   // behind it to land on, room to stand there and room over the wall (gworld.climbRoom). The server accepts one such hop a
   // second, by the same rule (server/game/sim.go Accept, climb.go).
   tryVault(seg, mx, mz, want) {
@@ -428,7 +430,7 @@ export class Player {
     // on over the pit and the far parapet at street height, as if walking on the hidden ground
     if (this.vy !== 0) return false;
     { const sy = g.world.standAt ? g.world.standAt(this.pos.x, this.pos.z, this.pos.y) : this.pos.y; if (sy == null || this.pos.y > sy + 0.05) return false; }
-    const top = Math.max(seg.y0, seg.y1) - this.pos.y; if (top < 0.3 || top > 2.4 || seg.type !== SEG.WALL) return false;
+    const top = Math.max(seg.y0, seg.y1) - this.pos.y; if (top < 0.3 || top > 2.5 || seg.type !== SEG.WALL) return false;
     if (top > 1.0 && (this.hasLegInjury() || this.weight() > this.capacity() || this.endur < 15)) return false;      // a wall to climb, not a fence to hop
     const ex = seg.x1 - seg.x0, ez = seg.z1 - seg.z0, L = Math.hypot(ex, ez) || 1;
     let nx = -ez / L, nz = ex / L; if ((this.pos.x - seg.x0) * nx + (this.pos.z - seg.z0) * nz > 0) { nx = -nx; nz = -nz; }   // normal away from me

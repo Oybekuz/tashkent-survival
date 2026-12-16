@@ -116,7 +116,7 @@ W('sufa', [2.6, 2.0, 0.4, 'free'], (g, lod) => {                           // xo
   const kc = [[0.6, 0.18, 0.2], [0.18, 0.3, 0.55], [0.75, 0.55, 0.15]];
   for (const [x0, x1, z0, z1, ci] of [[-1.3, 1.3, -1.0, -0.55, 0], [-1.3, -0.85, -0.5, 0.95, 1], [0.85, 1.3, -0.5, 0.95, 2]]) g.box('cloth', x0, 0, z0, x1, 0.1, z1, { color: kc[ci] });
 });
-W('guest_table', [3.0, 2.3, 0.95, 'free'], (g, lod) => {                    // long table for guests (dasturxon), eight chairs
+W('guest_table', [3.0, 2.3, 0.77, 'free'], (g, lod) => {                    // long table for guests (dasturxon), eight chairs; h = the table top (the chair backs reach 0.95 but are not stood on)
   g.box('wood', -1.4, 0.72, -0.48, 1.4, 0.76, 0.48, { color: wood }); g.box('cloth', -1.42, 0.76, -0.5, 1.42, 0.765, 0.5, { color: [0.92, 0.9, 0.84] });
   for (const [x, z] of [[-1.3, -0.4], [1.3, -0.4], [-1.3, 0.4], [1.3, 0.4]]) g.box('wood', x - 0.035, 0, z - 0.035, x + 0.035, 0.72, z + 0.035, { color: wood });
   for (const x of [-1.05, -0.35, 0.35, 1.05]) { chair(g, x, -0.82, 1, lod, wood); chair(g, x, 0.82, -1, lod, wood); }

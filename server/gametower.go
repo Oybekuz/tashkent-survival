@@ -52,7 +52,9 @@ func (w *World) linkMsg(c *client, m msg) {
 		refuse("There is nothing to climb there.")
 		return
 	}
-	at := func(q []float64, r float64) bool { return math.Hypot(p.X-q[0], p.Z-q[2]) <= r && math.Abs(p.Y-q[1]) < 1.2 }
+	at := func(q []float64, r float64) bool {
+		return math.Hypot(p.X-q[0], p.Z-q[2]) <= r && math.Abs(p.Y-q[1]) < 1.2
+	}
 	var dest []float64
 	var dur float64
 	switch l.Type {

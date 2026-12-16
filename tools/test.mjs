@@ -119,6 +119,16 @@ async function lane(L) {
   const ts = spawnSync('bash', ['tools/testserver.sh', '--build', '--fresh'], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, PORT: String(L.port), TESTDIR: L.dir } });
   if (ts.status !== 0) { results.push({ name: 'server:' + L.port, ok: false, ms: 0, last: 'did not start' }); console.log('FAIL test server :' + L.port + ' did not start'); return; }
   for (const n of tests) await run(serverTest(n, lane));
+  stopServer(L.dir);
+}
+// a lane's server and its tile generator workers go when the lane is done: left running, three lanes' servers (each with six
+// generator processes) plus the browsers ran a 31 GB machine out of memory (2026-12-16)
+function stopServer(dir) {
+  let pid = 0; try { pid = parseInt(fs.readFileSync(path.join(ROOT, dir, 'pid'), 'utf8'), 10); } catch { return; }
+  if (!pid) return;
+  const kids = process.platform === 'win32' ? [] : (spawnSync('pgrep', ['-P', String(pid)], { encoding: 'utf8' }).stdout || '').split(/\s+/).filter(Boolean).map(Number);
+  for (const k of [pid, ...kids]) { try { process.kill(k, 'SIGTERM'); } catch { /* gone */ } }
+  try { fs.unlinkSync(path.join(ROOT, dir, 'pid')); } catch { /* gone */ }
 }
 const lq = S.lanes.slice(), laneSlots = JOBS ? Math.max(1, JOBS - (parityNow ? 1 : 0)) : lq.length;
 await Promise.all(Array.from({ length: Math.min(laneSlots, lq.length) }, async () => { while (lq.length) await lane(lq.shift()); }));
