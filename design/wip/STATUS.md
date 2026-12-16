@@ -3,6 +3,14 @@
 Everything needed to continue is in the repository. Worker plans that were not yet code are in `design/wip/<name>/PLAN.md`
 (written on pause); unmerged code and old versions are kept beside them.
 
+## 2026-12-16: settings menu, less network and memory per player (branch settings-perf)
+- Settings panel (start screen and pause menu): presets low / medium / high / ultra and their switches, view distance, FOV,
+  mouse, invert Y, three volumes, FPS / ping counter; applied live (shadow filter and sky occlusion after a reload). HANDOFF 13b-2.
+- Zombies and other players as binary deltas with distance rates, interpolated on the client: 8.0 -> 0.9 KB/s per player.
+  Server tile memory 7.1 -> 5.4 MB (segments in mm, one piece table per tile), parity unchanged. HANDOFF 13h load test.
+- Left: low preset measured only on this machine's GPU (try a real weak laptop); a "very low" with shadows off if needed;
+  a key-binding page; the 13h zombie interpolation delay (~170 ms near the player) could adapt to the measured jitter.
+
 ## 2026-12-16: invisible floor, metro at real size (owner)
 - "Walking on invisible ground" over metro entrance pits: a vault started in mid-jump kept the jump's rise and carried the body
   across the pit at street height. Vaults now start only from the ground (player.js tryVault); tools/pitjump.mjs checks a pit.
