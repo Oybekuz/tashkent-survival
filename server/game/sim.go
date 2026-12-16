@@ -307,13 +307,13 @@ func (s *Sim) Accept(p *Player, x, y, z float64, inCar bool) (ok bool, cx, cy, c
 		// walls: the straight move must not cross a blocking segment at the body's height
 		if h := s.Map.Col.Ray(p.lastX, p.lastZ, x, z, BlockMove, nil, p.lastY+1.0); h != nil && h.Seg.Type != SegFurn && h.Seg.Type != SegRound && h.Seg.Type != SegCar {
 			if h.Seg.Type != SegDoor || h.Seg.Block != 0 {
-				// climbing over a wall no higher than ~2.4 m above the feet (yard walls, fences): one short hop, at most once a
+				// climbing over a wall no higher than ~2.5 m above the feet (yard walls, fences): one short hop, at most once a
 				// second (the client takes about a second to get over), onto a floor with room over the wall and to stand there
 				// (climb.go: never into a roof or under the next floor)
 				top := math.Max(h.Seg.Y0(), h.Seg.Y1())
 				if (h.Seg.Type == SegWall || h.Seg.Type == SegWindow) && d <= 1.8 && s.windowPass(h.X, h.Z, p.lastY) {
 					// climbing through an open, broken or cleared window (the client's scripted climb)
-				} else if h.Seg.Type != SegWall || top > p.lastY+2.45 || d > 1.8 || s.clock-p.lastOver < 0.8 || !s.Map.overWall(h.Seg, p.lastX, p.lastZ, p.lastY, h.X, h.Z) {
+				} else if h.Seg.Type != SegWall || top > p.lastY+2.55 || d > 1.8 || s.clock-p.lastOver < 0.8 || !s.Map.overWall(h.Seg, p.lastX, p.lastZ, p.lastY, h.X, h.Z) {
 					return reject()
 				} else {
 					p.lastOver = s.clock
@@ -453,6 +453,9 @@ func (s *Sim) windowPass(hx, hz, y float64) bool {
 			t := s.Map.Tiles[TileKey(tx+dx, tz+dz)]
 			if t == nil {
 				continue
+			}
+			if s.builtWindowPass(t, hx, hz, y) { // a window players built (builtopen.go)
+				return true
 			}
 			for _, w := range t.Wins {
 				if w.State == 0 || w.Bars > 0 || w.Grille || math.Abs(w.X-hx) > 2 || math.Abs(w.Z-hz) > 2 {

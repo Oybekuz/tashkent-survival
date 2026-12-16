@@ -163,13 +163,14 @@ defPiece('pub_tall_win', { open: 'window' }, (g, lod, c) => {
   const h = [0.15, CELL - 0.15, 0.6, c.h - 0.5]; wallSlab(g, lod, c, lod ? [] : [h]);
   pane(g, lod, c, ...h, { v: [0.5], h: Math.min(0.75, 2.4 / (c.h - 1.1)), glass: c.R.chance(c.style.glassLit * 2) ? 'glass_lit' : 'glass' });
 });
-// Main entrance over two cells: glazed double door with side lights and a top light. The door leaf area stays open.
-defPiece('pub_door2', { open: 'door', door: [0.9, 2.1], cells: 2 }, (g, lod, c) => {
+// Main entrance over two cells: glazed double door with side lights and a top light. The two glass leaves swing (doors.js 'glass';
+// the piece's own aluminium frame stands round them).
+defPiece('pub_door2', { open: 'door', door: [0.9, 2.1], cells: 2, leafLook: { look: 'glass', h: 2.18, double: true, frame: false } }, (g, lod, c) => {
   const S = c.style, top = Math.min(2.85, c.h - 0.25), hole = [0.25, 2 * CELL - 0.25, 0, top];
-  wallSlab(g, lod, c, lod ? [] : [hole], { x1: 2 * CELL });
+  wallSlab(g, lod, c, lod && !c.noLeaf ? [] : lod ? [[0.9, 2.1, 0, 2.28]] : [hole], { x1: 2 * CELL });
   const z = lod ? F + 0.006 : F - 0.15, fc = S.doorFrame || grey(0.82);
   for (const [a, b, p, q] of [[0.25, 0.9, 0.3, 2.2], [2.1, 2.75, 0.3, 2.2], [0.25, 2.75, 2.28, top]]) g.box('glass', a, p, z - 0.02, b, q, z, { only: 'Z', color: glassTint(c.R), fit: true });
-  if (lod) { g.box('glass', 0.9, 0, z - 0.02, 2.1, 2.28, z, { only: 'Z', color: grey(0.3), fit: true }); return; }
+  if (lod) { if (!c.noLeaf) g.box('glass', 0.9, 0, z - 0.02, 2.1, 2.28, z, { only: 'Z', color: grey(0.3), fit: true }); return; }
   for (const [a, b] of [[0.25, 0.9], [2.1, 2.75]]) { g.box('metal_paint', a, 0, z - 0.02, b, 0.3, z + 0.03, { only: 'Zy', color: fc }); g.box('glass_in', a, 0.3, z - 0.04, b, 2.2, z - 0.03, { only: 'z', color: [0.6, 0.62, 0.62] }); }
   const f = (a, b, p, q) => g.box('frame', a, p, z, b, q, z + 0.07, { skip: 'z', color: fc });
   for (const u of [0.25, 0.9, 2.1, 2.75]) f(u - 0.04, u + 0.04, 0, top); f(0.25, 2.75, 2.2, 2.28); f(0.25, 2.75, top - 0.06, top);
@@ -177,15 +178,18 @@ defPiece('pub_door2', { open: 'door', door: [0.9, 2.1], cells: 2 }, (g, lod, c) 
 });
 // Second half of a two-cell piece (nothing drawn): keeps the corner posts out of a wide door.
 defPiece('pub_span', { open: 'opening', blocks: false, player: false, lods: 1 }, () => {});
-// Fire-station garage door over two cells (needs a 4.5 m storey): red sectional door in a white frame, glass strip, kerb guards.
-defPiece('pub_garage', { open: 'door', door: [0.2, 2.8], cells: 2 }, (g, lod, c) => {
-  const S = c.style, top = Math.min(4.0, c.h - 0.35), W = 2 * CELL; wallSlab(g, lod, c, lod ? [] : [[0.2, W - 0.2, 0, top]], { x1: W });
+// Fire-station garage door over two cells (needs a 4.5 m storey): two tall steel leaves that swing (doors.js 'metal') in a white
+// frame, kerb guards.
+defPiece('pub_garage', { open: 'door', door: [0.2, 2.8], cells: 2, leafLook: (c) => ({ look: 'metal', h: Math.round((Math.min(4.0, c.h - 0.35) - 0.03) * 100) / 100, double: true, frame: false, ci: 2 }) }, (g, lod, c) => {
+  const S = c.style, top = Math.min(4.0, c.h - 0.35), W = 2 * CELL; wallSlab(g, lod, c, lod && !c.noLeaf ? [] : [[0.2, W - 0.2, 0, top]], { x1: W });
   const z = lod ? F + 0.006 : F - 0.16, col = c.opt?.col || S.garage || k(RED, 1.7);
-  g.box('metal_shutter', 0.2, 0, z - 0.03, W - 0.2, top, z, { only: 'Z', color: col });
+  if (!c.noLeaf) g.box('metal_shutter', 0.2, 0, z - 0.03, W - 0.2, top, z, { only: 'Z', color: col });
   if (lod) return;
-  g.box('metal_shutter', 0.2, 0, z - 0.06, W - 0.2, top, z - 0.05, { only: 'z', color: grey(0.7) });
-  const yg = top * 0.6; g.box('glass', 0.35, yg, z, W - 0.35, yg + 0.42, z + 0.008, { only: 'Z', fit: true, color: grey(0.8) });
-  for (let i = 0; i <= 4; i++) { const u = 0.35 + (W - 0.7) * i / 4; g.box('frame', u - 0.03, yg, z, u + 0.03, yg + 0.42, z + 0.03, { only: 'ZxX', color: grey(0.9) }); }
+  if (!c.noLeaf) {
+    g.box('metal_shutter', 0.2, 0, z - 0.06, W - 0.2, top, z - 0.05, { only: 'z', color: grey(0.7) });
+    const yg = top * 0.6; g.box('glass', 0.35, yg, z, W - 0.35, yg + 0.42, z + 0.008, { only: 'Z', fit: true, color: grey(0.8) });
+    for (let i = 0; i <= 4; i++) { const u = 0.35 + (W - 0.7) * i / 4; g.box('frame', u - 0.03, yg, z, u + 0.03, yg + 0.42, z + 0.03, { only: 'ZxX', color: grey(0.9) }); }
+  }
   const tc = { only: 'ZxX', color: S.trimTint }; g.box(S.trim, 0.04, 0, F, 0.2, top + 0.16, F + 0.06, tc); g.box(S.trim, W - 0.2, 0, F, W - 0.04, top + 0.16, F + 0.06, tc); g.box(S.trim, 0.2, top, F, W - 0.2, top + 0.16, F + 0.06, { only: 'Zy', color: S.trimTint });
   for (const u of [0.12, W - 0.12]) { g.box('metal_paint', u - 0.08, 0, F + 0.1, u + 0.08, 0.9, F + 0.26, { skip: 'y', color: [1.6, 1.3, 0.1] }); g.box('metal_paint', u - 0.081, 0.45, F + 0.099, u + 0.081, 0.6, F + 0.261, { only: 'xXzZ', color: grey(0.05) }); }
 });
