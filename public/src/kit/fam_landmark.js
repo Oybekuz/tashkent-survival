@@ -28,6 +28,7 @@ export const LM_DATA = {
   navoi: { tile: [-3, 0], rec: { x: 84.4, z: 213.5, a: 0.296, nx: 70, nz: 31 }, poly: [-738.7, 212.9, -730.2, 215.5, -732.5, 222.9, -655.4, 246.3, -654.8, 244.2, -641.5, 248.3, -639.6, 242.2, -637.4, 242.8, -629.0, 215.4, -631.2, 214.7, -629.2, 208.4, -642.5, 204.4, -641.8, 202.1, -718.8, 178.6, -721.1, 186.2, -729.6, 183.6] },
   senate: { tile: [-3, 1], rec: { x: 142.6, z: 156.8, a: -2.842, nx: 110, nz: 72 }, poly: [-696.6, 363.7, -630.8, 384.2, -634.9, 397.9, -657.3, 391.0, -665.3, 416.6, -680.3, 411.9, -684.6, 425.0, -669.5, 429.9, -677.0, 453.7, -580.2, 483.6, -573.8, 463.1, -569.6, 464.4, -568.6, 461.3, -555.3, 465.5, -549.9, 448.3, -563.2, 444.2, -562.4, 441.5, -566.4, 440.3, -560.4, 421.0, -627.4, 400.3, -623.0, 386.6, -556.9, 407.1, -552.3, 392.3, -614.5, 373.0, -610.6, 360.7, -624.7, 356.2, -628.7, 368.5, -692.0, 348.9] },
   dustlik: { tile: [-13, 1], rec: { x: 121.9, z: 21.5, a: 1.647, nx: 107, nz: 91 }, poly: [-3279.9, 351.8, -3269.8, 352.6, -3269.3, 345.8, -3261.2, 346.4, -3261.7, 353.3, -3224.7, 356.1, -3224.3, 350.2, -3199.4, 352.1, -3199.8, 358.1, -3162.6, 360.9, -3162.1, 354.2, -3152.7, 354.9, -3153.2, 361.2, -3144.3, 361.8, -3139.5, 298.1, -3151.3, 297.2, -3148.7, 263.8, -3140.3, 264.5, -3135.5, 202.7, -3267.4, 192.8, -3272.1, 253.6, -3261.6, 254.4, -3264.2, 288.4, -3275.0, 287.6] },
+  circus: { tile: [-12, -6], rec: { x: 4, z: 34, a: -1.513, nx: 95, nz: 61 }, poly: [-3112.2, -1528.2, -3082.3, -1526.6, -3083.1, -1498.7, -3091.6, -1495.2, -3100.0, -1487.9, -3105.6, -1478.5, -3108.1, -1467.7, -3107.0, -1456.7, -3102.5, -1446.6, -3095.1, -1438.4, -3085.4, -1432.9, -3074.5, -1430.7, -3062.5, -1432.2, -3051.7, -1437.7, -3043.5, -1446.5, -3038.7, -1457.5, -3038.0, -1469.5, -3041.4, -1481.0, -3048.5, -1490.8, -3058.2, -1497.3, -3057.4, -1525.3, -3021.0, -1523.4, -3018.5, -1570.7, -3030.5, -1571.4, -3032.0, -1537.2, -3098.2, -1540.8, -3097.0, -1561.3, -3039.6, -1558.0, -3038.8, -1572.0, -3109.4, -1576.1] },
   hotel_uz: { tile: [1, -1], rec: { x: -1.1, z: 233.1, a: 1.485, nx: 60, nz: 25 }, poly: [233.2, -60.5, 248.5, -24.1, 248.7, -16.4, 239.9, 17.1, 258.2, 21.8, 268, -14, 273.6, -14.3, 272.5, -33.1, 264.1, -32.6, 248.8, -67.5] },
 };
 
@@ -524,3 +525,80 @@ defLandmark('dustlik', {
     return hall(spec, fm, { style: 'lm_dustlik', h: 4.5, piece: 'win_tall', doors, door: 'door_glass', cuts: [[1, 26, 6], [1, 81, 6], [0, 22, 6], [0, 69, 6], [1, 13, 5], [1, 94, 5]], typeAt });
   },
 });
+
+// Walls along the outside edges of a cell mask (collinear edges merged), optional window bands, and its flat roof
+export function maskBody(g, lod, m, nx, nz, y0, y1, o) {
+  const at = (i, j) => !!(i >= 0 && j >= 0 && i < nx && j < nz && m[i + j * nx]), runs = [];
+  for (let j = 0; j <= nz; j++) { let s = -1, sg = 0; for (let i = 0; i <= nx; i++) { const a = at(i, j - 1), b = at(i, j), e = i < nx && a !== b ? (a ? 1 : -1) : 0;
+    if (e !== sg) { if (sg) runs.push([[s * CELL, j * CELL], [i * CELL, j * CELL], [0, sg]]); s = i; sg = e; } } }
+  for (let i = 0; i <= nx; i++) { let s = -1, sg = 0; for (let j = 0; j <= nz; j++) { const a = at(i - 1, j), b = at(i, j), e = j < nz && a !== b ? (a ? 1 : -1) : 0;
+    if (e !== sg) { if (sg) runs.push([[i * CELL, s * CELL], [i * CELL, j * CELL], [sg, 0]]); s = j; sg = e; } } }
+  for (const [A, B, n] of runs) {
+    const a = [A[0] + n[0] * o.out, A[1] + n[1] * o.out], b = [B[0] + n[0] * o.out, B[1] + n[1] * o.out];
+    wallQuad(g, o.mat, a, b, y0, y1, n, { color: o.col });
+    if (lod < 2 && o.band) for (let y = y0 + o.band[0]; y + o.band[1] <= y1; y += o.band[2]) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 2.4) continue; const u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+      wallQuad(g, 'lm_glass', [a[0] + u[0] * 0.6 + n[0] * 0.02, a[1] + u[1] * 0.6 + n[1] * 0.02], [b[0] - u[0] * 0.6 + n[0] * 0.02, b[1] - u[1] * 0.6 + n[1] * 0.02], y, y + o.band[1], n); }
+  }
+  for (const [i0, j0, i1, j1] of rectsOf(m, nx, nz)) g.box(o.roof || 'concrete_cracked', i0 * CELL - o.out, y1 - 0.02, j0 * CELL - o.out, i1 * CELL + o.out, y1, j1 * CELL + o.out, { only: 'Y', color: [0.66, 0.66, 0.64] });
+}
+function rectsOf(m, nx, nz) { const r = m.slice(), out = []; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { if (!r[i + j * nx]) continue; let i1 = i; while (i1 < nx && r[i1 + j * nx]) i1++; let j1 = j + 1;
+  for (; j1 < nz; j1++) { let ok = true; for (let k = i; k < i1; k++) if (!r[k + j1 * nx]) { ok = false; break; } if (!ok) break; } for (let jj = j; jj < j1; jj++) for (let k = i; k < i1; k++) r[k + jj * nx] = 0; out.push([i, j, i1, j1]); } return out; }
+
+// ==============================================================================================================================
+// Tashkent Circus (1976): the round arena hall under a wide shallow dome, its drum ringed by tall pointed arches in front of glass,
+// a lantern on top; the stables and service wings behind (+x here) as plain two-storey blocks.
+// ==============================================================================================================================
+const CIR = { cx: 34.1, cz: 42.7, r: 33.4, n: 28, arch: 12.5, drum: 15.0, rise: 9.5, wing: 8.4 };
+const CIR_COL = [1.22, 1.22, 1.2];
+defStyle('lm_circus', { ext: 'concrete_precast', extTint: CIR_COL, int: 'plaster_white', plinth: 'marble', plinthTint: [0.7, 0.68, 0.66], plinthH: 0.4, floor: 'tiles_floor', floorTint: [0.8, 0.78, 0.74],
+  frames: [hex(0x3a3c3e)], glassLit: 0.3, window: { w: 1.1, h: 1.6, sill: 0.9 } });
+const circusWings = (spec) => { const { nx, nz } = spec, m = new Uint8Array(nx * nz); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (spec.mask[i + j * nx] && (i + 0.5) * CELL > 63 && Math.hypot((i + 0.5) * CELL - CIR.cx, (j + 0.5) * CELL - CIR.cz) > CIR.r + 1) m[i + j * nx] = 1; return m; };
+defLandmark('circus', {
+  height: 32,
+  model(F) {
+    const { cx, cz, r, n } = CIR, phys = new Phys(), pier = [];
+    for (let k = 0; k < n; k++) { const a = (k + 0.5) / n * Math.PI * 2; if (Math.cos(a) > 0.86) continue; pier.push(a); phys.post(cx + Math.cos(a) * (r - 0.9), cz + Math.sin(a) * (r - 0.9), 0.6, 0, CIR.arch, [Math.cos(a), Math.sin(a)], 0.7); }
+    // the wings' outline as a mask in a fixed grid (the record's own)
+    const nx = F.D0.rec.nx, nz = F.D0.rec.nz;
+    let wings = null;
+    function draw(g, lod) {
+      const m = 'concrete_precast', C = CIR_COL;
+      // ring of arches: each bay a facet (chord) between two piers, the arcade open, glass of the foyer ring behind (grid walls inside)
+      const P = []; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2; P.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]); }
+      facets(P).forEach((f, k) => { const am = (k + 0.5) / n * Math.PI * 2; if (Math.cos(am) > 0.86) { wallQuad(g, m, f.a, f.b, 0, CIR.drum, f.n, { color: C }); return; }
+        g.push(facetM(f)); arcade(g, lod, { u0: -0.7, u1: f.L + 0.7, n: 1, y0: 0, ys: CIR.arch - 4.2, ya: CIR.arch, yt: CIR.drum, d: 1.8, pw: 1.4, mat: m, col: C, pointed: true }); g.pop(); });
+      const Pi = P.map(([x, z]) => [cx + (x - cx) * (r - 3.5) / r, cz + (z - cz) * (r - 3.5) / r]);
+      if (lod < 2) { extrude(g, 'lm_glass', Pi, 4.65, CIR.arch + 1); g.lathe(m, cx, cz, [[r - 3.5, CIR.arch + 1], [r - 1.8, CIR.arch + 1]], { seg: n, color: C.map((v) => v * 0.8) }); }
+      g.cyl(m, cx, cz, CIR.drum, CIR.drum + 1.0, r + 0.3, r + 0.3, { seg: n * 2, color: C });
+      // the dome: shallow, ribbed, a glazed lantern
+      const prof = []; for (let i = 0; i <= 8; i++) { const t = i / 8; prof.push([Math.max(4.2, (r + 0.2) * Math.cos(t * Math.PI / 2 * 0.86)), CIR.drum + 1.0 + CIR.rise * Math.sin(t * Math.PI / 2)]); }
+      dome(g, lod, cx, cz, prof, 'concrete', [1.12, 1.12, 1.12], 28, [1.25, 1.25, 1.24]);
+      const yt = CIR.drum + 1.0 + CIR.rise; cap(g, 'concrete', prof.slice(-1).flatMap(([rr]) => Array.from({ length: 12 }, (_, k) => [cx + Math.cos(-k / 12 * Math.PI * 2) * rr, cz + Math.sin(-k / 12 * Math.PI * 2) * rr])), yt, true, { color: [1, 1, 1] });
+      g.cyl('lm_glass', cx, cz, yt, yt + 2.4, 3.6, 3.6, { seg: 12 }); g.cyl(m, cx, cz, yt + 2.4, yt + 3.2, 4.2, 0.8, { seg: 12, color: C });
+      if (lod < 2) g.cyl('steel', cx, cz, yt + 3.2, yt + 6.0, 0.12, 0.05, { seg: 6 });
+      // service wings: two storeys, ribbon windows
+      if (!wings) { const sp = { nx, nz, mask: maskOf(F, nx, nz) }; wings = circusWings(sp); }
+      maskBody(g, lod, wings, nx, nz, lod >= 2 ? 0 : 4.65, CIR.wing, { mat: m, col: C, out: 0.125, band: [0.9, 1.6, 3.6] });
+    }
+    return { draw, phys };
+  },
+  grid(spec) {
+    const { nx, nz } = spec, fm = circusWings(spec);
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { let ok = true; for (const [a, b] of [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]]) if (Math.hypot(a * CELL - CIR.cx, b * CELL - CIR.cz) > CIR.r - 3.6) ok = false; if (ok) fm[i + j * nx] = 1; }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = (i + 0.5) * CELL, z = (j + 0.5) * CELL; if (spec.mask[i + j * nx] && x > 55 && x < 70 && z > 32 && z < 53) fm[i + j * nx] = 1; }   // the link to the wings
+    const doors = []; for (const a of [Math.PI, Math.PI * 0.75, Math.PI * 1.25, Math.PI / 2, Math.PI * 1.5]) doors.push([CIR.cx + Math.cos(a) * (CIR.r - 3.6), CIR.cz + Math.sin(a) * (CIR.r - 3.6)]);
+    doors.push([100, 0], [100, nz * CELL], [142, 40], [118, 13], [118, 72]);
+    const typeAt = (i, j, n) => (Math.hypot((i + 0.5) * CELL - CIR.cx, (j + 0.5) * CELL - CIR.cz) < 21 ? 'lm_hall' : (i + 0.5) * CELL < 60 ? 'lm_foyer' : n <= 3 ? 'bath' : n <= 30 ? 'office' : 'storage');
+    const bp = hall(spec, keepLargest(fm, nx, nz), { style: 'lm_circus', h: 4.5, piece: (i, j, ax, face, side) => ((i + 0.5) * CELL < 60 ? 'win_tall' : 'win'), doors, door: 'door_glass', cuts: [], typeAt });
+    // the ring: a round arena wall (partition) with four doors
+    const L = bp.levels[0], ar = 21, inA = (i, j) => i >= 0 && j >= 0 && Math.hypot((i + 0.5) * CELL - CIR.cx, (j + 0.5) * CELL - CIR.cz) < ar, f = L.floor, at = (i, j) => i >= 0 && j >= 0 && i < nx && j < nz && f[i + j * nx];
+    let k = 0; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { if (!at(i, j)) continue;
+      if (at(i + 1, j) && inA(i, j) !== inA(i + 1, j)) L.walls.push([i + 1, j, 1, 0, k++ % 9 === 0 ? 'door' : 'wall', null]);
+      if (at(i, j + 1) && inA(i, j) !== inA(i, j + 1)) L.walls.push([i, j + 1, 0, 0, k++ % 9 === 0 ? 'door' : 'wall', null]); }
+    // the wings: a wall between them and the hall's link with doors
+    for (let j = 0; j < nz; j++) { const i = Math.round(70 / CELL); if (at(i - 1, j) && at(i, j)) L.walls.push([i, j, 1, 0, j % 6 === 3 ? 'door' : 'wall', null]); }
+    return bp;
+  },
+});
+// the record's mask rebuilt from the outline (for the parts drawn without a spec: viewer and export); cells whose centre is inside
+function maskOf(F, nx, nz) { const m = new Uint8Array(nx * nz); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (inPoly((i + 0.5) * CELL, (j + 0.5) * CELL, F.P)) m[i + j * nx] = 1; return m; }
