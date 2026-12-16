@@ -416,8 +416,25 @@ full list (`actionsFor` in `main.js`).
 Landmarks are named places in `public/world/meta.json` (`landmarks`: key, name, position, radius), from the frozen
 `data/meta.json`. In the game they give the "Discovered" banner and the map marker (`public/src/landmarks.js`,
 `Game.checkLandmark`). The old bespoke landmark models (`lmbuild.js` / `lmstyle.js` on the flat map) were deleted with the
-single-player code on 2026-12-01; in the new city only the TV tower has a model (its own kit family, `fam_tvtower.js`).
-Models for the others are open work (STATUS plan step 6).
+single-player code on 2026-12-01; in the new city the TV tower has its own kit family (`fam_tvtower.js`).
+
+**Landmark buildings (2026-12-16, `public/src/kit/fam_landmark.js`).** A building record of the map that carries a landmark key
+(the 6th field of `b`, `spec.landmark`) is first offered to generators with `use.landmark === key` (`pickGenerator` in `grid.js`;
+such generators are never picked elsewhere). `defLandmark(key, {height, model, grid})` registers both the generator `lm_<key>`
+and a part `lm_<key>` (viewer / glTF export). Each landmark has `LM_DATA[key]` (tile, record frame, world outline) so the model
+is drawn in the record's blueprint frame; the model (custom geometry: screens, colonnades, domes, roofs, stands) goes in
+`bp.draw` for lod 0/1/2, its collision in `bp.towerPhysics` (the same hook as the TV tower, so browser and server agree), and the
+enterable ground storey is ordinary grid pieces from `hall()` (perimeter with doors toward the street, partitions with doors,
+rooms typed into the `lm_lobby` / `lm_foyer` / `lm_hall` programmes or bath / office / storage). Done: Hotel Uzbekistan (arched
+sun-screen facade), Palace of International Forums (colonnade, blue dome), Navoi Theater (loggia, arcades, stage tower), Senate
+(portico), Palace of Peoples' Friendship (pylons, crown band), Circus (arched drum, ribbed dome), Humo Arena (cushion roof),
+Milliy Stadium (fins, ring roof, stands, pitch; tunnels from the concourse to the pitch), Amir Timur Museum (column ring, blue
+dome). Not possible this way: Pakhtakor, Magic City, Courage monument (no building record carries their key); Hilton not found
+among the records. Open: Nest One, City Mall, the stations, TsUM, Chimes, Romanov, Independence arch, malls, airport (they use
+the ordinary generators). The upper storeys of the landmarks are not enterable (one grid storey + a model shell).
+Test: `tools/tests/landmarks_test.mjs [keys]` (generator chosen, triangles per lod within budget, every vertex inside the mask,
+walk check from outside to every door and ≥99 % of the floor, furniture, determinism). Renders: `tools/lmshot.mjs`.
+Changing the family changes those buildings' ids/furniture after a tile rebuild (the map data is unchanged; no world stages).
 
 The quarantine line follows the `boundary` ring: kit parts `street_quarantine_wall` (precast concrete T-wall, 3 m, razor
 wire) and `street_quarantine_mast` (floodlight mast every 54 m, inside the line) in `public/src/kit/fam_street.js`. Where they

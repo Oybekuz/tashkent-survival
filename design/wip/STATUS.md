@@ -98,7 +98,7 @@ To resume a family, give a worker: `public/src/kit/README.md` (section "Construc
 - Lamp glow at night: confirmed with a night render (2026-11-17, design/progress/25_night.jpg).
 - Terrain cut for metro / underpass stairs (`meta.pit` of street parts); see-through glass for shelters and kiosks.
 - Placement of street furniture uses name patterns in `public/src/w/instmap.js`; fences, gas pipes and courtyard kit are not placed yet.
-- Landmarks are not yet placed in the new world (the TV tower family will place its own site).
+- Landmark buildings: 9 done in `fam_landmark.js` (HANDOFF §10); open: Nest One, City Mall, stations, TsUM, Chimes, Romanov, arch, malls, airport.
 - Player build mode (placing pieces in the game) is not started.
 - Triangle load near apartment districts is high (5 M at street level); needs per-piece budgets enforced and merging of interiors.
 
@@ -343,7 +343,7 @@ Done 2026-12-02:
    Left: Seg structs are still ~2.6 MB a tile (float64 kept for parity with the browser), players' positions go every tick within 120 m,
    every 2nd to 250 m, every 4th beyond (100 bots: 9.5 -> 6.9 KB/s per player; zombies are now the larger part). Settings menu (view distance, quality).
 6. Content alongside: ~~missing building families~~ done 2026-11-25 (see below; no madrasas, owner), and
-   landmark models in the new city, house-vs-block overlaps in the map, loot balance for the new furniture.
+   landmark models in the new city (9 main ones done 2026-12-16, HANDOFF §10), house-vs-block overlaps in the map, loot balance for the new furniture.
 7. ~~Clean-up~~ **done 2026-12-01:** single-player code deleted (old flat-map world + worker, textures, sky, landmark models,
    browser zombie AI, local loot / saves / needs); no server = an error with "Try again"; only per-account notes stay local.
 8. ~~Building in the metro~~ **done 2026-12-16** (HANDOFF 13i, see the 2026-12-16 entry at the top) (owner, 2026-11-30: later): station halls, platforms and tunnels as underground structures like the

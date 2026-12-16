@@ -88,7 +88,6 @@ for (const key of Object.keys(LANDMARKS)) {
   const part = getPart('lm_' + key, 0); assert.ok(part.tris > 0, `${key}: part lm_${key} draws nothing`);
   // determinism
   const again = pickGenerator(spec);
-  { const A = again.levels[0].walls, B = bp.levels[0].walls; if (A.length !== B.length) console.log("len", A.length, B.length); else for (let i = 0; i < A.length; i++) if (JSON.stringify(A[i]) !== JSON.stringify(B[i])) { console.log("diff", i, A[i], B[i]); break; } }
   assert.equal(JSON.stringify(again.levels.map((L) => L.walls)), JSON.stringify(bp.levels.map((L) => L.walls)), `${key}: not deterministic`);
   console.log(`  ${key.padEnd(15)} ${nx}x${nz}  ext lod0 ${String(tr[0]).padStart(6)}  int ${String(ti).padStart(6)}  lod1 ${String(tr[1]).padStart(6)}  lod2 ${String(tr[2]).padStart(5)}  doors ${w.doors}  floor cells ${w.cells}  furniture ${furn}  collision segs ${w.segs}  ${ms} ms`);
 }
