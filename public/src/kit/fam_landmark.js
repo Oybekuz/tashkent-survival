@@ -32,6 +32,11 @@ export const LM_DATA = {
   humo: { tile: [-10, 1], rec: { x: 234.7, z: 98.4, a: 2.094, nx: 132, nz: 79 }, poly: [-2399.6, 396.9, -2399.6, 406.6, -2392.1, 425.3, -2384.6, 433.5, -2368.0, 443.4, -2359.0, 445.7, -2347.6, 444.7, -2336.2, 441.3, -2309.6, 421.5, -2281.9, 391.6, -2270.2, 375.7, -2249.1, 340.9, -2244.9, 322.6, -2247.2, 305.6, -2253.4, 291.1, -2262.4, 279.3, -2273.4, 270.2, -2286.2, 263.9, -2300.6, 260.6, -2314.4, 260.6, -2328.0, 264.4, -2338.5, 270.5, -2349.9, 281.5, -2359.9, 295.7, -2377.6, 327.6, -2391.6, 364.8] },
   bunyodkor: { tile: [-22, 13], rec: { x: 21.9, z: 143.1, a: 1.608, nx: 144, nz: 120 }, poly: [-5700.2, 3469.5, -5697.8, 3508.6, -5694.0, 3528.9, -5689.6, 3540.8, -5683.9, 3551.4, -5677.6, 3558.7, -5670.2, 3564.6, -5652.7, 3573.7, -5641.7, 3576.5, -5615.5, 3579.1, -5600.2, 3579.3, -5572.4, 3574.8, -5551.3, 3566.4, -5543.1, 3560.2, -5535.6, 3552.4, -5530.2, 3542.5, -5524.1, 3518.3, -5520.6, 3489.8, -5519.9, 3471.3, -5523.2, 3430.2, -5525.9, 3416.0, -5533.8, 3395.7, -5545.0, 3381.9, -5559.4, 3373.0, -5576.9, 3366.7, -5587.7, 3364.9, -5619.1, 3363.0, -5651.8, 3369.8, -5670.5, 3378.4, -5681.8, 3387.8, -5690.4, 3401.4, -5696.7, 3427.3] },
   timurid_museum: { tile: [-1, -2], rec: { x: 196.2, z: 232.4, a: -0.775, nx: 49, nz: 49 }, poly: [-96.4, -276.2, -93.1, -264.2, -85.9, -254, -75.6, -246.8, -63.6, -243.4, -51, -244.2, -39.5, -249.1, -30.8, -257, -25, -267.2, -22.8, -278.7, -24.3, -290.3, -29.4, -300.9, -37.6, -309.3, -48.1, -314.7, -59.8, -316.5, -71.4, -314.6, -81.9, -309.1, -90.5, -300.1, -95.5, -288.7] },
+  nest_one: { tile: [-10, -1], rec: { x: 239.6, z: 154.4, a: 0.078, nx: 123, nz: 41 }, poly: [-2414.6, -78.4, -2353, -73.6, -2291.9, -68.8, -2255.8, -65.9, -2231.1, -64, -2230.5, -71.4, -2229.7, -81.9, -2227.6, -107.7, -2226.9, -117.3, -2226.3, -124.8, -2287, -129.5, -2348.2, -134.3, -2389.7, -137.6, -2409.7, -139.2, -2410.6, -127.9, -2413, -98.1] },
+  // the Hilton tower (w663102409) is drawn inside its podium (w791039194), which carries the key from the next world build
+  hilton: { tile: [-10, -2], id: 'w791039194', rec: { x: 0.2, z: 194.6, a: 0.085, nx: 78, nz: 33 }, poly: [-2620, -299.7, -2619.2, -298.4, -2617.7, -297.5, -2506.6, -288.4, -2504.7, -288.8, -2503.5, -290.3, -2499.8, -333.4, -2500.7, -335.6, -2502.7, -336.6, -2612, -346.7, -2614.5, -346.1, -2616.1, -344.2],
+    tower: [-2582.4, -308.6, -2581.3, -305.8, -2578.5, -303.6, -2542.3, -300.1, -2539.2, -301.6, -2537.5, -304.3, -2535.3, -325, -2535.9, -328, -2538.7, -330.5, -2576.5, -333.8, -2579.3, -331.6, -2580.7, -327.8] },
+  city_mall: { tile: [-9, -3], rec: { x: 25.7, z: 200.3, a: 1.67, nx: 180, nz: 103 }, poly: [-2368.4, -441.3, -2214.9, -427.6, -2209.9, -475.5, -2210.1, -534, -2205.6, -583.4, -2193.5, -641.4, -2190.8, -672, -2246.6, -675.7, -2245.9, -688.4, -2281.5, -691.5, -2312.4, -698.7, -2340.4, -709.2] },
   hotel_uz: { tile: [1, -1], rec: { x: -1.1, z: 233.1, a: 1.485, nx: 60, nz: 25 }, poly: [233.2, -60.5, 248.5, -24.1, 248.7, -16.4, 239.9, 17.1, 258.2, 21.8, 268, -14, 273.6, -14.3, 272.5, -33.1, 264.1, -32.6, 248.8, -67.5] },
 };
 
@@ -799,4 +804,127 @@ defLandmark('timurid_museum', {
       if (at(i, j + 1) && inner(i, j) !== inner(i, j + 1)) L.walls.push([i, j + 1, 0, 0, ax(i, j) ? 'door' : 'wall', null]); }
     return bp;
   },
+});
+
+// ==============================================================================================================================
+// Shared pieces for the modern landmarks: curtain walls, rounded plans, a ground hall with shops
+// ==============================================================================================================================
+defMaterial('lm_glass_blue', { color: [0.1, 0.17, 0.24], rough: 0.06, metal: 0.9 });                // blue-green tower glass
+defMaterial('lm_panel', { color: [0.86, 0.86, 0.84], rough: 0.4, metal: 0.25 });                   // light metal / stone cladding
+// a rectangle with rounded corners (n segments per corner), counter-clockwise like the map outlines
+export function roundRect(x0, z0, x1, z1, r, n = 4) {
+  const P = [], C = [[x1 - r, z1 - r, 0], [x0 + r, z1 - r, 1], [x0 + r, z0 + r, 2], [x1 - r, z0 + r, 3]];
+  for (const [cx, cz, q] of C) for (let k = 0; k <= n; k++) { const a = (q + k / n) * Math.PI / 2; P.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]); }
+  return P;
+}
+// curtain wall on outline P from y0 to y1: glass, floor bands every st, mullions every bay (white fins of depth fin when o.fin)
+export function curtain(g, lod, P, y0, y1, o = {}) {
+  const { glass = 'lm_glass_blue', mat = 'lm_panel', col = [1.15, 1.15, 1.15], st = 4.2, bay = 1.5, band = 0.35, fin = 0.12, finW = 0.12 } = o;
+  extrude(g, glass, P, y0, y1, { color: o.glassCol });
+  if (lod >= 2) return;
+  for (const f of facets(P)) { g.push(facetM(f));
+    if (!lod || o.bandsLod1) for (let y = y0 + st; y < y1 - 0.5; y += st) g.box(mat, 0, y - band / 2, 0, f.L, y + band / 2, 0.08, { skip: 'z', color: col });
+    const n = Math.max(1, Math.round(f.L / bay)), step = lod ? Math.max(1, o.lod1Every || 3) : 1;
+    for (let k = 0; k < n; k += step) { const u = k * f.L / n; g.box(mat, u - finW, y0, 0, u + finW, o.finTop ?? y1, fin, { skip: 'yz', color: col }); }
+    g.pop(); }
+}
+// the ground storey of a large modern building: perimeter of glass (o.piece), doors spaced along the long facets, a grid of
+// partitions; the largest room is o.main, the others shops / offices / baths by size and a stable mix
+export function shopHall(spec, F, o = {}) {
+  const P = inset(F.P, o.in ?? 1.2), fm = keepLargest(cellsIn(spec, P), spec.nx, spec.nz), doors = [];
+  for (const f of facets(P)) { if (f.L < 10) continue; const n = Math.max(1, Math.round(f.L / (o.doorEvery || 30))); for (let k = 0; k < n; k++) { const t = (k + 0.5) / n; doors.push([f.a[0] + f.u[0] * f.L * t - f.n[0] * 0.5, f.a[1] + f.u[1] * f.L * t - f.n[1] * 0.5]); } }
+  const cuts = []; const ev = o.cutEvery || 16; for (let i = ev; i < spec.nx - 4; i += ev) cuts.push([1, i, 5]); for (let j = ev; j < spec.nz - 4; j += ev) cuts.push([0, j, 5]);
+  const mix = o.mix || ['mkt_clothes', 'mkt_phones', 'mkt_shoes', 'mkt_home', 'mkt_pharm', 'mkt_clothes'];
+  const typeAt = o.typeAt || ((i, j, n) => (n <= 3 ? 'bath' : n <= 12 ? 'office' : n > 160 ? (o.main || 'lm_lobby') : mix[((i * 7 + j * 13) >> 2) % mix.length]));
+  return hall(spec, fm, { style: o.style, h: o.h || 4.5, piece: o.piece || 'win_tall', doors, door: o.door || 'door_glass', cuts: o.cuts || cuts, typeAt });
+}
+
+// ==============================================================================================================================
+// Nest One (2023): the tallest tower of the country, 266.5 m, a slim glass shaft with rounded corners and white vertical fins
+// running past its roof as an open crown, a 36 m antenna mast on top; a five-storey glass podium, the tower at its west end.
+// ==============================================================================================================================
+defStyle('lm_nest', { ext: 'concrete_panel', extTint: [1.12, 1.12, 1.12], int: 'plaster_white', plinth: 'marble', plinthTint: [0.5, 0.5, 0.5], plinthH: 0.3, floor: 'marble', floorTint: [0.85, 0.84, 0.82],
+  frames: [hex(0xc8cacc)], glassLit: 0.35, window: { w: 1.3, h: 3.6, sill: 0.2 } });
+const NEST = { pod: 21.5, top: 230.5, spire: 266.5, glassTop: 220, tower: [5, 9.5, 50, 52], r: 7 };
+defLandmark('nest_one', {
+  height: NEST.spire,
+  model(F) {
+    const Pp = inset(F.P, 0.6), [x0, z0, x1, z1] = NEST.tower, T = roundRect(x0, z0, x1, z1, NEST.r, 4), Tc = roundRect(x0 + 3, z0 + 3, x1 - 3, z1 - 3, NEST.r - 2, 3);
+    function draw(g, lod) {
+      // podium: glass with white mullions and a deep roof edge
+      curtain(g, lod, Pp, lod >= 2 ? 0 : 4.65, NEST.pod, { st: 4.2, bay: 3, fin: 0.3, finW: 0.15, glass: 'lm_glass' });
+      extrude(g, 'lm_panel', Pp, NEST.pod, NEST.pod + 1.4, { color: [1.2, 1.2, 1.2] }); cap(g, 'concrete_cracked', Pp, NEST.pod + 1.4, true, { color: [0.7, 0.7, 0.68] });
+      if (lod < 2) cap(g, 'lm_panel', Pp, 4.65, false, { color: [0.9, 0.9, 0.9] });
+      // tower: glass shaft, fins full height past the glass (the crown), a set-back roof box inside the crown
+      curtain(g, lod, T, NEST.pod + 1.4, NEST.glassTop, { st: 13.2, band: 0.25, bay: 1.6, fin: 0.55, finW: 0.14, finTop: NEST.top, lod1Every: 2 });
+      cap(g, 'concrete_cracked', T, NEST.glassTop, true, { color: [0.6, 0.6, 0.6] });
+      extrude(g, 'lm_glass_blue', Tc, NEST.glassTop, NEST.top - 6); cap(g, 'lm_panel', Tc, NEST.top - 6, true);
+      if (lod >= 2) extrude(g, 'lm_panel', T, NEST.glassTop, NEST.top, { color: [1.2, 1.2, 1.2] });
+      else for (const f of facets(T)) { g.push(facetM(f)); g.box('lm_panel', 0, NEST.top - 1.2, 0, f.L, NEST.top, 0.55, { skip: 'z', color: [1.2, 1.2, 1.2] }); g.pop(); }
+      { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; g.cyl('lm_panel', cx, cz, NEST.top - 6, NEST.top + 3, 2.2, 1.6, { seg: lod ? 6 : 10, color: [1.2, 1.2, 1.2] });
+        g.cyl('lm_panel', cx, cz, NEST.top + 3, NEST.spire, 1.0, 0.15, { seg: lod ? 4 : 8, color: [1.2, 1.2, 1.2] }); }
+    }
+    return { draw, phys: new Phys() };
+  },
+  grid(spec, F) {
+    const [x0, z0, x1, z1] = NEST.tower;
+    return shopHall(spec, F, { style: 'lm_nest', main: 'lm_lobby', typeAt: (i, j, n) => { const x = (i + 0.5) * CELL, z = (j + 0.5) * CELL; return x > x0 && x < x1 && z > z0 && z < z1 ? 'lm_lobby' : n <= 3 ? 'bath' : n <= 12 ? 'office' : ['mkt_clothes', 'mkt_phones', 'mkt_shoes', 'mkt_home'][((i * 7 + j * 13) >> 2) % 4]; } });
+  },
+});
+
+// ==============================================================================================================================
+// Hilton Tashkent City (2022): a 90 m glass tower with rounded ends and white storey bands, on a three-storey podium.
+// ==============================================================================================================================
+defStyle('lm_hilton', { ext: 'concrete_panel', extTint: [1.05, 1.03, 1.0], int: 'plaster_white', plinth: 'marble', plinthTint: [0.45, 0.45, 0.45], plinthH: 0.3, floor: 'marble', floorTint: [0.8, 0.78, 0.75],
+  frames: [hex(0x55585a)], glassLit: 0.35, window: { w: 1.3, h: 3.6, sill: 0.2 } });
+const HIL = { pod: 14, top: 90 };
+defLandmark('hilton', {
+  height: HIL.top + 2,
+  model(F) {
+    const D = F.D0, Pp = inset(F.P, 0.6), T = toBp({ rec: D.rec, tile: D.tile, poly: D.tower }), Ti = inset(T, 1.2);
+    function draw(g, lod) {
+      // podium: stone piers between tall glass, a flat roof terrace
+      for (const f of facets(Pp)) { if (f.L < 3) { wallQuad(g, 'lm_panel', f.a, f.b, 0, HIL.pod, f.n, { color: [1.0, 0.98, 0.94] }); continue; }
+        facade(g, lod, f, { y0: lod >= 2 ? 0 : 4.65, y1: HIL.pod, mat: 'lm_panel', col: [1.0, 0.98, 0.94], st: HIL.pod - 4.65, bay: 4.5, win: 3.4, sill: 0.3, head: 0.6, pil: 0.4, glass: 'lm_glass' }); }
+      if (lod < 2) cap(g, 'lm_panel', Pp, 4.65, false, { color: [0.9, 0.9, 0.9] });
+      cap(g, 'concrete_cracked', Pp, HIL.pod, true, { color: [0.7, 0.7, 0.68] });
+      // tower: glass with white storey bands and a lighter crown band
+      curtain(g, lod, T, HIL.pod, HIL.top - 3, { st: 3.4, bay: 3.0, fin: 0.1, band: 0.7, bandsLod1: true, glass: 'lm_glass_blue' });
+      extrude(g, 'lm_panel', T, HIL.top - 3, HIL.top, { color: [1.2, 1.2, 1.2] }); cap(g, 'concrete_cracked', T, HIL.top, true, { color: [0.6, 0.6, 0.6] });
+      if (lod < 2) { extrude(g, 'lm_panel', Ti, HIL.top, HIL.top + 2.5, { color: [0.9, 0.9, 0.9] }); cap(g, 'lm_panel', Ti, HIL.top + 2.5, true); }
+    }
+    return { draw, phys: new Phys() };
+  },
+  grid(spec, F) { return shopHall(spec, F, { style: 'lm_hilton', main: 'lm_lobby', mix: ['office', 'lm_foyer', 'mkt_clothes'] }); },
+});
+
+// ==============================================================================================================================
+// Tashkent City Mall (2021): a long low mall, its fronts of vertical light lamellas over glass, double-height glazed entrance
+// portals in the middle of the long sides, a dark fascia band on top.
+// ==============================================================================================================================
+defStyle('lm_mall', { ext: 'concrete_panel', extTint: [1.08, 1.06, 1.02], int: 'plaster_white', plinth: 'concrete', plinthTint: [0.5, 0.5, 0.5], plinthH: 0.3, floor: 'tiles_floor', floorTint: [0.9, 0.88, 0.85],
+  frames: [hex(0x3c3e40)], glassLit: 0.4, window: { w: 1.3, h: 3.6, sill: 0.2 } });
+const CMALL = { top: 17.5, fascia: 3.2, col: [1.1, 0.86, 0.58] };
+defLandmark('city_mall', {
+  height: CMALL.top + 4,
+  model(F) {
+    const P = inset(F.P, 1.9), longest = facets(P).map((f) => f.L).sort((a, b) => b - a).slice(0, 2);
+    function draw(g, lod) {
+      extrude(g, 'lm_glass_blue', P, lod >= 2 ? 0 : 4.65, CMALL.top - CMALL.fascia);
+      if (lod < 2) for (const f of facets(P)) { if (f.L < 4) continue; g.push(facetM(f));
+        const portal = f.L >= longest[1] && f.L > 34, pm = f.L / 2, n = Math.round(f.L / 1.2);
+        for (let k = 0; k <= n; k++) { const u = k * f.L / n; if (portal && Math.abs(u - pm) < 9) continue; if (lod && k % 2) continue;
+          g.box('lm_panel', u - 0.18, 4.65, 0, u + 0.18, CMALL.top - CMALL.fascia, 0.7, { skip: 'yz', color: CMALL.col }); }
+        g.box('lm_panel', 0, 4.65, 0, f.L, 5.2, 0.7, { skip: 'z', color: CMALL.col });
+        if (portal) { g.box('lm_panel', pm - 9.6, 0, 0, pm - 9, CMALL.top + 1.5, 1.6, { skip: 'yz', color: [0.3, 0.3, 0.32] }); g.box('lm_panel', pm + 9, 0, 0, pm + 9.6, CMALL.top + 1.5, 1.6, { skip: 'yz', color: [0.3, 0.3, 0.32] });
+          g.box('lm_panel', pm - 9.6, CMALL.top - 0.5, 0, pm + 9.6, CMALL.top + 1.5, 1.6, { skip: 'z', color: [0.3, 0.3, 0.32] }); }
+        g.pop(); }
+      extrude(g, 'lm_panel', P, CMALL.top - CMALL.fascia, CMALL.top, { color: [0.32, 0.32, 0.34] });
+      if (lod < 2) cap(g, 'lm_panel', P, 4.65, false, { color: [0.9, 0.9, 0.9] });
+      cap(g, 'concrete_cracked', P, CMALL.top, true, { color: [0.7, 0.7, 0.68] });
+      if (lod < 2) { const c = centroid(P); g.box('lm_glass', c[0] - 30, CMALL.top, c[1] - 12, c[0] + 30, CMALL.top + 2.2, c[1] + 12, { skip: 'y', color: [1, 1, 1] }); }   // atrium skylight
+    }
+    return { draw, phys: new Phys() };
+  },
+  grid(spec, F) { return shopHall(spec, F, { style: 'lm_mall', main: 'mkt_hall', doorEvery: 40, in: 2.4 }); },
 });
