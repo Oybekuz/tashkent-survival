@@ -29,13 +29,13 @@ export const GFX_KEYS = Object.keys(PRESETS.high);
 
 export const DEFAULTS = { preset: 'high', ...PRESETS.high, fov: 75, sensUI: 1, invertY: false, volume: 0.8, volFx: 1, volAmb: 1, showFps: false, dayLen: 3600 };
 
-// the saved settings, older saves brought up to date (gfx -> preset, viewTiles -> rings, shadowSize -> shadow quality)
+// the saved settings, older saves brought up to date (gfx -> preset, viewTiles -> rings; the old shadowSize is dropped: the
+// map size only changed when it was moved, the preset set it otherwise)
 export function loadOpts() {
   let s = {}; try { s = JSON.parse(localStorage.getItem(OPT_KEY) || '{}') || {}; } catch (e) { s = {}; }
   const o = { ...DEFAULTS };
   if (!s.preset && PRESETS[s.gfx]) Object.assign(o, PRESETS[s.gfx], { preset: s.gfx });
   if (s.rings === undefined && s.viewTiles) s.rings = Math.max(1, Math.min(5, s.viewTiles - 3));
-  if (!s.shadowQ && s.shadowSize && !s.preset) s.shadowQ = s.shadowSize >= 4096 ? 'high' : s.shadowSize >= 2048 ? 'medium' : 'low';
   for (const k of Object.keys(DEFAULTS)) if (s[k] !== undefined && typeof s[k] === typeof DEFAULTS[k]) o[k] = s[k];
   if (!PRESETS[o.preset] && o.preset !== 'custom') o.preset = 'high';
   o.sens = 0.0022 * o.sensUI;
