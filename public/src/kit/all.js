@@ -17,4 +17,5 @@ import './fam_market.js';
 import './fam_terrace.js';
 import './fam_metroentry.js';
 import './fam_metro.js';
+import './fam_landmark.js';
 export { PARTS, FAMILIES, getPart, MATERIALS } from './index.js';

@@ -651,8 +651,11 @@ const SPECIAL_KINDS = ['RELIGIOUS', 'MED', 'POLICE', 'FIRE', 'SCHOOL', 'FUEL', '
 // GEN_HOOKS.after: (bp, spec) => void, run on every blueprint pickGenerator returns (fam_retail.js: tenants of mapped places)
 export const GEN_HOOKS = { after: [] };
 export function pickGenerator(spec) {
+  // landmarks (fam_landmark.js): a generator made for one named place (use.landmark = its key in meta.json) answers that record first;
+  // such generators are never candidates for any other building, so no other building's choice changes
+  if (spec.landmark) for (const G of Object.values(GENERATORS)) if (G.use && G.use.landmark === spec.landmark) { const bp = G.gen(spec); if (bp) { bp.gen = G.name; for (const h of GEN_HOOKS.after) h(bp, spec); return bp; } }
   const area = spec.mask.reduce((s, v) => s + v, 0) * CELL * CELL; const cand = [];
-  const fits = (u) => !((u.struct && !u.struct.includes(spec.struct)) || (u.kinds && !u.kinds.includes(spec.kind)) ||
+  const fits = (u) => !(u.landmark || (u.struct && !u.struct.includes(spec.struct)) || (u.kinds && !u.kinds.includes(spec.kind)) ||
     (u.levels && (spec.levels < u.levels[0] || spec.levels > u.levels[1])) || (u.area && (area < u.area[0] || area > u.area[1])) ||
     (u.depth && (Math.min(spec.nx, spec.nz) * CELL < u.depth[0] || Math.min(spec.nx, spec.nz) * CELL > u.depth[1])));
   // use.any: a list of ranges; the generator serves a building that fits any one of them (each merged over the rest of use)
