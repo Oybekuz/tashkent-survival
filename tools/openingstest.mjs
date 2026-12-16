@@ -19,6 +19,7 @@ function connect(token) {
     const ws = new WebSocket(`${ws0}/ws?token=${encodeURIComponent(token)}&mode=game`);
     const S = { ws, char: null, res: [], events: [], fixes: [], tiles: {}, send: (m) => ws.readyState === 1 && ws.send(JSON.stringify(m)) };
     ws.onmessage = (e) => {
+      if (typeof e.data !== 'string') return;          // binary zombie / player updates (server/zsnap.go): not needed here
       const m = JSON.parse(e.data);
       if (m.t === 'welcome') { S.welcome = m; S.char = m.char; res(S); }
       if (m.t === 'char') S.char = m.c;
@@ -90,14 +91,16 @@ const sA = sideOf(door, A.at.x, A.at.z);
 {
   // round the free end of the door (west) or of the window (east), whichever the city leaves open
   const [dx, dz] = mid(door), o = -sA;
-  for (const e of [-1.0, 2 * 1.5 + 1.0]) {
+  let bf0 = B.fixes.length;                 // a route the city blocks is given up (the server sends B back): only the route taken counts
+  for (const e of [-1.0, 2 * 1.5 + 1.0, -2.5, 2 * 1.5 + 2.5]) {
+    bf0 = B.fixes.length;
     const endX = door.x + door.ux * e, endZ = door.z + door.uz * e;
     if (await walk(B, endX + nx(door) * sA * 1.2, endZ + nz(door) * sA * 1.2) && await walk(B, endX + nx(door) * o * 1.2, endZ + nz(door) * o * 1.2) &&
       await walk(B, dx + nx(door) * o * 1.0, dz + nz(door) * o * 1.0)) break;
   }
   await walk(A, dx + nx(door) * sA * 1.0, dz + nz(door) * sA * 1.0);
   await wait(400);
-  check('B on the other side of the door', sideOf(door, B.at.x, B.at.z) === o && B.fixes.length === 0, { b: sideOf(door, B.at.x, B.at.z), fixes: B.fixes.slice(0, 2) });
+  check('B on the other side of the door', sideOf(door, B.at.x, B.at.z) === o && B.fixes.length === bf0, { b: sideOf(door, B.at.x, B.at.z), fixes: B.fixes.slice(bf0, bf0 + 2) });
 }
 // 1. the bolt
 r = await answer(A, { t: 'build', op: 'lock', id: doorId, on: true });
