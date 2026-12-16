@@ -37,6 +37,16 @@ export const LM_DATA = {
   hilton: { tile: [-10, -2], id: 'w791039194', rec: { x: 0.2, z: 194.6, a: 0.085, nx: 78, nz: 33 }, poly: [-2620, -299.7, -2619.2, -298.4, -2617.7, -297.5, -2506.6, -288.4, -2504.7, -288.8, -2503.5, -290.3, -2499.8, -333.4, -2500.7, -335.6, -2502.7, -336.6, -2612, -346.7, -2614.5, -346.1, -2616.1, -344.2],
     tower: [-2582.4, -308.6, -2581.3, -305.8, -2578.5, -303.6, -2542.3, -300.1, -2539.2, -301.6, -2537.5, -304.3, -2535.3, -325, -2535.9, -328, -2538.7, -330.5, -2576.5, -333.8, -2579.3, -331.6, -2580.7, -327.8] },
   city_mall: { tile: [-9, -3], rec: { x: 25.7, z: 200.3, a: 1.67, nx: 180, nz: 103 }, poly: [-2368.4, -441.3, -2214.9, -427.6, -2209.9, -475.5, -2210.1, -534, -2205.6, -583.4, -2193.5, -641.4, -2190.8, -672, -2246.6, -675.7, -2245.9, -688.4, -2281.5, -691.5, -2312.4, -698.7, -2340.4, -709.2] },
+  station: { tile: [2,8], rec: { x: 72.1, z: 138.8, a: 2.436, nx: 246, nz: 46 }, poly: [449.1, 2312.8, 451.7, 2315.7, 457.1, 2321.9, 485.2, 2298.5, 491.7, 2306.4, 493.6, 2309.4, 550.8, 2260.6, 746.9, 2093.4, 746, 2092.4, 739.4, 2084.7, 716.1, 2104.6, 703.5, 2115.3, 702.3, 2116.3, 698.4, 2119.6, 689.1, 2108.8, 684.1, 2113, 677.9, 2118.3, 650.2, 2141.9, 641.3, 2149.5, 635.4, 2142.6, 617.3, 2121.6, 606.2, 2131.1, 604.8, 2129.5, 585.6, 2145.9, 584.3, 2144.4, 579.6, 2148.5, 578, 2146.6, 568.7, 2154.6, 566.3, 2156.5, 567.7, 2158.1, 562.1, 2162.9, 563.7, 2164.8, 544.8, 2180, 546.4, 2181.7, 544.7, 2183.2, 538.1, 2188.8, 540, 2191.1, 536.6, 2194, 558.7, 2219.5, 533.9, 2240.5, 511.8, 2259.2] },
+  south_station: { tile: [-18,22], rec: { x: 135.3, z: 100.3, a: 2.594, nx: 78, nz: 13 }, poly: [-4527.7, 5754.3, -4517.7, 5770.5, -4470.2, 5742.4, -4418.3, 5709.4, -4423.6, 5701.5, -4428.6, 5693.8, -4479.2, 5724.7] },
+  tsum: { tile: [-4,1], rec: { x: 144.7, z: 64.3, a: -1.249, nx: 66, nz: 37 }, poly: [-921.1, 357.9, -906.9, 362.6, -896.7, 332.1, -872.6, 340, -883, 371.4, -868.7, 376.1, -837.3, 282, -890, 264.7] },
+  chimes: { tile: [0,0], rec: { x: 12.5, z: 172.7, a: 0.167, nx: 14, nz: 13 }, poly: [1, 180.8, 6.3, 181.7, 7.5, 174.5, 22.7, 177.1, 24.8, 164.7, 4.1, 161.2, 3.2, 166.9, 2.6, 166.8, 1.8, 171.1, 2.6, 171.2] },
+  romanov: { tile: [-3,-2], rec: { x: 3, z: 160.4, a: 0.374, nx: 27, nz: 17 }, poly: [-786.2, -351, -772, -345.5, -772.4, -344.6, -770.7, -343.9, -771.9, -340.9, -770.1, -340.2, -768.4, -339.6, -767.2, -342.6, -765.4, -341.9, -764.9, -343, -749.6, -337.1, -743.7, -352.1, -743, -351.9, -741.5, -355.8, -745.2, -357.3, -745.5, -356.5, -749.9, -358.2, -751.4, -354.3, -758.8, -357.1, -759.9, -360, -763.5, -361.3, -766.1, -359.9, -773.2, -362.7, -771.6, -366.8, -775.8, -368.5, -775.5, -369.2, -779.4, -370.7, -781, -366.6, -780.2, -366.3] },
+  independence: { tile: [-4,-3], rec: { x: 134.1, z: 252.7, a: 1.926, nx: 99, nz: 9 }, poly: [-921.7, -448.2, -919.1, -447.2, -915.6, -456.6, -888.4, -503.9, -887.3, -506, -883.7, -513.6, -882.8, -516.1, -881, -521.2, -880.5, -523.5, -871.3, -575.9, -867.7, -585.9, -870.2, -586.8, -873.9, -577, -883.1, -524.2, -883.6, -521.8, -885.3, -517.1, -886.2, -514.6, -889.8, -507.3, -890.8, -505.2, -918.3, -457.4] },
+  mega_planet: { tile: [3,-25], rec: { x: 181.5, z: 197.4, a: 0.24, nx: 52, nz: 41 }, poly: [904.3, -6181.8, 912.5, -6179.8, 918.2, -6178.4, 979.8, -6163.3, 986.5, -6190.2, 994.7, -6223.3, 919.2, -6241.8] },
+  next_mall: { tile: [-10,5], rec: { x: 0, z: 218.5, a: -1.862, nx: 130, nz: 63 }, poly: [-2597.9, 1536.7, -2592.8, 1553.7, -2529.4, 1535.1, -2521.4, 1563.5, -2515.7, 1561.9, -2509.3, 1584.8, -2494.6, 1580.7, -2501, 1557.7, -2504.3, 1558.6, -2513.1, 1527, -2503, 1524, -2523.3, 1457.4, -2543.3, 1391.6, -2557.9, 1396, -2572.5, 1400.4, -2569.1, 1411.5, -2563, 1409.7, -2548.6, 1457, -2554.2, 1458.7, -2551.7, 1466.9, -2548.7, 1476.8, -2543.1, 1475.1, -2529.9, 1518.8, -2532.9, 1519.7, -2533.5, 1517.8] },
+  compass: { tile: [15,31], rec: { x: 257.3, z: 37.5, a: 2.716, nx: 101, nz: 80 }, poly: [4003.6, 7950.4, 4028.5, 7998.6, 4052.4, 8053.2, 4131, 8023.8, 4134.9, 8021.3, 4138.7, 8018.7, 4142.1, 8016, 4145.3, 8013.2, 4148.6, 8009.9, 4151.5, 8006.5, 4154.4, 8002.8, 4157, 7998.9, 4159.4, 7994.8, 4161.6, 7990.5, 4163.5, 7986.1, 4165.1, 7981.5, 4166.6, 7976.2, 4167.6, 7970.7, 4168.1, 7965.3, 4168.4, 7959.8, 4168, 7954.2, 4167.3, 7948.5, 4166.1, 7943.1, 4164.5, 7937.9, 4140.7, 7888.3] },
+  airport: { tile: [-5,21], id: 'r12489357', rec: { x: 217.8, z: 32.7, a: -0.619, nx: 178, nz: 170 }, poly: [-1201.2, 5363.8, -1186, 5386.5, -1179.3, 5382.2, -1168.2, 5398.7, -1177.7, 5405, -1169.4, 5417.5, -1168.4, 5418.9, -1166.2, 5422.3, -1186.7, 5435.8, -1158.2, 5478.5, -1148.1, 5494.9, -1127.9, 5525.9, -1126.4, 5528.2, -1109.5, 5554.1, -1117.2, 5558.9, -1115.2, 5561.9, -1097.3, 5588.9, -1088.5, 5583.2, -1084.8, 5580.8, -1081.3, 5578.5, -1072.4, 5572.7, -1090.6, 5545.2, -1092.2, 5542.7, -1098.6, 5547.1, -1121.6, 5511.9, -1104, 5500.7, -1099.8, 5506.9, -965.9, 5419.1, -970, 5412.9, -936.2, 5388.8, -930.8, 5395.9, -937.8, 5401.9, -935.3, 5404.8, -918, 5424.5, -911.8, 5419, -905.2, 5413.4, -899.1, 5408.1, -916.5, 5388.3, -918.9, 5385.6, -923.9, 5390, -957.4, 5344.5, -960, 5340.7, -963.2, 5335.7, -974.6, 5318.7, -970.2, 5315.8, -981.8, 5298.3, -979.4, 5296.8, -983.1, 5291.2, -990.6, 5279.6, -1019.4, 5298.2, -1027, 5302.9, -1017.7, 5317.2, -1027.9, 5323.7, -1031.7, 5326.1, -1022.3, 5340.8, -1025.7, 5343, -1014.9, 5359.6, -1017.7, 5361.5, -1044.1, 5379.4, -1063.7, 5350, -1064.3, 5349.1, -1073, 5336.1, -1084.7, 5343.8, -1094.8, 5328.4, -1082.9, 5320.8, -1091.6, 5307.6, -1097.8, 5298.1, -1106.9, 5303.9, -1111.6, 5296.7, -1113.9, 5293.1, -1117.6, 5295.4, -1116.2, 5297.5, -1115.2, 5299, -1110.6, 5306.2, -1132.1, 5319.9, -1136.7, 5312.7, -1137.9, 5311, -1139.2, 5308.9, -1142.8, 5311.2, -1141.5, 5313.3, -1140.4, 5315, -1135.8, 5322.2, -1142.4, 5326.4, -1156.5, 5335.4, -1161.1, 5328.2, -1162.2, 5326.5, -1163.5, 5324.4, -1167.2, 5326.7, -1165.8, 5328.8, -1164.7, 5330.5, -1160.1, 5337.7] },
   hotel_uz: { tile: [1, -1], rec: { x: -1.1, z: 233.1, a: 1.485, nx: 60, nz: 25 }, poly: [233.2, -60.5, 248.5, -24.1, 248.7, -16.4, 239.9, 17.1, 258.2, 21.8, 268, -14, 273.6, -14.3, 272.5, -33.1, 264.1, -32.6, 248.8, -67.5] },
 };
 
@@ -927,4 +937,331 @@ defLandmark('city_mall', {
     return { draw, phys: new Phys() };
   },
   grid(spec, F) { return shopHall(spec, F, { style: 'lm_mall', main: 'mkt_hall', doorEvery: 40, in: 2.4 }); },
+});
+
+// ------------------------------------------------------------------------------------------------------------------------------
+// More helpers: an outline clipped to a box (Sutherland-Hodgman; convex box, any simple outline), the bounding box of an outline
+// ------------------------------------------------------------------------------------------------------------------------------
+export function clipBox(P, x0, z0, x1, z1) {
+  let out = P;
+  for (const [ax, v, keep] of [[0, x0, 1], [0, x1, -1], [1, z0, 1], [1, z1, -1]]) {
+    const inp = out; out = []; if (!inp.length) break;
+    const ins = (p) => (p[ax] - v) * keep >= 0;
+    for (let i = 0; i < inp.length; i++) { const a = inp[i], b = inp[(i + 1) % inp.length];
+      if (ins(a)) out.push(a);
+      if (ins(a) !== ins(b)) { const t = (v - a[ax]) / (b[ax] - a[ax]); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } }
+  }
+  return out;
+}
+export const bbox = (P) => P.reduce((b, p) => [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])], [1e9, 1e9, -1e9, -1e9]);
+// a clock face on a facet frame (local x along, z out): stone ring, light dial, twelve marks, two hands (fixed at ten past ten)
+function clockFace(g, lod, u, y, r, col = [1.3, 1.25, 1.1]) {
+  g.push(M.mul(M.translate(u, y, 0), M.rotX(Math.PI / 2))); g.cyl('marble', 0, 0, -0.1, 0.04, r * 1.12, r * 1.12, { seg: lod ? 12 : 32, color: [0.75, 0.7, 0.6] });
+  if (!lod) g.cyl('marble', 0, 0, 0.04, 0.06, r, r, { seg: 32, color: col }); g.pop();
+  if (lod) return;
+  for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; g.box('lm_gilt', u + Math.sin(a) * r * 0.85 - 0.05, y + Math.cos(a) * r * 0.85 - 0.12, 0.06, u + Math.sin(a) * r * 0.85 + 0.05, y + Math.cos(a) * r * 0.85 + 0.12, 0.1, { only: 'Z' }); }
+  g.bar('lm_gilt', [u, y, 0.12], [u + r * 0.45, y + r * 0.35, 0.12], 0.05, 0.05, { seg: 4 }); g.bar('lm_gilt', [u, y, 0.14], [u - r * 0.6, y + r * 0.45, 0.14], 0.035, 0.035, { seg: 4 });
+}
+
+// ==============================================================================================================================
+// Tashkent (North) railway station: the long modernist station of 1957-61 rebuilt after 1966 and re-clad since independence:
+// two tall storeys of stone piers and tall windows under a turquoise tiled frieze and a white cornice, the central concourse a
+// higher glass hall with a clock on its fronts. Notes: design/research/landmarks/NOTES.md.
+// ==============================================================================================================================
+defStyle('lm_station', { ext: 'marble', extTint: [1.02, 1.0, 0.95], int: 'plaster_white', plinth: 'marble', plinthTint: [0.55, 0.55, 0.55], plinthH: 0.5, floor: 'marble', floorTint: [0.86, 0.84, 0.8],
+  frames: [hex(0x3a4a52)], glassLit: 0.35, window: { w: 1.3, h: 3.6, sill: 0.2 } });
+const STN = { body: 12.5, frieze: 2.6, hall: [150, 225], hallTop: 21 };
+function stationBody(g, lod, P, o) {
+  const { top, frieze, bay = 4.5 } = o;
+  for (const f of facets(P)) {
+    if (f.L < 3 || lod >= 2) { wallQuad(g, 'marble', f.a, f.b, 0, top, f.n, { color: [1.02, 1.0, 0.95] }); continue; }
+    facade(g, lod, f, { y0: lod ? 0 : 4.65, y1: top - frieze, mat: 'marble', col: [1.02, 1.0, 0.95], st: (top - frieze - 4.65) / 1, bay, win: bay * 0.62, sill: 0.4, head: 0.9, pil: 0.45, glass: 'lm_glass' });
+    if (!lod) facade(g, lod, f, { y0: 0, y1: 4.65, mat: 'marble', col: [1.02, 1.0, 0.95], st: 4.65, bay, win: bay * 0.7, sill: 0.15, head: 0.6, pil: 0, glass: 'lm_glass' });
+    g.push(facetM(f)); g.box('lm_dome_turq', 0, top - frieze, -0.2, f.L, top - 0.5, 0.12, { skip: 'z', color: [1, 1, 1] });
+    if (!lod) for (let u = 0.9; u < f.L - 0.5; u += 1.8) g.box('marble', u - 0.05, top - frieze + 0.3, 0.12, u + 0.05, top - 0.8, 0.16, { only: 'Z', color: [1.1, 1.08, 1.0] });   // tile joints / lattice ribs
+    g.box('marble', -0.1, top - 0.5, -0.2, f.L + 0.1, top, 0.35, { skip: 'z', color: [1.1, 1.08, 1.02] }); g.pop();
+  }
+  cap(g, 'concrete_cracked', P, top, true, { color: [0.7, 0.7, 0.68] });
+  if (lod < 2) cap(g, 'lm_panel', P, 4.65, false, { color: [0.9, 0.9, 0.9] });
+}
+defLandmark('station', {
+  height: STN.hallTop + 2,
+  model(F) {
+    const P = inset(F.P, 0.6), H = clipBox(inset(F.P, 2.2), STN.hall[0], -10, STN.hall[1], 100);
+    function draw(g, lod) {
+      stationBody(g, lod, P, { top: STN.body, frieze: STN.frieze });
+      curtain(g, lod, H, STN.body, STN.hallTop - 1.5, { st: 4.4, bay: 2.2, fin: 0.25, finW: 0.12, glass: 'lm_glass_blue', lod1Every: 3 });
+      extrude(g, 'marble', H, STN.hallTop - 1.5, STN.hallTop, { color: [1.1, 1.08, 1.02] }); cap(g, 'concrete_cracked', H, STN.hallTop, true, { color: [0.7, 0.7, 0.68] });
+      if (lod < 2) for (const f of facets(H)) { if (f.L < 30) continue; g.push(facetM(f)); clockFace(g, lod, f.L / 2, STN.hallTop - 5, 2.2); g.pop(); }
+    }
+    return { draw, phys: new Phys() };
+  },
+  grid(spec, F) { return shopHall(spec, F, { style: 'lm_station', main: 'lm_foyer', doorEvery: 36, mix: ['mkt_clothes', 'mkt_phones', 'office', 'lm_foyer'] }); },
+});
+
+// ==============================================================================================================================
+// South railway station (Janubiy vokzal, rebuilt 2011): a light stone front of tall windows between piers, the central concourse
+// a glass hall under a barrel vault of glass ribs standing above the roof.
+// ==============================================================================================================================
+const SST = { body: 14, frieze: 2.2, hall: [44, 74], hallTop: 18.5, rise: 5 };
+defLandmark('south_station', {
+  height: SST.hallTop + SST.rise + 1,
+  model(F) {
+    const P = inset(F.P, 0.6), H = clipBox(inset(F.P, 1.2), SST.hall[0], -10, SST.hall[1], 100), [hx0, hz0, hx1, hz1] = bbox(H);
+    function draw(g, lod) {
+      stationBody(g, lod, P, { top: SST.body, frieze: SST.frieze, bay: 4 });
+      curtain(g, lod, H, lod >= 2 ? SST.body : 0, SST.hallTop, { st: 4.6, bay: 2.5, fin: 0.25, finW: 0.12, glass: 'lm_glass_blue', lod1Every: 2 });
+      cap(g, 'concrete_cracked', H, SST.hallTop, true, { color: [0.7, 0.7, 0.68] });
+      // the vault: its axis across the hall (z), the arch seen on both fronts
+      const n = lod >= 2 ? 4 : lod ? 8 : 16, cx = (hx0 + hx1) / 2, R = (hx1 - hx0) / 2, arc = (k) => { const a = Math.PI * k / n; return [cx - Math.cos(a) * R, SST.hallTop + Math.sin(a) * SST.rise]; };
+      for (let k = 0; k < n; k++) { const [x0, y0] = arc(k), [x1, y1] = arc(k + 1);
+        g.quad('lm_glass_blue', [x0, y0, hz1], [x1, y1, hz1], [x1, y1, hz0], [x0, y0, hz0]);
+        for (const z of [hz0, hz1]) { const s = z === hz0 ? -1 : 1; g.tri('lm_glass_blue', s > 0 ? [cx, SST.hallTop, z] : [cx, SST.hallTop, z], s > 0 ? [x1, y1, z] : [x0, y0, z], s > 0 ? [x0, y0, z] : [x1, y1, z]); }
+        if (lod < 2) g.bar('lm_panel', [x0, y0, hz0], [x0, y0, hz1], 0.12, 0.12, { seg: 4, color: [1.2, 1.2, 1.2] }); }
+      if (lod < 2) for (const z of [hz0, hz1]) for (let k = 0; k < n; k++) { const [x0, y0] = arc(k), [x1, y1] = arc(k + 1); g.bar('lm_panel', [x0, y0, z], [x1, y1, z], 0.3, 0.3, { seg: 4, color: [1.2, 1.2, 1.2] }); }
+      if (lod < 2) for (const f of facets(H)) { if (f.L < 20) continue; g.push(facetM(f)); clockFace(g, lod, f.L / 2, SST.hallTop - 2.6, 1.6); g.pop(); }
+    }
+    return { draw, phys: new Phys() };
+  },
+  grid(spec, F) { return shopHall(spec, F, { style: 'lm_station', main: 'lm_foyer', doorEvery: 24, mix: ['mkt_phones', 'office', 'lm_foyer'] }); },
+});
+
+// ==============================================================================================================================
+// TsUM (1974): the central department store, four storeys; a glazed ground storey under a deep white sun-screen of close
+// vertical fins and storey ledges wrapping the upper floors, a dark band with the name at the top.
+// ==============================================================================================================================
+defStyle('lm_tsum', { ext: 'concrete_precast', extTint: [1.1, 1.08, 1.02], int: 'plaster_white', plinth: 'marble', plinthTint: [0.5, 0.5, 0.5], plinthH: 0.3, floor: 'tiles_floor', floorTint: [0.9, 0.88, 0.85],
+  frames: [hex(0x3a3c3e)], glassLit: 0.4, window: { w: 1.3, h: 3.6, sill: 0.2 } });
+const TSUM = { g: 5.2, top: 18.5, band: 1.6, st: 4.4, fin: 0.9 };
+defLandmark('tsum', {
+  height: TSUM.top + 1,
+  model(F) {
+    const P = inset(F.P, 0.6), Pi = inset(F.P, 1.6);
+    function draw(g, lod) {
+      extrude(g, 'lm_glass', Pi, lod >= 2 ? 0 : 4.65, TSUM.g); if (lod < 2) cap(g, 'lm_panel', Pi, 4.65, false, { color: [0.9, 0.9, 0.9] });
+      g.push(M.translate(0, 0, 0)); cap(g, 'lm_panel', P, TSUM.g, false, { color: [0.85, 0.85, 0.85] }); g.pop();
+      extrude(g, 'lm_glass', Pi, TSUM.g, TSUM.top - TSUM.band);
+      for (const f of facets(P)) { g.push(facetM(f));
+        g.box('concrete_precast', 0, TSUM.g, -0.1, f.L, TSUM.g + 0.6, 0.1, { skip: 'z', color: [1.15, 1.12, 1.05] });
+        if (lod < 2) { for (let y = TSUM.g + TSUM.st; y < TSUM.top - TSUM.band - 1; y += TSUM.st) if (!lod) g.box('concrete_precast', 0, y - 0.15, -1.0, f.L, y + 0.15, 0, { skip: 'z', color: [1.1, 1.08, 1.02] });
+          const n = Math.max(1, Math.round(f.L / TSUM.fin)); for (let k = 0; k <= n; k += lod ? 2 : 1) { const u = Math.min(f.L - 0.1, Math.max(0.1, k * f.L / n)); g.box('concrete_precast', u - 0.09, TSUM.g + 0.6, -1.0, u + 0.09, TSUM.top - TSUM.band, 0, { skip: 'yz', color: [1.15, 1.12, 1.05] }); } }
+        else g.box('concrete_precast', 0, TSUM.g, -0.1, f.L, TSUM.top - TSUM.band, 0, { only: 'Z', color: [1.0, 0.98, 0.94] });
+        g.box('lm_panel', 0, TSUM.top - TSUM.band, -1.0, f.L, TSUM.top, 0, { skip: 'z', color: [0.3, 0.3, 0.32] });
+        g.pop(); }
+      cap(g, 'concrete_cracked', P, TSUM.top, true, { color: [0.7, 0.7, 0.68] });
+    }
+    return { draw, phys: new Phys() };
+  },
+  grid(spec, F) { return shopHall(spec, F, { style: 'lm_tsum', main: 'mkt_hall', doorEvery: 30, in: 1.6, mix: ['mkt_clothes', 'mkt_shoes', 'mkt_home', 'mkt_phones'] }); },
+});
+
+// ==============================================================================================================================
+// Tashkent Chimes (1947): the white clock tower by the square, about 30 m: a square shaft clad in carved ganch lattice over a
+// low arcaded base, a clock on each face, an open lantern of pointed arches, a small ribbed dome and a gilt spire.
+// ==============================================================================================================================
+defStyle('lm_chimes', { ext: 'marble', extTint: [1.15, 1.13, 1.08], int: 'plaster_white', plinth: 'marble', plinthTint: [0.7, 0.7, 0.68], plinthH: 0.4, floor: 'marble', floorTint: [0.9, 0.88, 0.85],
+  frames: [hex(0x6a5a40)], glassLit: 0.3, window: { w: 1.2, h: 2.8, sill: 0.8 } });
+const CHM = { base: 5.5, shaft: 21, clock: 24.5, lantern: 27.5, dome: 30, spire: 33.5, w: 3.0 };
+defLandmark('chimes', {
+  height: CHM.spire,
+  model(F) {
+    const P = inset(F.P, 0.6), c = centroid(P), T = [[c[0] - CHM.w, c[1] - CHM.w], [c[0] + CHM.w, c[1] - CHM.w], [c[0] + CHM.w, c[1] + CHM.w], [c[0] - CHM.w, c[1] + CHM.w]];
+    const Tc = inset(T, -0.35), Tl = inset(T, 0.3), phys = new Phys();
+    function draw(g, lod) {
+      const W = [1.15, 1.13, 1.08];
+      for (const f of facets(P)) { if (lod >= 2 || f.L < 4) { wallQuad(g, 'lm_white', f.a, f.b, 0, CHM.base, f.n, { color: W }); continue; }
+        g.push(facetM(f)); const n = Math.max(1, Math.round(f.L / 3.2)), bw = f.L / n;
+        g.box('lm_white', 0, 0, -0.4, f.L, CHM.base, 0, { only: 'Z', color: W });
+        for (let k = 0; k < n; k++) { const u = (k + 0.5) * bw; g.box('lm_glass', u - bw * 0.3, 0.4, 0.01, u + bw * 0.3, 3.4, 0.02, { only: 'Z' });
+          if (!lod) for (let s = 0; s < 4; s++) g.box('lm_white', u - bw * 0.3 + s * 0.12 * bw * 0.3 / 0.3 * 0.3, 3.4 + s * 0.22, 0, u + bw * 0.3 - s * 0.12 * bw, 3.62 + s * 0.22, 0.1, { only: 'Z', color: [1.2, 1.18, 1.12] }); }
+        g.box('lm_white', -0.1, CHM.base - 0.5, 0, f.L + 0.1, CHM.base, 0.3, { skip: 'z', color: W }); g.pop(); }
+      cap(g, 'lm_white', P, CHM.base, true, { color: [0.9, 0.88, 0.84] });
+      // shaft with ganch lattice panels
+      extrude(g, 'lm_white', T, CHM.base, CHM.shaft, { color: W });
+      if (lod < 2) for (const f of facets(T)) { g.push(facetM(f));
+        g.box('lm_white', 0.5, CHM.base + 1.5, 0, f.L - 0.5, CHM.shaft - 1, 0.04, { only: 'Z', color: [1.0, 0.98, 0.93] });
+        if (!lod) { for (let y = CHM.base + 1.9; y < CHM.shaft - 1.2; y += 0.8) g.box('lm_white', 0.5, y, 0.04, f.L - 0.5, y + 0.08, 0.12, { skip: 'z', color: [1.25, 1.23, 1.18] });
+          for (let u = 0.9; u < f.L - 0.5; u += 0.8) g.box('lm_white', u, CHM.base + 1.5, 0.04, u + 0.08, CHM.shaft - 1, 0.12, { skip: 'yz', color: [1.25, 1.23, 1.18] }); }
+        g.pop(); }
+      // clock stage, a little wider, a clock on every face
+      extrude(g, 'lm_white', Tc, CHM.shaft, CHM.clock, { color: W }); cap(g, 'lm_white', Tc, CHM.shaft, false, { color: W }); cap(g, 'lm_white', Tc, CHM.clock, true, { color: W });
+      if (lod < 2) for (const f of facets(Tc)) { g.push(facetM(f)); clockFace(g, lod, f.L / 2, (CHM.shaft + CHM.clock) / 2, 1.25); g.pop(); }
+      // open lantern: four corner piers with pointed arches between, then the dome and spire
+      for (const p of Tl) g.box('lm_white', p[0] - 0.45, CHM.clock, p[1] - 0.45, p[0] + 0.45, CHM.lantern, p[1] + 0.45, { skip: 'y', color: W });
+      if (lod < 2) for (const f of facets(Tl)) { g.push(facetM(f)); for (let s = 0; s < 5; s++) { const t = s / 5, w = (f.L / 2 - 0.45) * (1 - t * t); g.box('lm_white', 0, CHM.lantern - 1.4 + s * 0.28, -0.3, f.L / 2 - w, CHM.lantern - 1.12 + s * 0.28, 0.3, { skip: 'x', color: W }); g.box('lm_white', f.L / 2 + w, CHM.lantern - 1.4 + s * 0.28, -0.3, f.L, CHM.lantern - 1.12 + s * 0.28, 0.3, { skip: 'X', color: W }); } g.pop(); }
+      extrude(g, 'lm_white', Tc, CHM.lantern, CHM.lantern + 0.6, { color: W }); cap(g, 'lm_white', Tc, CHM.lantern, false, { color: W }); cap(g, 'lm_white', Tc, CHM.lantern + 0.6, true, { color: W });
+      dome(g, lod, c[0], c[1], [[2.3, CHM.lantern + 0.6], [2.25, CHM.lantern + 1.3], [2.0, CHM.dome - 1.2], [1.4, CHM.dome - 0.3], [0.6, CHM.dome], [0.0, CHM.dome + 0.2]], 'lm_white', W, 12, [1.3, 1.28, 1.22]);
+      g.cyl('lm_gilt', c[0], c[1], CHM.dome, CHM.spire, 0.18, 0.02, { seg: lod ? 4 : 8 }); if (!lod) g.cyl('lm_gilt', c[0], c[1], CHM.dome + 1.0, CHM.dome + 1.5, 0.35, 0.35, { seg: 10 });
+    }
+    return { draw, phys };
+  },
+  grid(spec, F) { return shopHall(spec, F, { style: 'lm_chimes', main: 'lm_foyer', in: 0.9, doorEvery: 12, mix: ['lm_foyer'] }); },
+});
+
+// ==============================================================================================================================
+// Romanov Palace (1891, Heinzelman and Benois): a one-storey palace of grey-yellow fired brick, white stone trim, tall windows
+// with arched heads, a crenellated parapet, small round turrets with ornate tops at the corners and a two-storey domed hall
+// in the middle.
+// ==============================================================================================================================
+defMaterial('lm_brick_rom', { tex: 'yellow_brick', tile: 2.2, color: [0.5, 0.36, 0.22] });   // grey-yellow fired brick, warmer than the houses' brick
+defMaterial('lm_white', { color: [0.9, 0.9, 0.88], rough: 0.45, metal: 0 });                              // white marble / ganch, untextured
+defStyle('lm_romanov', { ext: 'house_brick_y', extTint: [1, 1, 1], int: 'plaster_white', plinth: 'marble', plinthTint: [0.75, 0.73, 0.7], plinthH: 0.6, floor: 'marble', floorTint: [0.75, 0.6, 0.45],
+  frames: [hex(0x5a4030)], glassLit: 0.3, window: { w: 1.1, h: 2.6, sill: 0.8 } });
+const ROM = { body: 7.2, par: 1.1, hall: 11.5, dome: 15.5, tur: 1.5, turTop: 10.5 };
+defLandmark('romanov', {
+  height: ROM.dome + 3,
+  model(F) {
+    const P = inset(F.P, 0.6), [x0, z0, x1, z1] = bbox(P), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2 + 2;
+    const tur = [[x0 + 1.7, z0 + 1.7], [x1 - 1.7, z0 + 1.7], [x0 + 1.7, z1 - 5.3], [x1 - 1.7, z1 - 5.3]].filter((p) => inPoly(p[0], p[1], P));
+    const Hb = [[cx - 5, cz - 5], [cx + 5, cz - 5], [cx + 5, cz + 5], [cx - 5, cz + 5]], phys = new Phys();
+    function draw(g, lod) {
+      const S = [1.25, 1.22, 1.12];
+      for (const f of facets(P)) {
+        if (lod >= 2 || f.L < 2.5) { wallQuad(g, 'lm_brick_rom', f.a, f.b, 0, ROM.body, f.n); continue; }
+        g.push(facetM(f)); g.box('lm_brick_rom', 0, 0, -0.3, f.L, ROM.body, 0, { only: 'Z' });
+        g.box('marble', -0.05, 0, 0, f.L + 0.05, 0.7, 0.15, { skip: 'yz', color: S });
+        const n = Math.floor(f.L / 3.4); for (let k = 0; k < n; k++) { const u = (k + 0.5) * f.L / n;
+          g.box('lm_glass', u - 0.6, 1.4, 0.01, u + 0.6, 4.5, 0.02, { only: 'Z' });
+          if (!lod) { for (let s = 0; s < 4; s++) { const t = (s + 0.5) / 4, w = 0.6 * Math.sqrt(1 - t * t); g.box('lm_glass', u - w, 4.5 + s * 0.16, 0.01, u + w, 4.66 + s * 0.16, 0.02, { only: 'Z' }); }
+            g.box('marble', u - 0.85, 1.25, 0, u + 0.85, 1.4, 0.15, { skip: 'y', color: S }); g.box('marble', u - 0.12, 5.05, 0, u + 0.12, 5.4, 0.15, { color: S }); } }
+        g.box('marble', -0.1, ROM.body - 0.7, 0, f.L + 0.1, ROM.body - 0.4, 0.3, { skip: 'z', color: S });
+        g.box('lm_brick_rom', 0, ROM.body, -0.35, f.L, ROM.body + ROM.par * 0.55, 0, { skip: 'z' });
+        if (!lod) for (let u = 0.3; u < f.L - 0.5; u += 1.2) g.box('lm_brick_rom', u, ROM.body + ROM.par * 0.55, -0.35, u + 0.6, ROM.body + ROM.par, 0, { skip: 'y' });
+        g.pop(); }
+      cap(g, 'concrete_cracked', P, ROM.body, true, { color: [0.55, 0.52, 0.5] });
+      // the domed hall over the middle
+      extrude(g, 'lm_brick_rom', Hb, ROM.body, ROM.hall); cap(g, 'lm_brick_rom', Hb, ROM.hall, true);
+      if (lod < 2) for (const f of facets(Hb)) { g.push(facetM(f)); for (const u of [2.5, 5, 7.5]) g.box('lm_glass', u - 0.5, ROM.body + 1.2, 0.01, u + 0.5, ROM.hall - 1.2, 0.02, { only: 'Z' }); g.box('marble', -0.1, ROM.hall - 0.5, 0, f.L + 0.1, ROM.hall, 0.3, { skip: 'z', color: S }); g.pop(); }
+      dome(g, lod, cx, cz, [[4.2, ROM.hall], [4.1, ROM.hall + 1.2], [3.5, ROM.hall + 2.6], [2.2, ROM.dome - 0.6], [0.6, ROM.dome], [0, ROM.dome + 0.1]], 'lm_alu', [0.7, 0.75, 0.72], 8, [0.9, 0.9, 0.85]);
+      g.cyl('lm_alu', cx, cz, ROM.dome, ROM.dome + 2.2, 0.12, 0.02, { seg: 6, color: [0.6, 0.6, 0.6] });
+      // corner turrets
+      for (const [tx, tz] of tur) { g.cyl('lm_brick_rom', tx, tz, 0, ROM.turTop, ROM.tur, ROM.tur, { seg: lod >= 2 ? 6 : lod ? 10 : 16 });
+        g.cyl('marble', tx, tz, ROM.turTop, ROM.turTop + 0.4, ROM.tur + 0.15, ROM.tur + 0.15, { seg: lod ? 10 : 16, color: S });
+        dome(g, lod, tx, tz, [[1.2, ROM.turTop + 0.4], [1.25, ROM.turTop + 1.0], [0.8, ROM.turTop + 2.0], [0.2, ROM.turTop + 2.8], [0, ROM.turTop + 2.9]], 'lm_alu', [0.7, 0.75, 0.72]);
+        g.cyl('lm_alu', tx, tz, ROM.turTop + 2.8, ROM.turTop + 4.0, 0.07, 0.01, { seg: 4, color: [0.6, 0.6, 0.6] }); }
+    }
+    return { draw, phys };
+  },
+  grid(spec, F) { return shopHall(spec, F, { style: 'lm_romanov', main: 'lm_foyer', in: 0.9, doorEvery: 20, mix: ['lm_foyer', 'office'] }); },
+});
+
+// ==============================================================================================================================
+// Ezgulik arch (Arch of Good and Noble Aspirations, Independence Square): sixteen slim white marble columns with stalactite
+// (muqarnas) capitals along a gentle curve of about 150 m, spanned by a silvery metal roof beam; over the middle the roof rises
+// higher, crowned by a group of flying storks.
+// ==============================================================================================================================
+const ARC = { n: 16, col: 11.5, r: 0.55, beam: 1.4, mid: 5.2, rise: 4.0 };
+function spineOf(P, x0, x1, n) {   // the middle line of a long curved strip: for each x the middle of the strip's z-range
+  const out = [];
+  for (let k = 0; k <= n; k++) { const x = x0 + (x1 - x0) * k / n; let lo = 1e9, hi = -1e9;
+    for (const f of facets(P)) { const [a, b] = [f.a, f.b]; if ((a[0] - x) * (b[0] - x) > 0 || a[0] === b[0]) continue; const z = a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); lo = Math.min(lo, z); hi = Math.max(hi, z); }
+    if (hi > lo) out.push([x, (lo + hi) / 2, hi - lo]); }
+  return out;
+}
+function stork(g, lod, x, y, z, yaw, s) {
+  g.push(M.mul(M.translate(x, y, z), M.mul(M.rotY(yaw), M.scale(s)))); const W = [1.35, 1.35, 1.32];
+  g.bar('lm_white', [-0.9, 0, 0], [0.5, 0.1, 0], 0.22, 0.14, { seg: lod ? 5 : 8, color: W });              // body
+  g.bar('lm_white', [0.5, 0.1, 0], [1.2, 0.35, 0], 0.08, 0.06, { seg: lod ? 4 : 6, color: W });             // neck
+  g.bar('lm_gilt', [1.2, 0.35, 0], [1.8, 0.3, 0], 0.04, 0.01, { seg: 4 });                                // beak
+  g.bar('lm_white', [-0.9, 0, 0], [-1.7, -0.25, 0], 0.03, 0.03, { seg: 4, color: [0.9, 0.5, 0.4] });        // legs trailing
+  for (const sd of [1, -1]) { const tip = [-0.2, 0.9, 2.6 * sd], mid = [0.1, 0.35, 1.2 * sd];
+    for (const [a, b, c] of [[[0.3, 0.12, 0.1 * sd], mid, [-0.5, 0.05, 0.1 * sd]], [[-0.5, 0.05, 0.1 * sd], mid, [-0.7, 0.4, 1.4 * sd]], [mid, tip, [-0.7, 0.4, 1.4 * sd]]]) {
+      g.tri('lm_white', a, sd > 0 ? b : c, sd > 0 ? c : b, { color: W }); g.tri('lm_white', a, sd > 0 ? c : b, sd > 0 ? b : c, { color: W }); } }
+  g.pop();
+}
+defLandmark('independence', {
+  height: ARC.col + ARC.beam + ARC.rise + 5,
+  model(F) {
+    const S = spineOf(F.P, 1.5, F.W - 1.5, 48), L = (k) => S[Math.max(0, Math.min(S.length - 1, k))], phys = new Phys();
+    const sx0 = S[0][0], sx1 = S[S.length - 1][0], at = (x) => { const t = (x - sx0) / (sx1 - sx0) * (S.length - 1), k = Math.min(S.length - 2, Math.floor(t)), f = t - k; return [x, L(k)[1] * (1 - f) + L(k + 1)[1] * f, L(k)[2] * (1 - f) + L(k + 1)[2] * f]; };
+    const cols = []; for (let k = 0; k < ARC.n; k++) cols.push(at(sx0 + 2 + (sx1 - sx0 - 4) * k / (ARC.n - 1)));
+    const xm = (sx0 + sx1) / 2, top = (x) => ARC.col + ARC.beam + (Math.abs(x - xm) < ARC.mid * 2 ? ARC.rise * Math.cos(Math.min(1, Math.abs(x - xm) / (ARC.mid * 2)) * Math.PI / 2) : 0);
+    for (const [x, z] of cols) phys.post(x, z, ARC.r, 0, ARC.col);
+    function draw(g, lod) {
+      const W = [1.3, 1.3, 1.27];
+      for (const [x, z] of cols) { column(g, lod, x, z, 0, ARC.col - 1.2, ARC.r, W, 'lm_white');
+        const nt = lod ? 2 : 8; for (let s = 0; s < nt; s++) { const t = s / nt, r = ARC.r * (1.05 + t * 1.1), y = ARC.col - 1.2 + t * 1.2; g.cyl('lm_white', x, z, y, y + 1.2 / nt, r, r + 0.5 / nt, { seg: lod >= 2 ? 6 : lod ? 8 : 16, color: W });
+          if (!lod) for (let q = 0; q < 8; q++) { const a = (q + (s & 1) * 0.5) / 8 * Math.PI * 2; g.box('lm_white', x + Math.cos(a) * r - 0.06, y, z + Math.sin(a) * r - 0.06, x + Math.cos(a) * r + 0.06, y + 1.2 / nt, z + Math.sin(a) * r + 0.06, { skip: 'y', color: [1.15, 1.15, 1.12] }); } }   // muqarnas tiers
+        if (!lod) { g.cyl('lm_gilt', x, z, ARC.col - 1.35, ARC.col - 1.2, ARC.r * 1.02, ARC.r * 1.02, { seg: 16 }); for (let q = 0; q < 12; q++) { const a = q / 12 * Math.PI * 2; g.box('lm_white', x + Math.cos(a) * ARC.r * 0.9 - 0.04, 1.0, z + Math.sin(a) * ARC.r * 0.9 - 0.04, x + Math.cos(a) * ARC.r * 0.9 + 0.04, ARC.col - 1.4, z + Math.sin(a) * ARC.r * 0.9 + 0.04, { skip: 'y', color: [1.2, 1.2, 1.17] }); } } }
+      // the roof beam: a silvery box swept along the spine, rising over the middle
+      const n = lod >= 2 ? 12 : lod ? 24 : 48;
+      for (let k = 0; k < n; k++) { const a = at(sx0 + (sx1 - sx0) * k / n), b = at(sx0 + (sx1 - sx0) * (k + 1) / n), hw = 1.25;
+        const ya = top(a[0]), yb = top(b[0]), y0 = ARC.col;
+        g.quad('lm_alu', [a[0], ya, a[1] - hw], [a[0], ya, a[1] + hw], [b[0], yb, b[1] + hw], [b[0], yb, b[1] - hw], { color: [1.1, 1.1, 1.12] });
+        g.quad('lm_alu', [a[0], y0, a[1] - hw], [b[0], y0, b[1] - hw], [b[0], y0, b[1] + hw], [a[0], y0, a[1] + hw], { color: [0.8, 0.8, 0.82] });
+        g.quad('lm_alu', [a[0], y0, a[1] + hw], [b[0], y0, b[1] + hw], [b[0], yb, b[1] + hw], [a[0], ya, a[1] + hw], { color: [1.0, 1.0, 1.02] });
+        g.quad('lm_alu', [b[0], y0, b[1] - hw], [a[0], y0, a[1] - hw], [a[0], ya, a[1] - hw], [b[0], yb, b[1] - hw], { color: [1.0, 1.0, 1.02] });
+        if (!lod) for (const sd of [1, -1]) g.quad('lm_gilt', [a[0], y0 + 0.25, a[1] + hw * sd + 0.02 * sd], sd > 0 ? [b[0], y0 + 0.25, b[1] + hw + 0.02] : [a[0], y0 + 0.4, a[1] - hw - 0.02], [b[0], y0 + 0.4, b[1] + hw * sd + 0.02 * sd], sd > 0 ? [a[0], y0 + 0.4, a[1] + hw + 0.02] : [b[0], y0 + 0.25, b[1] - hw - 0.02]); }
+      for (const [x, sd] of [[sx0, -1], [sx1, 1]]) { const a = at(x); g.quad('lm_alu', [x, ARC.col, a[1] + 1.25 * sd], [x, ARC.col, a[1] - 1.25 * sd], [x, top(x), a[1] - 1.25 * sd], [x, top(x), a[1] + 1.25 * sd], { color: [1.0, 1.0, 1.02] }); }
+      // the storks over the middle, flying up from the crest
+      const m = at(xm), yT = top(xm);
+      g.bar('lm_alu', [xm, yT, m[1]], [xm, yT + 1.6, m[1]], 0.08, 0.06, { seg: 6, color: [0.9, 0.9, 0.9] });
+      stork(g, lod, xm, yT + 2.2, m[1], Math.PI / 2, 0.85); stork(g, lod, xm - 4.2, yT + 1.0, m[1], Math.PI / 2 + 0.15, 0.7); stork(g, lod, xm + 4.2, yT + 1.4, m[1], Math.PI / 2 - 0.15, 0.7);   // wings along the arch, flying out of the square
+    }
+    return { draw, phys, cols };
+  },
+  grid(spec, F, model) {   // an open paved strip: the floor of the arch without walls (walkable, no rooms to enter)
+    const c0 = cellsIn(spec, F.P); for (const [x, z] of model.cols) for (let j = 0; j < spec.nz; j++) for (let i = 0; i < spec.nx; i++) if (Math.hypot((i + 0.5) * CELL - x, (j + 0.5) * CELL - z) < 1.6) c0[i + j * spec.nx] = 0;
+    const fm = keepLargest(c0, spec.nx, spec.nz), bp = hall(spec, fm, { style: 'lm_chimes', piece: 'wall', h: 4.5 });
+    bp.levels[0].walls = []; bp.roomTypes = () => []; bp.openLandmark = true; return bp;
+  },
+});
+
+// ==============================================================================================================================
+// Shopping malls of the 2010s-2020s and the airport's international departure terminal: large boxes of glass and aluminium
+// panels; each has its own front (see the notes per key).
+// ==============================================================================================================================
+// panel walls with ribbon windows (o.ribbon: window height per storey), glass on facets that o.glassOn(f, i) picks, a fascia
+function mallBody(g, lod, P, o) {
+  const { top, fascia = 2.2, st = 4.6, col = [1.05, 1.05, 1.05], fcol = [0.32, 0.32, 0.34], ribbon = 1.4 } = o;
+  facets(P).forEach((f, i) => {
+    if (o.glassOn && o.glassOn(f, i)) { g.push(facetM(f)); g.box('lm_glass_blue', 0, lod >= 2 ? 0 : 4.65, -0.1, f.L, top - fascia, 0, { only: 'Z' });
+      if (lod < 2) { const n = Math.max(1, Math.round(f.L / 1.8)); for (let k = 0; k <= n; k += lod ? 3 : 1) g.box('lm_panel', k * f.L / n - 0.07, 4.65, 0, k * f.L / n + 0.07, top - fascia, 0.15, { skip: 'yz', color: [1.1, 1.1, 1.1] });
+        if (!lod) for (let y = 4.65 + st; y < top - fascia - 0.5; y += st) g.box('lm_panel', 0, y - 0.12, 0, f.L, y + 0.12, 0.12, { skip: 'z', color: [1.1, 1.1, 1.1] }); }
+      g.pop(); return; }
+    g.push(facetM(f)); g.box('lm_panel', 0, lod >= 2 ? 0 : 4.65, -0.1, f.L, top - fascia, 0, { only: 'Z', color: col });
+    if (lod < 2 && f.L > 3) for (let y = 4.65 + st * 0.5; y < top - fascia - 0.5; y += st) g.box('lm_glass', 0.4, y - ribbon / 2, 0, f.L - 0.4, y + ribbon / 2, 0.03, { only: 'Z' });
+    if (!lod && o.stripe) g.box('lm_panel', 0, o.stripe[0], 0, f.L, o.stripe[1], 0.06, { skip: 'z', color: o.stripe[2] });
+    g.pop(); });
+  if (lod < 2) { extrude(g, 'lm_glass', inset(P, 0.5), 0, 4.65); cap(g, 'lm_panel', P, 4.65, false, { color: [0.9, 0.9, 0.9] });
+    for (const f of facets(P)) { g.push(facetM(f)); g.box('lm_panel', 0, 4.65, -0.5, f.L, 5.3, 0, { skip: 'z', color: fcol }); g.pop(); } }
+  extrude(g, 'lm_panel', P, top - fascia, top, { color: fcol });
+  cap(g, 'concrete_cracked', P, top, true, { color: [0.7, 0.7, 0.68] });
+}
+defStyle('lm_mall2', { ext: 'concrete_panel', extTint: [1.05, 1.05, 1.05], int: 'plaster_white', plinth: 'concrete', plinthTint: [0.5, 0.5, 0.5], plinthH: 0.3, floor: 'tiles_floor', floorTint: [0.92, 0.9, 0.88],
+  frames: [hex(0x3c3e40)], glassLit: 0.4, window: { w: 1.3, h: 3.6, sill: 0.2 } });
+const mallGrid = (spec, F) => shopHall(spec, F, { style: 'lm_mall2', main: 'mkt_hall', doorEvery: 40, in: 1.4 });
+// Mega Planet (Yunusobod): the big glass front to the avenue (the longest side), the rest light panels with a red band
+defLandmark('mega_planet', {
+  height: 26,
+  model(F) { const P = inset(F.P, 0.6), Lmax = Math.max(...facets(P).map((f) => f.L));
+    return { draw: (g, lod) => mallBody(g, lod, P, { top: 24, fascia: 3, glassOn: (f) => f.L === Lmax, stripe: [17.5, 18.5, [0.75, 0.12, 0.12]], fcol: [0.2, 0.22, 0.26] }), phys: new Phys() }; },
+  grid: mallGrid,
+});
+// Next (Chilonzor): a long grey box of six storeys with ribbon windows, glass fronts on its short ends
+defLandmark('next_mall', {
+  height: 28,
+  model(F) { const P = inset(F.P, 0.6);
+    return { draw: (g, lod) => mallBody(g, lod, P, { top: 26, fascia: 2.4, glassOn: (f) => Math.abs(f.u[1]) > 0.9 && f.L > 8, col: [0.78, 0.8, 0.82], fcol: [0.15, 0.16, 0.18] }), phys: new Phys() }; },
+  grid: mallGrid,
+});
+// Compass (Sergeli ring road): a glass drum on the rounded corner, white panels elsewhere with a blue band
+defLandmark('compass', {
+  height: 25,
+  model(F) { const P = inset(F.P, 0.6);
+    return { draw: (g, lod) => mallBody(g, lod, P, { top: 22.5, fascia: 2.5, glassOn: (f) => f.L < 7, col: [1.15, 1.15, 1.15], stripe: [15, 16, [0.15, 0.3, 0.6]], fcol: [0.15, 0.3, 0.6] }), phys: new Phys() }; },
+  grid: mallGrid,
+});
+// Tashkent-2 international departures: glass walls all round under a deep aluminium roof edge, skylight ridges on the roof
+defLandmark('airport', {
+  height: 20,
+  model(F) { const P = inset(F.P, 0.6), [x0, z0, x1, z1] = bbox(P);
+    function draw(g, lod) {
+      mallBody(g, lod, P, { top: 17, fascia: 2.6, glassOn: (f) => f.L > 6, col: [0.9, 0.92, 0.95], fcol: [0.82, 0.84, 0.86] });
+      if (lod < 2) for (let x = x0 + 12; x < x1 - 12; x += 16) {          // skylight ridges: runs of 3 m steps whose margin of 4 m lies inside the outline
+        const ok = (z) => [[-6, -4], [6, -4], [-6, 7], [6, 7]].every(([dx, dz]) => inPoly(x + dx, z + dz, P)); let z = z0, s0 = null;
+        for (; z <= z1; z += 3) { if (ok(z)) { if (s0 === null) s0 = z; continue; } if (s0 !== null && z - s0 >= 6) { g.box('lm_glass_blue', x - 2, 17, s0, x + 2, 18.4, z, { skip: 'y' }); g.box('lm_alu', x - 2.1, 18.4, s0, x + 2.1, 18.6, z, { color: [1, 1, 1] }); } s0 = null; } }
+    }
+    return { draw, phys: new Phys() }; },
+  grid(spec, F) { return shopHall(spec, F, { style: 'lm_mall2', main: 'lm_foyer', doorEvery: 30, in: 1.4, mix: ['lm_foyer', 'mkt_phones', 'office', 'lm_foyer'] }); },
 });

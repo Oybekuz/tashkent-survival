@@ -429,9 +429,20 @@ rooms typed into the `lm_lobby` / `lm_foyer` / `lm_hall` programmes or bath / of
 sun-screen facade), Palace of International Forums (colonnade, blue dome), Navoi Theater (loggia, arcades, stage tower), Senate
 (portico), Palace of Peoples' Friendship (pylons, crown band), Circus (arched drum, ribbed dome), Humo Arena (cushion roof),
 Milliy Stadium (fins, ring roof, stands, pitch; tunnels from the concourse to the pitch), Amir Timur Museum (column ring, blue
-dome). Not possible this way: Pakhtakor, Magic City, Courage monument (no building record carries their key); Hilton not found
-among the records. Open: Nest One, City Mall, the stations, TsUM, Chimes, Romanov, Independence arch, malls, airport (they use
-the ordinary generators). The upper storeys of the landmarks are not enterable (one grid storey + a model shell).
+dome), Nest One (fin-clad tower, antenna), Hilton (tower on its podium), Tashkent City Mall (lamellas, portals), North station
+(stone piers, turquoise frieze, glass hall with clocks), South station (glass vault), TsUM (fin sun-screen), Chimes (clock tower,
+lantern, dome), Romanov Palace (brick, crenellations, turrets, domed hall), Ezgulik arch (16 columns with muqarnas capitals,
+silver roof, storks; an open landmark: `bp.openLandmark`, floor only, no walls or rooms), Mega Planet / Next / Compass malls,
+Tashkent-2 departures (airport). Key fixes in the world build (`server/worldgen/classify.go` `LandmarkBuilding`, s8 overlap drop):
+Pakhtakor -> the stadium bowl r9094093, Magic City -> the castle w1156064841, airport -> the departure terminal r12489357, and a
+building dropped inside a larger one hands its key to it (Hilton -> its podium w791039194). These take effect with the next world
+build; until then `LM_DATA[key].id` lets the test find the record. Pakhtakor and Magic City have no model yet (generic families).
+Courage monument: a memorial area with no building, nothing to key.
+**Amir Temur statue** (`public/src/kit/fam_statue.js`, set piece, not a building): bronze horse and rider as a smooth signed
+distance field (ellipsoids, round cones, rounded boxes, smooth union) meshed by surface nets per lod (~146k / 14k / 1.7k
+triangles), a swept cloak sheet, the red granite plinth with three steps, slab joints and the gilt inscription. `MONUMENTS`
+holds its place (centre of the square, facing WNW); `monumentTile(tx, tz, ground)` is called by `buildKit` in
+`public/src/w/tilebuild.js` (draws in split targets 0/1, collision: a floor per step, walls round the plinth up past the horse). The upper storeys of the landmarks are not enterable (one grid storey + a model shell).
 Test: `tools/tests/landmarks_test.mjs [keys]` (generator chosen, triangles per lod within budget, every vertex inside the mask,
 walk check from outside to every door and ≥99 % of the floor, furniture, determinism). Renders: `tools/lmshot.mjs`.
 Changing the family changes those buildings' ids/furniture after a tile rebuild (the map data is unchanged; no world stages).

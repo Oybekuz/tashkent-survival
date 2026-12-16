@@ -52,7 +52,7 @@ function walkCheck(bp, spec, label) {
   const reached = (x, z) => { const [a, b] = cell(x, z); for (let bb = b - 1; bb <= b + 1; bb++) for (let aa = a - 1; aa <= a + 1; aa++) if (seen[aa + bb * W]) return true; return false; };
   const g = new G(), st = assemble(g, bp, 0, 'ext'), doors = st.doors.filter((d) => d[4] === (bp.basement ? 1 : 0));
   const ext = bp.levels[0].walls.filter((w) => w[3] !== 0 && /door/.test(w[4]));
-  assert.ok(ext.length >= 1, `${label}: no outside door`);
+  assert.ok(ext.length >= 1 || bp.openLandmark, `${label}: no outside door`);   // open landmarks (a colonnade): no walls, the floor only
   let lostDoor = 0; for (const w of ext) { const [i, j, ax, face] = w, cx = ax ? i * CELL : (i + 0.5) * CELL, cz = ax ? (j + 0.5) * CELL : j * CELL, ox = ax ? face * 0.8 : 0, oz = ax ? 0 : face * 0.8;
     if (!reached(cx + ox, cz + oz) || !reached(cx - ox, cz - oz)) lostDoor++; }
   assert.equal(lostDoor, 0, `${label}: ${lostDoor} of ${ext.length} outside doors cannot be reached from the street`);
@@ -67,7 +67,7 @@ for (const f of fs.readdirSync(tdir)) {
   if (!f.endsWith('.json')) continue; const [tx, tz] = f.slice(0, -5).split('_').map(Number);
   if (!Object.values(LM_DATA).some((D) => D.tile[0] === tx && D.tile[1] === tz)) continue;
   const t = JSON.parse(fs.readFileSync(tdir + f, 'utf8'));
-  (t.b || []).forEach((r, ri) => { if (r[12] && LANDMARKS[r[12]]) found[r[12]] = r;
+  (t.b || []).forEach((r, ri) => { if (r[12] && LANDMARKS[r[12]] && !(LM_DATA[r[12]].id && t.bi && t.bi[ri] !== LM_DATA[r[12]].id)) found[r[12]] = r;
     // a record that gets its key only with the next world build (LM_DATA.id): found by its map id, given the key here
     for (const [k, D] of Object.entries(LM_DATA)) if (D.id && t.bi && t.bi[ri] === D.id && D.tile[0] === tx && D.tile[1] === tz && !found[k]) { const c = r.slice(); c[12] = k; found[k] = c; } });
 }
@@ -86,10 +86,10 @@ for (const key of Object.keys(LANDMARKS)) {
   assert.ok(tr[1] < tr[0] * 0.5, `${key}: lod1 should be well under lod0`);
   const w = walkCheck(bp, spec, key);
   const g0 = new G(), st = assemble(g0, bp, 0, 'ext'), furn = st.furniture.length;
-  assert.ok(furn >= 5, `${key}: ground floor nearly empty (${furn} pieces of furniture)`);
+  assert.ok(furn >= 5 || bp.openLandmark, `${key}: ground floor nearly empty (${furn} pieces of furniture)`);
   const part = getPart('lm_' + key, 0); assert.ok(part.tris > 0, `${key}: part lm_${key} draws nothing`);
   // determinism
-  const again = pickGenerator(spec);
+  const again = pickGenerator(spec); for (let lod = 0; lod <= 2; lod++) assemble(new G(), again, lod, lod ? 'all' : 'ext'); assemble(new G(), again, 0, 'int'); assemble(new G(), again, 0, 'ext');   // the same steps as bp (assembling may open a door to a closed room)
   assert.equal(JSON.stringify(again.levels.map((L) => L.walls)), JSON.stringify(bp.levels.map((L) => L.walls)), `${key}: not deterministic`);
   console.log(`  ${key.padEnd(15)} ${nx}x${nz}  ext lod0 ${String(tr[0]).padStart(6)}  int ${String(ti).padStart(6)}  lod1 ${String(tr[1]).padStart(6)}  lod2 ${String(tr[2]).padStart(5)}  doors ${w.doors}  floor cells ${w.cells}  furniture ${furn}  collision segs ${w.segs}  ${ms} ms`);
 }
