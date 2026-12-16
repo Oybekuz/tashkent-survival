@@ -911,7 +911,9 @@ func Classify(m *Map, log func(...any)) *Classified {
 			}
 		}
 		to.LM = key
-		C.LmGeo[key] = MPoly{to.P}
+		if g := C.LmGeo[key]; g == nil || g.Area() < to.P.Area() {
+			C.LmGeo[key] = MPoly{to.P}
+		}
 	}
 	log("kinds ", kindCount)
 	return C
