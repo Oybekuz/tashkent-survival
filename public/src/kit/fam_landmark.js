@@ -25,6 +25,7 @@ defMaterial('lm_glass', { color: [0.06, 0.09, 0.11], rough: 0.08, metal: 0.9 });
 // ------------------------------------------------------------------------------------------------------------------------------
 export const LM_DATA = {
   forums: { tile: [0, 0], rec: { x: 240.8, z: 177.9, a: -2.493, nx: 76, nz: 58 }, poly: [169.2, 178.0, 259.6, 246.5, 312.3, 177.9, 222.0, 109.4] },
+  navoi: { tile: [-3, 0], rec: { x: 84.4, z: 213.5, a: 0.296, nx: 70, nz: 31 }, poly: [-738.7, 212.9, -730.2, 215.5, -732.5, 222.9, -655.4, 246.3, -654.8, 244.2, -641.5, 248.3, -639.6, 242.2, -637.4, 242.8, -629.0, 215.4, -631.2, 214.7, -629.2, 208.4, -642.5, 204.4, -641.8, 202.1, -718.8, 178.6, -721.1, 186.2, -729.6, 183.6] },
   hotel_uz: { tile: [1, -1], rec: { x: -1.1, z: 233.1, a: 1.485, nx: 60, nz: 25 }, poly: [233.2, -60.5, 248.5, -24.1, 248.7, -16.4, 239.9, 17.1, 258.2, 21.8, 268, -14, 273.6, -14.3, 272.5, -33.1, 264.1, -32.6, 248.8, -67.5] },
 };
 
@@ -64,7 +65,7 @@ export function wallQuad(g, mat, A, B, y0, y1, n, o = {}) {
   g.quad(mat, [P[0], y0, P[1]], [Q[0], y0, Q[1]], [Q[0], y1, Q[1]], [P[0], y1, P[1]], { color: o.color, uv: [[u0, y0], [u0 + L, y0], [u0 + L, y1], [u0, y1]] });
 }
 // side walls of an outline (outward) and its flat caps (earcut, any simple outline)
-export function extrude(g, mat, P, y0, y1, o = {}) { for (const f of facets(P)) wallQuad(g, mat, f.a, f.b, y0, y1, f.n, o); }
+export function extrude(g, mat, P, y0, y1, o = {}) { facets(P).forEach((f, i) => { if (!(o.skip && o.skip(f, i))) wallQuad(g, mat, f.a, f.b, y0, y1, f.n, o); }); }
 export function cap(g, mat, P, y, up, o = {}) {
   const flat = []; for (const p of P) flat.push(p[0], p[1]); const t = Earcut.triangulate(flat, null, 2), col = o.color || [1, 1, 1];
   for (let k = 0; k < t.length; k += 3) {
@@ -325,3 +326,90 @@ defLandmark('forums', {
     return bp;
   },
 });
+
+// an arch curve over [ua, ub] from the springing ys to the crown ya: pointed (two arcs, equilateral) or round
+export function archPts(ua, ub, ys, ya, pointed, n) {
+  const r = (ub - ua) / 2, um = (ua + ub) / 2, out = [];
+  for (let i = 0; i <= 2 * n; i++) { const u = ua + (ub - ua) * i / (2 * n);
+    const y = pointed ? ys + Math.sqrt(Math.max(0, 4 * r * r - (i <= n ? ub - u : u - ua) ** 2)) / (Math.sqrt(3) * r) * (ya - ys) : ys + Math.sqrt(Math.max(0, 1 - ((u - um) / r) ** 2)) * (ya - ys);
+    out.push([u, Math.min(ya, y)]); }
+  return out;
+}
+// An arcade on a facet frame (x along the facade, z outward): n bays between u0 and u1, piers pw wide, arches springing at ys with the
+// crown at ya, solid above to yt; depth d (from z = -d to 0). back: glass at z = -d (a blind arcade / glazed loggia) or nothing
+// (an open loggia). Returns the pier rectangles [u0, u1] for collision.
+export function arcade(g, lod, o) {
+  const { u0, u1, n, y0 = 0, ys, ya, yt, d, pw, mat, col, pointed = false, back = null } = o, bw = (u1 - u0 - (n + 1) * pw) / n, piers = [];
+  const dark = col.map((v) => v * 0.85);
+  for (let k = 0; k <= n; k++) { const a = u0 + k * (bw + pw); piers.push([a, a + pw]); g.box(mat, a, y0, -d, a + pw, yt, 0, { skip: 'y' + (k === 0 ? '' : '') + (back ? 'z' : ''), color: col }); }
+  for (let k = 0; k < n; k++) {
+    const ua = u0 + pw + k * (bw + pw), ub = ua + bw;
+    if (lod >= 2) { g.box(mat, ua, ys + (ya - ys) * 0.6, -0.05, ub, yt, 0, { only: 'Z', color: col }); continue; }
+    const P = archPts(ua, ub, ys, ya, pointed, lod ? 2 : 4);
+    for (let i = 0; i < P.length - 1; i++) { const [a0, c0] = P[i], [a1, c1] = P[i + 1];
+      g.quad(mat, [a0, c0, 0], [a1, c1, 0], [a1, yt, 0], [a0, yt, 0], { color: col });
+      g.quad(mat, [a0, c0, -d], [a1, c1, -d], [a1, c1, 0], [a0, c0, 0], { color: dark });
+      if (!back && !lod) g.quad(mat, [a1, c1, -d], [a0, c0, -d], [a0, yt, -d], [a1, yt, -d], { color: col }); }
+    if (back) g.box(back, ua, y0, -d - 0.02, ub, ya, -d, { only: 'Z' });
+  }
+  if (!back && lod < 2) g.box(mat, u0, yt - 0.01, -d, u1, yt, 0, { only: 'y', color: dark });
+  return piers;
+}
+// a cornice band round an outline
+export function cornice(g, P, y, h, out, mat, col) { for (const f of facets(P)) { g.push(facetM(f)); g.box(mat, -out, y, -0.2, f.L + out, y + h, out, { skip: 'z', color: col }); g.pop(); } }
+
+// ==============================================================================================================================
+// Navoi Theater (1947, A. Shchusev): symmetric buff-stone theatre; the main front toward Theatre Square (+x here) with an open
+// loggia of five tall arches, side fronts of blind arcades over the ground storey, the stage tower rising behind the auditorium.
+// ==============================================================================================================================
+const NAV_COL = hex(0xe8d2b0).map((v) => v * 1.32), NAV_TRIM = hex(0xf0e6d6).map((v) => v * 1.3);
+defStyle('lm_navoi', { ext: 'plaster', extTint: NAV_COL, int: 'plaster_white', plinth: 'marble', plinthTint: [0.75, 0.68, 0.6], plinthH: 0.5, trim: 'marble', trimTint: NAV_TRIM,
+  floor: 'marble', floorTint: [0.85, 0.75, 0.62], frames: [hex(0x5a4030)], glassLit: 0.3, window: { w: 1.0, h: 2.6, sill: 0.9 } });
+const NAV = { gh: 6.0, base: 0.6, body: 19.5, front: 16.5, back: 13.5, tower: 29, pi: 64 };
+defLandmark('navoi', {
+  height: 32,
+  model(F) {
+    const phys = new Phys(), W = F.W, X0 = 9.3, X1 = 89, XF = NAV.pi * CELL, XE = 103, e = 0.4;
+    const body = [[X0, e], [X1, e], [X1, F.D - e], [X0, F.D - e]], front = [[X1 - 0.5, 3.0], [XE - e, 3.0], [XE - e, F.D - 2.7], [X1 - 0.5, F.D - 2.7]], back = [[e, 8.5], [X0 + 0.5, 8.5], [X0 + 0.5, 38.4], [e, 38.4]];
+    const tower = [[30, 8.5], [52, 8.5], [52, 38], [30, 38]], yb = NAV.base + NAV.gh;
+    // loggia: piers on the front edge (open), its floor at base height, steps to the square
+    const lf = { a: [XE - e, 3.0], u: [0, 1], n: [1, 0], L: F.D - 5.7 }, depth = XE - e - XF;
+    const piersL = []; { const pw = 2.2, n = 5, bw = (lf.L - 8 - (n + 1) * pw) / n; for (let k = 0; k <= n; k++) piersL.push([4 + k * (bw + pw), 4 + k * (bw + pw) + pw]); }
+    for (const [a, b] of piersL) phys.post(XE - e - 1.0, 3.0 + (a + b) / 2, 1.0, NAV.base, 13, [1, 0], (b - a) / 2);
+    phys.post(XE - e - depth / 2, 3.0 + 2, depth / 2, NAV.base, 13); phys.post(XE - e - depth / 2, F.D - 2.7 - 2, depth / 2, NAV.base, 13);   // the loggia's end walls
+    phys.floor((XF + XE - e) / 2, F.D / 2, [1, 0], (XE - e - XF) / 2, (F.D - 5.7) / 2, NAV.base);
+    steps({ push() {}, pop() {}, box() {} }, 0, [W - e, 9.3], [W - e, 37.6], [1, 0], NAV.base, 4, 0.5, NAV_TRIM, phys);
+    function draw(g, lod) {
+      const m = 'plaster', C = NAV_COL, T = NAV_TRIM;
+      // main body over the grid storey (its walls from the ground at lod 2), roofs, cornices
+      extrude(g, m, body, lod >= 2 ? 0 : yb, NAV.body, { color: C, skip: (f) => lod < 2 && Math.abs(f.n[1]) > 0.5 }); cap(g, 'concrete_cracked', body, NAV.body + 1.2, true, { color: [0.62, 0.6, 0.56] });
+      extrude(g, m, back, lod >= 2 ? 0 : yb, NAV.back, { color: C }); cap(g, 'concrete_cracked', back, NAV.back + 0.8, true, { color: [0.62, 0.6, 0.56] });
+      extrude(g, m, tower, NAV.body, NAV.tower, { color: C }); cap(g, 'concrete_cracked', tower, NAV.tower + 0.6, true, { color: [0.6, 0.6, 0.58] });
+      if (lod < 2) { cornice(g, body, NAV.body, 1.2, 0.5, 'marble', T); cornice(g, back, NAV.back, 0.8, 0.3, 'marble', T); cornice(g, tower, NAV.tower, 0.6, 0.3, 'marble', T); cornice(g, body, yb - 0.3, 0.5, 0.25, 'marble', T); }
+      // blind arcades along the long fronts and the back block (glass behind: the upper foyers and galleries)
+      for (const f of facets(body)) { if (Math.abs(f.n[1]) < 0.5) continue; g.push(facetM(f)); arcade(g, lod, { u0: 1.5, u1: f.L - 1.5, n: 13, y0: yb, ys: yb + 7.5, ya: yb + 10.0, yt: NAV.body, d: 0.7, pw: 1.4, mat: m, col: C, back: 'lm_glass' }); g.pop(); }
+      // the main front: block with the five-arch loggia (open), an attic band with a relief panel
+      extrude(g, m, front, lod >= 2 ? 0 : NAV.base, NAV.front, { color: C, skip: (f) => lod < 2 && f.n[0] > 0.5 }); cap(g, 'concrete_cracked', front, NAV.front + 1.0, true, { color: [0.62, 0.6, 0.56] });
+      if (lod < 2) cornice(g, front, NAV.front, 1.0, 0.45, 'marble', T);
+      g.push(M.mul(facetM(lf), M.translate(0, 0, -0.02))); arcade(g, lod, { u0: 4, u1: lf.L - 4, n: 5, y0: NAV.base, ys: 9.0, ya: 12.6, yt: NAV.front, d: 1.6, pw: 2.2, mat: m, col: C });
+      if (!lod) { g.box('marble', 4, 13.4, 0, lf.L - 4, 13.7, 0.25, { skip: 'z', color: T }); for (let k = 0; k < 9; k++) g.box('marble', 6 + k * (lf.L - 12) / 8 - 0.5, 14.1, 0, 6 + k * (lf.L - 12) / 8 + 0.5, 15.9, 0.15, { skip: 'yz', color: T }); }
+      g.pop();
+      if (lod < 2) { cap(g, m, [[XF, 3.0], [XE - e - 1.6, 3.0], [XE - e - 1.6, F.D - 2.7], [XF, F.D - 2.7]], 13.0, false, { color: C.map((v) => v * 0.8) });       // loggia ceiling
+        g.box('marble', XF, -0.4, 3.0, XE - e, NAV.base, F.D - 2.7, { only: 'Y', color: [0.95, 0.9, 0.82] });
+        steps(g, lod, [W - e, 9.3], [W - e, 37.6], [1, 0], NAV.base, 4, 0.5, T); }
+      // the loggia's end walls
+      for (const z of [3.0, F.D - 2.7]) g.box(m, XF, NAV.base, Math.min(z, z + (z < 10 ? 4 : -4)), XE - e, 13, Math.max(z, z + (z < 10 ? 4 : -4)), { skip: 'y', color: C });
+    }
+    return { draw, phys };
+  },
+  grid(spec) {
+    const { nx, nz } = spec, fm = new Uint8Array(nx * nz);
+    for (let j = 0; j < nz; j++) for (let i = 0; i < NAV.pi; i++) { const x = (i + 0.5) * CELL, z = (j + 0.5) * CELL; const inn = x < 8.5 ? z > 9.5 && z < 37.5 : x < 89 ? z > 1.0 && z < 45.5 : z > 3.5 && z < 43.5; if (inn) fm[i + j * nx] = spec.mask[i + j * nx]; }
+    const piece = (i, j, axis, face, side) => (side === 'right' ? 'win_tall' : axis === 0 ? 'relig_arch_win' : 'win');
+    const zc = nz * CELL / 2, X = NAV.pi * CELL;
+    const doors = [[X, zc], [X, zc - 7.5], [X, zc + 7.5], [X, zc - 13.5], [X, zc + 13.5], [0, zc], [40, 0], [40, nz * CELL], [75, 0], [75, nz * CELL]];
+    const typeAt = (i, j, n) => (i >= 50 ? 'lm_foyer' : i >= 20 && j >= 6 && j < 25 ? 'lm_hall' : n <= 3 ? 'bath' : n <= 30 ? 'office' : 'storage');
+    return hall(spec, cellsKeep(fm, nx, nz), { style: 'lm_navoi', h: NAV.gh, base: NAV.base, piece, doors, door: 'relig_arch_door', cuts: [[1, 50, 6], [1, 20, 6], [0, 6, 6], [0, 25, 6]], typeAt });
+  },
+});
+function cellsKeep(m, nx, nz) { return keepLargest(m, nx, nz); }
