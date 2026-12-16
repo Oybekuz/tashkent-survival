@@ -3,6 +3,13 @@
 Everything needed to continue is in the repository. Worker plans that were not yet code are in `design/wip/<name>/PLAN.md`
 (written on pause); unmerged code and old versions are kept beside them.
 
+## 2026-12-16 (end of day): open items for the next session
+- Amir Temur statue (fam_statue.js) is a first version; owner wants a faithful, highly detailed copy. Against the photos
+  (design/progress/landmarks/timur_compare.jpg, local): the rider's right arm points too steeply up (real: forward, nearly
+  level), the plinth is too low and wide (real: tall polished red granite block, thin cornice, low base step), the horse is
+  blobby (bigger head, arched neck, muscular legs and barrel), the cloak is a thin flag (real: heavy drape over the horse's back).
+- Models for Pakhtakor stadium and the Magic City castle (their map buildings now carry the keys).
+
 ## 2026-12-16: built doors and windows, pitched roofs, more door leaves, locks (owner's list)
 - Built doors / windows take planks (side kept), bolts (from one side; the other side pries with a crowbar), windows open /
   shut / smash / clear; open or broken ones are climbed through, zombies too (server/game/builtopen.go, HANDOFF 13i).
