@@ -33,7 +33,7 @@ export class Zombies {
   }
 
   // ------------------------------------------------------------------ puppets
-  // a record for a server zombie (public/src/mp.js zSnapshot); rnd is seeded by its look, so every browser draws it the same (keep the
+  // a record for a server zombie (public/src/mp.js zSample); rnd is seeded by its look, so every browser draws it the same (keep the
   // order of the rnd() calls)
   make(x, z, rnd, o = {}) {
     if (!this.free.length) return null;

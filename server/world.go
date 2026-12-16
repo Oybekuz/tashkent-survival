@@ -12,6 +12,7 @@ package main
 // Server -> client:
 //   {t:"welcome", id, name, seed, clock, spawn, players, gens}
 //   {t:"players", p:[[id, x, y, z, yaw, pitch, flags], ...]}    players near me (10 per second, within VIEW metres); flags: see client.flags
+//                                                                (game clients get them as a binary message instead: zsnap.go)
 //   {t:"join", id, name}  {t:"leave", id}
 //   {t:"pwear", id, w:"head,torso,legs,feet,hands,back"}   what a player near me wears (item ids; sent when it changes)
 //   {t:"tiles", states:{tile: state}}  {t:"set", tile, path, value, by}  {t:"gens", gens}
@@ -64,6 +65,7 @@ type client struct {
 	chatT               time.Time
 	wearK               string           // what it wears (wearKey), worked out twice a second
 	wearSent            map[int64]string // what this client was last told the others wear
+	pk                  map[int64]*psent // game clients: the players it was told about and what it was last sent (zsnap.go)
 }
 
 type inbound struct {
@@ -256,6 +258,19 @@ func (w *World) send(c *client, m msg) {
 	select {
 	case c.out <- enc(m):
 	default: // a client that cannot keep up is dropped rather than slowing the world down
+		c.closed = true
+		close(c.out)
+	}
+}
+
+// sendRaw: an encoded message (binary when it does not start with '{', see the writer in serveWS).
+func (w *World) sendRaw(c *client, b []byte) {
+	if c.closed {
+		return
+	}
+	select {
+	case c.out <- b:
+	default:
 		c.closed = true
 		close(c.out)
 	}
@@ -500,27 +515,36 @@ func (w *World) broadcastPositions() {
 		}
 	}
 	for _, c := range w.clients {
-		list := [][]float64{}
-		for _, o := range w.clients {
-			if o == c {
-				continue
+		var near []int64
+		if c.game { // game clients: binary, only what changed (zsnap.go)
+			var b []byte
+			if b, near = w.playersMsg(c, uint32(w.ptick)); b != nil {
+				w.sendRaw(c, b)
 			}
-			d := math.Hypot(o.x-c.x, o.z-c.z)
-			if d > VIEW || (d > 120 && (w.ptick+o.id)%2 != 0) || (d > 250 && (w.ptick+o.id)%4 != 0) {
-				continue
+		} else {
+			list := [][]float64{}
+			for _, o := range w.clients {
+				if o == c {
+					continue
+				}
+				d := math.Hypot(o.x-c.x, o.z-c.z)
+				if d > VIEW || (d > 120 && (w.ptick+o.id)%2 != 0) || (d > 250 && (w.ptick+o.id)%4 != 0) {
+					continue
+				}
+				list = append(list, []float64{float64(o.id), r2(o.x), r2(o.y), r2(o.z), r3(o.yaw), r3(o.pitch), o.flags()})
+				near = append(near, o.id)
 			}
-			list = append(list, []float64{float64(o.id), r2(o.x), r2(o.y), r2(o.z), r3(o.yaw), r3(o.pitch), o.flags()})
-		}
-		if len(list) > 0 {
-			w.send(c, msg{"t": "players", "p": list})
+			if len(list) > 0 {
+				w.send(c, msg{"t": "players", "p": list})
+			}
 		}
 		// what the players in the list wear, when this client has not been told yet (others draw them in those clothes)
 		if w.ptick%5 == 0 {
 			if c.wearSent == nil {
 				c.wearSent = map[int64]string{}
 			}
-			for _, r := range list {
-				o := w.clients[int64(r[0])]
+			for _, id := range near {
+				o := w.clients[id]
 				if o != nil && o.wearK != "" && c.wearSent[o.id] != o.wearK {
 					c.wearSent[o.id] = o.wearK
 					w.send(c, msg{"t": "pwear", "id": o.id, "w": o.wearK})
@@ -566,7 +590,11 @@ func (w *World) serveWS(rw http.ResponseWriter, r *http.Request) {
 					return
 				}
 				_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
-				if conn.WriteMessage(websocket.TextMessage, b) != nil {
+				kind := websocket.TextMessage
+				if len(b) > 0 && b[0] != '{' { // binary messages (zsnap.go)
+					kind = websocket.BinaryMessage
+				}
+				if conn.WriteMessage(kind, b) != nil {
 					return
 				}
 			case <-ping.C:

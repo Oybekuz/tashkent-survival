@@ -45,8 +45,10 @@ function start(i, tok) {
   const spawn = () => { b.pos = spawnPoint(i); send({ t: 'spawn', ...b.pos, occ: 'builder' }); b.subs.clear(); b.tile = ''; };
   b.ws.onopen = () => { b.open = true; };
   b.ws.onclose = () => { b.open = false; };
+  b.ws.binaryType = 'arraybuffer';
   b.ws.onmessage = (e) => {
-    const s = typeof e.data === 'string' ? e.data : ''; stats.msgs++; stats.bytes += s.length; let m; try { m = JSON.parse(s); } catch { return; }
+    if (typeof e.data !== 'string') { const n = e.data.byteLength, k = new Uint8Array(e.data, 0, 1)[0] === 2 ? 'players' : 'z'; stats.msgs++; stats.bytes += n; stats.types[k] = (stats.types[k] || 0) + n; return; }   // binary: zombies and players near (server/zsnap.go)
+    const s = e.data; stats.msgs++; stats.bytes += s.length; let m; try { m = JSON.parse(s); } catch { return; }
     stats.types[m.t] = (stats.types[m.t] || 0) + s.length;
     if (m.t === 'welcome') { if (m.char && !m.char.dead && m.spawn) b.pos = { x: m.spawn.x, y: m.spawn.y, z: m.spawn.z }; else spawn(); }
     else if (m.t === 'fix') { stats.fixes++; if (b.pos) { b.pos = { x: m.x, y: m.y, z: m.z }; b.yaw += 1.57 + Math.random() * 3.14; } }

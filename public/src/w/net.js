@@ -56,7 +56,7 @@ function figure(name, hue, tagOnly) {
 }
 
 export class Net {
-  // hooks: { onWelcome(w), onSet(tile, path, value, mine), onTiles(states), onGens(gens), onClock(c), onChat(name, text), onKick(reason), onStatus(text) }
+  // hooks: { onWelcome(w), onSet(tile, path, value, mine), onTiles(states), onGens(gens), onClock(c), onChat(name, text), onKick(reason), onStatus(text), onBinary(arrayBuffer) }
   // opts.mode 'game': the game client (server-side simulation, server/gamenet.go); messages Net does not know go to hooks.onGame
   constructor(scene, session, hooks, opts = {}) {
     this.mode = opts.mode || ''; this.scene = scene; this.session = session; this.h = hooks; this.others = new Map(); this.id = null; this.subbed = new Set(); this.sendT = 0; this.ready = false;
@@ -64,7 +64,8 @@ export class Net {
   }
   connect() {
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?token=${encodeURIComponent(this.session.token)}${this.mode ? '&mode=' + this.mode : ''}`); this.ws = ws;
-    ws.onmessage = (e) => { this.quiet = 0; let m; try { m = JSON.parse(e.data); } catch (x) { return; } this.onMsg(m); };
+    ws.binaryType = 'arraybuffer';                               // the game server's zombie updates are binary (server/zsnap.go)
+    ws.onmessage = (e) => { this.quiet = 0; if (typeof e.data !== 'string') { if (new Uint8Array(e.data, 0, 1)[0] === 2) this.playersBin(e.data); else if (this.h.onBinary) this.h.onBinary(e.data); return; } let m; try { m = JSON.parse(e.data); } catch (x) { return; } this.onMsg(m); };
     ws.onclose = (e) => {
       this.ready = false; this.h.onStatus && this.h.onStatus('disconnected');
       if (this.kicked) return;
@@ -77,7 +78,7 @@ export class Net {
   send(m) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); }
   onMsg(m) {
     switch (m.t) {
-      case 'welcome': this.id = m.id; this.ready = true; this.backoff = 0; for (const p of m.players) this.add(p.id, p.name, p); this.subbed.clear(); this.h.onWelcome && this.h.onWelcome(m); break;
+      case 'welcome': this.id = m.id; this.ready = true; this.backoff = 0; this.pq = new Map(); for (const p of m.players) this.add(p.id, p.name, p); this.subbed.clear(); this.h.onWelcome && this.h.onWelcome(m); break;
       case 'join': this.add(m.id, m.name); this.h.onJoin && this.h.onJoin(m.name); break;
       case 'leave': { const o = this.others.get(m.id); if (o) { this.scene.remove(o.g); this.others.delete(m.id); this.h.onLeave && this.h.onLeave(o.name); } break; }
       case 'players': for (const [id, x, y, z, yaw, pitch, fl] of m.p) { const o = this.others.get(id); if (o) { o.tx = x; o.ty = y; o.tz = z; o.tyaw = yaw; o.pitch = pitch || 0; o.fl = fl || 0; o.seen = performance.now(); if (!o.placed) { o.g.position.set(x, y, z); o.placed = true; } } } break;
@@ -88,6 +89,23 @@ export class Net {
       case 'chat': this.h.onChat && this.h.onChat(m.name, m.text); break;
       case 'kick': this.kicked = true; this.h.onKick && this.h.onKick(m.reason); break;
       default: this.h.onGame && this.h.onGame(m);
+    }
+  }
+  // other players near (game server, binary: server/zsnap.go): per player only what changed; the figures ease toward it
+  playersBin(buf) {
+    const v = new DataView(buf), now = performance.now(), Q = this.pq || (this.pq = new Map()); let o = 5;
+    while (o < v.byteLength) {
+      let id = 0, mul = 1, b; do { b = v.getUint8(o++); id += (b & 127) * mul; mul *= 128; } while (b & 128);
+      const f = v.getUint8(o++);
+      if (f & 32) { Q.delete(id); const p = this.others.get(id); if (p) p.seen = -1e9; continue; }   // out of range
+      const q = Q.get(id) || { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, fl: 0 }; Q.set(id, q);
+      if (f & 1) { q.x = v.getInt32(o, true); q.y = v.getInt32(o + 4, true); q.z = v.getInt32(o + 8, true); o += 12; }
+      else if (f & 2) { q.x += v.getInt16(o, true); q.y += v.getInt16(o + 2, true); q.z += v.getInt16(o + 4, true); o += 6; }
+      if (f & 4) { q.yaw = v.getUint16(o, true); q.pitch = v.getInt16(o + 2, true); o += 4; }
+      if (f & 8) { q.fl = v.getUint16(o, true); o += 2; }
+      const p = this.others.get(id); if (!p) continue;
+      p.tx = q.x / 100; p.ty = q.y / 100; p.tz = q.z / 100; p.tyaw = q.yaw * Math.PI / 32768; p.pitch = q.pitch / 10000; p.fl = q.fl; p.seen = now;
+      if (!p.placed) { p.g.position.set(p.tx, p.ty, p.tz); p.placed = true; }
     }
   }
   add(id, name, p) {
@@ -114,7 +132,7 @@ export class Net {
     for (const o of this.others.values()) {
       const g = o.g; g.position.x += (o.tx - g.position.x) * k; g.position.y += (o.ty - g.position.y) * k; g.position.z += (o.tz - g.position.z) * k;
       let d = o.tyaw - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * k;
-      g.visible = performance.now() - o.seen < 3000;               // out of range (the server stops sending): hide
+      g.visible = performance.now() - o.seen < 5000;               // out of range (the server says so, or stops sending): hide
     }
     if (this.ready && world) {
       const want = []; for (const [key, t] of world.tiles) if (t.state === 'ready' && !this.subbed.has(key)) { this.subbed.add(key); want.push(key); }
