@@ -1245,11 +1245,15 @@ func (s *Sim) doThump(z *Zombie, dt float64) {
 	}
 	th.T = 0.75 + s.rng.Float64()*0.5
 	if rt, ok := sg.Owner().(*BuiltRT); ok { // a piece players built (build.go)
-		if !ThumpsBuilt(sg) || (rt.P.K == "door" && rt.P.Open) {
+		if !ThumpsBuilt(sg) || (rt.P.K == "door" && rt.P.Open && rt.P.Bars == 0) {
 			z.Thump = nil
 			return
 		}
-		s.HitBuilt(rt, 5+s.rng.Float64()*6)
+		if climb, x, zz := s.zombieOnBuilt(rt, z.X, z.Z); climb { // an open or broken built window: through it
+			z.Thump = nil
+			z.State, z.Climb = "climb", &climbT{0, z.X, z.Z, x, zz}
+			s.emit(Event{T: "sound", S: "climb", X: z.X, Y: z.Y + 1, Z: z.Z, V: 0.6})
+		}
 		return
 	}
 	if sg.Type == SegDoor {

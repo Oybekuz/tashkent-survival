@@ -472,9 +472,10 @@ class Game {
       if (d.bars > 0) A.push(['Remove a plank', () => this.unbar(t, 'door', i)]);
       else if (d.open) A.push(['Close door', () => { W.setDoorOpen(t, i, false); this.audio.play('doorClose', d.cx, d.cz); this.noise(d.cx, d.cz, 5, 'door'); }]);
       else if (d.locked && out) {
-        if (P.inv.some((it) => ITEMS[it.id].pry)) A.push(['Pry open with crowbar', () => P.startAction('Prying the door', 3.6 - P.lv('strength') * 0.15, () => { d.locked = 0; W.setDoorOpen(t, i, true); this.audio.play('doorOpen', d.cx, d.cz); this.noise(d.cx, d.cz, 7, 'door'); }, { sound: 'locked', loop: 0.9 })]);
+        if (P.inv.some((it) => ITEMS[it.id].pry)) A.push(['Pry open with crowbar', () => this.build.pry({ tile: t.key, i })]);   // the server times it and opens it (gamebuild.go buildPry)
         A.push(['Try the door', () => { this.audio.play('locked', d.cx, d.cz); this.noise(d.cx, d.cz, 6, 'door'); this.msg('Locked. Break a window, pry it, or batter it down.', 'warn'); }]);
       } else A.push([d.locked ? 'Unlock and open' : 'Open door', () => { d.locked = 0; W.setDoorOpen(t, i, true); this.audio.play('doorOpen', d.cx, d.cz); this.noise(d.cx, d.cz, 6, 'door'); }]);
+      if (!d.open && !d.locked && !d.bars && !out) A.push(['Lock door', () => { this.mp.send({ t: 'build', op: 'lock', tile: t.key, i, on: true }); this.audio.play('locked', d.cx, d.cz, 0.5); }]);   // from the inside (server: LockDoor)
       if (!d.open && d.bars < 4 && this.canBarricade()) A.push(['Barricade with a plank', () => this.bar(t, 'door', i)]);
     } else if (tg.type === 'window') {
       // tap E: the first entry; hold E: climb through (windowHold). States: 0 closed, 1 open, 2 broken, 3 glass cleared out

@@ -454,6 +454,9 @@ func (s *Sim) windowPass(hx, hz, y float64) bool {
 			if t == nil {
 				continue
 			}
+			if s.builtWindowPass(t, hx, hz, y) { // a window players built (builtopen.go)
+				return true
+			}
 			for _, w := range t.Wins {
 				if w.State == 0 || w.Bars > 0 || w.Grille || math.Abs(w.X-hx) > 2 || math.Abs(w.Z-hz) > 2 {
 					continue

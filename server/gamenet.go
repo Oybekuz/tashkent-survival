@@ -8,6 +8,7 @@ package main
 //   {t:"spawn", x, y, z, occ}                      start a new character of this occupation here (only when new or dead)
 //   {t:"gsub", tiles:[..]}                         send me the game state of these tiles
 //   {t:"door", tile, i, open}  {t:"win", tile, i, state}  {t:"bars", tile, kind, i, n}  {t:"bash", tile, kind (door|win), i, dmg}
+//   {t:"bash", kind:"built", id, dmg}               a blow on a piece players built (its planks, its glass, the piece)
 //   {t:"zdmg", id, dmg, dx, dz, knock, push, head, legs, crit, gun, stab}   my blow / shot hit this zombie
 //   {t:"zshove", id, dx, dz, power}
 //   {t:"noise", x, z, r, kind}
@@ -277,25 +278,12 @@ func (w *World) onGameMsg(c *client, m msg) {
 			return
 		}
 		open := boolv(m, "open")
-		if open && d.Locked && boolv(m, "unlock") { // opened from the inside, or pried with a crowbar from outside
-			outside := (p.X-d.CX)*d.NX+(p.Z-d.CZ)*d.NZ > 0
-			pry := false
-			if g.ch != nil {
-				for _, it := range g.ch.Inv {
-					if game.Items[it.ID].Pry != 0 {
-						pry = true
-					}
-				}
-			}
-			if outside && !pry {
+		if open && d.Locked && boolv(m, "unlock") { // unlocked from the inside (from outside it is forced: build op "pry", gamebuild.go)
+			if (p.X-d.CX)*d.NX+(p.Z-d.CZ)*d.NZ > 0 {
 				w.send(c, msg{"t": "ev", "e": []game.Event{game.DoorEvent(d)}})
 				return
 			}
 			d.Locked = false
-			if outside && g.ch != nil {
-				g.ch.AddXP("strength", 6)
-				w.charAfter(c)
-			}
 		}
 		if !w.sim.SetDoorOpen(d, open) {
 			w.send(c, msg{"t": "ev", "e": []game.Event{game.DoorEvent(d)}}) // refused: tell the client the real state
@@ -379,7 +367,7 @@ func (w *World) onGameMsg(c *client, m msg) {
 		t := w.tileOf(m)
 		i, _ := num(m, "i")
 		dmg, _ := num(m, "dmg")
-		if t == nil || g.hitT < 1 {
+		if (t == nil && str(m, "kind") != "built") || g.hitT < 1 {
 			return
 		}
 		g.hitT--
@@ -409,6 +397,13 @@ func (w *World) onGameMsg(c *client, m msg) {
 			if d := t.Doors[int(i)]; near(p, d.CX, d.Y, d.CZ, 3.2) {
 				w.sim.HitDoor(d, dmg, tool)
 				hit = true
+			}
+		} else if str(m, "kind") == "built" { // a piece players built: planks, glass, the piece itself (game/builtopen.go)
+			if rt := w.sim.Map.FindBuilt(str(m, "id"), p.X, p.Z); rt != nil {
+				if mx, mz := rt.P.Mid(); near(p, mx, rt.P.Y, mz, 3.2) {
+					w.sim.BashBuilt(rt, dmg, tool)
+					hit = true
+				}
 			}
 		} else if str(m, "kind") == "win" && int(i) >= 0 && int(i) < len(t.Wins) { // planks over a window, broken from either side
 			if wi := t.Wins[int(i)]; wi.Bars > 0 && near(p, wi.X, wi.Y0, wi.Z, 3.2) {

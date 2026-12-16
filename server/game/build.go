@@ -35,6 +35,11 @@ type Built struct {
 	Open bool    `json:"open,omitempty"` // doors
 	N    int     `json:"n,omitempty"`    // plank barricades: planks left (taken off one at a time)
 	By   int64   `json:"by,omitempty"`   // who built it
+	Bars int     `json:"bars,omitempty"` // doors, windows: planks nailed across (0..4, builtopen.go)
+	BS   int     `json:"bs,omitempty"`   // the side the planks are on: 1 the piece's normal side (-UZ, UX), -1 the other
+	Lock int     `json:"lock,omitempty"` // doors: bolted from this side (1 / -1, as BS); 0 not locked
+	W    int     `json:"w,omitempty"`    // windows: 0 closed, 1 open, 2 broken, 3 broken with the glass cleared out
+	H    int     `json:"h,omitempty"`    // gables: slope rows under it (its low corner is H x SlopeRise above its foot)
 }
 
 // BuiltRT: a loaded piece with its collision and surfaces.
@@ -44,7 +49,8 @@ type BuiltRT struct {
 	Tile  *Tile
 	Segs  []*Seg
 	Surfs []*Surf
-	leaf  *Seg // doors: the leaf (blocks when closed)
+	leaf  *Seg    // doors: the leaf (blocks when closed); windows: the sash (blocks walking always, climbed through when open)
+	barHP float64 // doors, windows: what the planks across it still take (0: not hit yet, Bars x 70)
 }
 
 // PieceDef: what a piece costs and needs (public/src/build.js has the same table for the menu).
@@ -72,6 +78,10 @@ var PieceDefs = map[string]*PieceDef{
 	"roof2":   {Name: "Plank roof 2 x 2", Planks: 10, Nails: 14, Tools: []string{"hammer", "saw"}, Skill: 2, Time: 16, XP: 40, HP: 360},
 	"roof3":   {Name: "Plank roof 3 x 3", Planks: 21, Nails: 30, Tools: []string{"hammer", "saw"}, Skill: 3, Time: 30, XP: 80, HP: 700},
 	"stairs":  {Name: "Wooden stairs", Planks: 8, Nails: 12, Tools: []string{"hammer", "saw"}, Skill: 3, Time: 14, XP: 40, HP: 200},
+	// pitched roofs per cell (slope.go): a sloped cell of roof rising SlopeRise across the cell in direction A, and the gable that
+	// closes the end of a row of slopes (a wall piece whose top follows the slope; A: bit 0 the axis, bit 1 the end that is high)
+	"slope": {Name: "Sloped roof", Planks: 3, Nails: 5, Tools: []string{"hammer", "saw"}, Skill: 2, Time: 7, XP: 16, HP: 130},
+	"gable": {Name: "Gable end", Planks: 2, Nails: 4, Tools: []string{"hammer", "saw"}, Skill: 2, Time: 6, XP: 12, HP: 140, Wall: true},
 }
 
 // Size: cells along each side of a floor / roof piece (roof2 = 2 x 2, roof3 = 3 x 3; others 1).
@@ -149,7 +159,7 @@ func (f GridFrame) Place(b *Built) {
 	switch {
 	case PieceDefs[b.K] != nil && PieceDefs[b.K].Wall:
 		b.X, b.Z = f.at(float64(b.I), float64(b.J))
-		if b.A == 0 {
+		if b.A&1 == 0 {
 			b.UX, b.UZ = f.UX, f.UZ
 		} else {
 			b.UX, b.UZ = -f.UZ, f.UX
@@ -162,6 +172,10 @@ func (f GridFrame) Place(b *Built) {
 		d := stairDir[b.A&3]
 		b.X, b.Z = f.at(float64(b.I)+0.5+d[0], float64(b.J)+0.5+d[1])
 		b.UX, b.UZ = f.UX*d[0]-f.UZ*d[1], f.UZ*d[0]+f.UX*d[1]
+	case b.K == "slope": // the cell's centre; u up the slope
+		d := stairDir[b.A&3]
+		b.X, b.Z = f.at(float64(b.I)+0.5, float64(b.J)+0.5)
+		b.UX, b.UZ = f.UX*d[0]-f.UZ*d[1], f.UZ*d[0]+f.UX*d[1]
 	}
 	b.X, b.Z = math.Round(b.X*1000)/1000, math.Round(b.Z*1000)/1000
 	b.UX, b.UZ = math.Round(b.UX*1e6)/1e6, math.Round(b.UZ*1e6)/1e6
@@ -171,7 +185,7 @@ func (f GridFrame) Place(b *Built) {
 func (b *Built) slots() []string {
 	y := strconv.Itoa(int(math.Round(b.Y * 10)))
 	if d := PieceDefs[b.K]; d != nil && d.Wall {
-		return []string{fmt.Sprintf("%s|%s|e|%d|%d|%d", b.G, y, b.I, b.J, b.A)}
+		return []string{fmt.Sprintf("%s|%s|e|%d|%d|%d", b.G, y, b.I, b.J, b.A&1)}
 	}
 	if b.K == "stairs" {
 		d := stairDir[b.A&3]
@@ -205,9 +219,15 @@ func wallSegs(b *Built) []segSpec {
 		return []segSpec{{0, BCell, 0, BStorey, 7, 0.13, false}}
 	case "barrier":
 		return []segSpec{{0, BCell, 0, 1.2, BlockMove, 0.12, false}}
-	case "window":
+	case "window": // the last one is the sash: it always stops walking; an open or broken window is climbed through (windowPass)
+		sash := BlockMove
+		if b.Bars >= 2 {
+			sash |= BlockSight
+		}
 		return []segSpec{{0, BCell, 0, 0.95, 7, 0.13, false}, {0, 0.3, 0.95, BStorey, 7, 0.13, false}, {1.2, BCell, 0.95, BStorey, 7, 0.13, false},
-			{0.3, 1.2, 2.35, BStorey, 7, 0.13, false}, {0.3, 1.2, 0.95, 2.35, BlockMove, 0.1, false}}
+			{0.3, 1.2, 2.35, BStorey, 7, 0.13, false}, {0.3, 1.2, 0.95, 2.35, sash, 0.1, true}}
+	case "gable":
+		return gableSegs(b)
 	case "door":
 		blk := 7
 		if b.Open {
@@ -228,6 +248,9 @@ func pieceSurfs(b *Built) []*Surf {
 	case "stairs":
 		k := BStorey / (3 * BCell)
 		return []*Surf{{Cx: b.X, Cz: b.Z, Ux: b.UX, Uz: b.UZ, Hx: 1.5 * BCell, Hz: 0.72, Y: b.Y + BStorey/2, Gx: b.UX * k, Gz: b.UZ * k}}
+	case "slope":
+		k := SlopeRise / BCell
+		return []*Surf{{Cx: b.X, Cz: b.Z, Ux: b.UX, Uz: b.UZ, Hx: BCell/2 + 0.01, Hz: BCell/2 + 0.01, Y: b.Y + SlopeRise/2, Gx: b.UX * k, Gz: b.UZ * k}}
 	}
 	return nil
 }
@@ -396,7 +419,11 @@ func (s *Sim) CheckPlace(b *Built, by *Player) (why string, replace *BuiltRT) {
 	if m.TileAt(mx, mz) == nil {
 		return "Too far away.", nil
 	}
-	if math.Hypot(mx-by.X, mz-by.Z) > 3.6 || b.Y-by.Y > 3.3 || by.Y-b.Y > 1.6 { // (a roof goes on wall tops: at most a storey above)
+	up := 3.3 // (a roof goes on wall tops: at most a storey above; slopes and gables a row or two of slope higher)
+	if b.K == "slope" || b.K == "gable" {
+		up += 2 * SlopeRise
+	}
+	if math.Hypot(mx-by.X, mz-by.Z) > 3.6 || b.Y-by.Y > up || by.Y-b.Y > 1.6 {
 		return "Too far away.", nil
 	}
 	// the slot: free, or (walls on frames) taken by a frame
@@ -412,6 +439,8 @@ func (s *Sim) CheckPlace(b *Built, by *Player) (why string, replace *BuiltRT) {
 	h := BStorey
 	if b.K == "barrier" {
 		h = 1.2
+	} else if b.K == "gable" {
+		h = b.gableTop()
 	}
 	// in the metro: the piece's room, and the rules of building underground (metrobuild.go)
 	var sp *Space
@@ -444,6 +473,10 @@ func (s *Sim) CheckPlace(b *Built, by *Player) (why string, replace *BuiltRT) {
 		}
 		if g, ok := m.Ground(mx, mz); ok && g > b.Y+0.4 && sp == nil && m.BuildingAt(mx, mz) == nil {
 			return "The ground is in the way.", nil
+		}
+	} else if b.K == "slope" {
+		if why := s.checkSlope(b); why != "" {
+			return why, nil
 		}
 	} else {
 		cx, cz := b.X, b.Z
@@ -538,7 +571,7 @@ func (s *Sim) CheckPlace(b *Built, by *Player) (why string, replace *BuiltRT) {
 			u := ex*b.UX + ez*b.UZ
 			return u > -0.3 && u < BCell+0.3 && math.Abs(-ex*b.UZ+ez*b.UX) < 0.45
 		}
-		if b.IsDeck() && (y >= b.Y-0.05 || y < b.Y-1.9) {
+		if (b.IsDeck() || b.K == "slope") && (y >= b.Y-0.05 || y < b.Y-1.9) {
 			return false // standing on it is fine
 		}
 		if b.K == "stairs" && (y < b.Y-1.6 || y > b.Y+BStorey) {
@@ -600,23 +633,6 @@ func (s *Sim) RemoveBuilt(rt *BuiltRT, broke bool) {
 		s.emit(Event{T: "sound", S: "woodBreak", X: mx, Y: rt.P.Y + 1, Z: mz, V: 1})
 		s.Noise(mx, mz, 30, "crash", math.NaN())
 	}
-}
-
-// SetBuiltDoor opens / closes a built door.
-func (s *Sim) SetBuiltDoor(rt *BuiltRT, open bool) bool {
-	if rt.P.K != "door" || rt.P.Open == open || rt.leaf == nil {
-		return false
-	}
-	rt.P.Open = open
-	if open {
-		rt.leaf.Block = 0
-	} else {
-		rt.leaf.Block = 7
-	}
-	s.dirty(rt.Tile.Key)
-	mx, mz := rt.P.Mid()
-	s.emit(Event{T: "bp", X: mx, Y: rt.P.Y, Z: mz, Tile: rt.Tile.Key, S: rt.ID, B: rt.P})
-	return true
 }
 
 // HitBuilt: zombies batter a built piece; it breaks at 0 hp.
