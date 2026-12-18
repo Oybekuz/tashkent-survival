@@ -7,6 +7,18 @@ Everything needed to continue is in the repository. Worker plans that were not y
 - No building inside train cars (every car stays no-build, no doorway piece); roller shutters become lockable doors that roll up
   (done on branch `shutters`, below).
 
+## 2026-12-18: next in the plan (owner)
+- Firefox parity: the browser builds tiles with the same code as the server's Node tile generator (tools/gamegen.mjs). Chrome,
+  Edge and Opera share Node's engine (V8) and the parity test covers them; Firefox (SpiderMonkey) and Safari (JavaScriptCore)
+  were never tested. + - * / and sqrt are exact everywhere, but Math.sin / cos / atan2 / pow / exp may differ in the last bit,
+  which only matters where a yes / no decision sits on a threshold (a container or door the server does not have). Run the
+  parity test in Firefox (installed here at /usr/bin/firefox, no download). If tiles differ: own deterministic sin / cos in the
+  tile code, or the server sends those decisions.
+- Double-click hosting: Node is only needed on the machine that hosts a server (the city build's pads step and the server's tile
+  generator processes); players need only a browser. Plan: bundle an official portable Node per platform in per-platform zips
+  plus a small launcher (Tashkent.exe / tashkent) that builds the city on the first run, starts the server and opens the
+  browser. Waiting for the owner's OK to download the Node builds from nodejs.org.
+
 ## 2026-12-18: hip roofs, sliding market doors, panel block door leaves, roller shutters (branches roofs-doors, shutters)
 - Build mode: hip roof cells `hip` (outer corner), `valley` (inner corner of an L), `ridge` (ridge along the cell's middle, for
   roofs an odd number of cells wide) and `hipend` (end of such a ridge); same cost, support, collapse and rules as `slope`. Each
