@@ -35,6 +35,10 @@ No git? Download the ZIP from the green **Code** button on GitHub, unpack it, op
 
 ## Running a server for others
 
+- **One download** without Go: `node tools/package.mjs` packs the committed project with prebuilt programs for Linux,
+  Windows and macOS (x64 and ARM) into `dist/tashkent-survival-<date>-<commit>.zip`; unpacked, the start script needs only
+  Node.js.
+
 - **Settings** of the world (power, water, weather, zombie numbers, how long bodies stay: `zombies.corpseMinutes`, 0 = for
   ever) are in `data/game.json`, written with the defaults on the first start and re-read when it changes.
 - **HTTPS**: start the server with a certificate, e.g. from Let's Encrypt:

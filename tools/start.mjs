@@ -47,11 +47,21 @@ step('1. Checking what is installed');
 const nodeMajor = +process.versions.node.split('.')[0];
 if (nodeMajor < 20) fail(`Node.js ${process.version} is too old (20 or newer is needed).`, WIN ? ['winget install --id OpenJS.NodeJS.LTS -e', 'or download the LTS installer from https://nodejs.org'] : MAC ? ['brew install node', 'or download the LTS installer from https://nodejs.org'] : ['Install the LTS version from https://nodejs.org (or with your package manager / nvm).']);
 ok(`Node.js ${process.version}`);
+// a download with prebuilt programs (tools/package.mjs: bin/<platform>/) needs no Go; a git clone builds them with Go
+const PRE = path.join(ROOT, 'bin', `${process.platform}-${process.arch}`), EXE = WIN ? '.exe' : '';
+const prebuilt = fs.existsSync(path.join(PRE, 'tashkent-server' + EXE)) && fs.existsSync(path.join(PRE, 'tashkent-worldgen' + EXE));
 const gv = spawnSync('go', ['version'], { encoding: 'utf8', shell: WIN });
 const gm = !gv.error && gv.status === 0 && /go(\d+)\.(\d+)/.exec(gv.stdout || '');
-if (!gm) fail('Go is not installed (it builds the city from the map data and runs the game server).', installGo());
-if (+gm[1] < 1 || (+gm[1] === 1 && +gm[2] < 22)) fail(`Go ${gm[1]}.${gm[2]} is too old (1.22 or newer is needed).`, installGo());
-ok(`Go ${gm[1]}.${gm[2]}`);
+const goOk = gm && (+gm[1] > 1 || +gm[2] >= 22);
+if (prebuilt && !(goOk && fs.existsSync(path.join(ROOT, '.git')))) {            // a git checkout with Go builds from its source
+  for (const n of ['tashkent-server', 'tashkent-worldgen']) { const to = path.join(ROOT, 'server', n + EXE), from = path.join(PRE, n + EXE); if (!fs.existsSync(to) || fs.readFileSync(to).length !== fs.statSync(from).size || fs.statSync(to).mtimeMs < fs.statSync(from).mtimeMs) { fs.copyFileSync(from, to); fs.chmodSync(to, 0o755); } }
+  process.env.TASHKENT_PREBUILT = '1';                                    // build_world.mjs: use them, do not compile
+  ok(`prebuilt server and world generator for ${process.platform}-${process.arch} (no Go needed)`);
+} else {
+  if (!gm) fail('Go is not installed (it builds the city from the map data and runs the game server).', installGo());
+  if (!goOk) fail(`Go ${gm[1]}.${gm[2]} is too old (1.22 or newer is needed).`, installGo());
+  ok(`Go ${gm[1]}.${gm[2]}`);
+}
 const free = os.freemem() / 1073741824, disk = (() => { try { const s = fs.statfsSync(ROOT); return s.bavail * s.bsize / 1073741824; } catch { return 99; } })();
 if (disk < 2) fail(`only ${disk.toFixed(1)} GB of disk space is free here (about 2 GB is needed).`, ['Free some disk space, or clone the project onto another drive.']);
 ok(`disk space ${disk.toFixed(0)} GB free, memory ${free.toFixed(1)} GB free`);
@@ -69,7 +79,7 @@ ok('the city is built');
 // 3. the server program (built with Go; rebuilt when its source changed)
 step('3. Building the game server');
 const newest = (dir) => { let t = 0; for (const f of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, f.name); if (f.isDirectory()) { if (f.name !== 'testdata') t = Math.max(t, newest(p)); } else if (/\.(go|mod|sum)$/.test(f.name)) t = Math.max(t, fs.statSync(p).mtimeMs); } return t; };
-if (!fs.existsSync(BIN) || fs.statSync(BIN).mtimeMs < newest(path.join(ROOT, 'server'))) {
+if (!process.env.TASHKENT_PREBUILT && (!fs.existsSync(BIN) || fs.statSync(BIN).mtimeMs < newest(path.join(ROOT, 'server')))) {
   console.log('  building (the first time Go downloads a few small libraries; takes about a minute)…');
   const b = spawnSync('go', ['build', '-o', path.basename(BIN), '.'], { cwd: path.join(ROOT, 'server'), stdio: 'inherit', shell: WIN });
   if (b.status !== 0) fail('the server did not build (see the error above).', ['Make sure Go is 1.22 or newer and the internet works (Go downloads its libraries once).']);

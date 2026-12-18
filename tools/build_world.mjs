@@ -31,7 +31,8 @@ const GOEXE = path.join(ROOT, 'server', WIN ? 'tashkent-worldgen.exe' : 'tashken
 {
   const newest = (dir) => { let t = 0; for (const f of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, f.name); if (f.isDirectory()) { if (f.name !== 'testdata') t = Math.max(t, newest(p)); } else if (/\.(go|mod|sum)$/.test(f.name) && !f.name.endsWith('_test.go')) t = Math.max(t, fs.statSync(p).mtimeMs); } return t; };
   const src = Math.max(newest(path.join(ROOT, 'server', 'worldgen')), newest(path.join(ROOT, 'server', 'cmd', 'worldgen')), fs.statSync(path.join(ROOT, 'server', 'go.mod')).mtimeMs);
-  if (!fs.existsSync(GOEXE) || fs.statSync(GOEXE).mtimeMs < src) {
+  if (process.env.TASHKENT_PREBUILT && fs.existsSync(GOEXE)) { /* the prebuilt generator of a download (tools/start.mjs) */ }
+  else if (!fs.existsSync(GOEXE) || fs.statSync(GOEXE).mtimeMs < src) {
     console.log('Building the world generator (server/cmd/worldgen)…');
     const b = spawnSync('go', ['build', '-o', path.basename(GOEXE), './cmd/worldgen'], { cwd: path.join(ROOT, 'server'), stdio: 'inherit', shell: WIN });
     if (b.error || b.status !== 0) stop('The world generator did not build: Go 1.22 or newer is needed (https://go.dev/dl/), and the internet the first time.', 2);
