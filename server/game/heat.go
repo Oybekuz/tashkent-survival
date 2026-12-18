@@ -12,7 +12,8 @@ import "math"
 type HeatEnv struct {
 	Air     float64 // outside air, °C (in a car: the cabin's)
 	Precip  string  // "rain" | "snow" | ""
-	Shelter bool    // inside a building
+	Shelter bool    // inside a building (or the metro, Map.Sheltered)
+	Roof    bool    // under a roof in the outside air (an elevated metro platform): dry, the air as outside
 	Car     bool    // in a car
 	Heat    bool    // a lit fire, a stove with power or a tandoor with a fire within reach
 	Sprint  bool
@@ -47,7 +48,7 @@ func (c *Char) Heat(gh float64, e HeatEnv) {
 	if c.Dead || gh <= 0 {
 		return
 	}
-	covered := e.Shelter || e.Car
+	covered := e.Shelter || e.Car || e.Roof
 	air := ShelterAir(e.Air, e.Shelter, e.Car)
 	switch {
 	case !covered && e.Precip == "rain":

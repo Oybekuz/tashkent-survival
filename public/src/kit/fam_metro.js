@@ -140,10 +140,28 @@ class Phys {
   // corner of cell 0, 0; u axis ux, uz; v = (-uz, ux)), its extent a0..a1 along u and l0..l1 along v, the lowest floor y0 and the
   // ceiling c (heights at evenly spaced points from l0 to l1), both at a = 0 and rising by gy per metre along u. id: the grid id,
   // shared by the rooms of one station (hall and vestibules); stable while the world is frozen (alignment piece + sample, station id).
-  space(id, x, z, ux, uz, a0, a1, l0, l1, y0, gy, c) {
+  // flags: fl 1 = a stair flight (only walls, across it), e 1 = above the ground (an elevated station: its roof keeps the rain
+  // off, public/src/w/precip.js), out 1 = under a roof but in the outside air (an elevated platform)
+  space(id, x, z, ux, uz, a0, a1, l0, l1, y0, gy, c, flags = null) {
     if (!this.p) return; const r = (v) => Math.round(v * 1000) / 1000;
-    (this.p.spaces || (this.p.spaces = [])).push({ id, x: r(x), z: r(z), ux: Math.round(ux * 1e6) / 1e6, uz: Math.round(uz * 1e6) / 1e6, a0: r(a0), a1: r(a1), l0: r(l0), l1: r(l1), y0: r(y0), gy: Math.round(gy * 1e5) / 1e5, c: c.map(r) });
+    (this.p.spaces || (this.p.spaces = [])).push({ id, x: r(x), z: r(z), ux: Math.round(ux * 1e6) / 1e6, uz: Math.round(uz * 1e6) / 1e6, a0: r(a0), a1: r(a1), l0: r(l0), l1: r(l1), y0: r(y0), gy: Math.round(gy * 1e5) / 1e5, c: c.map(r), ...(flags || {}) });
   }
+  // a box nothing may be built in (a parked train car): centre, u axis, half sizes, heights
+  nobuild(cx, cz, ux, uz, hx, hz, y0, y1) {
+    if (!this.p) return; const r = (v) => Math.round(v * 1000) / 1000;
+    (this.p.nobuild || (this.p.nobuild = [])).push({ x: r(cx), z: r(cz), ux: Math.round(ux * 1e6) / 1e6, uz: Math.round(uz * 1e6) / 1e6, hx: r(hx), hz: r(hz), y0: r(y0), y1: r(y1) });
+  }
+}
+// A stair flight as a room of its own on grid `id` (origin o = [x, z] on frame F's axes): from the foot af (floor y0) to the head ah
+// (y1), across u0..u1 (the steps' width, from the origin). Only walls go there, across the flight (server/game/metrobuild.go); its
+// ceiling follows the steps FLIGHT_HEAD over them. It stops 0.1 m short of both ends, so a wall on the landing's grid line belongs
+// to the room of the landing.
+const FLIGHT_HEAD = 2.6;
+function flightSpace(P, id, o, F, af, ah, u0, u1, y0, y1, flags = null) {
+  if (!P.p) return;
+  const dx = o[0] - F.X(0, 0), dz = o[1] - F.Z(0, 0), a00 = dx * F.ax + dz * F.az;     // the origin's offset along the frame
+  const s = (y1 - y0) / (ah - af), lo = Math.min(af, ah) - a00 + 0.1, hi = Math.max(af, ah) - a00 - 0.1, yA = y0 + s * (a00 - af);
+  P.space(id, o[0], o[1], F.ax, F.az, lo, hi, u0, u1, yA - 0.05, s, [yA + FLIGHT_HEAD], { fl: 1, ...(flags || {}) });
 }
 // ceiling of the twin-cell tunnel over lateral l from the centreline (sep: track centres apart), above rail top: the cell's arch
 // between its springings (circular, through the crown), the springing height over the central wall
@@ -604,7 +622,9 @@ function drawStationU(ctx, st, lod) {
   const vaultY = (u) => isVault ? yc - vr + Math.sqrt(Math.max(0, vr * vr - u * u)) : isV3 ? (Math.abs(u) < cRow ? yS + 1.8 * Math.cos(Math.PI * u / (2 * cRow)) : yS + 1.0 * Math.sin(Math.PI * Math.min(1, (Math.abs(u) - cRow) / (Wh - cRow)))) : yc;
   const wallMat = sty.wall.mat === 'tiles' ? 'tiles_floor' : sty.wall.mat === 'plaster' ? 'metro_ceil' : 'metro_stone';
   // the hall as a room players build in (Phys.space): its grid on the station axes, the vault as the ceiling
-  if (P.p) { const o = F.P(0, 0, 0); P.space('mt:s' + st.id, o[0], o[2], F.ax, F.az, A0, A1, -Wh, Wh, yb - 0.05, 0, spaceCeil(-Wh, Wh, vaultY)); }
+  if (P.p) { const o = F.P(0, 0, 0);
+    for (const v of vests) { const w = st.esc ? 2.9 : 3.0; flightSpace(P, 'mt:s' + st.id, [o[0], o[2]], F, v.a_foot, v.a_head, -w, w, yp, v.y); }   // the stair wells (drawVestibule)
+    P.space('mt:s' + st.id, o[0], o[2], F.ax, F.az, A0, A1, -Wh, Wh, yb - 0.05, 0, spaceCeil(-Wh, Wh, vaultY)); }
   // stair wells (ceiling holes) per vestibule
   const wells = vests.map((v) => { const slope = v.rise / Math.abs(v.a_head - v.a_foot), ca = v.a_foot + Math.sign(v.a_head - v.a_foot) * Math.max(0, (yc - 2.3 - yp) / slope); return { v, a0: Math.min(ca, v.a_head), a1: Math.max(ca, v.a_head), u: 3.3 }; });
   // ---- track walls (both sides) and the track zone
@@ -1000,6 +1020,12 @@ function drawStationEI(ctx, st, lod) {
     return { e, esc, aTop: e * (Lp / 2 - 4 - run), aBot: e * (Lp / 2 - 4), w: esc ? 4.6 : 3.2, run }; });
   // stair holes through platform and deck: [a0, a1, u0, u1]
   const holes = acc2.map((h) => [Math.min(h.aTop, h.aBot), Math.max(h.aTop, h.aBot), -h.w / 2, h.w / 2]);
+  // rooms players build in (Phys.space): the flights, the platform level under the vault (in the outside air), the vestibules
+  if (P.p) { const o = F.P(0, 0, 0), g0 = 'mt:s' + st.id;
+    for (const h of acc2) flightSpace(P, g0, [o[0], o[2]], F, h.aTop, h.aBot, -h.w / 2, h.w / 2, yp, ge + 0.02, { e: 1 });
+    const spring = yp + 1.2, crown = yp + 6.8;
+    P.space(g0, o[0], o[2], F.ax, F.az, A0, A1, -uO, uO, yd - 0.05, 0, spaceCeil(-uO, uO, (u) => spring + (crown - spring) * Math.sqrt(Math.max(0, 1 - (u / uO) ** 2))), { e: 1, out: 1 });
+    P.space(g0, o[0], o[2], F.ax, F.az, A0, A1, -(uO + 0.3), uO + 0.3, ge + 0.02 - 0.05, 0, [yBox], { e: 1 }); }
   const pcut = (r) => { let out = [r]; for (const [h0, h1, v0, v1] of holes) { const nx = []; for (const [a0, a1, u0, u1] of out) {
       if (a1 <= h0 || a0 >= h1 || u1 <= v0 || u0 >= v1) { nx.push([a0, a1, u0, u1]); continue; }
       if (a0 < h0) nx.push([a0, h0, u0, u1]); if (a1 > h1) nx.push([h1, a1, u0, u1]);
@@ -1182,9 +1208,18 @@ function drawStationE(ctx, st, lod) {
   if (!lod) for (const a of [-Lp / 4, Lp / 4]) for (const [u0, u1] of plats) sign(g, F, 'METRO', a, (u0 + u1) / 2, yp + 2.6, 1, false);
   // ---- stair towers outside the deck, one per side: landing at platform level, two flights (switchback), glass pavilion at the street
   const climb = yp - ge, half = climb / 2, run = Math.max(4, half * 1.85), yl = yp - half;
+  if (P.p) {   // rooms players build in (Phys.space): the platforms and the tracks between them under the roof, in the outside air
+    const o = F.P(0, 0, 0), W = uOut + 0.3;
+    P.space('mt:s' + st.id, o[0], o[2], F.ax, F.az, -Lp / 2, Lp / 2, -W, W, yd - 0.05, 0, spaceCeil(-W, W, (u) => roofY + rise * Math.sin(Math.PI * (u + Rw) / (2 * Rw)) - 0.1), { e: 1, out: 1 });
+  }
   for (const su of [-1, 1]) {
     const U = (d) => (uOut + 0.3 + d) * su, lo = (d0, d1) => [Math.min(U(d0), U(d1)), Math.max(U(d0), U(d1))];
     const [w0, w1] = lo(0, 3.0), [f10, f11] = lo(0, 1.5), [f20, f21] = lo(1.5, 3.0), aS = DW, aE = DW + run;
+    if (P.p) {   // the tower as rooms on a grid of its own, flush with its walls: the two flights, the landings and the street floor
+      const o = F.P(0, w0, 0), id = 'mt:s' + st.id + '.t' + (su > 0 ? 1 : 0);
+      flightSpace(P, id, [o[0], o[2]], F, aS, aE, f10 - w0, f11 - w0, yp, yl, { e: 1 }); flightSpace(P, id, [o[0], o[2]], F, aE, aS, f20 - w0, f21 - w0, yl, ge, { e: 1 });
+      P.space(id, o[0], o[2], F.ax, F.az, -DW - 0.5, aE + 2.0, 0, 3.0, ge - 0.05, 0, [roofY], { e: 1 });
+    }
     // landing at platform level (outside the doorway), flight 1 down along +a, landing 2, flight 2 back along -a to the street
     sbox(g, F, 'concrete', -DW - 0.5, aS, w0, w1, yp - 0.3, yp, [0.85, 0.85, 0.82]);
     squad(g, F, 'metro_granite', [[-DW - 0.5, w0, yp + 0.005], [aS, w0, yp + 0.005], [aS, w1, yp + 0.005], [-DW - 0.5, w1, yp + 0.005]], [0, 0, 1], fc[0]);
@@ -1265,7 +1300,7 @@ function drawTransfer(ctx, rec, lod) {
       if (ctx.lights && Math.round((acc + d) / 6) % 3 === 0) ctx.lights.push(x, y - 0.3, z, tg.di, 0);
     }
     if (P.p) {
-      P.space(`mt:x${rec.id}.${i}`, pts[i][0], pts[i][1], ux, uz, 0, L, -w, w, y0 - 0.05, (y1 - y0) / L, [y0 + (openTop(i) ? 40 : H)]);   // a room players build in
+      P.space(`mt:x${rec.id}.${i}`, pts[i][0], pts[i][1], ux, uz, 0, L, -w, w, y0 - 0.05, (y1 - y0) / L, [y0 + (openTop(i) ? 40 : H)], stair ? { fl: 1 } : null);   // a room players build in (a stair leg: walls across it only)
       const k = stair ? (y1 - y0) / L : (y1 - y0) / L, cx = (pts[i][0] + pts[i + 1][0]) / 2, cz = (pts[i][1] + pts[i + 1][1]) / 2;
       P.ramp(cx, cz, ux, uz, L / 2 + 0.2, w + 0.05, (y0 + y1) / 2, ux * k, uz * k);
       if (P.p.zmet && !stair && L > 12) for (let d = 10; d < L - 5; d += 25) P.p.zmet.push(pts[i][0] + ux * d, y0 + (y1 - y0) * d / L, pts[i][1] + uz * d, 1);
@@ -1364,6 +1399,9 @@ function drawTrain(ctx, tr, lod) {
       for (const e of [-1, 1]) P.wall(lx + ux * e * CAR.L / 2 - rx * 1.3, lz + uz * e * CAR.L / 2 - rz * 1.3, lx + ux * e * CAR.L / 2 + rx * 1.3, lz + uz * e * CAR.L / 2 + rz * 1.3, fy - 1.2, fy + 2.4);
       // the car body blocks walking along the track bed
       for (const s of [-1, 1]) P.wall(lx - ux * CAR.L / 2 + rx * s * 1.35, lz - uz * CAR.L / 2 + rz * s * 1.35, lx + ux * CAR.L / 2 + rx * s * 1.35, lz + uz * CAR.L / 2 + rz * s * 1.35, fy - 1.6, fy - 0.1);
+      // nothing is built in, on or under a car (server/game/metrobuild.go trainAt): its box, tilted ends included
+      const tilt = Math.abs(Math.tan(pitch)) * CAR.L / 2;
+      P.nobuild(lx, lz, ux, uz, CAR.L / 2 + 0.1, CAR.W / 2 + 0.1, y - tilt, y + CAR.H + tilt);
     }
     for (const a of [-4.65, 0, 4.65]) for (const s of [-1, 1]) ctx.furn('metro_seat', [lx + ux * a + rx * s * 1.02, fy + a * Math.tan(pitch), lz + uz * a + rz * s * 1.02], yaw + (s > 0 ? -Math.PI / 2 : Math.PI / 2) + 0, tr.id + ':' + i + ':' + a + ':' + s);
     if (cab) { const e = flip ? -1 : 1; ctx.furn('metro_cabdesk', [lx + ux * e * (CAR.L / 2 - 1.2), fy, lz + uz * e * (CAR.L / 2 - 1.2)], yaw + (e > 0 ? 0 : Math.PI), tr.id + ':cab' + i); }

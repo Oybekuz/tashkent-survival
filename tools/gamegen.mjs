@@ -18,7 +18,8 @@
 //      parent: a wicket's gate leaf, index in doors, -1 for other doors)
 //     furn: [[id, type, x, z, y, yaw, buildingIndex, piece]],  switches: [[id, x, y, z]],
 //     zout: [x, z, ...], zin: [x, z, buildingIndex, ...], cars: [x, z, angle, type, ...], pop,
-//     spaces: [{ id, x, z, ux, uz, a0, a1, l0, l1, y0, gy, c: [ceiling heights] }] }   (metro rooms players build in: public/src/kit/fam_metro.js)
+//     spaces: [{ id, x, z, ux, uz, a0, a1, l0, l1, y0, gy, c: [ceiling heights], fl, e, out }],
+//     nobuild: [{ x, z, ux, uz, hx, hz, y0, y1 }] }   (metro rooms players build in: public/src/kit/fam_metro.js)
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -59,6 +60,7 @@ export function pack(D, tx, tz, seed) {
     zmet: (D.zmet || []).map(q),
     zev: (D.zev || []).map(q),
     spaces: (D.spaces || []).map((s) => ({ ...s, x: q(s.x), z: q(s.z) })),   // metro rooms players build in (server/game/metrobuild.go)
+    nobuild: (D.nobuild || []).map((s) => ({ ...s, x: q(s.x), z: q(s.z) })), // boxes nothing is built in: parked train cars
     links: (D.links || []).map((l) => ({ id: l.id, type: l.type, a: l.a.map(q), b: l.b.map(q), stops: l.stops ? l.stops.map(q) : null, power: l.power })),
   };
 }

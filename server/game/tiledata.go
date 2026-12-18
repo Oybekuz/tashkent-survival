@@ -35,10 +35,11 @@ type TileFile struct {
 	Furn      [][]json.RawMessage `json:"furn"`    // id type x z y yaw building piece
 	Switches  [][]json.RawMessage `json:"switches"`
 	Zout      []float64           `json:"zout"`
-	Links     []*Link             `json:"links"`  // ladders and lifts of set pieces (the TV tower)
-	Zmet      []float64           `json:"zmet"`   // metro spawn points x y z kind (1 station, 2 tunnel): first population only
-	Zev       []float64           `json:"zev"`    // an event scene's infected: x z variant (public/src/events.js): first population only
-	Spaces    []*Space            `json:"spaces"` // metro rooms players build in (metrobuild.go)
+	Links     []*Link             `json:"links"`   // ladders and lifts of set pieces (the TV tower)
+	Zmet      []float64           `json:"zmet"`    // metro spawn points x y z kind (1 station, 2 tunnel): first population only
+	Zev       []float64           `json:"zev"`     // an event scene's infected: x z variant (public/src/events.js): first population only
+	Spaces    []*Space            `json:"spaces"`  // metro rooms players build in (metrobuild.go)
+	Nobuild   []NoBuild           `json:"nobuild"` // boxes nothing may be built in: parked train cars (metrobuild.go)
 	Zin       []float64           `json:"zin"`
 	Cars      []float64           `json:"cars"`
 	Pop       float64             `json:"pop"`

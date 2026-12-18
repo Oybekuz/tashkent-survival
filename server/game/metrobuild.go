@@ -1,6 +1,7 @@
 package game
 
 import (
+	"encoding/json"
 	"math"
 	"strings"
 )
@@ -36,10 +37,37 @@ type Space struct {
 	A1 float64   `json:"a1"`
 	L0 float64   `json:"l0"` // extent along v
 	L1 float64   `json:"l1"`
-	Y0 float64   `json:"y0"` // lowest floor at a = 0
-	GY float64   `json:"gy"` // rise per metre along u (floor and ceiling)
-	C  []float64 `json:"c"`  // ceiling at a = 0, evenly spaced from L0 to L1
+	Y0 float64   `json:"y0"`  // lowest floor at a = 0
+	GY float64   `json:"gy"`  // rise per metre along u (floor and ceiling)
+	C  []float64 `json:"c"`   // ceiling at a = 0, evenly spaced from L0 to L1
+	Fl int       `json:"fl"`  // 1: a stair flight (walls only, across it; it wins over the hall or vestibule round it)
+	E  int       `json:"e"`   // 1: above the ground (an elevated station)
+	Ou int       `json:"out"` // 1: under a roof but in the outside air (an elevated platform): dry, not sheltered
 }
+
+// NoBuild: a box nothing may be built in (a parked train car), world metres
+type NoBuild struct {
+	X, Z, UX, UZ, HX, HZ, Y0, Y1 float64
+}
+
+func (n *NoBuild) UnmarshalJSON(b []byte) error {
+	var v struct{ X, Z, Ux, Uz, Hx, Hz, Y0, Y1 float64 }
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	*n = NoBuild{v.X, v.Z, v.Ux, v.Uz, v.Hx, v.Hz, v.Y0, v.Y1}
+	return nil
+}
+
+// Sheltered: in a metro room whose air is not the outside air (tunnels, underground stations, the vestibules and stair
+// towers of elevated stations); an elevated platform is dry under its roof but open to the wind (Covered)
+func (m *Map) Sheltered(x, z, y float64) bool {
+	sp := m.SpaceAt(x, z, y+0.3)
+	return sp != nil && !sp.Open() && sp.Ou == 0
+}
+
+// Open: a room without a ceiling (an open cut: its "ceiling" is 40 m up)
+func (sp *Space) Open() bool { return len(sp.C) > 0 && sp.C[0]-sp.Y0 > 20 }
 
 // local: (along, across) of a point in the room's grid, metres
 func (sp *Space) local(x, z float64) (float64, float64) {
@@ -96,30 +124,86 @@ func (m *Map) rooms(x, z float64, f func(*Space) bool) {
 	}
 }
 
-// SpaceAt: the metro room around a point (feet height y), nil if none.
+// SpaceAt: the metro room around a point (feet height y), nil if none. A stair flight wins over the hall round it.
 func (m *Map) SpaceAt(x, z, y float64) *Space {
-	var out *Space
-	m.rooms(x, z, func(sp *Space) bool {
-		if sp.in(x, z, y) {
-			out = sp
-			return false
-		}
-		return true
-	})
-	return out
+	return m.roomWhere(x, z, func(sp *Space) bool { return sp.in(x, z, y) })
 }
 
 // roomOf: the room of grid g holding (x, z, y); any room of that grid when y is NaN (its frame)
 func (m *Map) roomOf(g string, x, z, y float64) *Space {
+	return m.roomWhere(x, z, func(sp *Space) bool { return sp.ID == g && (math.IsNaN(y) || sp.in(x, z, y)) })
+}
+
+// roomWhere: the first room near (x, z) that f accepts, a stair flight before any other
+func (m *Map) roomWhere(x, z float64, f func(*Space) bool) *Space {
 	var out *Space
 	m.rooms(x, z, func(sp *Space) bool {
-		if sp.ID == g && (math.IsNaN(y) || sp.in(x, z, y)) {
-			out = sp
-			return false
+		if !f(sp) {
+			return true
 		}
-		return true
+		if out == nil || sp.Fl != 0 {
+			out = sp
+		}
+		return sp.Fl == 0
 	})
 	return out
+}
+
+// trainAt: "" unless piece b (wall height h) would be in, on or under a parked train car (the tile's no-build boxes): it is
+// tested at points over its footprint (a wall along its edge, a deck or a flight over its cells) and through its height.
+func (m *Map) trainAt(b *Built, h float64) string {
+	type pt struct{ x, z, y0, y1 float64 }
+	var pts []pt
+	if d := PieceDefs[b.K]; d != nil && d.Wall {
+		for k := 0; k < 9; k++ {
+			u := 0.22 + 1.06*float64(k)/8
+			pts = append(pts, pt{b.X + b.UX*u, b.Z + b.UZ*u, b.Y + 0.1, b.Y + h - 0.1})
+		}
+	} else {
+		y1 := b.Y + 0.1
+		if b.K == "stairs" {
+			y1 = b.Y + BStorey
+		} else if b.K == "slope" {
+			y1 = b.Y + SlopeRise
+		}
+		vx, vz := -b.UZ, b.UX
+		cells := [][2]float64{{0, 0}}
+		if b.K == "stairs" {
+			cells = [][2]float64{{-1, 0}, {0, 0}, {1, 0}}
+		} else if n := b.Size(); n > 1 {
+			cells = nil
+			for dj := 0; dj < n; dj++ {
+				for di := 0; di < n; di++ {
+					cells = append(cells, [2]float64{float64(di) - float64(n-1)/2, float64(dj) - float64(n-1)/2})
+				}
+			}
+		}
+		for _, c := range cells {
+			for _, o := range [5][2]float64{{0, 0}, {0.6, 0.6}, {-0.6, 0.6}, {0.6, -0.6}, {-0.6, -0.6}} {
+				a, l := (c[0]+o[0]/BCell)*BCell, (c[1]+o[1]/BCell)*BCell
+				pts = append(pts, pt{b.X + b.UX*a + vx*l, b.Z + b.UZ*a + vz*l, b.Y - 0.1, y1})
+			}
+		}
+	}
+	tx, tz := int(math.Floor(b.X/TileSize)), int(math.Floor(b.Z/TileSize))
+	for dz := -1; dz <= 1; dz++ {
+		for dx := -1; dx <= 1; dx++ {
+			t := m.Tiles[TileKey(tx+dx, tz+dz)]
+			if t == nil {
+				continue
+			}
+			for i := range t.Nobuild {
+				n := &t.Nobuild[i]
+				for _, p := range pts {
+					ex, ez := p.x-n.X, p.z-n.Z
+					if math.Abs(ex*n.UX+ez*n.UZ) <= n.HX && math.Abs(-ex*n.UZ+ez*n.UX) <= n.HZ && p.y1 > n.Y0 && p.y0 < n.Y1 {
+						return "There is a train in the way."
+					}
+				}
+			}
+		}
+	}
+	return ""
 }
 
 // roomFrame: the construction grid of a metro room near (x, z)
@@ -162,7 +246,7 @@ func (m *Map) roomFloor(x, z, y0, y1 float64) bool {
 // stand on the floor (or a wall top) in the open; from there towards each end it may run into the structure or the rock (no
 // floor at its level), but never through anything into open room again, and nothing players built or brought may be in the
 // way. Where it stands in the open no floor may cut through it (a stair flight, a platform, the floor of a parked train).
-func (m *Map) roomWallClear(b *Built, h float64, skip *BuiltRT) string {
+func (m *Map) roomWallClear(sp *Space, b *Built, h float64, skip *BuiltRT) string {
 	const n = 9
 	var open [n]bool
 	var hit [n]*Seg
@@ -172,6 +256,11 @@ func (m *Map) roomWallClear(b *Built, h float64, skip *BuiltRT) string {
 		f := m.FloorAt(x, z, b.Y+0.3)
 		open[k] = (f >= b.Y-0.6 && f <= b.Y+0.3) || m.wallTopAt(x, z, b.Y)
 		hit[k] = m.blockedAt(x, z, 0.06, b.Y+0.3, b.Y+h-0.2, skip)
+		if sp.Fl != 0 && hit[k] != nil && structural(hit[k]) { // on a flight its own handrails and balustrades do not count
+			if _, l := sp.local(x, z); l > sp.L0+0.05 && l < sp.L1-0.05 {
+				hit[k] = nil
+			}
+		}
 		if open[k] && hit[k] == nil && m.top(x, z, b.Y+h-0.2, 0) > b.Y+0.3 {
 			return "Something is in the way."
 		}
@@ -228,9 +317,17 @@ func (m *Map) roomHolds(sp *Space, f GridFrame, i, j int, y float64) bool {
 func (s *Sim) roomCheck(sp *Space, b *Built, d *PieceDef, h float64, replace *BuiltRT) string {
 	m := s.Map
 	mx, mz := b.Mid()
+	if sp.Fl != 0 { // a stair flight: walls across it only (on one step, its ends in the well's side walls)
+		if !d.Wall || b.K == "gable" {
+			return "Only walls go on stairs, across them."
+		}
+		if math.Abs(b.UX*sp.UX+b.UZ*sp.UZ) > 0.5 {
+			return "Walls on stairs go across them."
+		}
+	}
 	switch {
 	case d.Wall:
-		if why := m.roomWallClear(b, h, replace); why != "" {
+		if why := m.roomWallClear(sp, b, h, replace); why != "" {
 			return why
 		}
 		if a, l := sp.local(mx, mz); b.Y+h > sp.Ceil(a, l)+0.6 {
