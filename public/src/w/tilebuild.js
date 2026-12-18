@@ -672,23 +672,27 @@ export function addLeaves(inst, leaves, state = {}) {
   for (const l of leaves) {
     if (!ensureDoorPart(l.name)) continue; const a = (state.doors && state.doors[l.id]) || 0; l.open = a; byId.set(l.id, l);
     const L = lists[l.name] || (lists[l.name] = inst[l.name] ? Array.from(inst[l.name]) : []);
-    const [x, z, yaw] = leafPose(l, l.parent ? byId.get(l.parent) : null);
-    l.idx = L.length / 8; L.push(x, l.p[1], z, yaw, 1, 1, 1, 1);
+    const [x, z, yaw, y, s] = leafPose(l, l.parent ? byId.get(l.parent) : null);
+    l.idx = L.length / 8; L.push(x, y, z, yaw, s, 1, 1, 1);
   }
   for (const k in lists) inst[k] = new Float32Array(lists[k]);
 }
-// Where a leaf's instance stands at its open angle (l.open): [x, z, yaw], tile-local. A wicket (l.parent) turns with its gate leaf
-// (par) about the leaf's hinge, then swings by its own angle; l.p is its hinge with both shut. A sliding leaf (l.slide) does not
-// turn: fully open (the angle LEAF_OPEN) it has run l.slide metres along its own x.
+// Where a leaf's instance stands at its open angle (l.open): [x, z, yaw, y, scale], tile-local. A wicket (l.parent) turns with its
+// gate leaf (par) about the leaf's hinge, then swings by its own angle; l.p is its hinge with both shut. A sliding leaf (l.slide) does
+// not turn: fully open (the angle LEAF_OPEN) it has run l.slide metres along its own x. A roller shutter (l.roll) rolls up: its top
+// stays, it shrinks in height to the ROLL_KEEP m of its bottom bar under the box (the instance's scale is its height only: inst.js).
 export const LEAF_OPEN = 1.62;                                     // gworld.js OPEN
+export const ROLL_KEEP = 0.1;
 export function leafPose(l, par) {
-  if (l.slide) { const t = Math.min(1, Math.abs(l.open || 0) / LEAF_OPEN) * l.slide; return [l.p[0] + Math.cos(l.yaw) * t, l.p[2] - Math.sin(l.yaw) * t, l.yaw]; }
+  const t = Math.min(1, Math.abs(l.open || 0) / LEAF_OPEN);
+  if (l.roll) { const s = 1 - t * (1 - Math.min(1, ROLL_KEEP / (l.h || 2))); return [l.p[0], l.p[2], l.yaw, l.p[1] + (l.h || 2) * (1 - s), s]; }
+  if (l.slide) return [l.p[0] + Math.cos(l.yaw) * t * l.slide, l.p[2] - Math.sin(l.yaw) * t * l.slide, l.yaw, l.p[1], 1];
   let x = l.p[0], z = l.p[2], yaw = l.yaw + l.sign * (l.open || 0);
   if (par) {
     const a = par.sign * (par.open || 0), c = Math.cos(a), s = Math.sin(a), dx = x - par.p[0], dz = z - par.p[2];   // a turn by a: (1, 0) -> (cos a, -sin a)
     x = par.p[0] + dx * c + dz * s; z = par.p[2] - dx * s + dz * c; yaw += a;
   }
-  return [x, z, yaw];
+  return [x, z, yaw, l.p[1], 1];
 }
 // Instanced objects of a tile (trees `t`, furniture `f`): { partName: Float32Array of [x, y, z, yaw, scale, r, g, b] per instance }, tile-local metres.
 const PLOT_TREE = { big: 2, fruit: 7, thuja: 5, vine: 9, shrub: 8, poplar: 3, young: 6 };

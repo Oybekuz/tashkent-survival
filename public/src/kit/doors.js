@@ -3,6 +3,7 @@
 //   wood   painted panel door (flats, offices: interior)           metal  steel entrance door (stairwells, back doors)
 //   glass  aluminium-framed glass door (shops, public buildings)    house  wooden door with glazed upper half (mahalla houses)
 //   pvc    white PVC balcony door with a glass panel                slide  frameless sliding leaf of an automatic shop door
+//   roll   roller shutter curtain (shop units, loading bays): rolls up into its box (tilebuild.js leafPose squeezes it upwards)
 // A leaf part is hinged at x = 0, runs to x = w, is centred on z = 0 (thickness T), stands from y = 0 to h. Instanced by the world:
 // position = hinge, yaw = wall direction (+ swing angle when open). Names: door_<look>_<w cm>_<h cm>[_<colour index>].
 import { def, PARTS } from './index.js';
@@ -10,7 +11,7 @@ import { hex } from './geo.js';
 import { grade } from './palette.js';
 
 export const LEAF_T = 0.045;
-export const DOOR_LOOKS = ['wood', 'metal', 'glass', 'house', 'pvc', 'slide', 'gsheet', 'gplank', 'gwood', 'gmetal', 'gwicket', 'gwdoor', 'gforged', 'gfence', 'gped'];
+export const DOOR_LOOKS = ['wood', 'metal', 'glass', 'house', 'pvc', 'slide', 'roll', 'gsheet', 'gplank', 'gwood', 'gmetal', 'gwicket', 'gwdoor', 'gforged', 'gfence', 'gped'];
 // Yard gate leaves (darvoza, owner 2026-12-03: gates open, close and break like doors): gsheet corrugated sheet on a frame, gplank
 // painted planks with battens, gwood framed timber, gmetal painted steel, gwicket the same leaf with a hole for its wicket,
 // gwdoor the wicket itself (its own door, hung in the gwicket leaf), gforged dark steel with raised panels, gfence a low railing
@@ -27,6 +28,7 @@ export const DOOR_COLOURS = {
   house: [0x644131, 0x7fb2c9, 0x3fa9a5, 0xe8e6e0].map((h) => hex(grade(h, 0.25))),      // varnished wood, pale blue, turquoise, white
   pvc: [0xf1f0ea].map((h) => hex(grade(h, 0.15))),
   slide: [0x8d9296, 0x2b2d30].map((h) => hex(grade(h, 0.2))),                         // aluminium, black edges
+  roll: [0xb3b3b3, 0x6f8fa8, 0x7a8f6a, 0x8c8c8c].map((h) => hex(grade(h, 0.2))),         // galvanised, pale blue, green, grey
 };
 // gate colours: the plot generator's GATE_COLS (fam_house.js), graded the same way; the generator picks the index (gateCol)
 export const GATE_HEX = [0x7fb2c9, 0x3fa9a5, 0x2c739c, 0xe8e6e0, 0x6f7478, 0x2a2a2c, 0x644131, 0x3f312a, 0xc79a2a, 0x9fbf9a, 0xcdbb95, 0x3f6f9a, 0x8a8f92, 0x222326];
@@ -97,6 +99,10 @@ function buildLeaf(g, lod, look, w, h, ci, far = false) {   // ci -1: white (pai
     g.box('glass', f, yg, -0.006, w - f, h - f, 0.006, { only: 'Zz', fit: true });
     if (look === 'glass' && !far) { for (const s of [1, -1]) g.bar('steel', [hx, 0.8, s * (t + 0.04)], [hx, 1.45, s * (t + 0.04)], 0.016, 0.016, { seg: 6 }); }   // pull bars
     else handle(g, w - 0.06, hy, lod);
+  } else if (look === 'roll') {                          // roller shutter: slats (the texture), a bottom bar with a lock and a pull handle
+    g.box('metal_shutter', 0, 0.06, -0.012, w, h, 0.012, { only: 'Zz', color: col });
+    g.box('metal_paint', 0, 0, -0.025, w, 0.06, 0.025, { color: col.map((v) => v * 0.7) });
+    if (!lod) { g.box('steel', w / 2 - 0.06, 0.015, 0.025, w / 2 + 0.06, 0.05, 0.035, { color: STEEL }); for (const x of [0.15, w - 0.3]) g.box('steel', x, 0.07, 0.012, x + 0.15, 0.1, 0.03, { color: STEEL }); }
   } else if (look === 'slide') {                         // sliding leaf (no hinge, no handle): a thin edge round the glass, a deeper bottom rail
     const f = 0.035;
     g.box('metal_paint', 0, 0, -t * 0.6, f, h, t * 0.6, { color: col }); g.box('metal_paint', w - f, 0, -t * 0.6, w, h, t * 0.6, { color: col });

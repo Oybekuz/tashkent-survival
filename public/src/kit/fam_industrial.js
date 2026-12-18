@@ -370,10 +370,14 @@ wallPiece('ind_gate_swing', { cells: 3, open: 'door', door: [0.35, 4.15] }, (g, 
   if (!c.noLeaf) g.box('metal_paint', a0, 0, z - 0.04, a1, top, z - 0.03, { only: 'z', color: [0.3, 0.3, 0.3] });
   if (c.outside) { portal(g, c, a0, a1, top); if (c.ground) { apron(g, c, a0, a1, 'ramp'); guard(g, c, a0 - 0.3); guard(g, c, a1 + 0.3); } }
 });
-// sliding gate, 3 cells: leaves hung outside the wall on a top track
-wallPiece('ind_gate_slide', { cells: 3 }, (g, lod, c) => {          // closed: the gate is drawn across the opening
-  const x1 = 3 * CELL, a0 = 0.45, a1 = 4.05, top = Math.min(4.0, c.h - 0.9);
-  body(g, lod, c, [[a0, a1, 0, top]], { x1 }); inF(g, () => slideGate(g, c.R, a0, a1, top, { lod, color: c.opt?.color }));
+// sliding gate, 3 cells: two steel leaves hung outside the wall on a top track. They are doors of their own (doors.js 'gmetal',
+// grid.js leafLook.slide): open, each runs its own width aside along the wall, under the track
+const slideTop = (c) => Math.min(4.0, c.h - 0.9);
+wallPiece('ind_gate_slide', { cells: 3, open: 'door', door: [0.45, 4.05], leafLook: (c) => ({ look: 'gmetal', h: Math.round((slideTop(c) + 0.1) * 100) / 100, y0: 0.04, double: true, frame: false, z: F + 0.12, zB: F + 0.2, slide: -1.85 }) }, (g, lod, c) => {
+  const x1 = 3 * CELL, a0 = 0.45, a1 = 4.05, top = slideTop(c);
+  body(g, lod, c, [[a0, a1, 0, top]], { x1 });
+  if (c.noLeaf) { if (!lod) inF(g, () => { g.box('steel', a0 - 1.95, top + 0.28, 0.02, a1 + 1.95, top + 0.4, 0.28, { skip: 'z' }); for (const x of [a0 - 1.85, a0 - 0.6, (a0 + a1) / 2, a1 + 0.6, a1 + 1.85]) g.box('metal_dark', x - 0.04, top + 0.4, 0, x + 0.04, top + 0.6, 0.1); g.box('steel', a0 - 1.95, 0, 0.05, a1 + 1.95, 0.04, 0.26, { skip: 'yz' }); }); }   // the track (and the floor guide) the leaves run on
+  else inF(g, () => slideGate(g, c.R, a0, a1, top, { lod, color: c.opt?.color }));
   if (lod) return;
   g.box('metal_dark', a0, 0, F + 0.07, a1, top, F + 0.08, { only: 'z' });
   if (c.ground) apron(g, c, a0, a1, 'ramp');

@@ -16,8 +16,11 @@ Everything needed to continue is in the repository. Worker plans that were not y
 - Tests: Go TestHipRoof; tools/openingstest.mjs (a hip corner, a ridge in the air refused); tools/hiprooftest.mjs (browser: a
   3 x 4 room with a full hip roof, the client's surface checked against the plan, screenshots); market_test / aptpanel_test check
   the leaves. Renders (local): design/progress/buildmode/.
-- Open: roller shutters (`mkt_shutter`, `mkt_loading`, `aptpanel_shut`) and the industrial sliding gate (`ind_gate_slide`) are
-  still baked; an L whose arms are an odd number of cells wide needs a ridge crossing piece (not made).
+- Roller shutters (`mkt_shutter`, `mkt_loading`, `aptpanel_shut`) are doors (branch shutters): look `roll`, kind 10, they roll
+  up into their box (tilebuild.js leafPose y and scale); open, lock from inside, pry, break, planks as any city door. The
+  industrial sliding gate (`ind_gate_slide`) has two sliding leaves. Tests: market_test / aptpanel_test check the shutter
+  leaves; tools/shuttertest.mjs (browser, GAME_TEST_GIVE=1: opens, rolls up, locks inside, refused outside, pried, planked).
+- Open: an L whose arms are an odd number of cells wide needs a ridge crossing piece (not made).
 
 ## 2026-12-18
 - Dead players' bodies are carried and thrown like zombies' (gamebody.go pickUpPBody / dropPBody, shared Sim.SlideFall;

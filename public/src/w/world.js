@@ -319,7 +319,8 @@ export class World {
     for (const l of [leaf, ...leaf._kids]) {
       const a = t.inst[l.name]; if (!a || l.idx === undefined) continue;
       if (l._par === undefined) l._par = l.parent ? X.byId.get(l.parent) || null : null;
-      const [x, z, yaw] = leafPose(l, l._par); a[l.idx * 8] = x; a[l.idx * 8 + 2] = z; a[l.idx * 8 + 3] = yaw;
+      const [x, z, yaw, y, s] = leafPose(l, l._par); a[l.idx * 8] = x; a[l.idx * 8 + 2] = z; a[l.idx * 8 + 3] = yaw;
+      if (l.roll) { a[l.idx * 8 + 1] = y; if (a[l.idx * 8 + 4] > 0.001) a[l.idx * 8 + 4] = s; }   // a roller shutter: its height (scale) and foot; a hidden (broken) one stays hidden
     }
     this.inst.refresh(k, [leaf, ...leaf._kids].map((l) => l.name));
   }

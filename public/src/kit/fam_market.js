@@ -100,12 +100,14 @@ defPiece('mkt_panel', {}, (g, lod, c) => {
   g.box('metal_paint', -0.008, 0.4, Z0, 0.008, c.h, z, { only: 'Z', color: j });
   for (let y = 1.5; y < c.h - 0.2; y += 1.5) g.box('metal_paint', 0, y - 0.008, Z0, CELL, y + 0.008, z, { only: 'Z', color: j });
 });
-// loading door 3 m wide (two cells): roller shutter rolled up, rubber bumpers and a hood lamp outside
-defPiece('mkt_loading', { open: 'door', door: [0.25, 2.75], cells: 2 }, (g, lod, c) => {
-  const L = 2 * CELL, h = Math.min(c.h - 0.4, 3.4); wallSlab(g, lod, c, [[0.25, L - 0.25, 0, h]], { x1: L });
+// loading door 3 m wide (two cells): a roller shutter inside (doors.js 'roll', a door of its own that rolls up into the box over it),
+// rubber bumpers and a hood lamp outside
+const loadH = (c) => Math.min(c.h - 0.4, 3.4), shutH = (c) => Math.min(c.h - 0.5, 3.0);
+defPiece('mkt_loading', { open: 'door', door: [0.25, 2.75], cells: 2, leafLook: (c) => ({ look: 'roll', h: Math.round(loadH(c) * 100) / 100, frame: false, z: -Z0 + 0.04, roll: true }) }, (g, lod, c) => {
+  const L = 2 * CELL, h = loadH(c); wallSlab(g, lod, c, [[0.25, L - 0.25, 0, h]], { x1: L });
   if (lod) return;
   const sc = c.opt?.col || grey(0.75), down = c.R.range(0.0, 0.45);                                       // the curtain hangs at most 0.45 m into the opening
-  g.box('metal_shutter', 0.25, h - down, -Z0 + 0.02, L - 0.25, h, -Z0 + 0.06, { only: 'zZ', color: sc });
+  if (!c.noLeaf) g.box('metal_shutter', 0.25, h - down, -Z0 + 0.02, L - 0.25, h, -Z0 + 0.06, { only: 'zZ', color: sc });
   g.box('metal_paint', 0.15, h, -Z0 - 0.45, L - 0.15, h + 0.4, -Z0 - 0.02, { color: sc.map((v) => v * 0.8) });   // roll box inside
   for (const x of [0.25, L - 0.31]) g.box('metal_paint', x, 0, -Z0, x + 0.06, h, -Z0 + 0.08, { color: grey(0.4) });   // guides
   for (const x of [0.05, L - 0.25]) g.box('rubber', x, 0.6, Z0, x + 0.2, 1.1, Z0 + 0.12);                 // bumpers
@@ -133,13 +135,14 @@ defPiece('mkt_unit_door', { open: 'opening' }, (g, lod, c) => {
   const top = Math.min(c.h - 0.6, 3.0); wallSlab(g, lod, c, [[0.08, CELL - 0.08, 0, top]]);
   if (!lod) g.box('metal_paint', 0.08, top - 0.25, -0.1, CELL - 0.08, top, 0.1, { color: ALU });
 });
-// shop unit front of a bazaar row / building-material market: roller shutter rolled up, a steel box over it
-defPiece('mkt_shutter', { open: 'door', door: [0.1, 1.4] }, (g, lod, c) => {
-  const top = Math.min(c.h - 0.5, 3.0); wallSlab(g, lod, c, [[0.1, CELL - 0.1, 0, top]]);
+// shop unit front of a bazaar row / building-material market: a roller shutter (doors.js 'roll', a door of its own: open, it rolls up
+// into the steel box over the opening), guides either side
+defPiece('mkt_shutter', { open: 'door', door: [0.1, 1.4], leafLook: (c) => ({ look: 'roll', h: Math.round(shutH(c) * 100) / 100, frame: false, z: Z0 + 0.135, roll: true }) }, (g, lod, c) => {
+  const top = shutH(c); wallSlab(g, lod, c, [[0.1, CELL - 0.1, 0, top]]);
   if (lod) return;
   const sc = c.opt?.col || c.R.pick([grey(0.7), lin(0x6f8fa8), lin(0x7a8f6a), grey(0.55)]); const down = c.R.range(0, 0.35);
   g.box('metal_paint', 0.02, top, Z0, CELL - 0.02, top + 0.35, Z0 + 0.3, { color: sc.map((v) => v * 0.85) });   // roll box
-  if (down > 0.05) g.box('metal_shutter', 0.1, top - down, Z0 + 0.12, CELL - 0.1, top, Z0 + 0.15, { only: 'zZ', color: sc });
+  if (down > 0.05 && !c.noLeaf) g.box('metal_shutter', 0.1, top - down, Z0 + 0.12, CELL - 0.1, top, Z0 + 0.15, { only: 'zZ', color: sc });
   for (const x of [0.1, CELL - 0.16]) g.box('metal_paint', x, 0, Z0, x + 0.06, top, Z0 + 0.1, { color: grey(0.45) });
 });
 // plant-room wall with a louvred grille (compressor halls, mall service)

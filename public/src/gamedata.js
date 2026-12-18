@@ -22,10 +22,11 @@ import { specialCars } from './specialcars.js';
 import { eventScene } from './events.js';
 
 export const K_INDEX = ['HOUSE', 'APT', 'GROCERY', 'FOOD', 'MED', 'POLICE', 'HARDWARE', 'INDUSTRIAL', 'SCHOOL', 'OFFICE', 'RETAIL', 'FUEL', 'RELIGIOUS', 'HOTEL', 'FIRE', 'CULTURE', 'SHED', 'TRANSPORT', 'CANOPY', 'CONSTRUCTION', 'MALL', 'GUNSHOP'];
-export const DOOR_KIND = { wood: 0, house: 0, glass: 1, pvc: 1, slide: 1, metal: 2, gsheet: 4, gplank: 5, gwood: 6, gped: 6, gmetal: 7, gwicket: 7, gwdoor: 7, gforged: 8, gfence: 9 };
-// hp per kind; 4.. are yard gate leaves (owner, 2026-12-03): sheet metal and planks are weak, timber medium, steel and forged strong
+export const DOOR_KIND = { wood: 0, house: 0, glass: 1, pvc: 1, slide: 1, roll: 10, metal: 2, gsheet: 4, gplank: 5, gwood: 6, gped: 6, gmetal: 7, gwicket: 7, gwdoor: 7, gforged: 8, gfence: 9 };
+// hp per kind; 4.. are yard gate leaves (owner, 2026-12-03): sheet metal and planks are weak, timber medium, steel and forged strong;
+// 10 roller shutters (steel slats: like a gate, never taken off its hinges)
 // (server/game/demolish.go doorMaxHP and server/game/doors.go repeat these). A broken leaf is gone and the opening passable.
-export const DOOR_HP = [90, 45, 240, 0, 70, 60, 160, 320, 450, 50];
+export const DOOR_HP = [90, 45, 240, 0, 70, 60, 160, 320, 450, 50, 200];
 export const GATE_KIND0 = 4;
 // Wickets (owner, 2026-12-03): the small door in a steel gate leaf is a door of its own (parent = the leaf). While the leaf is open or
 // broken the wicket goes with it and never blocks; planks on the leaf hold the wicket shut too; a broken leaf takes its wicket.

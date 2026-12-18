@@ -2,7 +2,8 @@ package game
 
 // Door strength by material and by what hits it (owner, 2026-12-03: "if they are made from weak materials they must get broken when
 // players hit them with something. Sledgehammer may break more doors"). Door kinds are public/src/gamedata.js DOOR_KIND:
-// 0 wood, 1 glass, 2 steel, 4.. yard gate leaves (4 sheet metal, 5 planks, 6 timber / yard door, 7 steel, 8 forged, 9 railing).
+// 0 wood, 1 glass, 2 steel, 4.. yard gate leaves (4 sheet metal, 5 planks, 6 timber / yard door, 7 steel, 8 forged, 9 railing),
+// 10 roller shutters (shop units, loading bays; steel, never taken off like a gate).
 // Hit points per kind are doorMaxHP (demolish.go); a blow's damage (already capped by the weapon in hand) is scaled here.
 
 const GateKind0 = 4
@@ -15,7 +16,7 @@ func DoorClass(kind int) int {
 	switch kind {
 	case 1, 4, 5, 9:
 		return 0
-	case 2, 7, 8:
+	case 2, 7, 8, 10:
 		return 2
 	}
 	return 1

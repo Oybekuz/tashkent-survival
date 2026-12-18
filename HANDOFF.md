@@ -633,8 +633,16 @@ Light and atmosphere only; material colours (`public/src/kit/palette.js`, concep
   `leafLook.slide` (metres along the leaf's own x when open, negative = back past its start) goes onto the leaf record;
   `tilebuild.js leafPose` runs a sliding leaf aside instead of turning it (open angle / `LEAF_OPEN`), `gworld.pick` follows it;
   `leafLook.zB` puts the second leaf in its own track so the leaves of two doors side by side pass. The door record and its
-  collision are those of any door (the closed leaf's line), so the server needs nothing new. Roller shutters (`mkt_shutter`,
-  `mkt_loading`, `aptpanel_shut`) stay baked. Kit viewer: `&leaves=1&open=1` shows the leaves open. Check: kit viewer
+  collision are those of any door (the closed leaf's line), so the server needs nothing new. Since 2026-12-18 **roller
+  shutters** are doors too (`mkt_shutter` bazaar and building-material units, `mkt_loading` loading bays inside, `aptpanel_shut`
+  panel block shop units; `aptpanel_shut` became `open: 'door'`): look `roll` (slats, bottom bar with lock and pull handles),
+  door kind 10 (200 hp, steel class in `DoorBlow`; not taken off its hinges, the 30 % outside-door lock rule as for any door).
+  `leafLook.roll` puts `roll` on the leaf record; `leafPose` now returns `[x, z, yaw, y, scale]`: a rolling leaf keeps its top
+  and shrinks in height to its 10 cm bottom bar under the box (instance y and scale; `inst.js` scales door_roll parts in height
+  only), `world.swingLeaf` writes y and scale (a hidden, broken leaf stays hidden). The leaf's top is the opening's top, under
+  the box (it never shows above it). The baked half-down curtain is only drawn when the leaves are not. The industrial sliding
+  gate `ind_gate_slide` (not placed by the generators now) became two sliding `gmetal` leaves on the old track. Main shows
+  "Roller shutter" for kind 10. Kit viewer: `&leaves=1&open=1` shows the leaves open (shutters rolled up). Check: kit viewer
   `kit.html?gen=school&...&leaves=1` (also `pub_fire`, `pub_clinic`, `relig_mahalla`).
 - **Locking city doors (2026-12-16)**: a closed, whole, unplanked door can be locked from inside (`{t:"build", op:"lock", tile,
   i, on}`, `game.LockDoor`; refused from outside, on wickets). From outside a locked door is not unlocked any more (the old
