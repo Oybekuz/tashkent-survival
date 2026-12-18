@@ -107,8 +107,6 @@ Everything needed to continue is in the repository. Worker plans that were not y
   quarantine line and 20 m from it (2026-12-18, camps.js insideLine; the tile meta carries the boundary on both sides); chasing zombies follow players down (owner, 2026-12-16: intended, "this is how the game is played").
 - Trees: ~35% fewer (same drop for drawing and trunks), earlier LODs (50 / 170 m), low plants hidden past 160-400 m.
 - TV tower: the far stand-in thickens with distance, visible from several km (design/progress/tvtower_far, local).
-- OPEN: the owner's "invisible floor in metro tunnels / at the entrance stairs". Probe data/test/metrofloor/probe.mjs (local)
-  found no metro floor without a drawing; need the owner's debug info (F-key paste) at the exact spot.
 - Known flake: three.js "isReady" page error from gworld.prewarm in headless tests (on main too, not a data difference).
 
 ## 2026-12-03: yard gates are doors, door strength, sledgehammer, barricaded homes
