@@ -561,7 +561,7 @@ export function buildKit(json, meta, detail, inst = null, out = null) {
   // abandoned survivor camps (camps.js): in the metro and on open ground, after everything else of the tile so they fit round it;
   // like the aprons only from the tile's data (the metro's walls and floors come with the physics both sides build), not the detail
   if (detail < 2 && meta.h) {
-    try { const C = campTile({ tx: meta.tx || 0, tz: meta.tz || 0, ox: (meta.tx || 0) * TILE, oz: (meta.tz || 0) * TILE, H: (x, z) => heightAt(meta.h, x, z), cover: meta.cover || null, json,
+    try { const C = campTile({ tx: meta.tx || 0, tz: meta.tz || 0, ox: (meta.tx || 0) * TILE, oz: (meta.tz || 0) * TILE, H: (x, z) => heightAt(meta.h, x, z), cover: meta.cover || null, json, boundary: meta.boundary || null,
       phys: meta.physics !== false ? phys : null, holes, inFoot: footTest(foot), furniture, gone: S.gone });
       furniture.push(...C.furniture); if (out) out.camps = C.camps; } catch (e) { console.warn('camps: ' + (e && e.stack || e)); }
   }

@@ -1,7 +1,8 @@
 // Abandoned survivor camps (owner, 2026-12-16: "Add some survivors leftover in tunnels and open spaces in map"): bedding round a
 // cold fire ring, a crate and a bag with what they left (loot camp_crate / camp_bag), sometimes a dead survivor under a blanket
 // (corpse_survivor), on the surface a tarp lean-to over one bed. In metro tunnels (on the track bed), on station platforms and in
-// open ground on the surface (grass, bare earth, woods, courtyards: parks, yards, waste ground, under bridges), never on roads,
+// open ground on the surface (grass, bare earth, woods, courtyards: parks, yards, waste ground, under bridges; inside the
+// quarantine line, insideLine), never on roads,
 // footpaths, in buildings or plots, in water or over anything already there. A few per district: CAMPS.* is the chance per tile.
 //
 // Pure and deterministic, from the tile key only (no Math.random, no world seed): the tile builder calls campTile after everything
@@ -21,6 +22,19 @@ function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) | 0
 // [part, a, u, lies, required]
 const LINE = [['camp_firering', 0, 0, 'a', 1], ['camp_bedroll', -1.75, 0, 'a', 1], ['camp_mattress|camp_bedroll', 1.75, 0, 'a', 0], ['camp_crate', 3.4, 0, 'a', 1], ['camp_bag', -3.25, 0, 'u', 0], ['camp_body', 5.1, 0, 'a', 0]];
 const CLUSTER = [['camp_firering', 0, 0, 'a', 1], ['camp_bedroll', 0, 1.4, 'a', 1], ['camp_mattress|camp_bedroll', 0, -1.45, 'a', 0], ['camp_crate', 1.95, 0, 'u', 1], ['camp_bag', -1.75, 0.3, 'u', 0], ['camp_body', 3.3, -1.5, 'u', 0], ['camp_tarp', 0, 1.45, 't', 0]];
+
+// Surface camps stay inside the quarantine line (world/meta.json boundary, flat [x, z, ...] in world metres) and LINE_GAP m
+// away from it: nobody camps in the soldiers' field of fire. A tile far from the line is tested once; without a boundary all
+// ground counts (offline tools).
+const LINE_GAP = 20;
+function insideLine(B, ox, oz) {
+  if (!B || B.length < 6) return () => true;
+  const n = B.length / 2, d2 = (x, z) => { let m = Infinity; for (let i = 0, j = n - 1; i < n; j = i++) { const ax = B[j * 2], az = B[j * 2 + 1], ex = B[i * 2] - ax, ez = B[i * 2 + 1] - az, l2 = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / l2)), qx = ax + ex * t - x, qz = az + ez * t - z; m = Math.min(m, qx * qx + qz * qz); } return m; };
+  const inPoly = (x, z) => { let c = false; for (let i = 0, j = n - 1; i < n; j = i++) { const xi = B[i * 2], zi = B[i * 2 + 1], xj = B[j * 2], zj = B[j * 2 + 1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
+  const cx = ox + TILE / 2, cz = oz + TILE / 2, far = TILE * 0.71 + LINE_GAP;
+  if (inPoly(cx, cz) && d2(cx, cz) > far * far) return () => true;          // the whole tile is well inside
+  return (x, z) => inPoly(ox + x, oz + z) && d2(ox + x, oz + z) > LINE_GAP * LINE_GAP;
+}
 
 // rectangle of a part at (x, z) turned by yaw, grown by m: the four corners
 function corners(n, x, z, yaw, m = 0) {
@@ -150,8 +164,8 @@ export function campTile(env) {
   metro('tunnel', CAMPS.tunnel);
   metro('station', CAMPS.station);
   if (R() < CAMPS.surface && env.H) {
-    const h0 = hashStr(key + ':surface'), cand = [];
-    for (let j = 10; j < TILE - 10; j += 6) for (let i = 10; i < TILE - 10; i += 6) if (OPEN.has(coverAt(i, j))) cand.push([i, j, hashStr(key + ':' + i + ',' + j)]);
+    const h0 = hashStr(key + ':surface'), cand = [], inside = insideLine(env.boundary, env.ox, env.oz);
+    for (let j = 10; j < TILE - 10; j += 6) for (let i = 10; i < TILE - 10; i += 6) if (OPEN.has(coverAt(i, j)) && inside(i, j)) cand.push([i, j, hashStr(key + ':' + i + ',' + j)]);
     cand.sort((a, b) => a[2] - b[2]);
     for (const [x, z, hc] of cand.slice(0, 80)) {
       const a = (hc % 628) / 100, ax = Math.cos(a), az = Math.sin(a), items = camp(x, z, env.H(x, z), ax, az, CLUSTER, false, h0 ^ hc);

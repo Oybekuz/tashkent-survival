@@ -119,7 +119,7 @@ export class World {
       if (w.busy) continue;
       let j; for (;;) { j = this.queue.shift(); if (!j) return; if (this.tiles.has(j.k)) break; this.pending--; }
       const t = this.tiles.get(j.k); if (!j.kitOnly) t.state = 'building'; w.busy = true;
-      w.postMessage({ id: ++this.jobId, tx: t.tx, tz: t.tz, base: new URL(this.base, location.href).href, meta: { kinds: this.meta.kinds, structs: this.meta.structs, archetypes: this.meta.archetypes, stairStyle: this.stairStyle, physics: !!this.physics, state: this.state.get(j.k), gens: this.power ? this.power.gens.filter((g) => g.on && g.fuel > 0).map(({ x, z, r }) => ({ x, z, r })) : [] }, detail: j.kitOnly ? j.detail : (t.want ?? 1), kitOnly: !!j.kitOnly });
+      w.postMessage({ id: ++this.jobId, tx: t.tx, tz: t.tz, base: new URL(this.base, location.href).href, meta: { kinds: this.meta.kinds, structs: this.meta.structs, archetypes: this.meta.archetypes, boundary: this.meta.boundary, stairStyle: this.stairStyle, physics: !!this.physics, state: this.state.get(j.k), gens: this.power ? this.power.gens.filter((g) => g.on && g.fuel > 0).map(({ x, z, r }) => ({ x, z, r })) : [] }, detail: j.kitOnly ? j.detail : (t.want ?? 1), kitOnly: !!j.kitOnly });
     }
   }
   // per-block switching inside detail-0 tiles: '0' exterior, 'i' interior, '1' middle-distance version

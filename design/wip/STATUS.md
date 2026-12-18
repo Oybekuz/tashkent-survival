@@ -61,8 +61,8 @@ Everything needed to continue is in the repository. Worker plans that were not y
 - Metro infested once (game3 87eeaab): every station/tunnel point gets zombies on first population (TileState.M), 30-45%
   soldiers, 40% of soldiers carry a gun; metro zombies never migrate or respawn (cleared stays cleared).
 - Survivor camps (public/src/w/camps.js): tunnels, platforms, open ground; fire boards (furn_fireboard: fire axe, buckets,
-  crowbar, shovel) in big buildings; axes on ~1 in 5 household shelves; buckets carry water. Gaps: camps ignore the
-  quarantine line; chasing zombies follow players down (owner, 2026-12-16: intended, "this is how the game is played").
+  crowbar, shovel) in big buildings; axes on ~1 in 5 household shelves; buckets carry water. Surface camps keep inside the
+  quarantine line and 20 m from it (2026-12-18, camps.js insideLine; the tile meta carries the boundary on both sides); chasing zombies follow players down (owner, 2026-12-16: intended, "this is how the game is played").
 - Trees: ~35% fewer (same drop for drawing and trunks), earlier LODs (50 / 170 m), low plants hidden past 160-400 m.
 - TV tower: the far stand-in thickens with distance, visible from several km (design/progress/tvtower_far, local).
 - OPEN: the owner's "invisible floor in metro tunnels / at the entrance stairs". Probe data/test/metrofloor/probe.mjs (local)

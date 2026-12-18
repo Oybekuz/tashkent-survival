@@ -27,13 +27,17 @@ if (si >= 0) {                                    // every metro tile plus a spr
   tiles = tiles.concat(pick, all.filter(([x, z]) => !metro.has(x + '_' + z)).sort((a, b) => h(a.join()) - h(b.join())).slice(0, n - pick.length));
 }
 if (!tiles.length) tiles = [[-12, -1], [-10, -3], [-3, -2], [-9, -3], [-16, -10], [2, -5], [10, 7], [-20, 5]];
+// tiles the quarantine line crosses (a vertex of the boundary ring in each): surface camps keep inside and away from it
+const BQ = META.boundary || [];
+if (process.argv.length <= 2) for (let i = 0; i < BQ.length && i < 16; i += 4) tiles.push([Math.floor(BQ[i] / 256), Math.floor(BQ[i + 1] / 256)]);
+const lineD = (x, z) => { const n = BQ.length / 2; let m = Infinity, c = false; for (let i = 0, j = n - 1; i < n; j = i++) { const ax = BQ[j * 2], az = BQ[j * 2 + 1], bx = BQ[i * 2], bz = BQ[i * 2 + 1], ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / l2)); m = Math.min(m, Math.hypot(ax + ex * t - x, az + ez * t - z)); if ((bz > z) !== (az > z) && x < (ax - bx) * (z - bz) / (az - bz) + bx) c = !c; } return c ? m : -m; };
 
 function build(tx, tz, detail) {
   const k = tx + '_' + tz, raw = zlib.gunzipSync(fs.readFileSync(path.join(ROOT, `public/world/tiles/${k}.bin.gz`)));
   const json = fs.existsSync(path.join(ROOT, `public/world/tiles/${k}.json`)) ? JSON.parse(fs.readFileSync(path.join(ROOT, `public/world/tiles/${k}.json`))) : {};
   const mf = path.join(ROOT, 'public/world/metro', `${k}.json`); if (fs.existsSync(mf)) json.mt = JSON.parse(fs.readFileSync(mf));
   const bin = TB.decodeBin(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
-  const t = TB.buildTile(bin, json, tx, tz, { kinds: META.kinds, structs: META.structs, archetypes: META.archetypes, physics: true, state: {}, gens: [] }, detail);
+  const t = TB.buildTile(bin, json, tx, tz, { kinds: META.kinds, structs: META.structs, archetypes: META.archetypes, boundary: META.boundary, physics: true, state: {}, gens: [] }, detail);
   return { t, json, bin };
 }
 const quad = (f, m = 0) => { const [w, d] = FURN[f.n], c = Math.cos(f.yaw), s = Math.sin(f.yaw), out = []; for (const [u, v] of [[-w / 2 - m, -d / 2 - m], [w / 2 + m, -d / 2 - m], [w / 2 + m, d / 2 + m], [-w / 2 - m, d / 2 + m]]) out.push([f.p[0] + u * c + v * s, f.p[2] - u * s + v * c]); return out; };
@@ -61,6 +65,7 @@ for (const [tx, tz] of tiles) {
     const T = json.t || []; for (let i = 0; i < T.length; i += 4) assert.ok(!inQ(Q, T[i + 1] / 10, T[i + 2] / 10), `${label} ${f.id}: on a tree`);
     if (f.p[1] > H(f.p[0], f.p[2]) - 2) {         // on the surface: ground under it, the item at ground level, not in a building
       assert.ok(Math.abs(f.p[1] - H(f.p[0], f.p[2])) < 0.1, `${label} ${f.id}: floats or sinks`);
+      if (BQ.length) assert.ok(lineD(tx * 256 + f.p[0], tz * 256 + f.p[2]) > 14, `${label} ${f.id}: outside or at the quarantine line (${lineD(tx * 256 + f.p[0], tz * 256 + f.p[2]).toFixed(1)} m)`);
       for (const w of json.sw || []) for (const ring of w) { const pts = ring.map((v) => v / 10); let c = false; for (let i = 0, j = pts.length - 2; i < pts.length; j = i, i += 2) { if ((pts[i + 1] > f.p[2]) !== (pts[j + 1] > f.p[2]) && f.p[0] < pts[i] + (f.p[2] - pts[i + 1]) * (pts[j] - pts[i]) / (pts[j + 1] - pts[i + 1])) c = !c; } assert.ok(!c, `${label} ${f.id}: on a footpath`); }
     }
   }
