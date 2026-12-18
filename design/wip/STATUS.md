@@ -4,6 +4,11 @@ Everything needed to continue is in the repository. Worker plans that were not y
 (written on pause); unmerged code and old versions are kept beside them.
 
 ## 2026-12-18
+- Graphics for weak machines: preset "Very low" (no shadows, 67 % scale, near detail, 1 light); first start picks a preset from
+  the graphics chip (software rendering -> very low, Intel HD/UHD, Mali, Adreno, Vega 3-8 -> low, Iris Xe / Apple M / 680M ->
+  medium, else high; settings.js presetForGpu); two 20 s stretches under 22 fps after the first half minute suggest a lower
+  preset once (main.js slowHint). On the CPU renderer (gfxbench SOFT=1, a stand-in for a weak chip) very low draws 413 ms vs
+  low 553 ms per frame (0.98 vs 1.43 M triangles, 419 vs 631 calls). Still open: a run on a real weak laptop.
 - Bodies (owner: "make corpses not disappear or make it configurable; allow player to carry them and throw"): server/game/carry.go.
   Config zombies.corpseMinutes (0 = stay for ever, default) and zombies.maxCorpses (3000 loaded; the oldest goes beyond);
   bodies no longer count toward zombies.max. X picks up the body looked at / puts it down, click throws it (both hands: no

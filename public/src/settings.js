@@ -12,7 +12,8 @@ export const SHADOW_Q = {
   ultra: { shadowRes: 4096, shadowRange: 150, pcss: { block: 16, filter: 14 } },
 };
 
-// Presets. 'high' is the game as it was before the menu had presets (and stays the default).
+// Presets. 'high' is the game as it was before the menu had presets (and stays the default on a real graphics card); 'verylow'
+// for weak laptops and software rendering: no shadows, two thirds of the pixels, near detail only.
 //   rings: tiles drawn around the player (1: 3 x 3 = ~380 m .. 5: 11 x 11 = ~1.4 km), capped by the server's view distance
 //   shadows / shadowQ: sun shadows and their quality;  scale: render scale (share of the screen's pixels in each direction)
 //   msaa: anti-aliasing samples of the world image;  ao: ambient occlusion samples (0 off);  bloom, shafts, fog: post effects
@@ -20,12 +21,29 @@ export const SHADOW_Q = {
 //   trees: distance scale for tree detail and how far low plants are drawn;  interiors: metres within which upper floors,
 //   partitions and stairs of buildings are drawn;  lights: real lights for the nearest lamps
 export const PRESETS = {
+  verylow: { rings: 1, shadows: false, shadowQ: 'low', scale: 0.67, msaa: 0, ao: 0, bloom: false, shafts: false, fog: true, skyOcc: false, detail: 0.5, trees: 0.4, interiors: 20, lights: 1 },
   low: { rings: 1, shadows: true, shadowQ: 'low', scale: 0.75, msaa: 0, ao: 0, bloom: false, shafts: false, fog: true, skyOcc: false, detail: 0.7, trees: 0.6, interiors: 30, lights: 2 },
   medium: { rings: 2, shadows: true, shadowQ: 'medium', scale: 1, msaa: 2, ao: 8, bloom: true, shafts: false, fog: true, skyOcc: true, detail: 0.85, trees: 0.8, interiors: 40, lights: 4 },
   high: { rings: 2, shadows: true, shadowQ: 'high', scale: 1, msaa: 4, ao: 12, bloom: true, shafts: true, fog: true, skyOcc: true, detail: 1, trees: 1, interiors: 45, lights: 8 },
   ultra: { rings: 3, shadows: true, shadowQ: 'ultra', scale: 1, msaa: 4, ao: 16, bloom: true, shafts: true, fog: true, skyOcc: true, detail: 1.4, trees: 1.5, interiors: 70, lights: 12 },
 };
 export const GFX_KEYS = Object.keys(PRESETS.high);
+
+// First start (nothing saved): a preset for the graphics chip. Software renderers (no GPU) start on 'verylow', older integrated
+// laptop and phone chips on 'low', newer integrated ones (Iris Xe, Apple M, Radeon 680M) on 'medium', the rest on 'high'. The player can change it in the menu at any time; it is saved then.
+const SOFT_GPU = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i;
+const WEAK_GPU = /Intel.*\b(HD|UHD) Graphics|Mali|Adreno|PowerVR|Radeon\(TM\) (R[2-5]|Vega [3-8]\b)|GeForce (MX[12]|9[0-9]0M|[67][0-9]0M)/i;
+const MID_GPU = /Iris|Apple (M\d|GPU)|Radeon\(TM\) (Graphics|Vega 1[01])|GeForce (MX[345]|GTX 10[56]0)/i;
+export function gpuName() {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl'); if (!gl) return '';
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const n = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+    return String(n || '');
+  } catch (e) { return ''; }
+}
+export function presetForGpu(name) { return SOFT_GPU.test(name) ? 'verylow' : WEAK_GPU.test(name) ? 'low' : MID_GPU.test(name) ? 'medium' : 'high'; }
 
 export const DEFAULTS = { preset: 'high', ...PRESETS.high, fov: 75, sensUI: 1, invertY: false, volume: 0.8, volFx: 1, volAmb: 1, showFps: false, dayLen: 3600 };
 
@@ -37,6 +55,7 @@ export function loadOpts() {
   if (!s.preset && PRESETS[s.gfx]) Object.assign(o, PRESETS[s.gfx], { preset: s.gfx });
   if (s.rings === undefined && s.viewTiles) s.rings = Math.max(1, Math.min(5, s.viewTiles - 3));
   for (const k of Object.keys(DEFAULTS)) if (s[k] !== undefined && typeof s[k] === typeof DEFAULTS[k]) o[k] = s[k];
+  if (!s.preset && !s.gfx && typeof document !== 'undefined') { const pr = presetForGpu(gpuName()); if (pr !== 'high') { Object.assign(o, PRESETS[pr]); o.preset = pr; o.autoPreset = true; } }
   if (!PRESETS[o.preset] && o.preset !== 'custom') o.preset = 'high';
   o.sens = 0.0022 * o.sensUI;
   return o;

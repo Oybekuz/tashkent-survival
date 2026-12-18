@@ -26,8 +26,9 @@ check('settings panel open from the pause menu', await p.evaluate(() => window._
 const set = (k, v) => p.evaluate((k, v) => { const el = document.querySelector(`#menu-settings [data-opt="${k}"]`); if (el.type === 'checkbox') el.checked = v; else el.value = String(v); el.dispatchEvent(new Event(el.type === 'range' ? 'input' : 'change')); }, k, v);
 const cost = () => p.evaluate(async () => { const g = window.__game, r = g.renderer; for (let i = 0; i < 30; i++) await new Promise((res) => requestAnimationFrame(res)); return { post: [g.world.post.W, g.world.post.H], shadows: g.sky.env.sun.castShadow, lights: g.world.pool.n, rings: g.world.city.rings }; });
 const seen = {};
-for (const pr of ['low', 'medium', 'ultra', 'high']) { await set('preset', pr); await wait(1500); seen[pr] = await cost(); }
+for (const pr of ['verylow', 'low', 'medium', 'ultra', 'high']) { await set('preset', pr); await wait(1500); seen[pr] = await cost(); }
 check('presets switch live', seen.low.post[0] < seen.high.post[0] && seen.low.lights < seen.ultra.lights && seen.low.rings <= seen.high.rings, seen);
+check('very low: smaller image and fewer lights than low', seen.verylow.post[0] < seen.low.post[0] && seen.verylow.lights < seen.low.lights, { verylow: seen.verylow, low: seen.low });
 // every switch once (and back to the preset)
 const sw = { shadows: false, shadowQ: 'low', scale: 0.5, msaa: 0, ao: 0, bloom: false, shafts: false, fog: false, skyOcc: false, detail: 0.7, trees: 0.6, interiors: 30, lights: 2, rings: 1, fov: 90, sensUI: 2, invertY: true, showFps: true, volume: 0.5, volFx: 0.4, volAmb: 0.3 };
 for (const [k, v] of Object.entries(sw)) { await set(k, v); await wait(300); }

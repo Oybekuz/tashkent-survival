@@ -850,6 +850,22 @@ class Game {
     this.view.render(this.renderer);
     this.input.end();
     if (this.opts.showFps) this.perfHud(now);
+    this.slowHint(now);
+  }
+
+  // a slow machine: after the first half minute, two 20 s stretches under 22 fps suggest a lower preset (once per visit)
+  slowHint(now) {
+    const h = this.slowH || (this.slowH = { t0: now + 30000, n: 0, bad: 0 });
+    if (h.done || now < h.t0) { if (now < h.t0) h.n = 0; return; }
+    if (this.sleeping || document.hidden) { h.t0 = now; h.n = 0; return; }
+    h.n++;
+    if (now - h.t0 < 20000) return;
+    const fps = h.n * 1000 / (now - h.t0); h.t0 = now; h.n = 0;
+    h.bad = fps < 22 ? h.bad + 1 : 0;
+    if (h.bad < 2) return;
+    h.done = true;
+    const order = ['verylow', 'low', 'medium', 'high', 'ultra'], i = order.indexOf(this.opts.preset), lower = i > 0 ? order[i - 1] : this.opts.preset === 'custom' ? 'low' : null;
+    if (lower) this.msg(`The game runs slowly here (${fps.toFixed(0)} fps). Esc → Settings → Quality preset "${{ verylow: 'Very low', low: 'Low', medium: 'Medium', high: 'High' }[lower]}" should help.`, 'warn');
   }
 
   // the FPS / ping counter (settings): frames per second over half a second, the worst frame, the round trip to the server
