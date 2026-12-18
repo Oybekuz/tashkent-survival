@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { loadAll, GENERATORS, PIECES, STYLES, assemble, CELL, STOREY } from '../../public/src/kit/load.js';
-import { stairCells } from '../../public/src/kit/grid.js';
+import { stairCells, allLevels } from '../../public/src/kit/grid.js';
 import { G, RNG } from '../../public/src/kit/geo.js';
 
 await loadAll((m) => console.error('loadAll:', m));
@@ -91,6 +91,7 @@ const cases = [
 ];
 
 let totalRuns = 0;
+const LEAFED = { aptpanel_entr: 1, aptpanel_shopdoor: 2, aptpanel_bdoor: 1, aptpanel_sdoor: 1 }, leafed = {};   // leaves per piece
 for (const tc of cases) {
   const mask = makeMask(tc.nx, tc.nz, tc.shape);
   for (const seed of tc.seeds) {
@@ -108,6 +109,9 @@ for (const tc of cases) {
     const t2 = checkBuild(g2, label + ' lod2');
     checkStairs(bp, label);
 
+    // entrance, shop and balcony doors are door leaves of their own (grid.js leafLook): open, shut, locked and pried like any door
+    const leafKeys = new Set((st0.leaves || []).map((l) => l.key));
+    allLevels(bp).forEach((L, k) => { for (const [i, j, ax, , pc] of L.walls) if (LEAFED[pc]) { const key = k + ':' + i + ':' + j + ':' + ax; assert.ok(leafKeys.has(key) && (LEAFED[pc] < 2 || leafKeys.has(key + 'b')), `${label}: ${pc} at ${key} has no door leaf`); leafed[pc] = (leafed[pc] || 0) + 1; } });
     const groundDoors = st0.doors.filter((d) => d[4] === 0);
     assert.ok(groundDoors.length >= 1, `${label}: no ground-floor exterior doors`);
 
@@ -133,4 +137,6 @@ const gs0 = new G();
 assemble(gs0, showBp, 0);
 const showTris = checkBuild(gs0, 'aptpanel_show');
 console.log(`  PASS aptpanel_show | tris=${showTris}`);
+console.log(`  door leaves: ${JSON.stringify(leafed)}`);
+assert.ok(leafed.aptpanel_entr > 0 && leafed.aptpanel_bdoor > 0, 'no entrance or balcony doors met');
 console.log(`\nAll ${totalRuns + 1} tests passed!`);

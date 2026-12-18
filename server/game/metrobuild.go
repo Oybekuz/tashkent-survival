@@ -148,7 +148,7 @@ func (m *Map) roomFloor(x, z, y0, y1 float64) bool {
 			continue
 		}
 		dx, dz := x-s.Cx, z-s.Cz
-		if math.Abs(dx*s.Ux+dz*s.Uz) > s.Hx || math.Abs(-dx*s.Uz+dz*s.Ux) > s.Hz {
+		if math.Abs(dx*s.Ux+dz*s.Uz) > s.Hx || math.Abs(-dx*s.Uz+dz*s.Ux) > s.Hz || !s.inCut(dx, dz) {
 			continue
 		}
 		if h := s.Y + dx*s.Gx + dz*s.Gz; h >= y0 && h <= y1 {

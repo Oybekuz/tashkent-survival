@@ -77,16 +77,19 @@ defPiece('mkt_glass', { open: 'window' }, (g, lod, c) => {      // opt: lit, pos
   }
   if (o.posters ?? c.R.chance(0.35)) posters(g, c.R, 0.1, CELL - 0.1, b, Math.min(2.6, top - 0.6), zg - 0.012);
 });
-// automatic sliding door, leaves parked open (the power is off); a sensor box above, a mat inside
-defPiece('mkt_glass_door', { open: 'door', door: [0.1, 1.4] }, (g, lod, c) => {
+// automatic sliding door; a sensor box above, a mat inside. Its two leaves are doors of their own (doors.js 'slide', grid.js leafLook):
+// they run in the track behind the fixed panes, apart from the middle, and are opened and shut by hand (the power is off); the second
+// leaf runs a little further in, so the leaves of two doors side by side pass each other.
+const SLIDE_Z = Z0 - 0.185;
+defPiece('mkt_glass_door', { open: 'door', door: [0.1, 1.4], leafLook: { look: 'slide', h: 2.46, y0: 0.02, double: true, frame: false, ci: 0, z: SLIDE_Z, zB: SLIDE_Z - 0.05, slide: -0.68 } }, (g, lod, c) => {
   const top = Math.min(c.h - 0.9, 3.7), dh = 2.5; wallSlab(g, lod, c, [[0.02, CELL - 0.02, 0, top]]);
   const zg = Z0 - 0.07;
   g.box('glass', 0.02, dh + 0.12, zg, CELL - 0.02, top, zg + 0.01, { only: 'Zz', fit: true });
   if (lod) return;
-  g.box('metal_paint', 0, dh, zg - 0.08, CELL, dh + 0.12, zg + 0.06, { color: ALU });                       // door head with the sliding track
+  g.box('metal_paint', 0, dh, c.noLeaf ? SLIDE_Z - 0.09 : zg - 0.08, CELL, dh + 0.12, zg + 0.06, { color: ALU });   // door head with the sliding track (over the leaves)
   g.box('plastic', 0.6, dh - 0.06, zg + 0.06, 0.9, dh, zg + 0.1, { color: grey(0.1) });                    // sensor
   mullion(g, 0, 0.05, 0, top, zg - 0.05, Z0 + 0.01); mullion(g, CELL - 0.05, CELL, 0, top, zg - 0.05, Z0 + 0.01);
-  for (const [a, b] of [[-0.62, 0.08], [1.42, 2.12]]) { g.box('glass', a, 0.02, zg - 0.12, b, dh - 0.02, zg - 0.11, { only: 'Zz', fit: true }); g.box('metal_paint', a, 0.02, zg - 0.125, b, 0.12, zg - 0.105, { color: ALU }); }   // leaves slid behind the fixed panes
+  if (!c.noLeaf) for (const [a, b] of [[-0.62, 0.08], [1.42, 2.12]]) { g.box('glass', a, 0.02, zg - 0.12, b, dh - 0.02, zg - 0.11, { only: 'Zz', fit: true }); g.box('metal_paint', a, 0.02, zg - 0.125, b, 0.12, zg - 0.105, { color: ALU }); }   // leaves slid behind the fixed panes
   g.box('rubber', 0.1, 0.0, -Z0 - 1.2, 1.4, 0.012, -Z0 - 0.02, { only: 'Y' });                              // entrance mat inside
 });
 // sandwich / composite panel wall: plain slab in the style's cladding with panel joints

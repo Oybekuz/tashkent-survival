@@ -30,9 +30,18 @@ export const PIECE_DEFS = {
   stairs: { n: 'Wooden stairs', planks: 8, nails: 12, tools: ['hammer', 'saw'], skill: 3, time: 14, hp: 200, d: 'A flight up one storey, three cells long.' },
   slope: { n: 'Sloped roof', planks: 3, nails: 5, tools: ['hammer', 'saw'], skill: 2, time: 7, hp: 130, d: 'One cell of pitched plank roof, rising 0.75 m across the cell (R turns it). On wall tops; the next row goes on its high edge, two rows meet in a ridge. Keeps the rain off; you can walk on it.' },
   gable: { n: 'Gable end', planks: 2, nails: 4, tools: ['hammer', 'saw'], skill: 2, time: 6, hp: 140, wall: true, d: 'Planks on a wall top closing the end of a sloped roof (R turns it); its top follows the slope over it.' },
+  hip: { n: 'Hip corner', planks: 3, nails: 5, tools: ['hammer', 'saw'], skill: 2, time: 7, hp: 130, d: 'The outer corner of a roof sloping on all four sides: low along two edges, rising to the inner corner (R turns it).' },
+  valley: { n: 'Valley corner', planks: 3, nails: 5, tools: ['hammer', 'saw'], skill: 2, time: 7, hp: 130, d: 'The inner corner of an L-shaped hip roof: low at one corner, the valley running up from it (R turns it).' },
+  ridge: { n: 'Ridge cell', planks: 3, nails: 5, tools: ['hammer', 'saw'], skill: 2, time: 7, hp: 130, d: 'A cell sloping up from both sides to a ridge along its middle: the top row of a roof an odd number of cells wide (R turns it).' },
+  hipend: { n: 'Hip end', planks: 3, nails: 5, tools: ['hammer', 'saw'], skill: 2, time: 7, hp: 130, d: 'The end of a ridge: slopes up from its end and both sides (R turns it).' },
 };
-const ORDER = ['frame', 'wall', 'window', 'door', 'barrier', 'floor', 'roof', 'roof2', 'roof3', 'slope', 'gable', 'stairs'];
+const ORDER = ['frame', 'wall', 'window', 'door', 'barrier', 'floor', 'roof', 'roof2', 'roof3', 'slope', 'hip', 'valley', 'ridge', 'hipend', 'gable', 'stairs'];
 export const SLOPE_RISE = 0.75;                                  // server/game/slope.go SlopeRise
+// pitched roof cells (slope.go roofPlanes): the planes each rises along (0 = the piece's u, 1 its v, 2 / 3 the opposite ways), and
+// whether the roof is the lowest of them (hips, ridges) or the highest (a valley)
+const ROOF_PLANES = { slope: [[0], false], hip: [[0, 1], false], valley: [[0, 1], true], ridge: [[1, 3], false], hipend: [[0, 1, 3], false] };
+const isRoofCell = (k) => !!ROOF_PLANES[k];
+const planeDir = (p, d) => [[p.ux, p.uz], [-p.uz, p.ux], [-p.ux, -p.uz], [p.uz, -p.ux]][d & 3];
 const isOpening = (k) => k === 'door' || k === 'window';
 const sizeOf = (k) => (PIECE_DEFS[k] && PIECE_DEFS[k].size) || 1;
 const isDeck = (k) => k === 'floor' || k === 'roof' || k === 'roof2' || k === 'roof3';
@@ -101,7 +110,7 @@ function placeOn(f, p) {
   const at = (u, v) => [f.ox + f.ux * u * CELL - f.uz * v * CELL, f.oz + f.uz * u * CELL + f.ux * v * CELL];
   if (isWall(p.k)) { [p.x, p.z] = at(p.i, p.j); [p.ux, p.uz] = (p.a & 1) === 0 ? [f.ux, f.uz] : [-f.uz, f.ux]; }
   else if (isDeck(p.k)) { const h = sizeOf(p.k) / 2; [p.x, p.z] = at(p.i + h, p.j + h); p.ux = f.ux; p.uz = f.uz; }
-  else if (p.k === 'slope') { const d = STAIR_DIR[p.a & 3]; [p.x, p.z] = at(p.i + 0.5, p.j + 0.5); p.ux = f.ux * d[0] - f.uz * d[1]; p.uz = f.uz * d[0] + f.ux * d[1]; }
+  else if (isRoofCell(p.k)) { const d = STAIR_DIR[p.a & 3]; [p.x, p.z] = at(p.i + 0.5, p.j + 0.5); p.ux = f.ux * d[0] - f.uz * d[1]; p.uz = f.uz * d[0] + f.ux * d[1]; }
   else { const d = STAIR_DIR[p.a & 3]; [p.x, p.z] = at(p.i + 0.5 + d[0], p.j + 0.5 + d[1]); p.ux = f.ux * d[0] - f.uz * d[1]; p.uz = f.uz * d[0] + f.ux * d[1]; }
   return p;
 }
@@ -127,11 +136,22 @@ function wallSegs(p) {
 function pieceSurfs(p) {
   if (isDeck(p.k)) { const h = sizeOf(p.k) * CELL / 2 + 0.01; return [{ cx: p.x, cz: p.z, ux: p.ux, uz: p.uz, hx: h, hz: h, y: p.y, gx: 0, gz: 0 }]; }
   if (p.k === 'stairs') { const k = STOREY / (3 * CELL); return [{ cx: p.x, cz: p.z, ux: p.ux, uz: p.uz, hx: 1.5 * CELL, hz: 0.72, y: p.y + STOREY / 2, gx: p.ux * k, gz: p.uz * k }]; }
-  if (p.k === 'slope') { const k = SLOPE_RISE / CELL; return [{ cx: p.x, cz: p.z, ux: p.ux, uz: p.uz, hx: CELL / 2 + 0.01, hz: CELL / 2 + 0.01, y: p.y + SLOPE_RISE / 2, gx: p.ux * k, gz: p.uz * k }]; }
+  if (isRoofCell(p.k)) {                                         // one surface per plane, cut to where it is the roof (slope.go slopeSurfs)
+    const [dirs, max] = ROOF_PLANES[p.k], k = SLOPE_RISE / CELL;
+    return dirs.map((d) => {
+      const [dx, dz] = planeDir(p, d), cut = [];
+      for (const e of dirs) if (e !== d) { const [ex, ez] = planeDir(p, e); if (max) cut.push(ex - dx, ez - dz, 0.002); else cut.push(dx - ex, dz - ez, 0.002); }
+      return { cx: p.x, cz: p.z, ux: p.ux, uz: p.uz, hx: CELL / 2 + 0.01, hz: CELL / 2 + 0.01, y: p.y + SLOPE_RISE / 2, gx: dx * k, gz: dz * k, ...(cut.length ? { cut } : {}) };
+    });
+  }
   return [];
 }
-// height of a slope over (x, z) (slope.go slopeH)
-const slopeH = (p, x, z) => p.y + SLOPE_RISE / 2 + ((x - p.x) * p.ux + (z - p.z) * p.uz) * SLOPE_RISE / CELL;
+// height of a roof cell over (x, z): its lowest plane there, a valley's highest (slope.go slopeH)
+function slopeH(p, x, z) {
+  const [dirs, max] = ROOF_PLANES[p.k] || ROOF_PLANES.slope; let h = 0;
+  dirs.forEach((d, i) => { const [dx, dz] = planeDir(p, d), w = (x - p.x) * dx + (z - p.z) * dz + CELL / 2; if (i === 0 || (max ? w > h : w < h)) h = w; });
+  return p.y + h * SLOPE_RISE / CELL;
+}
 // which side of a wall-type piece's edge (x, z) is on: 1 its normal side (-uz, ux), -1 the other (builtopen.go SideOf)
 export const sideOf = (p, x, z) => ((x - p.x) * -p.uz + (z - p.z) * p.ux >= 0 ? 1 : -1);
 // ------------------------------------------------------------------------------------------------ metro rooms
@@ -209,6 +229,7 @@ function drawPiece(k, seed = 1, v = {}) {
       g.push(M.mul(M.translate(CELL / 2, SLOPE_RISE, 0), M.rotZ(a))); g.box('planks', -0.16, 0, -CELL / 2, 0.005, 0.035, CELL / 2, { color: dark }); g.pop();
       break;
     }
+    case 'hip': case 'valley': case 'ridge': case 'hipend': roofCellGeo(g, k, wood, dark); break;
     case 'gable': {
       // planks on the wall top, the top edge following the slope (v.h rows under it, high end at x = 1.5 unless v.hi)
       const y0 = (v.h || 0) * SLOPE_RISE, top = (x) => y0 + SLOPE_RISE * (v.hi ? 1 - x / CELL : x / CELL), t = WT / 2 - 0.02;
@@ -229,6 +250,65 @@ function drawPiece(k, seed = 1, v = {}) {
     }
   }
   return g.part();
+}
+// a hip roof cell (hip, valley, ridge, hip end), centred on the origin, x along its u: each plane's face (the part of the cell
+// where it is the roof) as boards running down the slope with a dark underside, a fascia along every eave, a cap along every hip
+// or ridge line and a dark flashing in a valley
+function roofCellGeo(g, k, wood, dark) {
+  const [dirs, max] = ROOF_PLANES[k], h = CELL / 2, K = SLOPE_RISE / CELL, D = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+  const W = (d, a, b) => a * D[d][0] + b * D[d][1];
+  const H = (a, b) => { let r = 0; dirs.forEach((d, i) => { const w = W(d, a, b) + h; if (i === 0 || (max ? w > r : w < r)) r = w; }); return r * K; };
+  // convex polygon [[a, b], ...] clipped to n . (a, b) <= c
+  const clip = (P, nx, nz, c) => {
+    const out = [];
+    for (let i = 0; i < P.length; i++) {
+      const A = P[i], B = P[(i + 1) % P.length], fa = nx * A[0] + nz * A[1] - c, fb = nx * B[0] + nz * B[1] - c;
+      if (fa <= 0) out.push(A);
+      if ((fa < 0 && fb > 0) || (fa > 0 && fb < 0)) { const t = fa / (fa - fb); out.push([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t]); }
+    }
+    return out;
+  };
+  const up = (P, dy, col, down) => {                              // fan of triangles over the roof at dy, facing up (or down)
+    for (let i = 1; i + 1 < P.length; i++) {
+      let a = P[0], b = P[i], c = P[i + 1];
+      const cr = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);   // > 0: a, b, c turn from +x toward +z (seen from above: clockwise)
+      if ((cr > 0) !== !!down) [b, c] = [c, b];
+      const v = (q) => [q[0], H(q[0], q[1]) + dy, q[1]];
+      g.tri('planks', v(a), v(b), v(c), { color: col, uv: [a, b, c].map((q) => [q[0], q[1]]) });
+    }
+  };
+  const shade = [1, 0.93, 1.05, 0.97, 1.02, 0.9, 0.96, 1.04];
+  for (const d of dirs) {
+    let P = [[-h, -h], [h, -h], [h, h], [-h, h]];
+    for (const e of dirs) if (e !== d) { const s = max ? -1 : 1; P = clip(P, s * (D[d][0] - D[e][0]), s * (D[d][1] - D[e][1]), 0); }
+    if (P.length < 3) continue;
+    const px = -D[d][1], pz = D[d][0];                            // across the slope: boards 0.25 m wide, side by side
+    for (let n = 0; n < 6; n++) {
+      const c0 = -h + n * 0.25; let S = clip(P, px, pz, c0 + 0.246); S = clip(S, -px, -pz, -(c0 + 0.004));
+      if (S.length >= 3) up(S, 0, wood.map((q) => q * shade[(n * 5 + d) % 8]));
+    }
+    up(P, -0.03, dark, true);
+    // the creases of this face with the others: caps over hips and ridges, a dark flashing in a valley
+    for (const e of dirs) {
+      if (e <= d) continue;
+      const nx = D[d][0] - D[e][0], nz = D[d][1] - D[e][1];
+      const on = P.filter((q) => Math.abs(nx * q[0] + nz * q[1]) < 1e-6); if (on.length < 2) continue;
+      const [a, b] = [on[0], on[on.length - 1]], A = [a[0], H(a[0], a[1]), a[1]], B = [b[0], H(b[0], b[1]), b[1]];
+      const L = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]); if (L < 0.05) continue;
+      const yaw = Math.atan2(-(B[2] - A[2]), B[0] - A[0]), pitch = Math.atan2(B[1] - A[1], Math.hypot(B[0] - A[0], B[2] - A[2]));
+      g.push(M.mul(M.translate(A[0], A[1], A[2]), M.mul(M.rotY(yaw), M.rotZ(pitch))));
+      if (max) g.box('planks', 0, -0.005, -0.09, L, 0.004, 0.09, { color: dark.map((q) => q * 0.8) });
+      else g.box('planks', 0, 0, -0.08, L, 0.04, 0.08, { color: dark });
+      g.pop();
+    }
+  }
+  // eaves: a fascia board along every edge at the foot of the roof
+  for (const [a0, b0, a1, b1] of [[-h, -h, -h, h], [h, -h, h, h], [-h, -h, h, -h], [-h, h, h, h]]) {
+    if (H(a0, b0) > 1e-6 || H(a1, b1) > 1e-6 || H((a0 + a1) / 2, (b0 + b1) / 2) > 1e-6) continue;
+    const ax = Math.abs(a1 - a0) < 1e-6;                          // the edge runs along z (at a = a0) or along x (at b = b0)
+    if (ax) g.box('planks', a0 - 0.02, -0.16, -h, a0 + 0.02, 0.01, h, { color: dark });
+    else g.box('planks', -h, -0.16, b0 - 0.02, h, 0.01, b0 + 0.02, { color: dark });
+  }
 }
 // planks nailed across a built door (u 0.25..1.25, 0..2.1) or window (0.3..1.2, 0.95..2.35): n of them on the +z side, crooked
 function barsPart(k, n) {
@@ -416,7 +496,7 @@ export class Build {
   aim(kind, rot) {
     const G = this.g, P = G.player, W = this.W, o = G.camera.position, d = P.fwd, feet = P.pos.y || 0;
     let px, pz;
-    const high = isRoof(kind) || kind === 'slope' || kind === 'gable';   // goes on the wall tops: aim up at them
+    const high = isRoof(kind) || isRoofCell(kind) || kind === 'gable';   // goes on the wall tops: aim up at them
     if (high && d.y > 0.05) { const s = (feet + STOREY - o.y) / d.y; px = o.x + d.x * s; pz = o.z + d.z * s; }
     else if (d.y < -0.08) { const s = (feet - o.y) / d.y; px = o.x + d.x * s; pz = o.z + d.z * s; }
     else { const h = Math.hypot(d.x, d.z) || 1; px = o.x + d.x / h * 2.6; pz = o.z + d.z / h * 2.6; }
@@ -436,14 +516,23 @@ export class Build {
       const [mx, mz] = midOf(p), fy = W.floorAt(mx, mz, feet + 0.3);
       if (isRoof(kind) || (high && d.y > 0.05)) p.y = feet + STOREY;
       else if (fy !== null && Math.abs(fy - feet) < 0.45) p.y = fy;
-      if (kind === 'slope') {                                     // the next row up: on the high edge of the slope behind it
-        const dd = STAIR_DIR[p.a & 3];
-        for (const r of this.near(mx, mz, 3)) if (r.p.k === 'slope' && r.p.g === p.g && r.p.a === p.a && r.p.i === p.i - dd[0] && r.p.j === p.j - dd[1] && Math.abs(r.p.y - p.y) < 2) p.y = r.p.y + SLOPE_RISE;
+      if (isRoofCell(kind)) {                                     // the next row up: the height that joins it edge to edge with the roof cells beside it
+        placeOn(f, p); const votes = new Map();
+        for (const r of this.near(mx, mz, 3)) {
+          const q = r.p; if (!isRoofCell(q.k) || q.g !== p.g || Math.abs(q.y - p.y) > 2.5) continue;
+          const dl = Math.hypot(q.x - p.x, q.z - p.z); if (dl < CELL - 0.1 || dl > CELL + 0.1) continue;
+          const ex = (q.x + p.x) / 2, ez = (q.z + p.z) / 2, tx = -(q.z - p.z) / CELL, tz = (q.x - p.x) / CELL, y0 = p.y;
+          const off = [-0.6, 0, 0.6].map((t) => slopeH(q, ex + tx * t, ez + tz * t) - (slopeH(p, ex + tx * t, ez + tz * t) - y0));
+          if (Math.max(...off) - Math.min(...off) > 0.06) continue;
+          const y = Math.round(off[1] * 100) / 100; votes.set(y, (votes.get(y) || 0) + 1);
+        }
+        let best = null; for (const [y, n] of votes) if (best === null || n > votes.get(best) || (n === votes.get(best) && y > best)) best = y;
+        if (best !== null) p.y = best;
       }
       if (kind === 'gable') {                                     // closing a slope: its rows and its high end from the slope over the edge
         placeOn(f, p);
         for (const r of this.near(mx, mz, 3)) {
-          const q = r.p; if (q.k !== 'slope' || q.g !== p.g || q.y < p.y - 0.05 || q.y > p.y + 4 * SLOPE_RISE) continue;
+          const q = r.p; if (!isRoofCell(q.k) || q.g !== p.g || q.y < p.y - 0.05 || q.y > p.y + 4 * SLOPE_RISE) continue;
           const ex = mx - q.x, ez = mz - q.z;
           if (Math.abs(ex * q.ux + ez * q.uz) > 0.1 || Math.abs(Math.hypot(ex, ez) - CELL / 2) > 0.1) continue;   // a side edge of q
           p.h = Math.round((q.y - p.y) / SLOPE_RISE); p.a = (p.a & 1) | (q.ux * p.ux + q.uz * p.uz < 0 ? 2 : 0); break;
@@ -506,7 +595,7 @@ export class Build {
       if (room) for (let cj = 0; cj < n; cj++) for (let ci = 0; ci < n; ci++) { const ca = (ci - (n - 1) / 2) * CELL, cb = (cj - (n - 1) / 2) * CELL; if (this.roomHolds(room, p.x + p.ux * ca + vx * cb, p.z + p.uz * ca + vz * cb, p.ux, p.uz, p.y)) ok = true; }
       if (!ok) return p.k !== 'floor' ? 'A roof needs walls under it (or a roof next to it).' : 'A floor needs the ground, a wall or another floor next to it.';
       if (!this.held(p, wallTop)) return 'Too far from the walls holding it up. Build a wall under it first.';
-    } else if (p.k === 'slope') {
+    } else if (isRoofCell(p.k)) {
       const vx = -p.uz, vz = p.ux;
       for (const [a, b] of [[0, 0], [0.5, 0.5], [-0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]]) { const x = p.x + p.ux * a + vx * b, z = p.z + p.uz * a + vz * b; if (surfAt(x, z, slopeH(p, x, z), 0.12)) return 'There is a roof or a floor here already.'; }
       if (!this.slopeHeld(p)) return 'A sloped roof needs a wall under one of its edges (or a roof next to it).';
@@ -549,20 +638,24 @@ export class Build {
   // or slopes joined edge to edge (at most 2 away) to one that is
   slopeAnchored(p) {
     const W = this.W, h = CELL / 2, vx = -p.uz, vz = p.ux, at = (a, b) => [p.x + p.ux * a + vx * b, p.z + p.uz * a + vz * b];
-    for (const [e, [a0, b0], [a1, b1]] of [[0, [-h, -h], [-h, h]], [1, [h, -h], [h, h]], [2, [-h, -h], [h, -h]], [3, [-h, h], [h, h]]]) for (const t of [0.2, 0.5, 0.8]) {
-      const [x, z] = at(a0 + (a1 - a0) * t, b0 + (b1 - b0) * t);
-      if (this.wallTop(x, z, slopeH(p, x, z))) return true;
-      if (e === 0) { const q = W.surf.top(x - p.ux * 0.3, z - p.uz * 0.3, p.y + 0.08, 0); if (q > p.y - 0.08) return true; }
+    for (const [[a0, b0], [a1, b1]] of [[[-h, -h], [-h, h]], [[h, -h], [h, h]], [[-h, -h], [h, -h]], [[-h, h], [h, h]]]) {
+      const [sx, sz] = at(a0, b0), [ex, ez] = at(a1, b1), low = Math.abs(slopeH(p, sx, sz) - p.y) < 0.02 && Math.abs(slopeH(p, ex, ez) - p.y) < 0.02;
+      const ox = (sx + ex) / 2 - p.x, oz = (sz + ez) / 2 - p.z, ol = Math.hypot(ox, oz);
+      for (const t of [0.2, 0.5, 0.8]) {
+        const [x, z] = at(a0 + (a1 - a0) * t, b0 + (b1 - b0) * t);
+        if (this.wallTop(x, z, slopeH(p, x, z))) return true;
+        if (low) { const q = W.surf.top(x + ox / ol * 0.3, z + oz / ol * 0.3, p.y + 0.08, 0); if (q > p.y - 0.08) return true; }   // an eave on a deck
+      }
     }
     const gr = W.city.ground(p.x, p.z); return gr !== null && gr >= p.y - 0.3;
   }
   slopeNeighbours(p) {
     const out = [];
     for (const r of this.near(p.x, p.z, 2)) {
-      const o = r.p; if (o === p || o.k !== 'slope' || o.g !== p.g) continue;
+      const o = r.p; if (o === p || !isRoofCell(o.k) || o.g !== p.g) continue;
       const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < CELL - 0.1 || d > CELL + 0.1) continue;
       const mx = (o.x + p.x) / 2, mz = (o.z + p.z) / 2, ex = -(o.z - p.z) / CELL, ez = (o.x - p.x) / CELL;
-      if ([-0.6, 0.6].every((t) => Math.abs(slopeH(o, mx + ex * t, mz + ez * t) - slopeH(p, mx + ex * t, mz + ez * t)) <= 0.06)) out.push(o);
+      if ([-0.6, 0, 0.6].every((t) => Math.abs(slopeH(o, mx + ex * t, mz + ez * t) - slopeH(p, mx + ex * t, mz + ez * t)) <= 0.06)) out.push(o);
     }
     return out;
   }
@@ -688,7 +781,7 @@ export class Build {
     for (const r of this.near(P.pos.x, P.pos.z, 3)) {
       const p = r.p, [mx, mz] = midOf(p), mk = () => ({ type: 'bpiece', build: true, r, title: PIECE_DEFS[p.k].n });
       if (isWall(p.k)) test(mx, p.y + (p.k === 'barrier' ? 0.75 : p.k === 'gable' ? ((p.h || 0) + 0.5) * SLOPE_RISE : 1.3), mz, 0.8, mk);
-      else if (p.k === 'slope') { if (d.y > 0.4) test(p.x, p.y + 0.2, p.z, 0.75, mk); else if (d.y < -0.55 && Math.abs(slopeH(p, P.pos.x, P.pos.z) - feet) < 0.5) test(p.x, slopeH(p, p.x, p.z) + 0.05, p.z, 0.75, mk); }
+      else if (isRoofCell(p.k)) { if (d.y > 0.4) test(p.x, p.y + 0.2, p.z, 0.75, mk); else if (d.y < -0.55 && Math.abs(slopeH(p, P.pos.x, P.pos.z) - feet) < 0.5) test(p.x, slopeH(p, p.x, p.z) + 0.05, p.z, 0.75, mk); }
       else if (p.k === 'floor') { if (d.y < -0.55 && Math.abs(p.y - feet) < 0.3) test(p.x, p.y + 0.05, p.z, 0.72, mk); }
       else if (isRoof(p.k)) { if (d.y > 0.4) test(p.x, p.y - 0.1, p.z, 0.75 * sizeOf(p.k), mk); else if (d.y < -0.55 && Math.abs(p.y - feet) < 0.3) test(p.x, p.y + 0.05, p.z, 0.75 * sizeOf(p.k), mk); }
       else test(p.x, p.y + 1.6, p.z, 1.0, mk);

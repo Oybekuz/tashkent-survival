@@ -103,7 +103,7 @@ const CASES = [
   ['mkt_fuel_canopy', 'CANOPY', 'CANOPY', 'cng', [[20, 10, 'rect']], [1], 20000],
 ];
 const seeds = quick ? [1] : [1, 2, 3];
-let built = 0, items = 0, conts = 0, slow = 0; const byGen = {};
+let built = 0, items = 0, conts = 0, slow = 0, slides = 0; const byGen = {};
 console.log('\n--- generators ---');
 for (const [gname, struct, kind, sub, foots, lvls, budget] of CASES) for (const [nx, nz, shape] of foots) for (const levels of lvls) for (const seed of seeds) {
   const mask = makeMask(nx, nz, shape), label = `${gname} ${struct}/${kind}${sub ? '/' + sub : ''} ${nx}x${nz}${shape} L${levels} s${seed}`;
@@ -116,6 +116,9 @@ for (const [gname, struct, kind, sub, foots, lvls, budget] of CASES) for (const 
   const g1 = new G(); assemble(g1, bp, 1); const t1 = tris(g1, label + ' lod1'); const g2 = new G(); assemble(g2, bp, 2); tris(g2, label + ' lod2');
   assert.ok(te + ti <= budget, `${label}: ${te} + ${ti} triangles over the budget ${budget}`);
   assert.ok(t1 <= (te + ti) * 0.3 || t1 <= 1500, `${label}: lod1 ${t1} vs lod0 ${te + ti}`);
+  // automatic sliding doors: every mkt_glass_door gets two sliding leaves (doors of their own, grid.js leafLook.slide)
+  const slideKeys = new Set((st.leaves || []).filter((l) => l.name.startsWith('door_slide_') && l.slide < 0).map((l) => l.key));
+  allLevels(bp).forEach((L, k) => { for (const [i, j, ax, , pc] of L.walls) if (pc === 'mkt_glass_door') { const key = k + ':' + i + ':' + j + ':' + ax; assert.ok(slideKeys.has(key) && slideKeys.has(key + 'b'), `${label}: sliding door ${key} has no sliding leaves`); slides++; } });
   const f = st.furniture || []; items += f.length; let nc = 0; for (const x of f) if (containerType(x.n, kind)) nc++; conts += nc;
   if (!/canopy|shed/.test(gname) || sub === 'market') assert.ok(f.length >= 3, `${label}: only ${f.length} furniture items`);
   if (!/fuel_canopy/.test(gname) && !(gname === 'mkt_shed' && !sub)) assert.ok(nc >= 1, `${label}: no lootable container`);
@@ -123,7 +126,8 @@ for (const [gname, struct, kind, sub, foots, lvls, budget] of CASES) for (const 
   built++; (byGen[gname] ||= []).push([label, te, ti, t1, f.length, nc, ms]);
 }
 for (const [gname, rows] of Object.entries(byGen)) { const r = rows[0]; console.log(`  ${r[0].padEnd(58)} ext=${String(r[1]).padStart(6)} int=${String(r[2]).padStart(6)} lod1=${String(r[3]).padStart(5)} furniture=${String(r[4]).padStart(4)} loot=${String(r[5]).padStart(4)} ${r[6]} ms`); }
-console.log(`  ${built} buildings, ${items} furniture items, ${conts} containers, ${slow} slow`);
+console.log(`  ${built} buildings, ${items} furniture items, ${conts} containers, ${slides} sliding doors, ${slow} slow`);
+assert.ok(slides > 0, 'no sliding doors in any market');
 
 console.log('\n--- the city picks the market generators (with and without spec.sub) ---');
 const PICK = [

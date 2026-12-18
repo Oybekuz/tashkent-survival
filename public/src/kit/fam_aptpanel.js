@@ -276,10 +276,15 @@ function pharmacyCross(g, u, y) {
 
 const toneOf = (c, k = 0) => (Array.isArray(c.opt?.t) ? c.opt.t[k] : (c.opt?.t ?? 1));
 const tinted = (c, v = 1) => ({ ...c, style: { ...c.style, extTint: mulc(c.style.extTint, v) } });
-function flatWall(g, c, glassRects = []) {
+// door: [u0, u1, v1] an opening cut out of the face (its leaf is a door of its own, grid.js leafLook), dark behind
+function flatWall(g, c, glassRects = [], door = null) {
   const S = c.style;
-  const fm = c.outside ? S.ext : S.int, ft = c.outside ? mulc(S.extTint, toneOf(c)) : S.intTint;
-  g.box(fm, 0, 0, ZF - 0.01, CELL, c.h, ZF, { only: 'Z', color: ft, uvo: [c.u0 || 0, c.v0 || 0] });
+  const fm = c.outside ? S.ext : S.int, ft = c.outside ? mulc(S.extTint, toneOf(c)) : S.intTint, uvo = [c.u0 || 0, c.v0 || 0];
+  if (door) {
+    const [u0, u1, v1] = door;
+    for (const [a, b, p, q] of [[0, u0, 0, c.h], [u1, CELL, 0, c.h], [u0, u1, v1, c.h]]) g.box(fm, a, p, ZF - 0.01, b, q, ZF, { only: 'Z', color: ft, uvo });
+    g.box(fm, u0, 0, ZF - 0.4, u1, v1, ZF - 0.39, { only: 'Z', color: [0.06, 0.06, 0.06] });
+  } else g.box(fm, 0, 0, ZF - 0.01, CELL, c.h, ZF, { only: 'Z', color: ft, uvo });
   if (!c.outside) return;
   for (const [u0, u1, v0, v1] of glassRects) {
     g.box(pickGlass(c.R, S.glassLit), u0, v0, ZF + 0.002, u1, v1, ZF + 0.004, { only: 'Z', fit: true, color: glassTint(c.R) });
@@ -369,17 +374,21 @@ defPiece('aptpanel_wall', { family: 'aptpanel', lods: 2 }, (g, lod, c) => {
   deco(g, c, []);
 });
 
-defPiece('aptpanel_bdoor', { family: 'aptpanel', open: 'door', door: [0.12, 0.82], lods: 2 }, (g, lod, c) => {
+// balcony door beside a window: the door is a PVC leaf of its own (doors.js 'pvc'), hung in the reveal
+const revealLeaf = (look, h, extra = {}) => (c) => ({ look, h, frame: false, z: ZF - (c.style.reveal ?? 0.16) - 0.01, ...extra });
+defPiece('aptpanel_bdoor', { family: 'aptpanel', open: 'door', door: [0.12, 0.82], lods: 2, leafLook: revealLeaf('pvc', 2.18) }, (g, lod, c) => {
   const sill = c.style.window.sill;
   const hd = [0.12, 0.82, 0, 2.2], hw = [0.92, 1.38, sill, 2.2];
-  if (lod >= 1) { flatWall(g, c, [[0.12, 0.82, 0.9, 2.2], hw]); return; }
+  if (lod >= 1) { if (c.noLeaf) flatWall(g, c, [hw], [0.12, 0.82, 2.2]); else flatWall(g, c, [[0.12, 0.82, 0.9, 2.2], hw]); return; }
   wallSlab(g, lod, tinted(c, toneOf(c)), [hd, hw]);
   const z = ZF - c.style.reveal, fc = c.R.pick(c.style.frames), t = 0.055;
-  g.box(pickGlass(c.R, c.style.glassLit), 0.12, 0.9, z - 0.02, 0.82, 2.2, z, { only: 'Z', color: glassTint(c.R), fit: true });
-  for (const [a, b, p, q] of [[0.12, 0.12 + t, 0.9, 2.2], [0.82 - t, 0.82, 0.9, 2.2], [0.12 + t, 0.82 - t, 0.9, 0.9 + t], [0.12 + t, 0.82 - t, 2.2 - t, 2.2]]) {
-    g.box('frame', a, p, z, b, q, z + 0.04, { only: 'Z', color: fc });
+  if (!c.noLeaf) {
+    g.box(pickGlass(c.R, c.style.glassLit), 0.12, 0.9, z - 0.02, 0.82, 2.2, z, { only: 'Z', color: glassTint(c.R), fit: true });
+    for (const [a, b, p, q] of [[0.12, 0.12 + t, 0.9, 2.2], [0.82 - t, 0.82, 0.9, 2.2], [0.12 + t, 0.82 - t, 0.9, 0.9 + t], [0.12 + t, 0.82 - t, 2.2 - t, 2.2]]) {
+      g.box('frame', a, p, z, b, q, z + 0.04, { only: 'Z', color: fc });
+    }
+    g.box('frame', 0.12, 0, z - 0.02, 0.82, 0.9, z + 0.04, { only: 'Z', color: fc });
   }
-  g.box('frame', 0.12, 0, z - 0.02, 0.82, 0.9, z + 0.04, { only: 'Z', color: fc });
   glaze(g, lod, c, ...hw, { plain: true, sill: false });
   deco(g, c, [hd, hw]);
 });
@@ -475,20 +484,22 @@ defPiece('aptpanel_stair', { family: 'aptpanel', open: 'window', lods: 2 }, (g, 
   deco(g, c, holes);
 });
 
-defPiece('aptpanel_entr', { family: 'aptpanel', open: 'door', door: [0.2, 1.3], lods: 2 }, (g, lod, c) => {
+// stairwell entrance: a steel leaf of its own (doors.js 'metal') in the reveal under a concrete head, a glazed strip over it
+defPiece('aptpanel_entr', { family: 'aptpanel', open: 'door', door: [0.2, 1.3], lods: 2, leafLook: { look: 'metal', h: 2.18, frame: false, z: ZF - 0.12 } }, (g, lod, c) => {
   const h = c.h, hd = [0.2, 1.3, 0, 2.2];
   const hasStrip = h - 0.85 > 2.6;
   const hs = hasStrip ? [0.2, 1.3, h - 0.85, h] : null;
   const holes = hs ? [hd, hs] : [hd];
-  if (lod >= 1) { flatWall(g, c, hs ? [hs] : []); return; }
+  if (lod >= 1) { flatWall(g, c, hs ? [hs] : [], c.noLeaf ? [0.2, 1.3, 2.2] : null); return; }
   wallSlab(g, lod, tinted(c, toneOf(c)), holes);
   const dc = c.R.pick(DOOR_GRADED), z = ZF - 0.16;
-  // Steel door leaf
-  g.box('metal_paint', 0.2, 0, z, 1.3, 2.2, z + 0.04, { skip: 'z', color: mulc(dc, 0.85) });
-  g.box('metal_paint', 0.26, 0.02, z + 0.04, 1.24, 2.15, z + 0.07, { skip: 'z', color: dc });
-  for (const yy of [0.75, 1.45]) g.box('metal_paint', 0.3, yy, z + 0.07, 1.2, yy + 0.04, z + 0.085, { skip: 'z', color: mulc(dc, 0.7) });
-  g.box('steel', 1.1, 1.05, z + 0.07, 1.14, 1.28, z + 0.13);
-  g.box('steel', 1.26, 1.2, z + 0.04, 1.36, 1.4, z + 0.07);
+  if (!c.noLeaf) {                                   // the baked steel leaf (the world hangs a real one)
+    g.box('metal_paint', 0.2, 0, z, 1.3, 2.2, z + 0.04, { skip: 'z', color: mulc(dc, 0.85) });
+    g.box('metal_paint', 0.26, 0.02, z + 0.04, 1.24, 2.15, z + 0.07, { skip: 'z', color: dc });
+    for (const yy of [0.75, 1.45]) g.box('metal_paint', 0.3, yy, z + 0.07, 1.2, yy + 0.04, z + 0.085, { skip: 'z', color: mulc(dc, 0.7) });
+    g.box('steel', 1.1, 1.05, z + 0.07, 1.14, 1.28, z + 0.13);
+    g.box('steel', 1.26, 1.2, z + 0.04, 1.36, 1.4, z + 0.07);
+  }
   g.box('concrete', 0.15, 2.2, ZF - 0.06, 1.35, 2.32, ZF + 0.03, { skip: 'z', color: c.style.trimTint });
   if (hs) {
     glaze(g, lod, c, ...hs, { plain: true, sill: false, glass: pickGlass(c.R, 0.25) });
@@ -511,17 +522,20 @@ defPiece('aptpanel_shopwin', { family: 'aptpanel', open: 'window', lods: 2 }, (g
   deco(g, c, [h]);
 });
 
-defPiece('aptpanel_shopdoor', { family: 'aptpanel', open: 'door', door: [0.15, 1.35], lods: 2 }, (g, lod, c) => {
+// ground-floor shop door: two glass leaves of their own (doors.js 'glass') under a glazed transom
+defPiece('aptpanel_shopdoor', { family: 'aptpanel', open: 'door', door: [0.15, 1.35], lods: 2, leafLook: { look: 'glass', h: 2.16, double: true, frame: false, z: ZF - 0.13 } }, (g, lod, c) => {
   const top = Math.min(c.h - 0.35, 3.1), h = [0.15, 1.35, 0, top];
-  if (lod >= 1) { flatWall(g, c, [h]); return; }
+  if (lod >= 1) { if (c.noLeaf) flatWall(g, c, [[0.15, 1.35, 2.2, top]], [0.15, 1.35, 2.2]); else flatWall(g, c, [h]); return; }
   wallSlab(g, lod, c, [h]);
   const z = ZF - 0.1, fc = c.R.pick(c.style.frames);
-  g.box(pickGlass(c.R, 0.22), 0.15, 0, z - 0.02, 1.35, top, z, { only: 'Z', color: glassTint(c.R), fit: true });
+  g.box(pickGlass(c.R, 0.22), 0.15, c.noLeaf ? 2.2 : 0, z - 0.02, 1.35, top, z, { only: 'Z', color: glassTint(c.R), fit: true });
   frameGrid(g, [0.15, 1.35], [0, 2.2, top], z, 0.06, fc, 0.05);
-  g.box('frame', 0.21, 0, z + 0.01, 0.3, 2.2, z + 0.04, { skip: 'z', color: fc });
-  g.box('frame', 1.2, 0, z + 0.01, 1.29, 2.2, z + 0.04, { skip: 'z', color: fc });
-  g.box('frame', 0.3, 0, z + 0.01, 1.2, 0.22, z + 0.04, { skip: 'zxX', color: fc });
-  g.box('steel', 1.15, 0.9, z + 0.05, 1.18, 1.35, z + 0.11);
+  if (!c.noLeaf) {
+    g.box('frame', 0.21, 0, z + 0.01, 0.3, 2.2, z + 0.04, { skip: 'z', color: fc });
+    g.box('frame', 1.2, 0, z + 0.01, 1.29, 2.2, z + 0.04, { skip: 'z', color: fc });
+    g.box('frame', 0.3, 0, z + 0.01, 1.2, 0.22, z + 0.04, { skip: 'zxX', color: fc });
+    g.box('steel', 1.15, 0.9, z + 0.05, 1.18, 1.35, z + 0.11);
+  }
   deco(g, c, [h]);
 });
 
@@ -560,14 +574,17 @@ defPiece('aptpanel_swin', { family: 'aptpanel', open: 'window', lods: 2 }, (g, l
   }
 });
 
-defPiece('aptpanel_sdoor', { family: 'aptpanel', open: 'door', door: [0.27, 1.23], lods: 2 }, (g, lod, c) => {
+// balcony door of the brick series: a tall PVC leaf of its own (doors.js 'pvc') in a trimmed opening
+defPiece('aptpanel_sdoor', { family: 'aptpanel', open: 'door', door: [0.27, 1.23], lods: 2, leafLook: revealLeaf('pvc', 2.43) }, (g, lod, c) => {
   const u0 = 0.27, u1 = 1.23, v0 = 0, v1 = 2.45;
   const h = [u0, u1, v0, v1];
-  if (lod >= 1) { flatWall(g, c, [[u0, u1, 0.85, v1]]); return; }
+  if (lod >= 1) { if (c.noLeaf) flatWall(g, c, [], [u0, u1, v1]); else flatWall(g, c, [[u0, u1, 0.85, v1]]); return; }
   wallSlab(g, lod, c, [h]);
-  glaze(g, lod, c, u0, u1, 0.85, v1, { plain: true, sill: false });
   const z = ZF - c.style.reveal;
-  g.box('frame', u0, 0, z - 0.02, u1, 0.85, z + 0.04, { skip: 'z', color: c.R.pick(c.style.frames) });
+  if (!c.noLeaf) {
+    glaze(g, lod, c, u0, u1, 0.85, v1, { plain: true, sill: false });
+    g.box('frame', u0, 0, z - 0.02, u1, 0.85, z + 0.04, { skip: 'z', color: c.R.pick(c.style.frames) });
+  }
   if (c.outside) {
     const f = 0.11, tm = c.style.trim, tt = c.style.trimTint;
     g.box(tm, u0 - f, 0, ZF, u0, v1 + f, ZF + 0.04, { only: 'ZxX', color: tt });

@@ -15,8 +15,72 @@ import "math"
 
 const SlopeRise = 0.75
 
-// IsSlope: a sloped roof cell.
-func (b *Built) IsSlope() bool { return b.K == "slope" }
+// Hip roofs (2026-12-18): every roof cell is the lowest (or, for a valley, the highest) of a few planes, each rising SlopeRise
+// across the cell from one of its edges toward direction d (0 = A, the piece's u; 1 = A + 90 degrees, its v; 2, 3 the opposite
+// ways). Same pitch everywhere, so cells join edge to edge:
+//
+//	slope   one plane (d 0)
+//	hip     the outer corner of a roof sloping on all sides: min of d 0 and 1 (low along the edges at -u and -v, the hip line
+//	        running diagonally up to the inner corner)
+//	valley  the inner corner of an L: max of d 0 and 1 (low only at the corner -u -v, the valley line running up from it)
+//	ridge   a ridge along the middle of the cell (u): min of d 1 and 3 (low along both sides, half a rise at the ridge); rows of
+//	        ridge cells roof a building an odd number of cells wide
+//	hipend  the end of such a ridge: min of d 0, 1 and 3 (low at the end and both sides)
+//
+// A roof an even number of cells wide is slopes along the eaves, hips at the corners, rows climbing inwards; an odd one ends in a
+// row of ridge cells with a hip end at each end; an L gets a valley at its inner corner.
+type roofPlane struct {
+	dirs []int
+	max  bool
+}
+
+var roofPlanes = map[string]roofPlane{
+	"slope":  {[]int{0}, false},
+	"hip":    {[]int{0, 1}, false},
+	"valley": {[]int{0, 1}, true},
+	"ridge":  {[]int{1, 3}, false},
+	"hipend": {[]int{0, 1, 3}, false},
+}
+
+// IsSlope: a pitched roof cell (slope, hip, valley, ridge, hip end).
+func (b *Built) IsSlope() bool { _, ok := roofPlanes[b.K]; return ok }
+
+// planeDir: the world direction of plane d of a roof cell
+func (b *Built) planeDir(d int) (float64, float64) {
+	switch d & 3 {
+	case 1:
+		return -b.UZ, b.UX
+	case 2:
+		return -b.UX, -b.UZ
+	case 3:
+		return b.UZ, -b.UX
+	}
+	return b.UX, b.UZ
+}
+
+// slopeSurfs: one surface per plane, each cut to where it is the roof (where it is lowest; for a valley where it is highest)
+func slopeSurfs(b *Built) []*Surf {
+	rp := roofPlanes[b.K]
+	k := SlopeRise / BCell
+	out := make([]*Surf, 0, len(rp.dirs))
+	for _, d := range rp.dirs {
+		dx, dz := b.planeDir(d)
+		s := &Surf{Cx: b.X, Cz: b.Z, Ux: b.UX, Uz: b.UZ, Hx: BCell/2 + 0.01, Hz: BCell/2 + 0.01, Y: b.Y + SlopeRise/2, Gx: dx * k, Gz: dz * k}
+		for _, e := range rp.dirs {
+			if e == d {
+				continue
+			}
+			ex, ez := b.planeDir(e)
+			if rp.max {
+				s.Cut = append(s.Cut, ex-dx, ez-dz, 0.002)
+			} else {
+				s.Cut = append(s.Cut, dx-ex, dz-ez, 0.002)
+			}
+		}
+		out = append(out, s)
+	}
+	return out
+}
 
 // gableTop: the height of a gable's high end above its foot.
 func (b *Built) gableTop() float64 { return float64(b.H+1) * SlopeRise }
@@ -36,13 +100,24 @@ func gableSegs(b *Built) []segSpec {
 	return out
 }
 
-// slopeH: the height of slope b over (x, z) (the plane of its surface).
+// slopeH: the height of roof cell b over (x, z) (its lowest plane there; a valley's highest)
 func (b *Built) slopeH(x, z float64) float64 {
-	return b.Y + SlopeRise/2 + ((x-b.X)*b.UX+(z-b.Z)*b.UZ)*SlopeRise/BCell
+	rp, ok := roofPlanes[b.K]
+	if !ok {
+		rp = roofPlanes["slope"]
+	}
+	h := 0.0
+	for i, d := range rp.dirs {
+		dx, dz := b.planeDir(d)
+		w := (x-b.X)*dx + (z-b.Z)*dz + BCell/2
+		if i == 0 || (rp.max && w > h) || (!rp.max && w < h) {
+			h = w
+		}
+	}
+	return b.Y + h*SlopeRise/BCell
 }
 
-// slopeEdges: the four edges of a slope cell as (start, end) points, with the height of the slope along each:
-// 0 the low edge, 1 the high edge, 2 and 3 the sides (rising from the low to the high edge).
+// slopeEdges: the four edges of a roof cell as (start, end) points: 0 the edge at -u, 1 at +u, 2 and 3 the sides (-v, +v).
 func (b *Built) slopeEdges() [4][4]float64 {
 	h := BCell / 2
 	ux, uz, vx, vz := b.UX, b.UZ, -b.UZ, b.UX
@@ -78,18 +153,19 @@ func (s *Sim) checkSlope(b *Built) string {
 func (s *Sim) slopeAnchored(b *Built) bool {
 	m := s.Map
 	E := b.slopeEdges()
-	for e, ed := range E {
+	for _, ed := range E {
+		// an eave (the whole edge at the foot of the roof) may rest on a floor or a flat roof beside it
+		low := math.Abs(b.slopeH(ed[0], ed[1])-b.Y) < 0.02 && math.Abs(b.slopeH(ed[2], ed[3])-b.Y) < 0.02
+		ox, oz := (ed[0]+ed[2])/2-b.X, (ed[1]+ed[3])/2-b.Z // outwards from the cell
+		ol := math.Hypot(ox, oz)
 		for _, t := range []float64{0.2, 0.5, 0.8} {
 			x, z := ed[0]+(ed[2]-ed[0])*t, ed[1]+(ed[3]-ed[1])*t
 			y := b.slopeH(x, z)
 			if m.wallTopAt(x, z, y) {
 				return true
 			}
-			if e == 0 { // the low edge resting on a floor or a flat roof beside it
-				ox, oz := x-b.UX*0.3, z-b.UZ*0.3
-				if m.flatAt(ox, oz, b.Y, 0.08) {
-					return true
-				}
+			if low && m.flatAt(x+ox/ol*0.3, z+oz/ol*0.3, b.Y, 0.08) {
+				return true
 			}
 		}
 	}
@@ -99,7 +175,7 @@ func (s *Sim) slopeAnchored(b *Built) bool {
 	return false
 }
 
-// slopeNeighbours: the built slopes joined to b edge to edge (the shared edge at the same height on both).
+// slopeNeighbours: the built roof cells joined to b edge to edge (the shared edge at the same height on both).
 func (s *Sim) slopeNeighbours(b *Built) []*Built {
 	var out []*Built
 	tx, tz := int(math.Floor(b.X/TileSize)), int(math.Floor(b.Z/TileSize))
@@ -121,7 +197,7 @@ func (s *Sim) slopeNeighbours(b *Built) []*Built {
 				mx, mz := (o.X+b.X)/2, (o.Z+b.Z)/2
 				ex, ez := -(o.Z-b.Z)/BCell, (o.X-b.X)/BCell
 				ok := true
-				for _, t := range []float64{-0.6, 0.6} {
+				for _, t := range []float64{-0.6, 0, 0.6} {
 					x, z := mx+ex*t, mz+ez*t
 					if math.Abs(o.slopeH(x, z)-b.slopeH(x, z)) > 0.06 {
 						ok = false

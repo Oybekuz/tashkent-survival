@@ -64,8 +64,12 @@ for (const n of names) {
   o.position.x = x - p.min[0]; scene.add(o); box.expandByPoint(new THREE.Vector3(x, p.min[1], p.min[2])); box.expandByPoint(new THREE.Vector3(x + w, p.max[1], p.max[2]));
   // &furn=1: also the furniture the assembler placed (generator views, lod 0)
   if (q.get('furn') === '1' && !lod && window.__sts && window.__sts[n]) for (const f of window.__sts[n].furniture || []) { if (!PARTS['furn_' + f.n]) continue; const fp = getPart('furn_' + f.n, 0), fo = partObject(fp); fo.position.set(f.p[0] + o.position.x, f.p[1], f.p[2]); fo.rotation.y = f.yaw; scene.add(fo); tris += fp.tris; }
-  // &leaves=1: the swinging door leaves too (generator views, lod 0)
-  if (q.get('leaves') === '1' && !lod && window.__sts && window.__sts[n]) for (const l of window.__sts[n].leaves || []) { if (!ensureDoorPart(l.name)) continue; const fp = getPart(l.name, 0), fo = partObject(fp); fo.position.set(l.p[0] + o.position.x, l.p[1], l.p[2]); fo.rotation.y = l.yaw; scene.add(fo); tris += fp.tris; }
+  // &leaves=1: the swinging door leaves too (generator views, lod 0); &open=1 with them open (a sliding leaf run aside, tilebuild.js leafPose)
+  const opn = q.get('open') === '1' ? 1.62 : 0;
+  if (q.get('leaves') === '1' && !lod && window.__sts && window.__sts[n]) for (const l of window.__sts[n].leaves || []) {
+    if (!ensureDoorPart(l.name)) continue; const fp = getPart(l.name, 0), fo = partObject(fp), t = l.slide && opn ? l.slide : 0;
+    fo.position.set(l.p[0] + o.position.x + Math.cos(l.yaw) * t, l.p[1], l.p[2] - Math.sin(l.yaw) * t); fo.rotation.y = l.yaw + (l.slide ? 0 : l.sign * opn); scene.add(fo); tris += fp.tris;
+  }
   x += w + Math.max(1, w * 0.15); tris += p.tris; info.push(`${n} lod${p.lod}: ${p.tris} tris, ${w.toFixed(1)} x ${(p.max[1] - p.min[1]).toFixed(1)} x ${(p.max[2] - p.min[2]).toFixed(1)} m`);
 }
 // parts with meta.pit (stairs into the ground: metro / underpass entrances) get a hole in the viewer's ground under the first one

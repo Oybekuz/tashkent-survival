@@ -26,6 +26,8 @@ const BASEMENT_DROP = 1.2;
 const CLIMB_HEAD = 0.9, CLIMB_BODY = 1.8;  // room a climber needs over a wall top, and to stand up where they land (climbRoom)
 
 // ------------------------------------------------------------------------------------------------ height surfaces (16 m hash)
+// cut half-planes of a surface (ax, az, c): inside where ax * dx + az * dz <= c, offsets from its centre (mapdata.go Surf.inCut)
+const inCut = (C, dx, dz) => { for (let i = 0; i + 2 < C.length; i += 3) if (C[i] * dx + C[i + 1] * dz > C[i + 2]) return false; return true; };
 class Surfaces {
   constructor() { this.cells = new Map(); }
   key(cx, cz) { return cx * 73856093 ^ cz * 19349663; }
@@ -42,6 +44,7 @@ class Surfaces {
     if (a) for (const s of a) {
       const dx = x - s.cx, dz = z - s.cz, lx = dx * s.ux + dz * s.uz, lz = -dx * s.uz + dz * s.ux;
       if (Math.abs(lx) > s.hx || Math.abs(lz) > s.hz) continue;
+      if (s.cut && !inCut(s.cut, dx, dz)) continue;                // a hip roof's face: only where it is the roof
       const h = s.y + dx * s.gx + dz * s.gz; if (h <= y + up && h > best) best = h;
     }
     return best;
@@ -492,7 +495,7 @@ export class GameWorld {
       t.nd.doors.forEach((dd, i) => {
         if (dd.broken || Math.abs(dd.cx - o.x) > reach + 1 || Math.abs(dd.cz - o.z) > reach + 1 || Math.abs(dd.y + 1 - o.y) > 2.5) return;
         if (dd.parent >= 0) { const p = t.nd.doors[dd.parent]; if (p.broken || p.open || p.sw > 0.02) return; }   // a wicket: only in a shut leaf
-        const pk = dd.leaf.pk ?? dd.w * 0.5, a0 = dd.leaf.yaw + dd.leaf.sign * dd.sw * OPEN;           // pk: a gate leaf is picked past its wicket
+        const sl = dd.leaf.slide || 0, pk = (dd.leaf.pk ?? dd.w * 0.5) + sl * dd.sw, a0 = dd.leaf.yaw + (sl ? 0 : dd.leaf.sign * dd.sw * OPEN);   // pk: a gate leaf is picked past its wicket; a sliding leaf where it has run to
         const x = dd.x + Math.cos(a0) * pk, z = dd.z - Math.sin(a0) * pk;
         test(x, dd.y + (dd.parent >= 0 ? 0.85 : 1.15), z, dd.parent >= 0 ? 0.6 : 0.85, () => ({ type: 'door', t, i, o: dd }));
       });
