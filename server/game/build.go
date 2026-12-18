@@ -472,8 +472,12 @@ func (s *Sim) CheckPlace(b *Built, by *Player) (why string, replace *BuiltRT) {
 		nx, nz := -b.UZ, b.UX
 		ok := false
 		for _, sg := range []float64{0.45, -0.45} {
-			f := m.FloorAt(mx+nx*sg, mz+nz*sg, b.Y+0.3)
-			if f >= b.Y-0.6 && f <= b.Y+0.3 {
+			x, z := mx+nx*sg, mz+nz*sg
+			f := m.FloorAt(x, z, b.Y+0.3)
+			// a floor at the foot (as wallHeld holds it: within 0.15), or the ground up to 0.6 below (the wall's foot runs into it)
+			if f >= b.Y-0.15 && f <= b.Y+0.3 {
+				ok = true
+			} else if g, gok := m.Ground(x, z); gok && sp == nil && f >= b.Y-0.6 && f <= b.Y+0.3 && math.Abs(f-g) < 0.05 {
 				ok = true
 			}
 		}

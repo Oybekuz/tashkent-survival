@@ -596,7 +596,10 @@ export class Build {
     if (d.wall) {
       if (!room) for (const u of [0.22, 0.75, 1.28]) if (blocked(p.x + p.ux * u, p.z + p.uz * u, 0.06, p.y + 0.3, p.y + h - 0.2)) return 'Something is in the way.';
       const nx = -p.uz, nz = p.ux; let ok = false;
-      for (const sg of [0.45, -0.45]) { const f = W.floorAt(mx + nx * sg, mz + nz * sg, p.y + 0.3); if (f !== null && f >= p.y - 0.6 && f <= p.y + 0.3) ok = true; }
+      for (const sg of [0.45, -0.45]) {                                         // a floor at the foot (within 0.15: support.go wallHeld), or the ground up to 0.6 below
+        const x = mx + nx * sg, z = mz + nz * sg, f = W.floorAt(x, z, p.y + 0.3); if (f === null || f > p.y + 0.3) continue;
+        if (f >= p.y - 0.15) ok = true; else if (!room && f >= p.y - 0.6) { const g = W.city.ground(x, z); if (g !== null && Math.abs(f - g) < 0.05) ok = true; }
+      }
       if (!ok && !wallTop(mx, mz, p.y)) return 'It needs a floor or the ground under it.';
       const gr = W.city.ground(mx, mz); if (!room && gr !== null && gr > p.y + 0.4 && !W.buildingAt(mx, mz)) return 'The ground is in the way.';
     } else if (isDeck(p.k)) {
