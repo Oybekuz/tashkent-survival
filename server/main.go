@@ -8,11 +8,14 @@
 //	POST /api/login     {name, password} -> {token, name}
 //	GET  /api/status    -> {players, day, hours}
 //	GET  /ws?token=     WebSocket into the shared world (see world.go for messages)
+//
+// HTTPS: -tls-cert / -tls-key (and -http-redirect :80). Admin interface, backups, bans: admin.go (tools/admin.mjs).
 package main
 
 import (
 	"flag"
 	"log"
+	"net"
 	"net/http"
 	_ "net/http/pprof" // profiles on http.DefaultServeMux: served only with -pprof
 	"os"
@@ -32,6 +35,9 @@ func main() {
 	genProcs := flag.Int("gen", 6, "tile generator processes (node tools/gamegen.mjs) for the game simulation; 0 = no game simulation")
 	cacheDir := flag.String("cache", "../data/gamedata", "where generated tile data is kept")
 	confPath := flag.String("config", "../data/game.json", "game config: power grid, water, weather (written with the defaults if missing, re-read on change)")
+	tlsCert := flag.String("tls-cert", "", "HTTPS: certificate file (PEM, full chain); with -tls-key")
+	tlsKey := flag.String("tls-key", "", "HTTPS: private key file (PEM)")
+	httpRedirect := flag.String("http-redirect", "", "with HTTPS: also listen here (e.g. :80) and send browsers to https://")
 	pprofAddr := flag.String("pprof", "", "serve Go profiles (/debug/pprof/) on this address, e.g. localhost:6060; off when empty")
 	flag.Parse()
 	if *pprofAddr != "" {
@@ -55,6 +61,9 @@ func main() {
 	if err := st.migrateGame(); err != nil {
 		log.Fatal(err)
 	}
+	if err := st.migrateAdmin(); err != nil {
+		log.Fatal(err)
+	}
 	w := newWorld(st, *dayMin)
 	w.loadEnv(*confPath, abs)
 	if *genProcs > 0 {
@@ -64,6 +73,8 @@ func main() {
 		w.initMigration(abs)
 	}
 	go w.run()
+	go w.backupLoop(filepath.Join(filepath.Dir(*dbPath), "backups"))
+	go w.serveAdmin(adminAddress(*adminAddr, *addr), filepath.Join(filepath.Dir(*dbPath), "admin-token"), filepath.Join(filepath.Dir(*dbPath), "backups"))
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/register", w.auth.register)
@@ -89,7 +100,31 @@ func main() {
 		}
 		os.Exit(0)
 	}()
+	if *tlsCert != "" || *tlsKey != "" { // HTTPS with the given certificate (e.g. from Let's Encrypt); browsers then use wss://
+		if *httpRedirect != "" {
+			go func() {
+				log.Println(http.ListenAndServe(*httpRedirect, http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+					http.Redirect(rw, r, "https://"+hostOnly(r.Host)+portOf(*addr)+r.URL.RequestURI(), http.StatusMovedPermanently)
+				})))
+			}()
+		}
+		log.Fatal(srv.ListenAndServeTLS(*tlsCert, *tlsKey))
+	}
 	log.Fatal(srv.ListenAndServe())
+}
+
+// hostOnly: a Host header without its port; portOf: ":port" of a listen address unless it is 443 ("" then).
+func hostOnly(h string) string {
+	if host, _, err := net.SplitHostPort(h); err == nil {
+		return host
+	}
+	return h
+}
+func portOf(addr string) string {
+	if _, p, err := net.SplitHostPort(addr); err == nil && p != "443" {
+		return ":" + p
+	}
+	return ""
 }
 
 func logRequests(h http.Handler) http.Handler {

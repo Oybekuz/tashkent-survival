@@ -33,6 +33,20 @@ address instead of `localhost`.
 No git? Download the ZIP from the green **Code** button on GitHub, unpack it, open a terminal in the folder and run
 `sh start.sh` (Windows: double-click `start.cmd`).
 
+## Running a server for others
+
+- **Settings** of the world (power, water, weather, zombie numbers, how long bodies stay: `zombies.corpseMinutes`, 0 = for
+  ever) are in `data/game.json`, written with the defaults on the first start and re-read when it changes.
+- **HTTPS**: start the server with a certificate, e.g. from Let's Encrypt:
+  `server/tashkent-server -addr :443 -root .. -tls-cert fullchain.pem -tls-key privkey.pem -http-redirect :80`
+  (or put any HTTPS reverse proxy in front of `:8080`; the game then connects over `wss://` by itself).
+- **Backups**: every 6 hours a copy of the database goes to `data/backups/` (the newest 10 are kept; `-backup-hours`,
+  `-backup-keep`). To restore one: stop the server, copy the backup over `data/server.db`, delete `server.db-wal` and
+  `server.db-shm`, start it.
+- **Admin** (on the server's machine): `node tools/admin.mjs players | accounts | kick <name> | ban <name> [reason] |
+  unban <name> | password <name> <new> | say <text> | backup`. It talks to the server on `127.0.0.1` (game port + 1000)
+  with the token the server writes to `data/admin-token`.
+
 ## Controls
 
 | | |
@@ -41,6 +55,7 @@ No git? Download the ZIP from the green **Code** button on GitHub, unpack it, op
 | Attack / aim / reload | left mouse / right mouse / `R` |
 | Shove, or stomp when looking down | `Space` |
 | Interact / more actions | `E` / `G` (at a window: hold `E` to climb through) |
+| Pick up / put down a body, throw it | `X` / `X`, left mouse while carrying |
 | Switch weapon / light | mouse wheel / `F` |
 | Inventory, health, crafting, map | `Tab`, `H`, `B`, `M` |
 | Build menu | `N` |

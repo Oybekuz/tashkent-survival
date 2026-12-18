@@ -95,6 +95,7 @@ type World struct {
 	dirty      map[string]bool
 	gens       []generator
 	clients    map[int64]*client
+	admin      chan func() // admin interface calls run on the world's goroutine (admin.go)
 	join       chan *client
 	leave      chan *client
 	in         chan inbound
@@ -123,7 +124,7 @@ type World struct {
 
 func newWorld(st *store, dayMinutes float64) *World {
 	w := &World{st: st, auth: &auth{st: st, hits: map[string][]time.Time{}}, rate: 24.0 / (dayMinutes * 60), dirty: map[string]bool{}, clients: map[int64]*client{},
-		quit: make(chan chan struct{}), leftAt: map[int64]time.Time{}, join: make(chan *client), leave: make(chan *client, 64), in: make(chan inbound, 1024), contOpen: map[string]int64{}, corpseLoot: map[int64][]*game.Item{},
+		quit: make(chan chan struct{}), admin: make(chan func()), leftAt: map[int64]time.Time{}, join: make(chan *client), leave: make(chan *client, 64), in: make(chan inbound, 1024), contOpen: map[string]int64{}, corpseLoot: map[int64][]*game.Item{},
 		up: websocket.Upgrader{ReadBufferSize: 4096, WriteBufferSize: 16384, CheckOrigin: func(r *http.Request) bool { return true }}}
 	if !st.getWorld("clock", &w.clock) {
 		w.clock = clock{Day: 0, Hours: 8}
@@ -170,6 +171,9 @@ func (w *World) run() {
 		case m := <-w.in:
 			t0 = time.Now()
 			w.onMsg(m.c, m.m)
+		case f := <-w.admin:
+			t0 = time.Now()
+			f()
 		case <-tick.C:
 			t0 = time.Now()
 			dt := time.Since(last).Seconds()

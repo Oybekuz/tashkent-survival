@@ -137,6 +137,10 @@ func (a *auth) login(rw http.ResponseWriter, r *http.Request) {
 		jsonReply(rw, 401, map[string]string{"error": "wrong name or password"})
 		return
 	}
+	if why := a.st.banned(uid); why != "" {
+		jsonReply(rw, 403, map[string]string{"error": "this account is banned: " + why})
+		return
+	}
 	tok, err := a.newSession(uid)
 	if err != nil {
 		jsonReply(rw, 500, map[string]string{"error": "server error"})
@@ -153,6 +157,9 @@ func (a *auth) user(tok string) (int64, string, bool) {
 		return 0, "", false
 	}
 	if time.Since(time.Unix(created, 0)) > 30*24*time.Hour {
+		return 0, "", false
+	}
+	if a.st.banned(uid) != "" {
 		return 0, "", false
 	}
 	return uid, name, true

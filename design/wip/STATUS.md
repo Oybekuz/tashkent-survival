@@ -4,6 +4,11 @@ Everything needed to continue is in the repository. Worker plans that were not y
 (written on pause); unmerged code and old versions are kept beside them.
 
 ## 2026-12-18
+- Release groundwork (plan step 9): HTTPS (-tls-cert / -tls-key / -http-redirect), database backups every 6 h into
+  data/backups (VACUUM INTO, newest 10 kept), admin interface on 127.0.0.1:<game port + 1000> with a token file
+  (server/admin.go; tools/admin.mjs: players, accounts, kick, ban / unban, password, say, backup), bans refuse login and old
+  sessions. Test tools/admintest.mjs (lane :8091). README "Running a server for others". Still open: prebuilt binaries in
+  one download (needs the owner's go-ahead to publish a GitHub release).
 - Graphics for weak machines: preset "Very low" (no shadows, 67 % scale, near detail, 1 light); first start picks a preset from
   the graphics chip (software rendering -> very low, Intel HD/UHD, Mali, Adreno, Vega 3-8 -> low, Iris Xe / Apple M / 680M ->
   medium, else high; settings.js presetForGpu); two 20 s stretches under 22 fps after the first half minute suggest a lower
