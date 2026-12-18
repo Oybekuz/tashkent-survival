@@ -538,7 +538,7 @@ class Game {
   }
   targetTitle(tg) {
     if (tg.build) return tg.title;
-    if (tg.type === 'door') return tg.o.parent >= 0 ? 'Wicket' : tg.o.kind >= GATE_KIND0 ? (tg.o.kind === 9 ? 'Garden gate' : 'Gate') : 'Door'; if (tg.type === 'window') return 'Window'; if (tg.type === 'switch') return 'Light switch';
+    if (tg.type === 'door') return tg.o.parent >= 0 ? 'Wicket' : tg.o.kind >= GATE_KIND0 ? (tg.o.kind === 9 ? 'Garden gate' : tg.o.kind === 10 ? 'Roller shutter' : 'Gate') : 'Door'; if (tg.type === 'window') return 'Window'; if (tg.type === 'switch') return 'Light switch';
     if (tg.type === 'furn') return FURN_NAMES[tg.o.t] || 'Object';
     if (tg.type === 'car') return tg.o.type.n; if (tg.type === 'corpse') return 'Body'; if (tg.type === 'pump') return 'Fuel pump';
     if (tg.type === 'pbody') return tg.o.name ? `${tg.o.name}'s body` : 'Body';

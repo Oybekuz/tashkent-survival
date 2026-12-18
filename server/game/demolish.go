@@ -467,7 +467,7 @@ func (s *Sim) RepairBuilt(rt *BuiltRT) bool {
 	return true
 }
 
-var doorMaxHP = []float64{90, 45, 240, 0, 70, 60, 160, 320, 450, 50} // public/src/gamedata.js DOOR_HP by door kind (4.. yard gate leaves)
+var doorMaxHP = []float64{90, 45, 240, 0, 70, 60, 160, 320, 450, 50, 200} // public/src/gamedata.js DOOR_HP by door kind (4.. yard gate leaves, 10 roller shutters)
 
 // DoorMaxHP: a sound door of this kind.
 func DoorMaxHP(kind int) float64 {

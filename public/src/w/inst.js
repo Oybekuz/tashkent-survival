@@ -88,7 +88,7 @@ export class Instances {
   setTile(key, tx, tz, lists) {
     this.removeTile(key);
     const t = { key, tx, tz, parts: [], chunk: this.chunkOf(tx, tz) };
-    for (const name in lists) { const base = name.split('#')[0]; if (!PARTS[base] && !ensureDoorPart(base)) continue; const a = lists[name]; const td = treeDist(base); t.parts.push({ name, a, n: a.length / 8, lods: Math.min(3, PARTS[base].lods), max: PARTS[base].maxDist || (td ? td.max : 0), l0: td ? td.l0 : LOD0, l1: td ? td.l1 : LOD1, far: farOf(base), tree: !!td }); }
+    for (const name in lists) { const base = name.split('#')[0]; if (!PARTS[base] && !ensureDoorPart(base)) continue; const a = lists[name]; const td = treeDist(base); t.parts.push({ name, a, n: a.length / 8, lods: Math.min(3, PARTS[base].lods), max: PARTS[base].maxDist || (td ? td.max : 0), l0: td ? td.l0 : LOD0, l1: td ? td.l1 : LOD1, far: farOf(base), tree: !!td, roll: base.startsWith('door_roll_') }); }
     if (!t.parts.length) return;
     if (!t.chunk.tiles.size) t.chunk.sphere.center.y = t.parts[0].a[1];
     this.tiles.set(key, t); t.chunk.tiles.add(key); this.mark(t.chunk, t.parts.map((p) => p.name));
@@ -148,8 +148,8 @@ export class Instances {
           const o = i * 8, d2 = (a[o] - cx) ** 2 + (a[o + 2] - cz) ** 2; if (mx && d2 > mx * mx) continue; let lod = d2 < l0 * l0 ? 0 : d2 < l1 * l1 ? 1 : 2; if (lod >= p.lods) lod = p.lods - 1;
           const far = p.far && lod >= p.far.lod, mn = far ? p.far.name : p.name, ck = mn + '#' + lod;
           const set = sets[lod] || (sets[lod] = this.meshSet(c, mn, lod, total, g)); const k = cnt.get(ck) || 0; cnt.set(ck, k + 1);
-          const s = a[o + 4], sx = far ? s * p.far.sx : s, sy = far ? s * p.far.sy : s, co = Math.cos(a[o + 3]), si = Math.sin(a[o + 3]);
-          _m.set(co * sx, 0, si * s, a[o] + dx, 0, sy, 0, a[o + 1], -si * sx, 0, co * s, a[o + 2] + dz, 0, 0, 0, 1); const fc = far && p.far.col; _c.setRGB(fc ? a[o + 5] * fc[0] : a[o + 5], fc ? a[o + 6] * fc[1] : a[o + 6], fc ? a[o + 7] * fc[2] : a[o + 7]);
+          const s = a[o + 4], sw = p.roll ? 1 : s, sx = far ? s * p.far.sx : sw, sy = far ? s * p.far.sy : s, co = Math.cos(a[o + 3]), si = Math.sin(a[o + 3]);   // a roller shutter's scale is its height only (tilebuild.js leafPose)
+          _m.set(co * sx, 0, si * sw, a[o] + dx, 0, sy, 0, a[o + 1], -si * sx, 0, co * sw, a[o + 2] + dz, 0, 0, 0, 1); const fc = far && p.far.col; _c.setRGB(fc ? a[o + 5] * fc[0] : a[o + 5], fc ? a[o + 6] * fc[1] : a[o + 6], fc ? a[o + 7] * fc[2] : a[o + 7]);
           for (const m of set) { m.setMatrixAt(k, _m); m.setColorAt(k, _c); }
         }
       }

@@ -67,8 +67,8 @@ for (const n of names) {
   // &leaves=1: the swinging door leaves too (generator views, lod 0); &open=1 with them open (a sliding leaf run aside, tilebuild.js leafPose)
   const opn = q.get('open') === '1' ? 1.62 : 0;
   if (q.get('leaves') === '1' && !lod && window.__sts && window.__sts[n]) for (const l of window.__sts[n].leaves || []) {
-    if (!ensureDoorPart(l.name)) continue; const fp = getPart(l.name, 0), fo = partObject(fp), t = l.slide && opn ? l.slide : 0;
-    fo.position.set(l.p[0] + o.position.x + Math.cos(l.yaw) * t, l.p[1], l.p[2] - Math.sin(l.yaw) * t); fo.rotation.y = l.yaw + (l.slide ? 0 : l.sign * opn); scene.add(fo); tris += fp.tris;
+    if (!ensureDoorPart(l.name)) continue; const fp = getPart(l.name, 0), fo = partObject(fp), t = l.slide && opn ? l.slide : 0, rs = l.roll && opn ? Math.min(1, 0.1 / l.h) : 1;   // a shutter rolled up (leafPose)
+    fo.position.set(l.p[0] + o.position.x + Math.cos(l.yaw) * t, l.p[1] + l.h * (1 - rs), l.p[2] - Math.sin(l.yaw) * t); fo.scale.y = rs; fo.rotation.y = l.yaw + (l.slide || l.roll ? 0 : l.sign * opn); scene.add(fo); tris += fp.tris;
   }
   x += w + Math.max(1, w * 0.15); tris += p.tris; info.push(`${n} lod${p.lod}: ${p.tris} tris, ${w.toFixed(1)} x ${(p.max[1] - p.min[1]).toFixed(1)} x ${(p.max[2] - p.min[2]).toFixed(1)} m`);
 }

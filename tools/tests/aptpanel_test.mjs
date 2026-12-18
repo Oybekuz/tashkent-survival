@@ -91,7 +91,7 @@ const cases = [
 ];
 
 let totalRuns = 0;
-const LEAFED = { aptpanel_entr: 1, aptpanel_shopdoor: 2, aptpanel_bdoor: 1, aptpanel_sdoor: 1 }, leafed = {};   // leaves per piece
+const LEAFED = { aptpanel_entr: 1, aptpanel_shopdoor: 2, aptpanel_bdoor: 1, aptpanel_sdoor: 1, aptpanel_shut: 1 }, leafed = {};   // leaves per piece
 for (const tc of cases) {
   const mask = makeMask(tc.nx, tc.nz, tc.shape);
   for (const seed of tc.seeds) {

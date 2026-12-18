@@ -539,12 +539,19 @@ defPiece('aptpanel_shopdoor', { family: 'aptpanel', open: 'door', door: [0.15, 1
   deco(g, c, [h]);
 });
 
-defPiece('aptpanel_shut', { family: 'aptpanel', open: 'opening', lods: 2 }, (g, lod, c) => {
-  const top = Math.min(c.h - 0.35, 3.1), h = [0.12, 1.38, 0, top];
-  if (lod >= 1) { flatWall(g, c, []); return; }
+// ground-floor shop behind a roller shutter (doors.js 'roll', a door of its own: open, it rolls up behind the box at the top)
+const shutTop = (c) => Math.min(c.h - 0.35, 3.1);
+defPiece('aptpanel_shut', { family: 'aptpanel', open: 'door', door: [0.12, 1.38], lods: 2, leafLook: (c) => ({ look: 'roll', h: Math.round((shutTop(c) - 0.1) * 100) / 100, frame: false, z: ZF - 0.05, roll: true }) }, (g, lod, c) => {
+  const top = shutTop(c), h = [0.12, 1.38, 0, top];
+  if (lod >= 1) { flatWall(g, c, [], c.noLeaf ? [0.12, 1.38, top] : null); return; }
   wallSlab(g, lod, c, [h]);
-  const z = ZF - 0.06;
-  g.box('metal_shutter', 0.12, 0, z, 1.38, top, z + 0.02, { only: 'Z', color: c.R.pick([grey(0.85), grey(0.6), G(0x8a9aa8)]) });
+  const z = ZF - 0.06, sc = c.R.pick([grey(0.85), grey(0.6), G(0x8a9aa8)]);
+  if (!c.noLeaf) g.box('metal_shutter', 0.12, 0, z, 1.38, top, z + 0.02, { only: 'Z', color: sc });
+  const base = c.bp?.base ?? 0.9;
+  if (c.noLeaf && c.ground && base > 0.15) {                         // a door now: concrete steps up to the raised floor (gamedata.js walks them as a ramp)
+    const n = Math.max(1, Math.round(base / 0.17)), run = 1.6 / n;
+    for (let i = 0; i < n; i++) g.box('concrete', 0.05, -base, ZF + (i ? 0.1 + i * run : 0), 1.45, -i * base / n, ZF + 0.1 + (i + 1) * run, { skip: 'y' });
+  }
   g.box('metal_paint', 0.12, top - 0.22, z + 0.02, 1.38, top, z + 0.16, { skip: 'z', color: grey(0.5) });
   deco(g, c, [h]);
 });

@@ -437,7 +437,7 @@ function assembleLevels(g, bp, lod, part) {
       const h = P.name === 'parapet' ? 0.62 : (opt && opt.h) ?? P.h ?? L.h;          // a piece may have its own height (yard walls, railings): opt.h or meta.h
       const c = { style: S, h, R: RNG((bp.seed * 31 + i * 7919 + j * 104729 + axis * 13 + k * 1009) >>> 0), outside: face !== 0, ground: k === G0, top, level: k, bp, opt, u0: (axis ? j : i) * CELL, v0: y, cells: n };
       const em = edgeMatrix(i, j, axis, face || 1, y, n);
-      const lf = P.door && LEAF[P.name] ? LEAF[P.name](c, face) : P.door && P.leafLook ? (typeof P.leafLook === 'function' ? P.leafLook(c, face) : P.leafLook) : null; if (lf) c.noLeaf = true;   // meta.leafLook: { look, h, y0?, double?, z?, zB?, lookB?, ci?, frame?, slide? } or a function (c, face) -> that (yard gates); zB: the second leaf's z, slide: a sliding leaf's run when open
+      const lf = P.door && LEAF[P.name] ? LEAF[P.name](c, face) : P.door && P.leafLook ? (typeof P.leafLook === 'function' ? P.leafLook(c, face) : P.leafLook) : null; if (lf) c.noLeaf = true;   // meta.leafLook: { look, h, y0?, double?, z?, zB?, lookB?, ci?, frame?, slide? } or a function (c, face) -> that (yard gates); zB: the second leaf's z, slide: a sliding leaf's run when open, roll: a roller shutter
       const DS = doorSpan(P, opt, n);                    // the opening along the edge: meta.doorSpan(opt, cells) or meta.door
       const wkey = k + ':' + i + ':' + j + ':' + axis, ws = P.open === 'window' && bp.windows ? bp.windows[wkey] : undefined;
       HOLES.length = 0;
@@ -467,6 +467,7 @@ function assembleLevels(g, bp, lod, part) {
           const m = M.mul(g.m, M.mul(em, M.mul(M.translate(u, y0, (mirror && lf.zB != null ? lf.zB : lf.z) || 0), mirror ? M.rotY(Math.PI) : M.translate(0, 0, 0))));
           const r = { name: doorPartName(look, ww, lf.h, lci), p: mat3(m, 0, 0, 0), yaw: yawOf(m), sign: mirror ? -1 : 1, w: ww, h: lf.h, out: face !== 0 ? 1 : 0, key: wkey + (mirror ? 'b' : '') };
           if (lf.slide) r.slide = lf.slide;                  // a sliding leaf: open, it runs this far along its own x (tilebuild.js leafPose)
+          if (lf.roll) r.roll = 1;                           // a roller shutter: open, it rolls up into its box (tilebuild.js leafPose)
           leaves.push(r);
           // a gate leaf with a wicket: the wicket is its own leaf (key + 'w'), hinged in the leaf at off = [x, y] of the leaf's frame;
           // pk: where along the leaf it is picked (past the wicket)

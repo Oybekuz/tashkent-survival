@@ -500,7 +500,7 @@ export class GameWorld {
       t.nd.doors.forEach((dd, i) => {
         if (dd.broken || Math.abs(dd.cx - o.x) > reach + 1 || Math.abs(dd.cz - o.z) > reach + 1 || Math.abs(dd.y + 1 - o.y) > 2.5) return;
         if (dd.parent >= 0) { const p = t.nd.doors[dd.parent]; if (p.broken || p.open || p.sw > 0.02) return; }   // a wicket: only in a shut leaf
-        const sl = dd.leaf.slide || 0, pk = (dd.leaf.pk ?? dd.w * 0.5) + sl * dd.sw, a0 = dd.leaf.yaw + (sl ? 0 : dd.leaf.sign * dd.sw * OPEN);   // pk: a gate leaf is picked past its wicket; a sliding leaf where it has run to
+        const sl = dd.leaf.slide || 0, pk = (dd.leaf.pk ?? dd.w * 0.5) + sl * dd.sw, a0 = dd.leaf.yaw + (sl || dd.leaf.roll ? 0 : dd.leaf.sign * dd.sw * OPEN);   // pk: a gate leaf is picked past its wicket; a sliding leaf where it has run to; a shutter does not turn
         const x = dd.x + Math.cos(a0) * pk, z = dd.z - Math.sin(a0) * pk;
         test(x, dd.y + (dd.parent >= 0 ? 0.85 : 1.15), z, dd.parent >= 0 ? 0.6 : 0.85, () => ({ type: 'door', t, i, o: dd }));
       });

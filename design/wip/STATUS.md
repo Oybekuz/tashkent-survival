@@ -3,9 +3,11 @@
 Everything needed to continue is in the repository. Worker plans that were not yet code are in `design/wip/<name>/PLAN.md`
 (written on pause); unmerged code and old versions are kept beside them.
 
-## 2026-12-18:- Owner decisions (2026-12-18): no building inside train cars (every car stays no-build, no doorway piece); roller shutters
-  become lockable doors that roll up (helper on branch `shutters` in ../game3).
- hip roofs, sliding market doors, panel block door leaves (branch roofs-doors)
+## 2026-12-18: owner decisions
+- No building inside train cars (every car stays no-build, no doorway piece); roller shutters become lockable doors that roll up
+  (done on branch `shutters`, below).
+
+## 2026-12-18: hip roofs, sliding market doors, panel block door leaves, roller shutters (branches roofs-doors, shutters)
 - Build mode: hip roof cells `hip` (outer corner), `valley` (inner corner of an L), `ridge` (ridge along the cell's middle, for
   roofs an odd number of cells wide) and `hipend` (end of such a ridge); same cost, support, collapse and rules as `slope`. Each
   cell is the lowest (valley: highest) of up to three planes; the surfaces are cut to their part of the cell (`Surf.Cut`, server
@@ -18,8 +20,11 @@ Everything needed to continue is in the repository. Worker plans that were not y
 - Tests: Go TestHipRoof; tools/openingstest.mjs (a hip corner, a ridge in the air refused); tools/hiprooftest.mjs (browser: a
   3 x 4 room with a full hip roof, the client's surface checked against the plan, screenshots); market_test / aptpanel_test check
   the leaves. Renders (local): design/progress/buildmode/.
-- Open: roller shutters (`mkt_shutter`, `mkt_loading`, `aptpanel_shut`) and the industrial sliding gate (`ind_gate_slide`) are
-  still baked; an L whose arms are an odd number of cells wide needs a ridge crossing piece (not made).
+- Roller shutters (`mkt_shutter`, `mkt_loading`, `aptpanel_shut`) are doors (branch shutters): look `roll`, kind 10, they roll
+  up into their box (tilebuild.js leafPose y and scale); open, lock from inside, pry, break, planks as any city door. The
+  industrial sliding gate (`ind_gate_slide`) has two sliding leaves. Tests: market_test / aptpanel_test check the shutter
+  leaves; tools/shuttertest.mjs (browser, GAME_TEST_GIVE=1: opens, rolls up, locks inside, refused outside, pried, planked).
+- Open: an L whose arms are an odd number of cells wide needs a ridge crossing piece (not made).
 
 ## 2026-12-18
 - Dead players' bodies are carried and thrown like zombies' (gamebody.go pickUpPBody / dropPBody, shared Sim.SlideFall;
