@@ -44,9 +44,10 @@ const st = () => p.evaluate((S) => {
   return { open: !!d.open, locked: !!d.locked, bars: d.bars || 0, y: a ? a[o + 1] : null, s: a ? a[o + 4] : null, y0: d.leaf.p[1], h: d.leaf.h };
 }, S);
 const face = (k) => p.evaluate((S, k) => { const P = window.__game.player; P.yaw = Math.atan2(-(S.cx - P.pos.x), -(S.cz - P.pos.z)); P.pitch = k; }, S, k);
+const back = (m) => p.evaluate(async (S, m) => { const P = window.__game.player, x = P.pos.x + S.nx * m, z = P.pos.z + S.nz * m; for (let k = 0; k < 200; k++) { const dx = x - P.pos.x, dz = z - P.pos.z, d = Math.hypot(dx, dz); if (d < 0.05) break; const q = Math.min(1, 0.3 / d); P.pos.x += dx * q; P.pos.z += dz * q; await new Promise((r) => setTimeout(r, 90)); } }, S, m);   // walk straight out (+) or in (-)
 const shot = async (name) => { if (!out) return; await wait(1200); await p.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 86 }); };
 const setOpen = (on) => p.evaluate((S, on) => { const g = window.__game, gt = g.world.gtiles.get(S.tile); if (on) gt.nd.doors[S.i].locked = 0; g.world.setDoorOpen(gt, S.i, on); }, S, on);
-const lock = () => p.evaluate(async (S) => { window.__res.length = 0; window.__game.mp.send({ t: 'build', op: 'lock', tile: S.tile, i: S.i, on: true }); for (let k = 0; k < 40 && !window.__res.length; k++) await new Promise((r) => setTimeout(r, 100)); return window.__res[0] || { ok: false, why: 'no answer' }; }, S);
+const lock = (on = true) => p.evaluate(async (S, on) => { window.__res.length = 0; window.__game.mp.send({ t: 'build', op: 'lock', tile: S.tile, i: S.i, on }); for (let k = 0; k < 40 && !window.__res.length; k++) await new Promise((r) => setTimeout(r, 100)); return window.__res[0] || { ok: false, why: 'no answer' }; }, S, on);
 
 // inside (the leaf's normal points out of the building: server/gamenet.go)
 await enter(S.cx - S.nx * 1.0, S.cz - S.nz * 1.0);
@@ -65,9 +66,9 @@ check('locked from inside', r.ok && (await st()).locked, r);
 await enter(S.cx + S.nx * 1.3, S.cz + S.nz * 1.3);
 await p.evaluate(() => { const g = window.__game; for (const [id, q] of [['crowbar', 1], ['plank', 4], ['nails', 10], ['hammer', 1]]) g.mp.send({ t: 'build', op: 'give', id, q }); });
 await p.waitForFunction(() => window.__game.player.count('crowbar') > 0 && window.__game.player.count('plank') >= 4, { timeout: 15000 });
-await face(0.05); await p.evaluate(() => { const t = window.__game.time; Object.defineProperty(t, 'hour', { get: () => 10.5, set: () => {} }); });
-await shot('shutter_closed');
-r = await lock();
+await p.evaluate(() => { const t = window.__game.time; Object.defineProperty(t, 'hour', { get: () => 10.5, set: () => {} }); });   // daylight for the pictures
+if (out) { await back(3); await face(-0.15); await shot('shutter_closed'); await back(-3); }
+r = await lock(false);
 check('it cannot be unlocked from outside', !r.ok, r.why);
 await p.evaluate((S) => { const g = window.__game; g.mp.send({ t: 'door', tile: S.tile, i: S.i, open: true, unlock: false }); }, S); await wait(1500);
 check('it does not open from outside', !(await st()).open);
@@ -76,7 +77,7 @@ await p.waitForFunction(() => window.__res.some((m) => m.op === 'pry'), { timeou
 r = await p.evaluate(() => window.__res.find((m) => m.op === 'pry') || { ok: false, why: 'no answer' }); await wait(1500);
 s1 = await st();
 check('pried open with the crowbar: unlocked and rolled up', r.ok && s1.open && !s1.locked && s1.s < 0.1, { r, s1 });
-await face(0.05); await shot('shutter_open');
+if (out) { await back(3); await face(-0.15); await shot('shutter_open'); await back(-3); }
 await setOpen(false); await wait(2000);
 await p.evaluate((S) => { const g = window.__game; g.bar(g.world.gtiles.get(S.tile), 'door', S.i); }, S);
 await p.waitForFunction((S) => window.__game.world.gtiles.get(S.tile).nd.doors[S.i].bars > 0, { timeout: 15000 }, S).catch(() => {});

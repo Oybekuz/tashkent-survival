@@ -640,7 +640,8 @@ Light and atmosphere only; material colours (`public/src/kit/palette.js`, concep
   `leafLook.roll` puts `roll` on the leaf record; `leafPose` now returns `[x, z, yaw, y, scale]`: a rolling leaf keeps its top
   and shrinks in height to its 10 cm bottom bar under the box (instance y and scale; `inst.js` scales door_roll parts in height
   only), `world.swingLeaf` writes y and scale (a hidden, broken leaf stays hidden). The leaf's top is the opening's top, under
-  the box (it never shows above it). The baked half-down curtain is only drawn when the leaves are not. The industrial sliding
+  the box (it never shows above it). The baked half-down curtain is only drawn when the leaves are not. A raised panel block ground floor gets concrete steps in front of `aptpanel_shut` (the door
+  record's ramp walks them). The industrial sliding
   gate `ind_gate_slide` (not placed by the generators now) became two sliding `gmetal` leaves on the old track. Main shows
   "Roller shutter" for kind 10. Kit viewer: `&leaves=1&open=1` shows the leaves open (shutters rolled up). Check: kit viewer
   `kit.html?gen=school&...&leaves=1` (also `pub_fire`, `pub_clinic`, `relig_mahalla`).
