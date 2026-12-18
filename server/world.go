@@ -189,7 +189,7 @@ func (w *World) run() {
 			w.raincStep(dt)
 			w.plantStep(dt)
 			if w.sim != nil {
-				w.bodyStep()
+				w.bodyStep(dt)
 			}
 			w.simStep(dt)
 			if w.sim != nil {

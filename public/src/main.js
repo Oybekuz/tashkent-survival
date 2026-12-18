@@ -504,7 +504,7 @@ class Game {
     } else if (tg.type === 'car') return this.vehicles.actions(tg.o);
     else if (tg.type === 'corpse') { A.push(['Search body', () => this.ui.openContainer(this.mp.corpse(tg.o))]); if (!P.carry && tg.o.sid && !tg.o.carry) A.push(['Pick up body', () => this.pickUpBody(tg.o)]); }
     else if (tg.type === 'pile') A.push(['Pick up', () => this.ui.openContainer(this.pileContainer(tg.o))]);
-    else if (tg.type === 'pbody') A.push([`Search ${tg.o.name ? tg.o.name + "'s body" : 'the body'}`, () => this.ui.openContainer(this.mp.body(tg.o))]);
+    else if (tg.type === 'pbody') { A.push([`Search ${tg.o.name ? tg.o.name + "'s body" : 'the body'}`, () => this.ui.openContainer(this.mp.body(tg.o))]); if (!P.carry && !tg.o.carry) A.push(['Pick up body', () => this.pickUpBody(tg.o, true)]); }
     else if (tg.type === 'fire') {
       const s = tg.o;                                                // the server lights, feeds and removes it
       if (!s.lit) A.push(['Light the fire', () => { if (!P.inv.some((it) => ITEMS[it.id].fire)) { this.msg('You need a lighter or matches.', 'warn'); return; } this.mp.op({ t: 'fire', what: 'light', id: s.id }); }]);
@@ -662,7 +662,7 @@ class Game {
       }
       for (const z of this.zombies.near(P.pos.x, P.pos.z, 3)) if (z.dead) { const hx = z.x + Math.sin(z.yaw) * (z.pitchT > 0 ? 0.8 : -0.8), hz = z.z + Math.cos(z.yaw) * (z.pitchT > 0 ? 0.8 : -0.8); test(hx, (z.y || 0) + 0.25, hz, 0.85, () => ({ type: 'corpse', o: z })); }
       for (const p of this.state.piles) if (Math.abs(p.x - P.pos.x) < 3 && Math.abs(p.z - P.pos.z) < 3) test(p.x, (p.y || 0) + 0.2, p.z, 0.6, () => ({ type: 'pile', o: p }));
-      if (this.mp && this.mp.bodies) for (const b of this.mp.bodies.values()) if (Math.abs(b.x - P.pos.x) < 3 && Math.abs(b.z - P.pos.z) < 3) test(b.x, (b.y || 0) + 0.25, b.z, 0.85, () => ({ type: 'pbody', o: b }));
+      if (this.mp && this.mp.bodies) for (const b of this.mp.bodies.values()) if (!b.carry && Math.abs(b.x - P.pos.x) < 3 && Math.abs(b.z - P.pos.z) < 3) test(b.x, (b.y || 0) + 0.25, b.z, 0.85, () => ({ type: 'pbody', o: b }));
       for (const f of this.state.fires) if (Math.abs(f.x - P.pos.x) < 3 && Math.abs(f.z - P.pos.z) < 3) test(f.x, (f.y || 0) + 0.3, f.z, 0.8, () => ({ type: 'fire', o: f }));
       for (const p of this.state.plants) if (Math.abs(p.x - P.pos.x) < 3 && Math.abs(p.z - P.pos.z) < 3) test(p.x, (p.y || 0) + 0.2, p.z, 0.45, () => ({ type: 'plant', o: p }));
       for (const r of this.state.rainc) if (Math.abs(r.x - P.pos.x) < 3 && Math.abs(r.z - P.pos.z) < 3) test(r.x, (r.y || 0) + 0.6, r.z, 0.7, () => ({ type: 'rainc', o: r }));
@@ -671,9 +671,9 @@ class Game {
     });
     P.target = tg;
     // bodies: X picks up the one looked at, or puts down the one carried (server/game/carry.go)
-    if (inp.pressed.has('KeyX')) { if (P.carry) this.putDownBody(); else if (tg && tg.type === 'corpse' && tg.o.sid && !tg.o.carry) this.pickUpBody(tg.o); }
+    if (inp.pressed.has('KeyX')) { if (P.carry) this.putDownBody(); else if (tg && tg.type === 'corpse' && tg.o.sid && !tg.o.carry) this.pickUpBody(tg.o); else if (tg && tg.type === 'pbody' && !tg.o.carry) this.pickUpBody(tg.o, true); }
     if (P.carry && P.vehicle) P.carry = 0;
-    if (P.carry && (!tg || tg.type === 'corpse')) { this.promptHtml = '<kbd>X</kbd>put the body down &nbsp; <kbd>click</kbd>throw it'; if (inp.pressed.has('KeyQ')) this.shout(); return; }
+    if (P.carry && (!tg || tg.type === 'corpse' || tg.type === 'pbody')) { this.promptHtml = '<kbd>X</kbd>put the body down &nbsp; <kbd>click</kbd>throw it'; if (inp.pressed.has('KeyQ')) this.shout(); return; }
     if (!tg) { this.promptHtml = ''; if (inp.pressed.has('KeyQ')) this.shout(); return; }
     const A = this.actionsFor(tg);
     if (!A.length) { this.promptHtml = ''; return; }
@@ -682,7 +682,7 @@ class Game {
     const win = tg.type === 'window' && !tg.build && !tg.o.bars;
     if (win) extra = (tg.o.grille || /^Climb/.test(A[0][0]) ? '' : ' &nbsp; hold <kbd>E</kbd>climb through') + (tg.o.grille ? '<small>barred</small>' : tg.o.state === 0 && tg.o.triedShut ? '<small>shut fast</small>' : tg.o.state === 2 ? '<small>broken glass</small>' : '');
     if (tg.type === 'car') extra = `<small>${tg.o.wreck ? 'burnt-out wreck' : tg.o.locked ? 'locked' : `fuel ${tg.o.fuel.toFixed(0)} L · engine ${tg.o.hp.toFixed(0)}%`}</small>`;
-    if (tg.type === 'corpse' && !P.carry && tg.o.sid && !tg.o.carry) extra += ' &nbsp; <kbd>X</kbd>pick up';
+    if ((tg.type === 'corpse' && tg.o.sid || tg.type === 'pbody') && !P.carry && !tg.o.carry) extra += ' &nbsp; <kbd>X</kbd>pick up';
     else if (P.carry) extra += ' &nbsp; <kbd>X</kbd>put the body down';
     this.promptHtml = `<kbd>E</kbd>${A[0][0]}${A.length > 1 ? ' &nbsp; <kbd>G</kbd>more' : ''}${extra}`;
     // windows: a tap runs the first action, holding E (0.35 s) climbs through; anything else acts on the key press
@@ -698,7 +698,7 @@ class Game {
     if (inp.pressed.has('KeyQ')) this.shout();
   }
 
-  pickUpBody(z) { const P = this.player; if (P.vehicle) return; this.mp.op({ t: 'carry', what: 'pick', id: z.sid }); P.cancelAction && P.action && P.cancelAction(); }
+  pickUpBody(z, player) { const P = this.player; if (P.vehicle) return; this.mp.op(player ? { t: 'carry', what: 'pick', b: z.id } : { t: 'carry', what: 'pick', id: z.sid }); P.cancelAction && P.action && P.cancelAction(); }   // player: a dead player's body (server/gamebody.go)
   putDownBody() { const P = this.player; this.mp.op({ t: 'carry', what: 'drop', dx: -Math.sin(P.yaw), dz: -Math.cos(P.yaw) }); this.audio.play('bodyfall', P.pos.x, P.pos.z, 0.5); }
   shout() { const P = this.player; this.audio.play('snarl', P.pos.x, P.pos.z, 0.5, 1.6); this.noise(P.pos.x, P.pos.z, 34, 'shout'); this.msg('"HEY! OVER HERE!"', 'warn'); }
 

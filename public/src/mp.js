@@ -317,10 +317,16 @@ export class Multi {
     const me = this.g.player.pos;
     for (const b of this.bodies.values()) {
       if (Math.abs(b.x - me.x) + Math.abs(b.z - me.z) > 200) continue;
+      if (b.carry && b.carry === this.net.id && !this.g.player.vehicle) continue;   // on my own shoulders: out of my first-person view
       if (!b.look) b.look = playerLook(b.acct, b.wear || this.wearOf.get(b.acct));
       for (const k in P) P[k] = 0;
       P.x = b.x; P.y = b.y; P.z = b.z; P.yaw = b.yaw + Math.PI;
       playerPose(P, 0, 0, 8, 0);
+      if (b.carry) {                                                         // across someone's shoulders: as zombies' bodies (zombies.js)
+        P.yaw = b.yaw; P.pitch = 1.5; P.y = b.y + 0.18; P.x -= Math.sin(b.yaw) * 0.85; P.z -= Math.cos(b.yaw) * 0.85;
+        P.aLx = P.aRx = -1.35; P.eL = P.eR = 0.25; P.aLz = -0.1; P.aRz = 0.1;
+        P.lLx = P.lRx = -1.0; P.kL = P.kR = 0.7; P.fL = P.fR = 0.3; P.hx = 0.6;
+      }
       B.add(b.look, P);
     }
   }
@@ -348,9 +354,18 @@ export class Multi {
   // other players I could hit: alive, in the world, on foot
   targets() { const out = []; if (!(this.g.env && this.g.env.pvp)) return out; for (const o of this.net.others.values()) { const fl = o.fl || 0; if (o.g.visible && !(fl & 28)) out.push(o); } return out; }
   bodyEvent(e) {
-    if (e.d[0] < 0) { this.bodies.delete(e.s); return; }
-    const b = this.bodies.get(e.s);
-    if (b) b.n = e.d[0]; else this.bodies.set(e.s, { id: e.s, acct: e.id, x: e.x, y: e.y, z: e.z, yaw: e.v || 0, n: e.d[0] });
+    const P = this.g.player, key = 'pb:' + e.s;
+    if (e.d[0] < 0) { this.bodies.delete(e.s); if (P.carry === key) P.carry = 0; return; }
+    let b = this.bodies.get(e.s);
+    if (b) { b.n = e.d[0]; b.x = e.x; b.y = e.y; b.z = e.z; b.yaw = e.v || 0; } else this.bodies.set(e.s, b = { id: e.s, acct: e.id, x: e.x, y: e.y, z: e.z, yaw: e.v || 0, n: e.d[0] });
+    // carried (server/gamebody.go): d[1] = the carrier, for their pose and, if it is me, my hands
+    const by = e.d[1] || 0;
+    if (!this.carriers) this.carriers = new Map();
+    if (b.carry && b.carry !== by && this.carriers.get(b.carry) === key) this.carriers.delete(b.carry);
+    b.carry = by;
+    if (by) this.carriers.set(by, key);
+    if (by === this.net.id && P.carry !== key) { P.carry = key; this.g.msg('Carrying a body: X puts it down, click throws it.', ''); }
+    else if (by !== this.net.id && P.carry === key) P.carry = 0;
   }
   body(b) { return this.openServer('', 'pb:' + b.id, b.name ? `${b.name}'s body` : 'Body'); }
   // a blow / shot of mine landed on a zombie: the server decides what it does

@@ -39,8 +39,8 @@ No git? Download the ZIP from the green **Code** button on GitHub, unpack it, op
   Windows and macOS (x64 and ARM) into `dist/tashkent-survival-<date>-<commit>.zip`; unpacked, the start script needs only
   Node.js.
 
-- **Settings** of the world (power, water, weather, zombie numbers, how long bodies stay: `zombies.corpseMinutes`, 0 = for
-  ever) are in `data/game.json`, written with the defaults on the first start and re-read when it changes.
+- **Settings** of the world (power, water, weather, zombie numbers, how long bodies stay: `zombies.corpseMinutes` and
+  `players.bodyDays`, 0 = for ever) are in `data/game.json`, written with the defaults on the first start and re-read when it changes.
 - **HTTPS**: start the server with a certificate, e.g. from Let's Encrypt:
   `server/tashkent-server -addr :443 -root .. -tls-cert fullchain.pem -tls-key privkey.pem -http-redirect :80`
   (or put any HTTPS reverse proxy in front of `:8080`; the game then connects over `wss://` by itself).

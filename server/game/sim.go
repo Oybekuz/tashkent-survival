@@ -46,6 +46,7 @@ type Player struct {
 	rejoin              bool    // the first move after a reconnect (Rejoined)
 	Crush               float64 // falling pieces landed on this player (the world applies it as a wound)
 	Carry               int64   // the body (zombie id) this player carries (carry.go)
+	CarryP              string  // the dead player's body it carries (its id; server/gamebody.go)
 }
 
 // Event: something clients near (X, Z) should hear or see.

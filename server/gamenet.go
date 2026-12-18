@@ -25,6 +25,7 @@ package main
 //   {t:"gtiles", states:{tile: state}}   {t:"cont", tile, id, items | busy}
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"time"
 
@@ -423,7 +424,7 @@ func (w *World) onGameMsg(c *client, m msg) {
 		id, _ := num(m, "id")
 		dmg, _ := num(m, "dmg")
 		z := w.zombie(int64(id))
-		if z == nil || z.Dead || g.hitT < 1 || p.Dead || p.Carry != 0 { // both hands hold a body: no blows
+		if z == nil || z.Dead || g.hitT < 1 || p.Dead || p.Carry != 0 || p.CarryP != "" { // both hands hold a body: no blows
 			return
 		}
 		g.hitT--
@@ -497,22 +498,35 @@ func (w *World) onGameMsg(c *client, m msg) {
 		w.plantMsg(c, m)
 	case "phit":
 		w.pvpHit(c, m)
-	case "carry": // bodies (game/carry.go): {what: "pick", id} | {what: "drop" | "throw", dx, dz}
+	case "carry": // bodies (game/carry.go): {what: "pick", id} (a zombie's) or {what: "pick", b} (a dead player's, gamebody.go) | {what: "drop" | "throw", dx, dz}
 		if w.sim == nil || p.Dead {
 			return
 		}
 		switch str(m, "what") {
 		case "pick":
 			id, _ := num(m, "id")
-			if !w.sim.PickUpBody(p, w.zombie(int64(id))) {
+			if b := str(m, "b"); b != "" {
+				if !w.pickUpPBody(c, b) {
+					w.send(c, msg{"t": "note", "text": "You cannot lift that body.", "cls": "warn"})
+				}
+			} else if !w.sim.PickUpBody(p, w.zombie(int64(id))) {
 				w.send(c, msg{"t": "note", "text": "You cannot lift that body.", "cls": "warn"})
 			}
 		case "drop", "throw":
 			dx, _ := num(m, "dx")
 			dz, _ := num(m, "dz")
-			w.sim.DropBody(p, str(m, "what") == "throw", clampf(dx, -1, 1), clampf(dz, -1, 1))
-		case "testbody": // tests only (GAME_TEST_GIVE=1, tools/carrytest.mjs): a body 1 m east of the player
-			if testGive {
+			if p.CarryP != "" {
+				w.dropPBody(c, str(m, "what") == "throw", clampf(dx, -1, 1), clampf(dz, -1, 1))
+			} else {
+				w.sim.DropBody(p, str(m, "what") == "throw", clampf(dx, -1, 1), clampf(dz, -1, 1))
+			}
+		case "testbody": // tests only (GAME_TEST_GIVE=1, tools/carrytest.mjs): a body 1 m east of the player (player: 1 = a dead player's)
+			if testGive && str(m, "player") != "" {
+				b := &pbody{ID: fmt.Sprintf("bt%d_%d", c.id, w.gtick), Acct: c.id, Name: "test", X: p.X + 1, Y: p.Y, Z: p.Z, T: w.now(), Items: []*game.Item{}, Falling: true}
+				w.bodies[b.ID] = b
+				w.sim.Events = append(w.sim.Events, b.event(0))
+				w.send(c, msg{"t": "testbody", "b": b.ID})
+			} else if testGive {
 				if z := w.sim.AddRec(game.ZombieRec{X: p.X + 1, Y: p.Y, Z: p.Z, HP: 100, Speed: 1, Type: "walk", Seed: int64(len(w.sim.Zombies)) + 77, Dead: true, Pitch: -1.5}); z != nil {
 					w.send(c, msg{"t": "testbody", "id": z.ID})
 				}

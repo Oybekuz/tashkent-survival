@@ -29,7 +29,8 @@ package main
 // pull toward the city centre (0 none .. 1 straight there), tilesPerSecond visited, worldMax zombies in the whole world,
 // respawnOutsidePerHour new ones on unloaded outskirts per game hour (in the whole world). zombies.corpseMinutes: how long a body
 // stays (real minutes while its tile is loaded; 0 = for ever, the default); zombies.maxCorpses: bodies in the loaded world at
-// once, the oldest goes beyond (default 3000).
+// once, the oldest goes beyond (default 3000). players.bodyDays: game days a dead player's body stays with its things (0 = for
+// ever, the default).
 //
 // Server -> client: {t:"env", power:{mode, first, last, seed, over}, water:{on, offDay}, weather, temp (°C outside), snow (cm on
 // open ground), frost (minutes of snowfall on the windows), dpm (days per month)}   on join and on every change (temperature by
@@ -61,7 +62,8 @@ type envConf struct {
 		FixedTemp *float64 `json:"fixedTemp"`
 	} `json:"weather"`
 	Players struct {
-		PvP bool `json:"pvp"`
+		PvP      bool    `json:"pvp"`
+		BodyDays float64 `json:"bodyDays"` // dead players' bodies (gamebody.go): game days they stay; 0 = for ever
 	} `json:"players"`
 	Zombies struct {
 		Density float64 `json:"density"`
@@ -273,6 +275,7 @@ func (w *World) applyLimits() {
 	game.ActiveRing = int(clampf(float64(c.Distance.SimTiles), 1, 3))
 	game.MaxZombies = int(clampf(float64(c.Zombies.Max), 0, 20000))
 	game.CorpseLife = clampf(c.Zombies.CorpseMinutes, 0, 1e6) * 60
+	bodyDays = clampf(c.Players.BodyDays, 0, 1e6)
 	game.MaxCorpses = int(clampf(float64(orf(float64(c.Zombies.MaxCorpses), 3000)), 50, 20000))
 	if w.sim != nil {
 		w.sim.Density = clampf(c.Zombies.Density, 0, 5)

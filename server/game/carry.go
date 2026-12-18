@@ -11,7 +11,8 @@ import "math"
 // A player can pick a body up (PickUpBody: within reach, nobody else carrying it, not in a car), carry it across the shoulders
 // (both hands: the browser allows no weapon, no sprint, no climbing meanwhile), then put it down in front or throw it a few
 // metres (DropBody). Put down and thrown bodies slide along the ground and fall from ledges, roofs and bridges. Clients learn
-// who carries what from {t:"carry", id: zombie, v: player id or 0}.
+// who carries what from {t:"carry", id: zombie, v: player id or 0}. Dead players' bodies are carried the same way
+// (server/gamebody.go, Player.CarryP); one body at a time.
 var (
 	CorpseLife float64 = 0    // seconds; 0 = bodies stay for ever
 	MaxCorpses         = 3000 // in the loaded world at once
@@ -45,7 +46,7 @@ func (s *Sim) Carried(p *Player) *Zombie {
 
 // PickUpBody: p lifts dead zombie z onto the shoulders; false if it cannot.
 func (s *Sim) PickUpBody(p *Player, z *Zombie) bool {
-	if p == nil || z == nil || p.Dead || p.Ghost || p.InCar || p.Carry != 0 || !z.Dead || z.CarriedBy != 0 || z.CorpseT >= corpseGone {
+	if p == nil || z == nil || p.Dead || p.Ghost || p.InCar || p.Carry != 0 || p.CarryP != "" || !z.Dead || z.CarriedBy != 0 || z.CorpseT >= corpseGone {
 		return false
 	}
 	if math.Hypot(z.X-p.X, z.Z-p.Z) > carryReach || math.Abs(z.Y-p.Y) > 1.6 {
@@ -71,12 +72,7 @@ func (s *Sim) DropBody(p *Player, throw bool, dx, dz float64) {
 	}
 	dx, dz = dx/l, dz/l
 	s.release(z, p.X, p.Y, p.Z)
-	// slide out to the front from the carrier's middle, so it never ends inside a wall the player stands against
-	if s.Map != nil && s.Map.Col != nil {
-		b := Body{z.X, z.Y, z.Z}
-		s.Map.Col.Move(&b, 0.25, dx*0.7, dz*0.7, nil)
-		z.X, z.Z = b.X, b.Z
-	}
+	z.X, z.Z = s.OutFront(z.X, z.Y, z.Z, dx, dz)
 	z.Yaw = math.Atan2(dx, dz) + math.Pi/2 // lands across the way it went
 	if throw {
 		z.Vx, z.Vz, z.Vy = dx*throwSpeed, dz*throwSpeed, throwUp
@@ -120,33 +116,58 @@ func (s *Sim) stepBody(z *Zombie, dt float64) bool {
 		s.emit(Event{T: "gone", ID: z.ID, X: z.X, Y: z.Y, Z: z.Z})
 		return false
 	}
-	col := s.Map.Col
-	if math.Abs(z.Vx)+math.Abs(z.Vz) > 0.05 {
-		b := Body{z.X, z.Y, z.Z}
-		col.Move(&b, z.R, z.Vx*dt, z.Vz*dt, nil)
-		z.X, z.Z = b.X, b.Z
-		if !z.Falling { // on the ground: friction
-			k := 1 - clamp(dt*7, 0, 1)
-			z.Vx *= k
-			z.Vz *= k
-		}
-	}
-	if z.Falling {
-		fy := s.Map.FloorAt(z.X, z.Z, z.Y+0.3)
-		if fy > z.Y+0.29 { // nothing known under it (FloorAt answers the height asked): it stays where it is
-			fy = z.Y
-		}
-		z.Vy -= 9.8 * dt
-		z.Y += z.Vy * dt
-		if z.Y <= fy {
-			if z.Vy < -2.5 { // a real fall, not a body settling where it lay
-				s.emit(Event{T: "thud", X: z.X, Y: fy, Z: z.Z, ID: z.ID})
-			}
-			z.Y, z.Vy, z.Falling = fy, 0, false
-		}
+	if hard, fy := s.SlideFall(&z.X, &z.Y, &z.Z, &z.Vx, &z.Vy, &z.Vz, &z.Falling, z.R, dt); hard {
+		s.emit(Event{T: "thud", X: z.X, Y: fy, Z: z.Z, ID: z.ID})
 	}
 	return true
 }
+
+// SlideFall: one step of a body put down or thrown (a zombie's or a dead player's): it slides with friction on the ground,
+// stopped by walls, and falls to the floor under it. hard: it just landed from a real fall (not settling), at floor fy.
+func (s *Sim) SlideFall(x, y, z, vx, vy, vz *float64, falling *bool, r, dt float64) (hard bool, fy float64) {
+	if math.Abs(*vx)+math.Abs(*vz) > 0.05 {
+		b := Body{*x, *y, *z}
+		s.Map.Col.Move(&b, r, *vx*dt, *vz*dt, nil)
+		*x, *z = b.X, b.Z
+		if !*falling { // on the ground: friction
+			k := 1 - clamp(dt*7, 0, 1)
+			*vx *= k
+			*vz *= k
+		}
+	}
+	if *falling {
+		fy = s.Map.FloorAt(*x, *z, *y+0.3)
+		if fy > *y+0.29 { // nothing known under it (FloorAt answers the height asked): it stays where it is
+			fy = *y
+		}
+		*vy -= 9.8 * dt
+		*y += *vy * dt
+		if *y <= fy {
+			hard = *vy < -2.5
+			*y, *vy, *falling = fy, 0, false
+		}
+	}
+	return
+}
+
+// OutFront: where a body put down by a carrier at (x, y, z) facing (dx, dz) starts: slid out to the front from the carrier's
+// middle, so it never ends inside a wall the carrier stands against.
+func (s *Sim) OutFront(x, y, z, dx, dz float64) (float64, float64) {
+	if s.Map != nil && s.Map.Col != nil {
+		b := Body{x, y, z}
+		s.Map.Col.Move(&b, 0.25, dx*0.7, dz*0.7, nil)
+		return b.X, b.Z
+	}
+	return x, z
+}
+
+// Carry constants for the server's dead-player bodies (gamebody.go).
+const (
+	CarryReach = carryReach
+	CarryY     = carryY
+	ThrowSpeed = throwSpeed
+	ThrowUp    = throwUp
+)
 
 // living: zombies that are not bodies (MaxZombies counts these).
 func (s *Sim) living() int {
