@@ -52,6 +52,7 @@ const SERVER = {
   openingstest: (L) => ['tools/openingstest.mjs', L.base],
   hiprooftest: (L) => ['tools/hiprooftest.mjs', L.base, O('hiproof')],
   shuttertest: (L) => ['tools/shuttertest.mjs', L.base, O('shutter')],
+  metrobuildtest: (L) => ['tools/metrobuildtest.mjs', L.base, O('metrobuild')],
   towertest: (L) => ['tools/towertest.mjs', L.base, O('tower')],
   olmazortest: (L) => ['tools/olmazortest.mjs', L.base, O('olm')],
   mptest: (L) => ['tools/mptest.mjs', O('mp'), L.base],
@@ -66,7 +67,7 @@ const serverTest = (n, L) => ({ name: n, cmd: [process.execPath, ...SERVER[n](L)
 const LANES = [
   { port: 8090, dir: 'data/test', tests: ['smoke', 'chartest', 'buildtest', 'synctest', 'pvptest', 'openingstest', 'hiprooftest', 'shuttertest'] },
   { port: 8091, dir: 'data/test2', tests: ['admintest', 'towertest', 'olmazortest', 'movetest', 'mptest', 'wintest', 'qwalltest'] },
-  { port: 8092, dir: 'data/test3', tests: ['supporttest', 'nettest', 'spawntest', 'loadtest', 'carrytest', 'envtest'] },
+  { port: 8092, dir: 'data/test3', tests: ['supporttest', 'nettest', 'spawntest', 'loadtest', 'carrytest', 'metrobuildtest', 'envtest'] },
 ];
 
 const STAGES = {

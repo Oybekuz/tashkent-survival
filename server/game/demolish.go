@@ -302,9 +302,12 @@ func (m *Map) applyGone(t *Tile, id string) {
 	}
 }
 
-// Covered: is (x, z) at height y under a roof (a building that still has its roof above that level, or any floor / built roof
-// over it)? Fires and rain use it.
+// Covered: is (x, z) at height y under a roof (a building that still has its roof above that level, a metro room with a ceiling:
+// tunnels, stations, the roof of an elevated station, or any floor / built roof over it)? Fires, rain and body heat use it.
 func (m *Map) Covered(x, z, y float64) bool {
+	if sp := m.SpaceAt(x, z, y+0.3); sp != nil && !sp.Open() {
+		return true
+	}
 	if b := m.BuildingAt(x, z); b != nil {
 		top := b.Top
 		if len(b.Levels) > 0 {

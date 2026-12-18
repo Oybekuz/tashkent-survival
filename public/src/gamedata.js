@@ -10,7 +10,8 @@
 //          parent / wk: index of a wicket's gate leaf / of a gate leaf's wicket (-1 none); sx, sz: where the leaf's segment starts
 //   wins:  [{ id, x, z, y0, y1, w, nx, nz, broken }]
 //   furn:  [{ id, t, x, z, y, a, b, n }]                            containers (t = loot table type)
-//   spaces: [{ id, x, z, ux, uz, a0, a1, l0, l1, y0, gy, c }]          metro rooms players build in (fam_metro.js Phys.space; build.js)
+//   spaces: [{ id, x, z, ux, uz, a0, a1, l0, l1, y0, gy, c, fl, e, out }]  metro rooms players build in (fam_metro.js Phys.space; build.js)
+//   nobuild: [{ x, z, ux, uz, hx, hz, y0, y1 }]                         boxes nothing may be built in (parked train cars)
 //   zout, zin, cars, water, streets, pop, switches,
 //   qwall: { slabs: [x, y, z, yaw, ...], masts: [...] } }    the quarantine line in this tile (boundary = meta.boundary; drawn by landmarks.js)
 // All positions are world metres. Door / window collision segments are made by the caller from these records.
@@ -167,7 +168,8 @@ export function deriveGame(G, parts, tx, tz, heights, seed, boundary) {
   for (let i = 0, Q = qwall.masts; i < Q.length; i += 4) segs.push(seg(Q[i], Q[i + 2], Q[i], Q[i + 2], Q[i + 1], Q[i + 1] + 8.4, SEG.ROUND, 0.2, 5, 0.2));
   // metro rooms players build in (fam_metro.js Phys.space): their grid origin to world metres
   const spaces = (G.spaces || []).map((s) => ({ ...s, x: s.x + ox, z: s.z + oz }));
-  const out = { buildings: B, segs, surfs, doors, wins, furn, zout, zin, cars, water, streets, pop: G.pop || 0, switches, links, zmet, qwall, spaces,
+  const nobuild = (G.nobuild || []).map((s) => ({ ...s, x: s.x + ox, z: s.z + oz }));   // boxes nothing is built in (parked trains)
+  const out = { buildings: B, segs, surfs, doors, wins, furn, zout, zin, cars, water, streets, pop: G.pop || 0, switches, links, zmet, qwall, spaces, nobuild,
     holes: G.holes || [] };   // holes in the terrain (stair openings, metro entrance pits): [cx, cz, ux, uz, hx, hz] * n, world metres
   specialCars(out, tx, tz, ground);                                    // ambulances, fire engines, National Guard: after the ordinary cars
   out.zev = []; out.scene = eventScene(out, tx, tz, ground);           // now and then a scene: service vehicles and uniformed infected (events.js)

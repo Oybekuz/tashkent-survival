@@ -1158,7 +1158,7 @@ checks), `server/gamebuild.go` (protocol), `public/src/build.js` (drawing, colli
 
 **Building in the metro** (owner, 2026-12-16: "Implement buildings in metro. It must work like in the game Rust: players can build
 walls anywhere in tunnels and metros"). `server/game/metrobuild.go` (rules), mirrored in `public/src/build.js` (`roomCheck`,
-`roomHolds`); tests `go test ./game -run Metro` and `node tools/metrobuildtest.mjs http://localhost:8094 [shotdir]` (screenshots in
+`roomHolds`); tests `go test ./game -run Metro` and `node tools/metrobuildtest.mjs http://localhost:8096 [shotdir]` (screenshots in
 `design/progress/metrobuild/`).
 - **Rooms**: the metro's open spaces come with the gameplay data as `spaces` (`fam_metro.js` `Phys.space` -> `gamedata.js` ->
   `gamegen.mjs` -> Go `Tile.Spaces`): one per 3 m tunnel / cut segment (`mt:t<piece>.<sample>`, origin on the centreline at the
@@ -1177,9 +1177,36 @@ walls anywhere in tunnels and metros"). `server/game/metrobuild.go` (rules), mir
   a floor / roof cell is held by the room when it rests on the room's own floor, is wedged under the ceiling, or has an edge in
   the lining / against a structural wall; otherwise by walls and neighbours as on the surface. So a roof against a tunnel wall
   stands; a floor in the middle of a hall falls when its walls go.
-- Gaps: the stair wells between a hall and its vestibule are in no room (nothing can be built on the stairs); walls inside parked
-  train cars are not refused everywhere; elevated stations are unchanged (open air).
-  The generated gameplay data gains `spaces`; the server's cache follows the code hash, so it regenerates by itself.
+- **Stair flights** (2026-12-18): every flight is a room of its own (`fl: 1`, fam_metro.js `flightSpace`): the station wells
+  (stairs and escalator banks), the flights of elevated stations, their stair towers and the stair legs of transfer passages. Its
+  floor follows the steps (`gy` = the flight's slope), its ceiling is 2.6 m over them, it stops 0.1 m short of both ends (a wall
+  on the landing's grid line belongs to the hall / vestibule / platform). Where rooms overlap a flight wins (`roomWhere`, build.js
+  `rooms`). On a flight only walls go, across it ("Walls on stairs go across them.", "Only walls go on stairs, across them."):
+  a wall stands on the step under it, its ends in the well's side walls; the flight's own handrails and escalator balustrades
+  inside it do not count as in the way. So a station is barricaded at its stairs with a row of frames / walls / a door on any
+  grid line from the foot to the head (the underground wells are 6 m wide: four walls; Halqa flights 3.2 / 4.6 m: two; tower
+  flights 1.5 m on the tower's own grid `mt:s<id>.t0|1`: one). Walls along the steps would float over them; floors would cut them.
+- **Parked trains** (2026-12-18): every car is a no-build box in the gameplay data (`nobuild`: centre, axis, half sizes, heights;
+  fam_metro.js `Phys.nobuild` -> gamedata.js -> Go `Tile.Nobuild`). `Map.trainAt` / build.js `trainAt` test any piece at points
+  over its footprint (a wall along its edge, decks and stairs over their cells) and through its height: in, on or under a car
+  "There is a train in the way." on every grid (tunnels, stations, the world grid at elevated stations and yards). Before, about
+  one wall in six tried round a car went in it (on its floor). Building in the doorways was not chosen: a 1.3 m door gap never
+  lines up with the 1.5 m grid, so it could only be a special piece.
+- **Elevated stations** (2026-12-18) are rooms too, on the station's grid: the platform level under the roof (side platforms:
+  platforms, tracks and the doorway thresholds under the vault; Halqa: the whole deck under the barrel vault; `e: 1, out: 1`),
+  the Halqa ground-floor vestibule (`e: 1`), the stair towers (`e: 1`, their own grid). Building there follows the room rules
+  (walls clip into parapets and over platform edges, decks are held by the room as underground). `Map.Covered` counts every metro
+  room with a ceiling (not open cuts), so fires, rain collectors and planters treat tunnels, stations and station roofs as
+  covered; `Map.Sheltered` (the air of a building) is every such room but the `out` ones: body heat (gamechar.go) gets
+  `Shelter` in tunnels, underground stations, vestibules and stair towers, and `Roof` (dry, outside air) on an elevated
+  platform. Before, every player in the metro got wet in the rain. The browser's rain map (w/precip.js `rects`, gworld.js
+  `roofSource`) draws no drops under the station roofs.
+- Tests: `go test ./game -run Metro` (TestMetroStairFlight, TestMetroTrainNoBuild, TestMetroElevatedCover besides the earlier
+  ones); on generated tiles `METROTILES=<dir> go test ./game -run MetroReal -v` (server/game/metroreal_test.go: every flight
+  takes a full row across on every grid line, no wall goes into any car, elevated rooms covered / sheltered; the tile list is in
+  the file); `tools/metrobuildtest.mjs` sections 3-5 and their browser shots.
+  The generated gameplay data gains `spaces` flags and `nobuild`; the server's cache follows the code hash, so it regenerates by
+  itself. The world files need no rebuild (only gameplay records changed).
 
 ## 14. Working rules and decisions (from the project owner)
 

@@ -448,6 +448,9 @@ func (s *Sim) CheckPlace(b *Built, by *Player) (why string, replace *BuiltRT) {
 	} else if b.K == "gable" {
 		h = b.gableTop()
 	}
+	if why := m.trainAt(b, h); why != "" { // parked trains (metrobuild.go)
+		return why, nil
+	}
 	// in the metro: the piece's room, and the rules of building underground (metrobuild.go)
 	var sp *Space
 	if IsRoomGrid(b.G) {

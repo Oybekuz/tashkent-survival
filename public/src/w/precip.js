@@ -92,7 +92,8 @@ export class Precip {
     }
   }
 
-  // roofSource: { buildings: [{ cx, cz, ux, uz, nx, nz, mask, top, minx, maxx, minz, maxz }], decks: [{ x, z, ux, uz, h, y }] }
+  // roofSource: { buildings: [{ cx, cz, ux, uz, nx, nz, mask, top, minx, maxx, minz, maxz }], decks: [{ x, z, ux, uz, h, y }],
+  //   rects: [{ x, z, ux, uz, hx, hz, y }] }
   drawRoofs(ox, oz, src) {
     const R = this.roof; R.fill(-1e4);
     if (src) {
@@ -103,6 +104,13 @@ export class Precip {
           const dx = ox + i + 0.5 - b.cx, dz = oz + j + 0.5 - b.cz, lx = dx * b.ux + dz * b.uz + b.nx * 0.75, lz = -dx * b.uz + dz * b.ux + b.nz * 0.75;
           const ci = Math.floor(lx / 1.5), cj = Math.floor(lz / 1.5);
           if (ci >= 0 && cj >= 0 && ci < b.nx && cj < b.nz && b.mask[ci + cj * b.nx]) { const k = i + j * ROOF; if (b.top > R[k]) R[k] = b.top; }
+        }
+      }
+      for (const d of src.rects || []) {      // roofs as oriented rectangles: the elevated metro stations
+        const r = Math.hypot(d.hx, d.hz); if (d.x + r < ox || d.x - r > ox + ROOF || d.z + r < oz || d.z - r > oz + ROOF) continue;
+        for (let j = Math.max(0, Math.floor(d.z - r - oz)); j <= Math.min(ROOF - 1, Math.ceil(d.z + r - oz)); j++) for (let i = Math.max(0, Math.floor(d.x - r - ox)); i <= Math.min(ROOF - 1, Math.ceil(d.x + r - ox)); i++) {
+          const dx = ox + i + 0.5 - d.x, dz = oz + j + 0.5 - d.z;
+          if (Math.abs(dx * d.ux + dz * d.uz) < d.hx && Math.abs(-dx * d.uz + dz * d.ux) < d.hz) { const k = i + j * ROOF; if (d.y > R[k]) R[k] = d.y; }
         }
       }
       for (const d of src.decks) {

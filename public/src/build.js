@@ -516,6 +516,7 @@ export class Build {
       const [mx, mz] = midOf(p), fy = W.floorAt(mx, mz, feet + 0.3);
       if (isRoof(kind) || (high && d.y > 0.05)) p.y = feet + STOREY;
       else if (fy !== null && Math.abs(fy - feet) < 0.45) p.y = fy;
+      else if (isRoomGrid(f.g)) { const fs = W.floorAt(mx, mz, feet + 2.0), sp2 = fs !== null && Math.abs(fs - feet) < 1.9 ? this.spaceAt(mx, mz, fs + 0.3) : null; if (sp2 && sp2.fl) p.y = fs; }   // up or down a flight: on the step there
       if (isRoofCell(kind)) {                                     // the next row up: the height that joins it edge to edge with the roof cells beside it
         placeOn(f, p); const votes = new Map();
         for (const r of this.near(mx, mz, 3)) {
@@ -550,14 +551,30 @@ export class Build {
     }
     return p;
   }
-  // the metro rooms of the loaded tiles around (x, z): the first f accepts
+  // the metro rooms of the loaded tiles around (x, z): the first f accepts, a stair flight before any other (metrobuild.go roomWhere)
   rooms(x, z, f) {
-    const tx = Math.floor(x / TILE), tz = Math.floor(z / TILE);
+    const tx = Math.floor(x / TILE), tz = Math.floor(z / TILE); let out = null;
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       const gt = this.W.gtiles.get((tx + dx) + '_' + (tz + dz)), S = gt && gt.D && gt.D.spaces; if (!S) continue;
-      for (const sp of S) if (f(sp)) return sp;
+      for (const sp of S) if (f(sp)) { if (sp.fl) return sp; if (!out) out = sp; }
     }
-    return null;
+    return out;
+  }
+  // metrobuild.go trainAt: a piece in, on or under a parked train car (the tiles' no-build boxes), tested over its footprint
+  trainAt(p, h) {
+    const pts = [];
+    if (isWall(p.k)) for (let k = 0; k < 9; k++) { const u = 0.22 + 1.06 * k / 8; pts.push([p.x + p.ux * u, p.z + p.uz * u, p.y + 0.1, p.y + h - 0.1]); }
+    else {
+      const y1 = p.k === 'stairs' ? p.y + STOREY : p.k === 'slope' ? p.y + SLOPE_RISE : p.y + 0.1, vx = -p.uz, vz = p.ux, n = sizeOf(p.k);
+      const cells = p.k === 'stairs' ? [[-1, 0], [0, 0], [1, 0]] : []; if (p.k !== 'stairs') for (let dj = 0; dj < n; dj++) for (let di = 0; di < n; di++) cells.push([di - (n - 1) / 2, dj - (n - 1) / 2]);
+      for (const [ca, cb] of cells) for (const [oa, ob] of [[0, 0], [0.6, 0.6], [-0.6, 0.6], [0.6, -0.6], [-0.6, -0.6]]) { const a = ca * CELL + oa, l = cb * CELL + ob; pts.push([p.x + p.ux * a + vx * l, p.z + p.uz * a + vz * l, p.y - 0.1, y1]); }
+    }
+    const tx = Math.floor(p.x / TILE), tz = Math.floor(p.z / TILE);
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      const gt = this.W.gtiles.get((tx + dx) + '_' + (tz + dz)), N = gt && gt.D && gt.D.nobuild; if (!N) continue;
+      for (const n of N) for (const [x, z, y0, y1] of pts) { const ex = x - n.x, ez = z - n.z; if (Math.abs(ex * n.ux + ez * n.uz) <= n.hx && Math.abs(-ex * n.uz + ez * n.ux) <= n.hz && y1 > n.y0 && y0 < n.y1) return 'There is a train in the way.'; }
+    }
+    return '';
   }
   spaceAt(x, z, y) { return this.rooms(x, z, (sp) => roomIn(sp, x, z, y)); }
   roomOf(g, x, z, y) { return this.rooms(x, z, (sp) => sp.id === g && roomIn(sp, x, z, y)); }
@@ -573,6 +590,7 @@ export class Build {
     const wallTop = (x, z, y) => this.wallTop(x, z, y);
     const surfAt = (x, z, y, dy) => { const h = W.surf.top(x, z, y + dy, 0); return h > -1e8 && h >= y - dy; };
     const h = p.k === 'barrier' ? 1.2 : p.k === 'gable' ? ((p.h || 0) + 1) * SLOPE_RISE : STOREY;
+    { const why = this.trainAt(p, h); if (why) return why; }                     // parked trains (metrobuild.go)
     const room = isRoomGrid(p.g) ? this.roomOf(p.g, mx, mz, p.y + 0.3) : null;   // in the metro (metrobuild.go)
     if (isRoomGrid(p.g)) { if (!room) return 'That would be inside the rock.'; const why = this.roomCheck(room, p, h, skip); if (why) return why; }
     if (d.wall) {
@@ -675,12 +693,17 @@ export class Build {
   // the structure, stairs need head room
   roomCheck(sp, p, h, skip) {
     const W = this.W, [mx, mz] = midOf(p);
+    if (sp.fl) {                                                  // a stair flight: walls across it only
+      if (!isWall(p.k) || p.k === 'gable') return 'Only walls go on stairs, across them.';
+      if (Math.abs(p.ux * sp.ux + p.uz * sp.uz) > 0.5) return 'Walls on stairs go across them.';
+    }
     if (isWall(p.k)) {
       const n = 9, open = [], hit = [];
       for (let k = 0; k < n; k++) {
         const u = 0.22 + 1.06 * k / (n - 1), x = p.x + p.ux * u, z = p.z + p.uz * u, f = W.floorAt(x, z, p.y + 0.3);
         open[k] = (f !== null && f >= p.y - 0.6 && f <= p.y + 0.3) || this.wallTop(x, z, p.y);
         hit[k] = this.blockedSeg(x, z, 0.06, p.y + 0.3, p.y + h - 0.2, skip);
+        if (sp.fl && hit[k] && structural(hit[k])) { const [, l] = roomLocal(sp, x, z); if (l > sp.l0 + 0.05 && l < sp.l1 - 0.05) hit[k] = null; }   // a flight's own handrails
         if (open[k] && !hit[k] && W.surf.top(x, z, p.y + h - 0.2, 0) > p.y + 0.3) return 'Something is in the way.';
       }
       const mid = (n - 1) / 2;

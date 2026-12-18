@@ -3,7 +3,11 @@
 Everything needed to continue is in the repository. Worker plans that were not yet code are in `design/wip/<name>/PLAN.md`
 (written on pause); unmerged code and old versions are kept beside them.
 
-## 2026-12-18: hip roofs, sliding market doors, panel block door leaves (branch roofs-doors)
+## 2026-12-18: owner decisions
+- No building inside train cars (every car stays no-build, no doorway piece); roller shutters become lockable doors that roll up
+  (done on branch `shutters`, below).
+
+## 2026-12-18: hip roofs, sliding market doors, panel block door leaves, roller shutters (branches roofs-doors, shutters)
 - Build mode: hip roof cells `hip` (outer corner), `valley` (inner corner of an L), `ridge` (ridge along the cell's middle, for
   roofs an odd number of cells wide) and `hipend` (end of such a ridge); same cost, support, collapse and rules as `slope`. Each
   cell is the lowest (valley: highest) of up to three planes; the surfaces are cut to their part of the cell (`Surf.Cut`, server
@@ -34,6 +38,13 @@ Everything needed to continue is in the repository. Worker plans that were not y
   tools/package.mjs (git HEAD + prebuilt server and world generator for 5 platforms in bin/, 166 MB zip; start.mjs uses
   them where there is no .git or no Go; checked unpacked with no Go on PATH). Publishing it as a GitHub release waits for the
   owner.
+- Metro building gaps closed (HANDOFF 13i): every stair flight is a room of its own where only walls go, across the steps (a
+  station is barricaded at its wells, escalators too; elevated stations' flights and stair towers; transfer stair legs); parked
+  train cars are no-build boxes (nothing in, on or under them, any grid); elevated stations are rooms on their own grid, covered
+  (no rain under the roof, client rain map too) but in the outside air; tunnels and underground stations now count as covered and
+  sheltered for body heat (before, players got wet in the rain underground). Tests: Go TestMetroStairFlight / TrainNoBuild /
+  ElevatedCover, MetroReal* on generated tiles, tools/metrobuildtest.mjs sections 3-5. Open: walls along a flight are refused
+  (no stepped walls); building in train doorways (a special piece would be needed).
 - Graphics for weak machines: preset "Very low" (no shadows, 67 % scale, near detail, 1 light); first start picks a preset from
   the graphics chip (software rendering -> very low, Intel HD/UHD, Mali, Adreno, Vega 3-8 -> low, Iris Xe / Apple M / 680M ->
   medium, else high; settings.js presetForGpu); two 20 s stretches under 22 fps after the first half minute suggest a lower
@@ -87,7 +98,8 @@ Everything needed to continue is in the repository. Worker plans that were not y
 ## 2026-12-16: metro building, metro infested, camps, fire boards, trees, TV tower (owner's list of 2026-12-16)
 - Building in the metro (Rust-like, game2 4d25878): walls, frames, barricades, floors, roofs, stairs in tunnels, halls,
   platforms, vestibules, passages; per-room build grids (`spaces`, server/game/metrobuild.go); HANDOFF 13i. Gaps: stair wells
-  between hall and vestibule belong to no room; walls inside parked train cars not always refused; elevated stations open air.
+  between hall and vestibule belong to no room; walls inside parked train cars not always refused; elevated stations open air
+  (all three closed 2026-12-18, see above).
 - Metro infested once (game3 87eeaab): every station/tunnel point gets zombies on first population (TileState.M), 30-45%
   soldiers, 40% of soldiers carry a gun; metro zombies never migrate or respawn (cleared stays cleared).
 - Survivor camps (public/src/w/camps.js): tunnels, platforms, open ground; fire boards (furn_fireboard: fire axe, buckets,
