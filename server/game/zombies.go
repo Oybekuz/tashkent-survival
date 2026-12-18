@@ -53,6 +53,9 @@ type Zombie struct {
 	BldT                  float64
 	Dead                  bool
 	CorpseT               float64
+	CarriedBy             int64   // player carrying this body (carry.go)
+	Vy                    float64 // a falling body (put down, thrown)
+	Falling               bool
 	Target                *Player
 	Pitch                 float64 // lying direction for clients: 1.5 on the back, -1.5 on the face
 	Look                  int     // appearance seed for clients
@@ -94,7 +97,7 @@ func (m *Migration) TurnDrift(a, x, z float64, rnd *rand.Rand) float64 {
 // AddRec puts a saved zombie into the simulation (a record that walked in from an unloaded tile, or came back with its tile);
 // one standing in a wall moves to the nearest street spot of its tile.
 func (s *Sim) AddRec(r ZombieRec) *Zombie {
-	if len(s.Zombies) >= MaxZombies {
+	if !r.Dead && s.living() >= MaxZombies {
 		return nil
 	}
 	if r.Y <= YUnknown {
@@ -133,6 +136,7 @@ func (s *Sim) AddRec(r ZombieRec) *Zombie {
 	zb.Metro = r.M
 	if r.Dead {
 		zb.Dead, zb.State, zb.Yaw, zb.Pitch, zb.CorpseT, zb.HP = true, "dead", r.Yaw, r.Pitch, r.CT, 0
+		zb.Falling = true // settles on the floor (one saved while carried was up on the shoulders)
 	}
 	return zb
 }
@@ -162,7 +166,7 @@ func (s *Sim) leave(z *Zombie, k string) {
 // Respawn: called with the game hours that passed.
 func (s *Sim) Respawn(hours float64) {
 	m := s.Mig
-	if !m.Respawn || m.Outside == nil || m.PerHour <= 0 || len(s.Zombies) >= MaxZombies {
+	if !m.Respawn || m.Outside == nil || m.PerHour <= 0 || s.living() >= MaxZombies {
 		return
 	}
 	var out []*Tile
@@ -290,7 +294,7 @@ func (s *Sim) spawnTile(t *Tile) {
 	n = int(math.Max(math.Round(float64(n)*0.15), float64(n-st.K)))
 	safe := s.safeRadius()
 	for k := 0; k < n; k++ {
-		if len(s.Zombies) >= MaxZombies {
+		if s.living() >= MaxZombies {
 			break
 		}
 		var x, z, zy float64
@@ -332,7 +336,7 @@ func (s *Sim) spawnTile(t *Tile) {
 	s.spawnMetro(t)
 	// an event scene (public/src/events.js): ambulances with medical staff, a Guard checkpoint, a chemical cordon, a fire crew
 	for i := 0; i+2 < len(t.Zev); i += 3 {
-		if len(s.Zombies) >= MaxZombies {
+		if s.living() >= MaxZombies {
 			break
 		}
 		x, z, v := t.Zev[i], t.Zev[i+1], int(t.Zev[i+2])
@@ -381,7 +385,7 @@ func (s *Sim) spawnMetro(t *Tile) {
 	safe := s.safeRadius()
 	dens := math.Min(2, s.Density)
 	for i := 0; i+3 < len(t.Zmet); i += 4 {
-		if len(s.Zombies) >= MaxZombies {
+		if s.living() >= MaxZombies {
 			break
 		}
 		x, y, z, kind := t.Zmet[i], t.Zmet[i+1], t.Zmet[i+2], t.Zmet[i+3]
@@ -564,18 +568,7 @@ func (s *Sim) KillZombie(z *Zombie, o HitOpts) {
 		s.State(t.Key).K++
 		s.dirty(t.Key)
 	}
-	n, oldest := 0, (*Zombie)(nil)
-	for _, c := range s.Zombies {
-		if c.Dead {
-			n++
-			if oldest == nil || c.CorpseT > oldest.CorpseT {
-				oldest = c
-			}
-		}
-	}
-	if n > MaxCorpses && oldest != nil {
-		oldest.CorpseT = 1e9
-	}
+	s.keepCorpses()
 }
 
 func (s *Sim) alertNeighbours(z *Zombie, p *Player) {
@@ -627,27 +620,15 @@ func (s *Sim) updateZombies(dt, dark float64) {
 			p.atkWin, p.atkN = 0.9, 0
 		}
 	}
-	col := s.Map.Col
 	out := s.Zombies[:0]
 	for _, z := range s.Zombies {
 		if z.left {
 			continue
 		}
 		if z.Dead {
-			z.CorpseT += dt
-			if math.Abs(z.Vx)+math.Abs(z.Vz) > 0.05 {
-				b := Body{z.X, z.Y, z.Z}
-				col.Move(&b, z.R, z.Vx*dt, z.Vz*dt, nil)
-				z.X, z.Z = b.X, b.Z
-				k := 1 - clamp(dt*7, 0, 1)
-				z.Vx *= k
-				z.Vz *= k
+			if s.stepBody(z, dt) {
+				out = append(out, z)
 			}
-			if z.CorpseT > 600 {
-				s.emit(Event{T: "gone", ID: z.ID, X: z.X, Y: z.Y, Z: z.Z})
-				continue
-			}
-			out = append(out, z)
 			continue
 		}
 		out = append(out, z)

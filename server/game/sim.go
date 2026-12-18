@@ -21,7 +21,6 @@ const (
 	// walking: sprinting reaches ~8.4 m/s with top fitness and running shoes; the bucket holds a little over a second of it
 	walkMaxSpeed  = 9.0
 	walkBudgetCap = 9.0*1.2 + 1.0
-	MaxCorpses    = 300
 )
 
 // Player as the simulation sees it. Position comes from the client (checked by Accept), the rest is server state.
@@ -46,6 +45,7 @@ type Player struct {
 	Corrections         int
 	rejoin              bool    // the first move after a reconnect (Rejoined)
 	Crush               float64 // falling pieces landed on this player (the world applies it as a wound)
+	Carry               int64   // the body (zombie id) this player carries (carry.go)
 }
 
 // Event: something clients near (X, Z) should hear or see.
@@ -544,7 +544,7 @@ func (r ZombieRec) Stays() bool { return r.Dead || r.M }
 func (s *Sim) popOf(t *Tile) []ZombieRec {
 	keep := []ZombieRec{}
 	for _, z := range s.Zombies {
-		if int(math.Floor(z.X/TileSize)) == t.Tx && int(math.Floor(z.Z/TileSize)) == t.Tz && (!z.Dead || z.CorpseT < 600) {
+		if int(math.Floor(z.X/TileSize)) == t.Tx && int(math.Floor(z.Z/TileSize)) == t.Tz && (!z.Dead || z.CorpseT < corpseGone && (CorpseLife <= 0 || z.CorpseT < CorpseLife)) {
 			keep = append(keep, ZombieRec{z.X, z.Y, z.Z, z.HP, z.Speed, z.Type, z.Police, z.Seed, z.DriftA, z.Dead, z.Yaw, z.Pitch, z.CorpseT, z.Var + 1, s.inMetro(z)})
 		}
 	}

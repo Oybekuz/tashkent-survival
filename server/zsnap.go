@@ -16,7 +16,7 @@ package main
 //	  how long it stood still when nothing came.
 //
 // Rates: every tick within ZNEAR1, every 2nd tick to ZNEAR2, every 4th beyond (to ZFAR, config distance.zombies) and for
-// bodies. A changed state goes at once. One that did not change is not sent, except a bare record every 2 s so the client
+// bodies lying still. A changed state goes at once. One that did not change is not sent, except a bare record every 2 s so the client
 // can tell it is still there. Messages from the server are JSON text otherwise; the writer sends a message whose first
 // byte is not '{' as binary (world.go).
 import (
@@ -85,9 +85,10 @@ func (w *World) zombieMsg(g *gstate, tick uint32) []byte {
 			continue
 		}
 		per, code := uint32(4), byte(2)
-		if !z.Dead && d2 < ZNEAR1*ZNEAR1 {
+		moving := !z.Dead || z.CarriedBy != 0 || z.Falling // a body on someone's shoulders or in the air goes at the full rate
+		if moving && d2 < ZNEAR1*ZNEAR1 {
 			per, code = 1, 0
-		} else if !z.Dead && d2 < ZNEAR2*ZNEAR2 {
+		} else if moving && d2 < ZNEAR2*ZNEAR2 {
 			per, code = 2, 1
 		}
 		x, y, zz, yaw, st, pitch := zq(z)

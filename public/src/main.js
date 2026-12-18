@@ -502,7 +502,7 @@ class Game {
     } else if (tg.type === 'pump') {
       A.push(['Fill jerry can', () => { const can = P.inv.find((it) => it.id === 'gascan' && it.u < 10); if (!can) { this.msg(P.has('gascan') ? 'The jerry can is full.' : 'You need a jerry can.', 'warn'); return; } P.startAction('Pumping fuel', this.powerOn() ? 4 : 9, () => this.mp.op({ t: 'fill', what: 'pump' }), { sound: 'drink', loop: 1 }); }]);
     } else if (tg.type === 'car') return this.vehicles.actions(tg.o);
-    else if (tg.type === 'corpse') A.push(['Search body', () => this.ui.openContainer(this.mp.corpse(tg.o))]);
+    else if (tg.type === 'corpse') { A.push(['Search body', () => this.ui.openContainer(this.mp.corpse(tg.o))]); if (!P.carry && tg.o.sid && !tg.o.carry) A.push(['Pick up body', () => this.pickUpBody(tg.o)]); }
     else if (tg.type === 'pile') A.push(['Pick up', () => this.ui.openContainer(this.pileContainer(tg.o))]);
     else if (tg.type === 'pbody') A.push([`Search ${tg.o.name ? tg.o.name + "'s body" : 'the body'}`, () => this.ui.openContainer(this.mp.body(tg.o))]);
     else if (tg.type === 'fire') {
@@ -670,6 +670,10 @@ class Game {
       this.links.pickTest(test);
     });
     P.target = tg;
+    // bodies: X picks up the one looked at, or puts down the one carried (server/game/carry.go)
+    if (inp.pressed.has('KeyX')) { if (P.carry) this.putDownBody(); else if (tg && tg.type === 'corpse' && tg.o.sid && !tg.o.carry) this.pickUpBody(tg.o); }
+    if (P.carry && P.vehicle) P.carry = 0;
+    if (P.carry && (!tg || tg.type === 'corpse')) { this.promptHtml = '<kbd>X</kbd>put the body down &nbsp; <kbd>click</kbd>throw it'; if (inp.pressed.has('KeyQ')) this.shout(); return; }
     if (!tg) { this.promptHtml = ''; if (inp.pressed.has('KeyQ')) this.shout(); return; }
     const A = this.actionsFor(tg);
     if (!A.length) { this.promptHtml = ''; return; }
@@ -678,10 +682,12 @@ class Game {
     const win = tg.type === 'window' && !tg.build && !tg.o.bars;
     if (win) extra = (tg.o.grille || /^Climb/.test(A[0][0]) ? '' : ' &nbsp; hold <kbd>E</kbd>climb through') + (tg.o.grille ? '<small>barred</small>' : tg.o.state === 0 && tg.o.triedShut ? '<small>shut fast</small>' : tg.o.state === 2 ? '<small>broken glass</small>' : '');
     if (tg.type === 'car') extra = `<small>${tg.o.wreck ? 'burnt-out wreck' : tg.o.locked ? 'locked' : `fuel ${tg.o.fuel.toFixed(0)} L · engine ${tg.o.hp.toFixed(0)}%`}</small>`;
+    if (tg.type === 'corpse' && !P.carry && tg.o.sid && !tg.o.carry) extra += ' &nbsp; <kbd>X</kbd>pick up';
+    else if (P.carry) extra += ' &nbsp; <kbd>X</kbd>put the body down';
     this.promptHtml = `<kbd>E</kbd>${A[0][0]}${A.length > 1 ? ' &nbsp; <kbd>G</kbd>more' : ''}${extra}`;
     // windows: a tap runs the first action, holding E (0.35 s) climbs through; anything else acts on the key press
     if (win) {
-      if (inp.pressed.has('KeyE')) this.eHold = { id: tg.o.id, t0: performance.now() };
+      if (inp.pressed.has('KeyE') && !P.carry) this.eHold = { id: tg.o.id, t0: performance.now() };   // no climbing through with a body
       const h = this.eHold;
       if (h && h.id === tg.o.id) {
         if (!inp.keys.KeyE) { this.eHold = null; A[0][1](); }
@@ -692,6 +698,8 @@ class Game {
     if (inp.pressed.has('KeyQ')) this.shout();
   }
 
+  pickUpBody(z) { const P = this.player; if (P.vehicle) return; this.mp.op({ t: 'carry', what: 'pick', id: z.sid }); P.cancelAction && P.action && P.cancelAction(); }
+  putDownBody() { const P = this.player; this.mp.op({ t: 'carry', what: 'drop', dx: -Math.sin(P.yaw), dz: -Math.cos(P.yaw) }); this.audio.play('bodyfall', P.pos.x, P.pos.z, 0.5); }
   shout() { const P = this.player; this.audio.play('snarl', P.pos.x, P.pos.z, 0.5, 1.6); this.noise(P.pos.x, P.pos.z, 34, 'shout'); this.msg('"HEY! OVER HERE!"', 'warn'); }
 
   // ------------------------------------------------------------------ world events

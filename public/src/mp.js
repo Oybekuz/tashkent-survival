@@ -168,6 +168,7 @@ export class Multi {
         z.x = x; z.y = y; z.z = zz;
         let d = yaw - z.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); z.yaw += d * Math.min(1, dt * 20);
       }
+      if (z.dead && z.carry && z.carry === this.net.id && this.g.player.carry === z.sid) this.carryFollow(z);
       const sp = Math.hypot(z.x - ox, z.z - oz) / Math.max(dt, 1e-3); z.phase += dt * (z.state === 'thump' ? 6 : Math.min(sp, 8) * 3.4);
       if (z.dead) z.pitch += (z.pitchT - z.pitch) * Math.min(1, dt * 9);
       else if (z.state === 'down') z.pitch += (z.pitchT - z.pitch) * Math.min(1, dt * 10);
@@ -222,10 +223,26 @@ export class Multi {
     const s = ZSTATE[q.st] || 'idle';
     z.aware = s === 'chase' || s === 'attack' || s === 'thump' || s === 'alert';
     if (s === 'dead' && !z.dead) { z.dead = true; z.corpseT = 0; z.pitchT = pitch || -1.5; }
+    if (z.carry === undefined && this.carriers) { for (const [pid, zid] of this.carriers) if (zid === id) z.carry = pid; }
     if (s === 'down' && z.state !== 'down') z.pitchT = pitch || -1.5;
     if (!z.dead) z.state = s;
   }
   zombie(id) { return this.zById.get(id) || null; }
+  // bodies on someone's shoulders: carriers (player id -> zombie id) for their pose; mine follows my own position each frame
+  carryEvent(e) {
+    if (!this.carriers) this.carriers = new Map();
+    for (const [pid, zid] of this.carriers) if (zid === e.id) this.carriers.delete(pid);
+    const z = this.zombie(e.id), P = this.g.player;
+    if (e.v) this.carriers.set(e.v, e.id);
+    if (z) { z.carry = e.v || 0; if (e.v) z.pitchT = 1.5; }
+    if (e.v === this.net.id) { P.carry = e.id; this.g.msg('Carrying a body: X puts it down, click throws it.', ''); }
+    else if (P.carry === e.id) P.carry = 0;
+  }
+  // the body I carry, across my shoulders where my browser has me (the server's copy lags a little behind)
+  carryFollow(z) {
+    const P = this.g.player;
+    z.x = P.pos.x; z.y = P.pos.y + 1.3; z.z = P.pos.z; z.yaw = P.yaw + Math.PI / 2; z.pitch = z.pitchT = 1.5;
+  }
 
   // ------------------------------------------------------------------ other players' lights and other cars' headlights
   // A fixed pool of lights (three flashlights, two candles, two pairs of headlights) given each frame to the nearest players
@@ -293,6 +310,7 @@ export class Multi {
       for (const k in P) P[k] = 0;
       P.x = x; P.y = g.position.y; P.z = z; P.yaw = g.rotation.y + Math.PI;
       playerPose(P, o.sp, o.ph, fl, o.pitch);
+      if (this.carriers && this.carriers.has(o.id)) { P.aLx = P.aRx = -2.3; P.eL = P.eR = 1.7; P.aLz = -0.35; P.aRz = 0.35; P.lean = 0.12; }   // a body across the shoulders, held with both hands
       B.add(o.look, P);
     }
     // dead players' bodies: the same for everyone, where they fell
@@ -446,6 +464,8 @@ export class Multi {
       case 'pbody': this.bodyEvent(e); break;
       case 'phurt': if (e.id !== this.net.id) G.fx.blood(e.x, e.y + 1.2, e.z, 8, 2, 0, 0); break;
       case 'gone': { const z = this.zombie(e.id); if (z) z.seen = -1e9; break; }      // a body the server cleared away
+      case 'carry': this.carryEvent(e); break;                                       // a body picked up (v: the carrier) or put down (server/game/carry.go)
+      case 'thud': A.play('bodyfall', e.x, e.z, 0.8); break;                         // a thrown or dropped body landed after a fall
       case 'bp': case 'bx': case 'bk': if (G.build) G.build.onEvent(e); break;
       case 'fall': if (G.build) G.build.onFall(e); break;                           // something lost its support (support.go)      // built pieces, knocked-down walls (src/build.js)
       case 'car': { const t = G.state.tiles[e.tile] || (G.state.tiles[e.tile] = {}); (t.v || (t.v = {}))[e.s] = { l: e.d[0], t: e.d[1], k: e.d[2] }; G.vehicles.onEvent(e); break; }

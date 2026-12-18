@@ -423,7 +423,7 @@ func (w *World) onGameMsg(c *client, m msg) {
 		id, _ := num(m, "id")
 		dmg, _ := num(m, "dmg")
 		z := w.zombie(int64(id))
-		if z == nil || z.Dead || g.hitT < 1 || p.Dead {
+		if z == nil || z.Dead || g.hitT < 1 || p.Dead || p.Carry != 0 { // both hands hold a body: no blows
 			return
 		}
 		g.hitT--
@@ -497,6 +497,27 @@ func (w *World) onGameMsg(c *client, m msg) {
 		w.plantMsg(c, m)
 	case "phit":
 		w.pvpHit(c, m)
+	case "carry": // bodies (game/carry.go): {what: "pick", id} | {what: "drop" | "throw", dx, dz}
+		if w.sim == nil || p.Dead {
+			return
+		}
+		switch str(m, "what") {
+		case "pick":
+			id, _ := num(m, "id")
+			if !w.sim.PickUpBody(p, w.zombie(int64(id))) {
+				w.send(c, msg{"t": "note", "text": "You cannot lift that body.", "cls": "warn"})
+			}
+		case "drop", "throw":
+			dx, _ := num(m, "dx")
+			dz, _ := num(m, "dz")
+			w.sim.DropBody(p, str(m, "what") == "throw", clampf(dx, -1, 1), clampf(dz, -1, 1))
+		case "testbody": // tests only (GAME_TEST_GIVE=1, tools/carrytest.mjs): a body 1 m east of the player
+			if testGive {
+				if z := w.sim.AddRec(game.ZombieRec{X: p.X + 1, Y: p.Y, Z: p.Z, HP: 100, Speed: 1, Type: "walk", Seed: int64(len(w.sim.Zombies)) + 77, Dead: true, Pitch: -1.5}); z != nil {
+					w.send(c, msg{"t": "testbody", "id": z.ID})
+				}
+			}
+		}
 	default:
 		w.charMsg(c, m)
 	}

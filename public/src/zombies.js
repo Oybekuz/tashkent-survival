@@ -163,6 +163,11 @@ export class Zombies {
     const lying = z.dead || z.state === 'down' || z.state === 'rise';
     if (lying) {
       P.pitch = z.pitch; P.y += 0.13 * Math.min(1, Math.abs(z.pitch) / 1.4) - (z.sinkY || 0);
+      if (z.carry) {                                                     // across someone's shoulders (mp.js carryEvent): arms and legs hang
+        P.pitch = 1.5; P.y = (z.y || 0) + 0.18; P.x -= Math.sin(z.yaw) * 0.85 * P.s; P.z -= Math.cos(z.yaw) * 0.85 * P.s;   // its middle on the shoulders
+        P.aLx = P.aRx = -1.35; P.eL = P.eR = 0.25; P.aLz = -0.1; P.aRz = 0.1;
+        P.lLx = P.lRx = -1.0; P.kL = P.kR = 0.7; P.fL = P.fR = 0.3; P.hx = 0.6; return;
+      }
       if (z.state === 'rise') { P.aLx = P.aRx = -1.1; P.eL = P.eR = 0.9; P.aLz = -0.3; P.aRz = 0.3; P.kL = P.kR = 1.1; P.lLx = P.lRx = -0.6; P.fL = P.fR = -0.4; return; }
       P.aLz = -(0.25 + h(1) * 1.1); P.aRz = 0.25 + h(2) * 1.1; P.aLx = (h(9) - 0.5) * 1.4; P.aRx = (h(10) - 0.5) * 1.4; P.eL = h(12) * 1.5; P.eR = h(13) * 1.3;
       P.wL = (h(14) - 0.5) * 1.2; P.wR = (h(15) - 0.5) * 1.2;
@@ -206,6 +211,7 @@ export class Zombies {
     for (const z of this.list) {
       const dist = Math.abs(z.x - cam.x) + Math.abs(z.z - cam.z);
       if (dist > 190) continue;
+      if (z.carry && z.sid === this.game.player.carry && !this.game.player.vehicle) continue;   // the body on my own shoulders: out of my first-person view
       if (!z.look) this.paint(z);
       this.posture(z, P);
       B.add(z.look, P);

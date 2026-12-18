@@ -47,6 +47,7 @@ const SERVER = {
   qwalltest: (L) => ['tools/qwalltest.mjs', L.base, O('qwall')],
   buildtest: (L) => ['tools/buildtest.mjs', L.base, O('build')],
   supporttest: (L) => ['tools/supporttest.mjs', L.base, O('support')],
+  carrytest: (L) => ['tools/carrytest.mjs', L.base],
   towertest: (L) => ['tools/towertest.mjs', L.base, O('tower')],
   olmazortest: (L) => ['tools/olmazortest.mjs', L.base, O('olm')],
   mptest: (L) => ['tools/mptest.mjs', O('mp'), L.base],
@@ -61,7 +62,7 @@ const serverTest = (n, L) => ({ name: n, cmd: [process.execPath, ...SERVER[n](L)
 const LANES = [
   { port: 8090, dir: 'data/test', tests: ['smoke', 'chartest', 'buildtest', 'synctest', 'pvptest'] },
   { port: 8091, dir: 'data/test2', tests: ['towertest', 'olmazortest', 'movetest', 'mptest', 'wintest', 'qwalltest'] },
-  { port: 8092, dir: 'data/test3', tests: ['supporttest', 'nettest', 'spawntest', 'loadtest', 'envtest'] },
+  { port: 8092, dir: 'data/test3', tests: ['supporttest', 'nettest', 'spawntest', 'loadtest', 'carrytest', 'envtest'] },
 ];
 
 const STAGES = {

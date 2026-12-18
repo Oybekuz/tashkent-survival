@@ -4,6 +4,12 @@ Everything needed to continue is in the repository. Worker plans that were not y
 (written on pause); unmerged code and old versions are kept beside them.
 
 ## 2026-12-18
+- Bodies (owner: "make corpses not disappear or make it configurable; allow player to carry them and throw"): server/game/carry.go.
+  Config zombies.corpseMinutes (0 = stay for ever, default) and zombies.maxCorpses (3000 loaded; the oldest goes beyond);
+  bodies no longer count toward zombies.max. X picks up the body looked at / puts it down, click throws it (both hands: no
+  weapon, no sprint, vault, climb or jump, ~0.7 speed); others see it across the carrier's shoulders; thrown bodies slide and
+  fall from ledges. Tests: Go TestCarryBody, tools/carrytest.mjs (lane :8092; GAME_TEST_GIVE lays a body), tools/carryshot.mjs.
+  Open: dead players' bodies (pbody) cannot be carried yet; no carry animation for the carrier's own arms in first person.
 - Parks mapped tree by tree (4+ mapped trees within ~30 m) get no generated park/wood trees (s5green.go `byMapper`, 7,694 left
   out citywide). Amir Temur Square (w802384567, replanted after the 2009 felling) draws its mapped trees young (s5YoungParks):
   open lawn round the statue as on the street panoramas. Renders (local): design/progress/landmarks/timur_square_*.jpg.

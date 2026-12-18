@@ -27,7 +27,9 @@ package main
 // distance.simulationTiles: tiles (256 m) around each player that the server simulates (1 = 3 x 3, 2 = 5 x 5).
 // zombies.migrate: zombies keep moving where nobody is (random tiles in turn, gamemigrate.go): metresPerHour of game time,
 // pull toward the city centre (0 none .. 1 straight there), tilesPerSecond visited, worldMax zombies in the whole world,
-// respawnOutsidePerHour new ones on unloaded outskirts per game hour (in the whole world).
+// respawnOutsidePerHour new ones on unloaded outskirts per game hour (in the whole world). zombies.corpseMinutes: how long a body
+// stays (real minutes while its tile is loaded; 0 = for ever, the default); zombies.maxCorpses: bodies in the loaded world at
+// once, the oldest goes beyond (default 3000).
 //
 // Server -> client: {t:"env", power:{mode, first, last, seed, over}, water:{on, offDay}, weather, temp (°C outside), snow (cm on
 // open ground), frost (minutes of snowfall on the windows), dpm (days per month)}   on join and on every change (temperature by
@@ -74,6 +76,9 @@ type envConf struct {
 		TilesPerSecond float64 `json:"tilesPerSecond"`
 		WorldMax       int     `json:"worldMax"`
 		RespawnOutside float64 `json:"respawnOutsidePerHour"`
+		// bodies (game/carry.go)
+		CorpseMinutes float64 `json:"corpseMinutes"`
+		MaxCorpses    int     `json:"maxCorpses"`
 	} `json:"zombies"`
 	Distance struct {
 		View     float64 `json:"view"`
@@ -90,6 +95,7 @@ func defaultEnv() envConf {
 	c.Weather.Mode, c.Weather.Fixed = "seasonal", "clear"
 	c.Zombies.Density, c.Zombies.Max, c.Zombies.Respawn, c.Zombies.PerHour, c.Zombies.Drift = 1, 4000, true, 1.5, true
 	c.Zombies.Migrate, c.Zombies.MetresPerHour, c.Zombies.Pull, c.Zombies.TilesPerSecond, c.Zombies.WorldMax, c.Zombies.RespawnOutside = true, 60, 0.12, 8, 40000, 30
+	c.Zombies.CorpseMinutes, c.Zombies.MaxCorpses = 0, 3000
 	c.Distance.View, c.Distance.Zombies, c.Distance.SimTiles = 450, 150, 1
 	return c
 }
@@ -266,6 +272,8 @@ func (w *World) applyLimits() {
 	ZFAR = clampf(orf(c.Distance.Zombies, 150), 40, 400)
 	game.ActiveRing = int(clampf(float64(c.Distance.SimTiles), 1, 3))
 	game.MaxZombies = int(clampf(float64(c.Zombies.Max), 0, 20000))
+	game.CorpseLife = clampf(c.Zombies.CorpseMinutes, 0, 1e6) * 60
+	game.MaxCorpses = int(clampf(float64(orf(float64(c.Zombies.MaxCorpses), 3000)), 50, 20000))
 	if w.sim != nil {
 		w.sim.Density = clampf(c.Zombies.Density, 0, 5)
 		w.sim.Mig = game.Migration{Respawn: c.Zombies.Respawn, PerHour: clampf(c.Zombies.PerHour, 0, 100), Drift: c.Zombies.Drift,

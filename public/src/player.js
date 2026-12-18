@@ -304,7 +304,7 @@ export class Player {
       this.strafe = l > 0 ? s / l : 0;
     }
     const moving = mx !== 0 || mz !== 0;
-    const wantSprint = inp.keys.ShiftLeft && moving && !this.crouch && this.endur > 3 && !this.aiming && !this.hasLegInjury();
+    const wantSprint = inp.keys.ShiftLeft && moving && !this.crouch && this.endur > 3 && !this.aiming && !this.hasLegInjury() && !this.carry;   // carry: a body on the shoulders (mp.js carryEvent)
     this.sprinting = wantSprint;
     let sp = this.crouch ? 1.6 : wantSprint ? 6.9 + this.lv('fitness') * 0.1 : 3.3;          // sprint: a real run (server allows 9 m/s)
     const feet = this.item(this.worn.feet);
@@ -317,6 +317,7 @@ export class Player {
     if (this.endur < 10) sp *= 0.8;
     if (this.slowT > 0) sp *= 0.42;
     if (this.aiming) sp *= 0.6;
+    if (this.carry) sp *= this.crouch ? 0.8 : 0.68;
     this.inWater = g.world.inWater(this.pos.x, this.pos.z);
     if (this.inWater) sp *= 0.48;
     if (this.action && !this.action.walk && moving) this.cancelAction();
@@ -334,8 +335,8 @@ export class Player {
       const cur = Math.hypot(this.vel.x, this.vel.z), want = (mx || mz) ? sp : 0, acc = want > cur + 0.05 ? (wantSprint ? 10 : 12) : 15;
       this.vel.x = lerp(this.vel.x, mx * sp, clamp(dt * acc, 0, 1)); this.vel.z = lerp(this.vel.z, mz * sp, clamp(dt * acc, 0, 1));
       const blocker = g.world.col.move(this.pos, R, this.vel.x * dt, this.vel.z * dt);
-      const vaulted = this.tryVault(blocker, mx, mz, wantSprint || inp.pressed.has('Space'));
-      if (!vaulted && locked && !g.sleeping && inp.pressed.has('Space') && !this.tryMantle(mx, mz)) this.jump();
+      const vaulted = !this.carry && this.tryVault(blocker, mx, mz, wantSprint || inp.pressed.has('Space'));   // with a body: no vaulting, climbing or jumping
+      if (!vaulted && !this.carry && locked && !g.sleeping && inp.pressed.has('Space') && !this.tryMantle(mx, mz)) this.jump();
       this.eye = lerp(this.eye, this.crouch ? 1.08 : 1.66, dt * 9);
       if (g.world.floorAt) {                                        // floors, stairs and terrain: step up, fall down
         // unknown ground (tile still loading): stay put. A new character whose height was not known yet (settle) is put on the
@@ -476,6 +477,11 @@ export class Player {
     if (inp.wheel) {
       const ws = this.inv.filter((i) => ['melee', 'gun'].includes(ITEMS[i.id].t));
       if (ws.length) { const ix = ws.findIndex((i) => i.uid === this.primary); const nx = ((ix + (inp.wheel > 0 ? 1 : -1)) % (ws.length + 1) + ws.length + 1) % (ws.length + 1); const n = ws[nx]; g.mp.op({ t: 'equip', uid: n ? n.uid : this.primary }); this.primary = n ? n.uid : null; g.view.setWeapon(this.weapon); g.audio.play('equip'); this.cool = 0.25; this.swing = null; }
+    }
+    // a body on the shoulders: both hands hold it; a click throws it the way I look (the server moves it)
+    if (this.carry) {
+      if (inp.mpressed.has(0) && !this.action) { g.mp.op({ t: 'carry', what: 'throw', dx: -Math.sin(this.yaw), dz: -Math.cos(this.yaw) }); g.audio.play('swing', undefined, undefined, 0.8, 0.7); }
+      return;
     }
     // shove / stomp: V (the usual melee key), or the right mouse button when no gun is in hand (a gun aims with it); bare hands
     // shove with the left button too
