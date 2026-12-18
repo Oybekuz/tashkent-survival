@@ -263,10 +263,16 @@ if (out) {
     const [wx, wz] = at(H, -36.0, 0.6), [hx, hz] = at(H, sa, 0), st = await open({ x: wx, y: yp, z: wz }, yawTo(wx, wz, hx, hz), 8);
     await shot(st, 'stairs_row');
     await st.evaluate((x, z, y) => { const P = window.__game.player; P.pos.x = x; P.pos.z = z; P.pos.y = y; P.vy = 0; }, ...at(H, sa + 3.2, -0.3), stepY(sa + 3.2)); await wait(1500);
-    const yd = yawTo(...at(H, sa + 3.2, -0.3), hx, hz), Rs = await tryBuild(st, 'frame', 1, [yd, yd + 10, yd - 10, yd + 25, yd - 25], -8);
-    check('browser: a frame across the steps through the client (the flight is a room)', Rs.ok && Rs.g === H.id, Rs);
-    const along = await st.evaluate(() => { const g = window.__game, B = g.build; B.mode = { kind: 'frame', rot: 0 }; B.rot = 0; const q = B.aim('frame', 0); return B.check(q); });
-    check('browser: along the steps the preview is red', along === 'Walls on stairs go across them.', along);
+    const yd = yawTo(...at(H, sa + 3.2, -0.3), hx, hz);          // aim 1.6 m up the steps: the grid line below the row
+    let Rs = await tryBuild(st, 'frame', 1, [yd, yd + 10, yd - 10, yd + 25, yd - 25], -45);
+    if (!Rs.ok) Rs = await tryBuild(st, 'frame', 1, [yd, yd + 10, yd - 10, yd + 25, yd - 25], -38);
+    check('browser: a frame across the steps through the client (the flight is a room)', Rs.ok && Rs.g === H.id && Rs.at[0] === srow + 1, Rs);
+    await st.evaluate((x, z, y, yaw) => { const P = window.__game.player; P.pos.x = x; P.pos.z = z; P.pos.y = y; P.vy = 0; P.yaw = yaw * Math.PI / 180; P.pitch = 0.12; }, ...at(H, sa + 5.5, 1.2), stepY(sa + 5.5), yawTo(...at(H, sa + 5.5, 1.2), hx, hz)); await wait(1500);
+    await shot(st, 'stairs_rows_close');
+    await st.evaluate((x, z, y, yaw) => { const P = window.__game.player; P.pos.x = x; P.pos.z = z; P.pos.y = y; P.vy = 0; P.yaw = yaw * Math.PI / 180; P.pitch = -0.35; }, ...at(H, sa + 3.2, -0.3), stepY(sa + 3.2), yd); await wait(800);
+    const along = await st.evaluate(() => { const g = window.__game, B = g.build; B.mode = { kind: 'frame', rot: 0 }; B.rot = 0; const q = B.aim('frame', 0), [mx, mz] = [q.x + q.ux * 0.75, q.z + q.uz * 0.75], r = B.roomOf(q.g, mx, mz, q.y + 0.3);
+      return { why: B.check(q), at: [q.i, q.j, q.a, q.y], feet: +g.player.pos.y.toFixed(2), flight: !!(r && r.fl) }; });
+    check('browser: along the steps the preview is red', along.why === 'Walls on stairs go across them.', along);
     await shot(st, 'stairs_along_red'); await st.evaluate(() => { const B = window.__game.build; B.mode = null; B.hideGhost(); });
     await st.close();
   }
