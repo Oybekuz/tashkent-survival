@@ -91,7 +91,7 @@ export class EnvSky {
 
 // changes when a near tile (its buildings) or a player's build comes or goes: the roof map is redrawn at once
 EnvSky.prototype.roofKey = function () {
-  let k = 0; for (const t of this.gw.nearTiles) k = (k * 31 + (t.nd ? t.nd.buildings.length + 1 : 0) + t.tx * 7 + t.tz * 13) | 0;
+  let k = 0; for (const t of this.gw.nearTiles) k = (k * 31 + (t.nd ? t.nd.buildings.length + 1 : 0) + (t.D ? 5 : 0) + t.tx * 7 + t.tz * 13) | 0;
   const B = this.game.build; if (B) for (const tm of B.tiles.values()) k = (k * 31 + tm.size) | 0;
   return k;
 };
@@ -102,7 +102,12 @@ EnvSky.prototype.roofSource = function () {
   for (const t of this.gw.nearTiles) if (t.nd) for (const b of t.nd.buildings) if (b.top !== undefined && b.cx !== undefined) buildings.push(b);
   const B = this.game.build;
   if (B) for (const tm of B.tiles.values()) for (const r of tm.values()) { const p = r.p; if (p && /^(floor|roof)/.test(p.k)) decks.push({ x: p.x, z: p.z, ux: p.ux, uz: p.uz, h: (p.k === 'roof2' ? 2 : p.k === 'roof3' ? 3 : 1) * 0.75 + 0.01, y: p.y }); }
-  return { buildings, decks };
+  // the roofs of the elevated metro stations: their rooms above the ground (gamedata spaces with e, fam_metro.js)
+  const rects = [];
+  for (const t of this.gw.nearTiles) { const S = t.D && t.D.spaces; if (S) for (const sp of S) if (sp.e && !sp.fl) {
+    const am = (sp.a0 + sp.a1) / 2, lm = (sp.l0 + sp.l1) / 2;
+    rects.push({ x: sp.x + sp.ux * am - sp.uz * lm, z: sp.z + sp.uz * am + sp.ux * lm, ux: sp.ux, uz: sp.uz, hx: (sp.a1 - sp.a0) / 2, hz: (sp.l1 - sp.l0) / 2, y: Math.max(...sp.c) }); } }
+  return { buildings, decks, rects };
 };
 
 export class GameWorld {

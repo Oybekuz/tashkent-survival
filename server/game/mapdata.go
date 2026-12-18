@@ -110,6 +110,7 @@ type Tile struct {
 	Zmet      []float64           // metro spawn points (spawnTile, first visit only)
 	Zev       []float64           // event scene: x z variant (spawnTile, first visit only)
 	Spaces    []*Space            // metro rooms players build in (metrobuild.go)
+	Nobuild   []NoBuild           // boxes nothing may be built in: parked train cars (metrobuild.go trainAt)
 }
 
 // Link: a ladder or a lift of a set piece. A, B: bottom and top (world metres, y absolute); lifts stop at Stops.
@@ -500,6 +501,7 @@ func (m *Map) Load(f *TileFile, terr *Terrain, st *TileState) *Tile {
 	t.Zmet = f.Zmet
 	t.Zev = f.Zev
 	t.Spaces = f.Spaces
+	t.Nobuild = f.Nobuild
 	m.loadBuilt(t, st)
 	m.Tiles[k] = t
 	m.byXZ[skey(t.Tx, t.Tz)] = t

@@ -347,7 +347,7 @@ export function buildKit(json, meta, detail, inst = null, out = null) {
   // player changes saved per tile (world.js): rooms switched, windows smashed / boarded, doors opened
   const S = meta.state || {}, leaves = [], switches = [], windows = [], furniture = [], holes = [], foot = [];   // foot: building bodies (trees inside them are dropped)
   // gameplay records (tile-local metres): walls per floor, walkable floors and stairs, building outlines, indoor spawn points
-  const phys = { segs: [], segIds: [], floors: [], ramps: [], buildings: [], zin: [], links: [], zmet: [], spaces: [] };   // zmet: metro spawn points [x, y, z, kind]; spaces: metro rooms players build in (fam_metro.js Phys.space)   // links: ladders and lifts of set pieces
+  const phys = { segs: [], segIds: [], floors: [], ramps: [], buildings: [], zin: [], links: [], zmet: [], spaces: [], nobuild: [] };   // zmet: metro spawn points [x, y, z, kind]; spaces: metro rooms players build in (fam_metro.js Phys.space); nobuild: parked train cars   // links: ladders and lifts of set pieces
   const tagReg = { list: [], map: new Map() }; g.tagReg = tagReg;      // piece tags shared by every builder of this tile
   if (out) { out.leaves = leaves; out.switches = switches; out.windows = windows; out.furniture = furniture; out.holes = holes; out.phys = phys; out.foot = foot; out.tags = tagReg.list; }
   const physOf = (mat, bp, bid, use, mask, nx, nz) => {
