@@ -5,7 +5,7 @@
 // or unbolt it, pries it with a crowbar (timed); planks across it (timed, materials), a door with planks does not open, a plank
 // pried off comes back. Window: opened (B climbs through: accepted), closed (B's climb back is sent back), smashed and cleared,
 // planked (no climb). Roof: a sloped roof cell on the door's wall top, a gable on a frame beside it, a slope held only at its high
-// edge refused.
+// edge refused; a hip corner on the window's wall top joined to the slope, a ridge cell in the air refused.
 // The tile state a later subscriber gets carries all of it.
 import fsMeta from 'node:fs';
 const base = process.argv[2] || 'http://localhost:8090';
@@ -189,12 +189,24 @@ if (cell) {
   if (gi && r.ok) { r = await timedOp(A, 'place:gable', 6 * 0.85, place('gable', gi[0], gi[1], gi[2] | (cell[2] === 3 ? 2 : 0), door.y + 3, { h: 0 })); gableId = r.id; }
   check('a gable on a frame under the slope\'s side', !!gableId, r.why);
 }
+// hip roofs (slope.go roofPlanes): a hip corner on the window's wall top beside the slope (low along the wall and at its far
+// side, its other side rising with the slope's), and a ridge cell with no wall under it refused
+let hipId = null;
+if (cell && cell[2] === 1) {
+  r = await timedOp(A, 'place:hip', 7 * 0.85, place('hip', ei + 1, ej, 1, door.y + 3));
+  hipId = r.id;
+  check('a hip corner on the window\'s wall top, joined to the slope', r.ok && !!hipId, r.why);
+  await until(() => piece(B, hipId), 3000);
+  check('the hip corner is sent to the others', (piece(B, hipId) || {}).k === 'hip', piece(B, hipId));
+}
+r = await answer(A, place('ridge', ei + 1, ej - 2, 1, door.y + 3));
+check('a ridge cell in the air is refused', !r.ok && !/stopped/.test(r.why || ''), r.why);
 // 5. a later subscriber gets it all in the tile state
 const C = await connect((await acct('opn_c' + tag)).token);
 C.send({ t: 'spawn', ...sp, occ: 'unemployed' }); await until(() => C.char); keep(C, { ...sp }); await wait(1000); if (C.fixes.length) C.at = { ...C.fixes[C.fixes.length - 1] };
 const wt = tileOf(...mid(door)); C.send({ t: 'gsub', tiles: [wt] }); await until(() => C.tiles[wt], 10000);
 const b = (C.tiles[wt] || {}).b || {};
-check('tile state: door, window (cleared, 1 plank), slope, gable', b[doorId] && b[doorId].k === 'door' && b[winId] && b[winId].w === 3 && b[winId].bars === 1 && (!slopeId || b[slopeId].k === 'slope') && (!gableId || b[gableId].k === 'gable'), Object.values(b).map((p) => [p.k, p.w, p.bars, p.lock, p.a, p.h]));
+check('tile state: door, window (cleared, 1 plank), slope, gable, hip', b[doorId] && b[doorId].k === 'door' && b[winId] && b[winId].w === 3 && b[winId].bars === 1 && (!slopeId || b[slopeId].k === 'slope') && (!gableId || b[gableId].k === 'gable') && (!hipId || b[hipId].k === 'hip'), Object.values(b).map((p) => [p.k, p.w, p.bars, p.lock, p.a, p.h]));
 for (const S of [A, B, C]) { clearInterval(S.timer); S.ws.close(); }
 console.log(fails ? `${fails} FAILED` : 'all passed');
 process.exit(fails ? 1 : 0);

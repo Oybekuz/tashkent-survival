@@ -607,7 +607,7 @@ func (s *Sim) wakeAround(x0, z0, x1, z1, y0, y1 float64) {
 				}
 			}
 			for _, sf := range t.surfs {
-				if sf.Gx == 0 && sf.Gz == 0 {
+				if (sf.Gx == 0 && sf.Gz == 0) || sf.built {
 					continue
 				}
 				if sf.Cx < x0-2 || sf.Cx > x1+2 || sf.Cz < z0-2 || sf.Cz > z1+2 {

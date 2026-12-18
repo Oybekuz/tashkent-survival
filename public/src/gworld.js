@@ -26,6 +26,8 @@ const BASEMENT_DROP = 1.2;
 const CLIMB_HEAD = 0.9, CLIMB_BODY = 1.8;  // room a climber needs over a wall top, and to stand up where they land (climbRoom)
 
 // ------------------------------------------------------------------------------------------------ height surfaces (16 m hash)
+// cut half-planes of a surface (ax, az, c): inside where ax * dx + az * dz <= c, offsets from its centre (mapdata.go Surf.inCut)
+const inCut = (C, dx, dz) => { for (let i = 0; i + 2 < C.length; i += 3) if (C[i] * dx + C[i + 1] * dz > C[i + 2]) return false; return true; };
 class Surfaces {
   constructor() { this.cells = new Map(); }
   key(cx, cz) { return cx * 73856093 ^ cz * 19349663; }
@@ -42,6 +44,7 @@ class Surfaces {
     if (a) for (const s of a) {
       const dx = x - s.cx, dz = z - s.cz, lx = dx * s.ux + dz * s.uz, lz = -dx * s.uz + dz * s.ux;
       if (Math.abs(lx) > s.hx || Math.abs(lz) > s.hz) continue;
+      if (s.cut && !inCut(s.cut, dx, dz)) continue;                // a hip roof's face: only where it is the roof
       const h = s.y + dx * s.gx + dz * s.gz; if (h <= y + up && h > best) best = h;
     }
     return best;

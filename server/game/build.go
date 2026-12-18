@@ -82,6 +82,12 @@ var PieceDefs = map[string]*PieceDef{
 	// closes the end of a row of slopes (a wall piece whose top follows the slope; A: bit 0 the axis, bit 1 the end that is high)
 	"slope": {Name: "Sloped roof", Planks: 3, Nails: 5, Tools: []string{"hammer", "saw"}, Skill: 2, Time: 7, XP: 16, HP: 130},
 	"gable": {Name: "Gable end", Planks: 2, Nails: 4, Tools: []string{"hammer", "saw"}, Skill: 2, Time: 6, XP: 12, HP: 140, Wall: true},
+	// hip roofs (slope.go roofPlanes): the outer corner of a roof sloping on all sides, the inner corner of an L (valley), a cell
+	// with a ridge along its middle (roofs an odd number of cells wide) and the end of such a ridge (hip end)
+	"hip":    {Name: "Hip corner", Planks: 3, Nails: 5, Tools: []string{"hammer", "saw"}, Skill: 2, Time: 7, XP: 16, HP: 130},
+	"valley": {Name: "Valley corner", Planks: 3, Nails: 5, Tools: []string{"hammer", "saw"}, Skill: 2, Time: 7, XP: 16, HP: 130},
+	"ridge":  {Name: "Ridge cell", Planks: 3, Nails: 5, Tools: []string{"hammer", "saw"}, Skill: 2, Time: 7, XP: 16, HP: 130},
+	"hipend": {Name: "Hip end", Planks: 3, Nails: 5, Tools: []string{"hammer", "saw"}, Skill: 2, Time: 7, XP: 16, HP: 130},
 }
 
 // Size: cells along each side of a floor / roof piece (roof2 = 2 x 2, roof3 = 3 x 3; others 1).
@@ -172,7 +178,7 @@ func (f GridFrame) Place(b *Built) {
 		d := stairDir[b.A&3]
 		b.X, b.Z = f.at(float64(b.I)+0.5+d[0], float64(b.J)+0.5+d[1])
 		b.UX, b.UZ = f.UX*d[0]-f.UZ*d[1], f.UZ*d[0]+f.UX*d[1]
-	case b.K == "slope": // the cell's centre; u up the slope
+	case b.IsSlope(): // the cell's centre; u up the slope (direction A)
 		d := stairDir[b.A&3]
 		b.X, b.Z = f.at(float64(b.I)+0.5, float64(b.J)+0.5)
 		b.UX, b.UZ = f.UX*d[0]-f.UZ*d[1], f.UZ*d[0]+f.UX*d[1]
@@ -248,9 +254,9 @@ func pieceSurfs(b *Built) []*Surf {
 	case "stairs":
 		k := BStorey / (3 * BCell)
 		return []*Surf{{Cx: b.X, Cz: b.Z, Ux: b.UX, Uz: b.UZ, Hx: 1.5 * BCell, Hz: 0.72, Y: b.Y + BStorey/2, Gx: b.UX * k, Gz: b.UZ * k}}
-	case "slope":
-		k := SlopeRise / BCell
-		return []*Surf{{Cx: b.X, Cz: b.Z, Ux: b.UX, Uz: b.UZ, Hx: BCell/2 + 0.01, Hz: BCell/2 + 0.01, Y: b.Y + SlopeRise/2, Gx: b.UX * k, Gz: b.UZ * k}}
+	}
+	if b.IsSlope() {
+		return slopeSurfs(b)
 	}
 	return nil
 }
@@ -420,7 +426,7 @@ func (s *Sim) CheckPlace(b *Built, by *Player) (why string, replace *BuiltRT) {
 		return "Too far away.", nil
 	}
 	up := 3.3 // (a roof goes on wall tops: at most a storey above; slopes and gables a row or two of slope higher)
-	if b.K == "slope" || b.K == "gable" {
+	if b.IsSlope() || b.K == "gable" {
 		up += 2 * SlopeRise
 	}
 	if math.Hypot(mx-by.X, mz-by.Z) > 3.6 || b.Y-by.Y > up || by.Y-b.Y > 1.6 {
@@ -474,7 +480,7 @@ func (s *Sim) CheckPlace(b *Built, by *Player) (why string, replace *BuiltRT) {
 		if g, ok := m.Ground(mx, mz); ok && g > b.Y+0.4 && sp == nil && m.BuildingAt(mx, mz) == nil {
 			return "The ground is in the way.", nil
 		}
-	} else if b.K == "slope" {
+	} else if b.IsSlope() {
 		if why := s.checkSlope(b); why != "" {
 			return why, nil
 		}
@@ -571,7 +577,7 @@ func (s *Sim) CheckPlace(b *Built, by *Player) (why string, replace *BuiltRT) {
 			u := ex*b.UX + ez*b.UZ
 			return u > -0.3 && u < BCell+0.3 && math.Abs(-ex*b.UZ+ez*b.UX) < 0.45
 		}
-		if (b.IsDeck() || b.K == "slope") && (y >= b.Y-0.05 || y < b.Y-1.9) {
+		if (b.IsDeck() || b.IsSlope()) && (y >= b.Y-0.05 || y < b.Y-1.9) {
 			return false // standing on it is fine
 		}
 		if b.K == "stairs" && (y < b.Y-1.6 || y > b.Y+BStorey) {

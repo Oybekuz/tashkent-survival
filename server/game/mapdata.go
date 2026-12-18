@@ -21,6 +21,7 @@ const basementDrop = 1.2
 
 type Surf struct {
 	Cx, Cz, Ux, Uz, Hx, Hz, Y, Gx, Gz float64
+	Cut                               []float64 // half-planes (ax, az, c): only where ax*(x-Cx) + az*(z-Cz) <= c (hip roof faces)
 	cells                             []int64
 	built                             bool // a piece players built (build.go addBuilt)
 }
@@ -137,6 +138,16 @@ func TileKey(tx, tz int) string { return strconv.Itoa(tx) + "_" + strconv.Itoa(t
 
 func skey(cx, cz int) int64 { return int64(cx+1<<20)<<32 | int64(cz+1<<20) }
 
+// inCut: is the offset (dx, dz) from the surface's centre inside its cut half-planes?
+func (s *Surf) inCut(dx, dz float64) bool {
+	for i := 0; i+2 < len(s.Cut); i += 3 {
+		if s.Cut[i]*dx+s.Cut[i+1]*dz > s.Cut[i+2] {
+			return false
+		}
+	}
+	return true
+}
+
 func (m *Map) addSurf(t *Tile, s *Surf) {
 	r := math.Hypot(s.Hx, s.Hz) + 0.1
 	for cz := int(math.Floor((s.Cz - r) / 16)); cz <= int(math.Floor((s.Cz+r)/16)); cz++ {
@@ -174,7 +185,7 @@ func (m *Map) top(x, z, y, up float64) float64 {
 	for _, s := range m.surf[skey(int(math.Floor(x/16)), int(math.Floor(z/16)))] {
 		dx, dz := x-s.Cx, z-s.Cz
 		lx, lz := dx*s.Ux+dz*s.Uz, -dx*s.Uz+dz*s.Ux
-		if math.Abs(lx) > s.Hx || math.Abs(lz) > s.Hz {
+		if math.Abs(lx) > s.Hx || math.Abs(lz) > s.Hz || !s.inCut(dx, dz) {
 			continue
 		}
 		if h := s.Y + dx*s.Gx + dz*s.Gz; h <= y+up && h > best {
