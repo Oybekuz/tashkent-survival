@@ -47,6 +47,11 @@ export const LM_DATA = {
   next_mall: { tile: [-10,5], rec: { x: 0, z: 218.5, a: -1.862, nx: 130, nz: 63 }, poly: [-2597.9, 1536.7, -2592.8, 1553.7, -2529.4, 1535.1, -2521.4, 1563.5, -2515.7, 1561.9, -2509.3, 1584.8, -2494.6, 1580.7, -2501, 1557.7, -2504.3, 1558.6, -2513.1, 1527, -2503, 1524, -2523.3, 1457.4, -2543.3, 1391.6, -2557.9, 1396, -2572.5, 1400.4, -2569.1, 1411.5, -2563, 1409.7, -2548.6, 1457, -2554.2, 1458.7, -2551.7, 1466.9, -2548.7, 1476.8, -2543.1, 1475.1, -2529.9, 1518.8, -2532.9, 1519.7, -2533.5, 1517.8] },
   compass: { tile: [15,31], rec: { x: 257.3, z: 37.5, a: 2.716, nx: 101, nz: 80 }, poly: [4003.6, 7950.4, 4028.5, 7998.6, 4052.4, 8053.2, 4131, 8023.8, 4134.9, 8021.3, 4138.7, 8018.7, 4142.1, 8016, 4145.3, 8013.2, 4148.6, 8009.9, 4151.5, 8006.5, 4154.4, 8002.8, 4157, 7998.9, 4159.4, 7994.8, 4161.6, 7990.5, 4163.5, 7986.1, 4165.1, 7981.5, 4166.6, 7976.2, 4167.6, 7970.7, 4168.1, 7965.3, 4168.4, 7959.8, 4168, 7954.2, 4167.3, 7948.5, 4166.1, 7943.1, 4164.5, 7937.9, 4140.7, 7888.3] },
   airport: { tile: [-5,21], id: 'r12489357', rec: { x: 217.8, z: 32.7, a: -0.619, nx: 178, nz: 170 }, poly: [-1201.2, 5363.8, -1186, 5386.5, -1179.3, 5382.2, -1168.2, 5398.7, -1177.7, 5405, -1169.4, 5417.5, -1168.4, 5418.9, -1166.2, 5422.3, -1186.7, 5435.8, -1158.2, 5478.5, -1148.1, 5494.9, -1127.9, 5525.9, -1126.4, 5528.2, -1109.5, 5554.1, -1117.2, 5558.9, -1115.2, 5561.9, -1097.3, 5588.9, -1088.5, 5583.2, -1084.8, 5580.8, -1081.3, 5578.5, -1072.4, 5572.7, -1090.6, 5545.2, -1092.2, 5542.7, -1098.6, 5547.1, -1121.6, 5511.9, -1104, 5500.7, -1099.8, 5506.9, -965.9, 5419.1, -970, 5412.9, -936.2, 5388.8, -930.8, 5395.9, -937.8, 5401.9, -935.3, 5404.8, -918, 5424.5, -911.8, 5419, -905.2, 5413.4, -899.1, 5408.1, -916.5, 5388.3, -918.9, 5385.6, -923.9, 5390, -957.4, 5344.5, -960, 5340.7, -963.2, 5335.7, -974.6, 5318.7, -970.2, 5315.8, -981.8, 5298.3, -979.4, 5296.8, -983.1, 5291.2, -990.6, 5279.6, -1019.4, 5298.2, -1027, 5302.9, -1017.7, 5317.2, -1027.9, 5323.7, -1031.7, 5326.1, -1022.3, 5340.8, -1025.7, 5343, -1014.9, 5359.6, -1017.7, 5361.5, -1044.1, 5379.4, -1063.7, 5350, -1064.3, 5349.1, -1073, 5336.1, -1084.7, 5343.8, -1094.8, 5328.4, -1082.9, 5320.8, -1091.6, 5307.6, -1097.8, 5298.1, -1106.9, 5303.9, -1111.6, 5296.7, -1113.9, 5293.1, -1117.6, 5295.4, -1116.2, 5297.5, -1115.2, 5299, -1110.6, 5306.2, -1132.1, 5319.9, -1136.7, 5312.7, -1137.9, 5311, -1139.2, 5308.9, -1142.8, 5311.2, -1141.5, 5313.3, -1140.4, 5315, -1135.8, 5322.2, -1142.4, 5326.4, -1156.5, 5335.4, -1161.1, 5328.2, -1162.2, 5326.5, -1163.5, 5324.4, -1167.2, 5326.7, -1165.8, 5328.8, -1164.7, 5330.5, -1160.1, 5337.7] },
+  // the stadium bowl (relation r9094093): outer ring; `inner` its inner ring without the two passages (south gate, west tunnel)
+  pakhtakor: { tile: [-7, -2], rec: { x: 168.8, z: 31.4, a: 1.654, nx: 169, nz: 128 }, poly: [-1721.1, -464, -1716.3, -464.2, -1716, -446.3, -1712.9, -431.2, -1709.6, -416, -1702.6, -401.3, -1694.7, -388.8, -1684.3, -375.8, -1674.4, -368.7, -1663, -362, -1652.7, -357.8, -1638.2, -354.8, -1623.8, -353.8, -1611.8, -355.4, -1599.3, -358.7, -1584.6, -365.8, -1571.4, -375.8, -1561, -387.6, -1552.3, -399.1, -1545.1, -410.1, -1537.8, -425.6, -1532.8, -440, -1529.7, -454.7, -1527.5, -469.7, -1526.6, -484.1, -1526.6, -500.7, -1528.4, -515, -1531.8, -530, -1535.8, -544.7, -1542.1, -559.8, -1550.7, -572.8, -1559.4, -583.3, -1571.5, -593.5, -1583.4, -599.8, -1600.4, -605.7, -1613.4, -606.4, -1630.3, -605.5, -1643.7, -602.7, -1658.2, -596.3, -1669.4, -587.4, -1681.5, -574.1, -1690.3, -563.6, -1698.1, -551.8, -1704.9, -534.9, -1711.3, -511.1, -1717.2, -511.6],
+    inner: [-1680.6, -487.5, -1678.6, -504, -1673.5, -525.4, -1662.7, -545.8, -1647.6, -562.1, -1631.9, -569.8, -1616.4, -571.1, -1599.8, -567.3, -1585.2, -558.1, -1574.9, -543.3, -1567.6, -525.8, -1563.4, -502.4, -1563.5, -475.8, -1566.1, -453.2, -1574.6, -425.9, -1586.9, -405.8, -1601.4, -393.2, -1621.1, -388.5, -1632.1, -389.5, -1648.3, -395.9, -1662.5, -408.7, -1671.3, -423.4, -1677.2, -442, -1679.9, -460.3, -1681.1, -481.1] },
+  // the castle of Magic City (w1156064841, "Magic Castle")
+  magic_city: { tile: [-12, 3], rec: { x: 42.2, z: 114.0, a: 1.269, nx: 48, nz: 19 }, poly: [-3046.4, 857.1, -3045.4, 867.2, -3043.2, 874.8, -3046, 876.3, -3042.8, 886.7, -3039.8, 896.8, -3037, 896.5, -3035.2, 901.7, -3030.4, 911.6, -3024.9, 917.8, -3008.1, 905, -3011.7, 900.7, -3014.4, 895.7, -3017.1, 889.4, -3013.7, 888.3, -3016.8, 877.8, -3019.9, 867.2, -3023.3, 868.7, -3024.3, 864.9, -3025.5, 859.1, -3025.3, 850.6, -3046, 849.7] },
   hotel_uz: { tile: [1, -1], rec: { x: -1.1, z: 233.1, a: 1.485, nx: 60, nz: 25 }, poly: [233.2, -60.5, 248.5, -24.1, 248.7, -16.4, 239.9, 17.1, 258.2, 21.8, 268, -14, 273.6, -14.3, 272.5, -33.1, 264.1, -32.6, 248.8, -67.5] },
 };
 
@@ -1264,4 +1269,326 @@ defLandmark('airport', {
     }
     return { draw, phys: new Phys() }; },
   grid(spec, F) { return shopHall(spec, F, { style: 'lm_mall2', main: 'lm_foyer', doorEvery: 30, in: 1.4, mix: ['lm_foyer', 'mkt_phones', 'office', 'lm_foyer'] }); },
+});
+
+// ==============================================================================================================================
+// Pakhtakor Central Stadium (1956, rebuilt 2008 and 2012): a single-tier oval bowl of about 35 000 blue and yellow seats round a
+// running track and the pitch, a cantilevered roof over the main (west) stand, four floodlight masts at the corners, the video
+// screen at the north end; a light stone facade of piers over a glazed ground storey; the marathon gate opens the south end to
+// the park, the players' tunnel runs under the west stand. Playable: the concourse ring under the stands is the grid storey,
+// the stands are one walkable rake per sector (aisle steps up from the track), the gate and the tunnel lead to the track.
+// Geometry: polar about the bowl's centre. For a direction th, the front of the stands is the inner ring (OSM inner outline),
+// the back is the outer outline less 1.2 m; t in [0, 1] runs from front to back.
+// ==============================================================================================================================
+defMaterial('lm_track', { color: [0.42, 0.15, 0.09], rough: 0.92, metal: 0 });                   // terracotta running track
+defStyle('lm_pakhtakor', { ext: 'concrete_precast', extTint: [1.2, 1.12, 0.96], int: 'plaster_white', plinth: 'concrete', plinthTint: [0.55, 0.53, 0.5], plinthH: 0.4, floor: 'concrete', floorTint: [0.82, 0.8, 0.76],
+  frames: [hex(0x55585a)], glassLit: 0.25, window: { w: 1.3, h: 3.6, sill: 0.2 } });
+const PAK = { yF: 1.8, yB: 14.0, K: 36, tC: 0.3, par: 1.15, back: 1.2, face: 0.8, top: 16.2, canopy: [24.5, 22.8, 0.24], mast: 50, aisles: 14,
+  stone: [1.2, 1.12, 0.96], blue: [0.05, 0.15, 0.52], yellow: [1.05, 0.82, 0.12], grey: [0.72, 0.72, 0.7] };
+const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// distance from c along direction th to the outline P (the nearest crossing)
+function rayTo(P, c, th) {
+  const dx = Math.cos(th), dz = Math.sin(th); let best = 1e9;
+  for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], ex = b[0] - a[0], ez = b[1] - a[1], den = dx * ez - dz * ex; if (Math.abs(den) < 1e-12) continue;
+    const ax = a[0] - c[0], az = a[1] - c[1], t = (ax * ez - az * ex) / den, s = (ax * dz - az * dx) / den; if (t > 0 && s >= 0 && s <= 1 && t < best) best = t; }
+  return best;
+}
+function pakGeo(F) {
+  const D = F.D0, Q = toBp({ ...D, poly: D.inner }), P = F.P, bb = bbox(Q), c = [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2];
+  const rIn = (th) => rayTo(Q, c, th), rOut = (th) => rayTo(P, c, th), rB = (th) => rOut(th) - PAK.back;
+  const at = (th, r) => [c[0] + Math.cos(th) * r, c[1] + Math.sin(th) * r];
+  const ring = (th, t) => { const a = rIn(th); return at(th, a + (rB(th) - a) * t); };
+  const tOf = (x, z) => { const th = Math.atan2(z - c[1], x - c[0]), r = Math.hypot(x - c[0], z - c[1]), a = rIn(th); return (r - a) / (rB(th) - a); };
+  // the south gate (the passage of the inner outline at bp z 86.2 .. 97.4) and the west tunnel (bp x 124.5 .. 130.4)
+  const gh = Math.atan2(5.6, rIn(0)), thT = Math.atan2(rIn(Math.PI / 2), 127.45 - c[0]), th2 = Math.atan2(3.0, rIn(thT));
+  const GAP = [-gh, gh], TUN = [thT - th2, thT + th2];
+  const inR = (th, R) => { const d = wrapA(th - (R[0] + R[1]) / 2); return Math.abs(d) < (R[1] - R[0]) / 2; };
+  const kind = (th) => (inR(th, GAP) ? 'gap' : inR(th, TUN) ? 'tun' : 'std');
+  const yAt = (t) => PAK.yF + (PAK.yB - PAK.yF) * (t * PAK.K - 0.5) / (PAK.K - 1);
+  // sector angles for a level of detail: n uniform, the outline's corners (lod < 2), the edges of the gate and the tunnel
+  const angles = (n, corners) => {
+    let A = []; for (let k = 0; k < n; k++) A.push(wrapA(k / n * Math.PI * 2 + 0.013));
+    if (corners) for (const p of P) A.push(Math.atan2(p[1] - c[1], p[0] - c[0]));
+    A = A.filter((a) => kind(a) === 'std' && !GAP.concat(TUN).some((e) => Math.abs(wrapA(a - e)) < 0.012)); A.push(...GAP, ...TUN);
+    A.sort((a, b) => a - b); const out = []; for (const a of A) if (!out.length || a - out[out.length - 1] > 0.004) out.push(a); return out;
+  };
+  const sectors = (n, corners) => { const A = angles(n, corners); return A.map((a, i) => { const b = i + 1 < A.length ? A[i + 1] : A[0] + Math.PI * 2; return { a, b, k: kind((a + b) / 2) }; }); };
+  // aisles: steps up from the track to the first row, away from the gate and the tunnel
+  const aisles = []; for (let k = 0; k < PAK.aisles; k++) { const th = wrapA((k + 0.5) / PAK.aisles * Math.PI * 2); if (kind(th) === 'std' && !GAP.concat(TUN).some((e) => Math.abs(wrapA(th - e)) < 0.1)) aisles.push(th); }
+  return { Q, P, c, rIn, rOut, rB, at, ring, tOf, GAP, TUN, thT, kind, yAt, sectors, aisles };
+}
+// a quad facing `want` (the winding is fixed to it)
+function face(g, mat, a, b, c, d, want, col, dbl) {
+  const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+  const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+  if (n[0] * want[0] + n[1] * want[1] + n[2] * want[2] >= 0) g.quad(mat, a, b, c, d, { color: col, double: dbl }); else g.quad(mat, a, d, c, b, { color: col, double: dbl });
+}
+const v3 = (p, y) => [p[0], y, p[1]];
+defLandmark('pakhtakor', {
+  height: PAK.mast + 4,
+  model(F) {
+    const S = pakGeo(F), { c } = S, phys = new Phys(), K = PAK.K;
+    const inw = (p) => [c[0] - p[0], 0, c[1] - p[1]], outw = (p) => [p[0] - c[0], 0, p[1] - c[1]];
+    const canopyOn = (th) => Math.abs(wrapA(th - Math.PI / 2)) < 0.5, mastAt = [0.62, Math.PI - 0.62, -0.62, -Math.PI + 0.62];
+    // ---- collision (lod 0 sectors): a rake per sector, the front wall (aisle openings), the back parapet, the gate's and the tunnel's cheeks
+    const S0 = S.sectors(128, true);
+    for (const s of S0) {
+      if (s.k === 'gap') continue;
+      const t0 = s.k === 'tun' ? PAK.tC : 0, A0 = S.ring(s.a, t0), A1 = S.ring(s.b, t0), B0 = S.ring(s.a, 1), B1 = S.ring(s.b, 1);
+      const ma = [(A0[0] + A1[0]) / 2, (A0[1] + A1[1]) / 2], mb = [(B0[0] + B1[0]) / 2, (B0[1] + B1[1]) / 2], L = Math.hypot(mb[0] - ma[0], mb[1] - ma[1]), u = [(mb[0] - ma[0]) / L, (mb[1] - ma[1]) / L];
+      const y0 = S.yAt(t0), y1 = S.yAt(1), k = (y1 - y0) / L, hz = Math.max(Math.hypot(A1[0] - A0[0], A1[1] - A0[1]), Math.hypot(B1[0] - B0[0], B1[1] - B0[1])) / 2 + 0.15;
+      phys.ramps.push(r3((ma[0] + mb[0]) / 2), r3((ma[1] + mb[1]) / 2), r3(u[0]), r3(u[1]), r3(L / 2), r3(hz), r3((y0 + y1) / 2), r3(u[0] * k), r3(u[1] * k));
+      phys.seg(B0, B1, PAK.yB - 1, PAK.yB + PAK.par, 6);                                       // the back parapet
+      if (s.k === 'tun') continue;
+      // the front wall with an opening at each aisle (solid up to the first row there)
+      let cuts = [0, 1]; const chord = Math.hypot(A1[0] - A0[0], A1[1] - A0[1]);
+      for (const th of S.aisles) { const d = wrapA(th - s.a), w = s.b - s.a; if (d >= 0 && d <= w) { const m = d / w, h = 0.85 / chord; cuts = [0, Math.max(0, m - h), Math.min(1, m + h), 1]; } }
+      const P = (t) => [A0[0] + (A1[0] - A0[0]) * t, A0[1] + (A1[1] - A0[1]) * t];
+      for (let i = 0; i + 1 < cuts.length; i++) if (cuts[i + 1] - cuts[i] > 1e-4) phys.seg(P(cuts[i]), P(cuts[i + 1]), 0, i === 1 ? PAK.yF : PAK.yF + PAK.par, i === 1 ? 0 : 0);
+    }
+    for (const th of [...S.GAP, ...S.TUN]) { const t1 = S.kind(th - 0.001) === 'gap' || S.kind(th + 0.001) === 'gap' ? PAK.tC + 0.08 : PAK.tC + 0.04;
+      phys.seg(S.ring(th, -0.02), S.ring(th, t1), 0, S.yAt(Math.max(t1, 0.1)) + PAK.par, 0); }
+    // aisle steps: five treads from the track up to the first row
+    for (const th of S.aisles) { const f = S.ring(th, 0), n = [(c[0] - f[0]), (c[1] - f[1])], nl = Math.hypot(...n), u = [n[0] / nl, n[1] / nl];
+      for (let k = 1; k <= 5; k++) { const d = (5 - k + 0.5) * 0.45; phys.floor(f[0] + u[0] * d, f[1] + u[1] * d, u, 0.225, 0.8, k * PAK.yF / 5); } }
+    // facade piers (lod 0 sectors' uniform angles), canopy columns, mast feet, screen legs
+    const piers = S.sectors(64, false).filter((s) => s.k === 'std').map((s) => s.a);
+    for (const th of piers) { const p = S.at(th, S.rOut(th) - PAK.face - 0.3); phys.post(p[0], p[1], 0.3, 0, 4.65, [-Math.sin(th), Math.cos(th)], 0.5); }
+    const cols = S0.filter((s, i) => s.k === 'std' && canopyOn(s.a) && i % 3 === 0).map((s) => s.a);
+    for (const th of cols) { const p = S.ring(th, 1); phys.post(p[0], p[1], 0.35, PAK.yB - 0.5, PAK.canopy[0], [1, 0], 0.35); }
+    for (const th of mastAt) { const p = S.at(th, S.rB(th) - 4.5); phys.post(p[0], p[1], 0.9, PAK.yB - 1, PAK.mast, [1, 0], 0.9); }
+    const scr = Math.PI, sp = S.at(scr, S.rB(scr) - 2.2), su = [0, 1];
+    for (const d of [-9, 9]) phys.post(sp[0] + su[0] * d, sp[1] + su[1] * d, 0.3, PAK.yB - 0.5, PAK.yB + 4, [1, 0], 0.3);
+
+    function draw(g, lod) {
+      const N = lod >= 2 ? 32 : lod ? 64 : 128, KK = lod >= 2 ? 4 : lod ? 12 : K, SS = S.sectors(N, lod < 2), st = PAK.stone;
+      // ---- the stands: treads (seat colours), risers, seat backs (lod 0); the front wall and its parapet
+      for (const s of SS) {
+        if (s.k === 'gap') continue;
+        const k0 = s.k === 'tun' ? Math.ceil(PAK.tC * KK) : 0, mid = (s.a + s.b) / 2;
+        for (let k = k0; k < KK; k++) {
+          const t0 = k / KK, t1 = (k + 1) / KK, y = PAK.yF + (PAK.yB - PAK.yF) * k / (KK - 1), A0 = S.ring(s.a, t0), A1 = S.ring(s.b, t0), B0 = S.ring(s.a, t1), B1 = S.ring(s.b, t1);
+          const band = t0 >= 0.48 && t0 < 0.53, aisle = !lod && S.aisles.some((th) => Math.abs(wrapA(th - mid)) < (s.b - s.a) * 0.55);
+          const sector = Math.floor(((mid + Math.PI) / (Math.PI * 2)) * 24), col = aisle ? PAK.grey : band ? PAK.yellow : (sector % 6 === 0 && t0 < 0.48 ? PAK.yellow : PAK.blue);
+          face(g, lod < 2 ? 'lm_seat' : 'lm_seat', v3(A0, y), v3(A1, y), v3(B1, y), v3(B0, y), [0, 1, 0], lod ? col.map((v) => v * 0.9) : PAK.grey);
+          if (!lod) { const s0 = [A0[0] + (B0[0] - A0[0]) * 0.45, A0[1] + (B0[1] - A0[1]) * 0.45], s1 = [A1[0] + (B1[0] - A1[0]) * 0.45, A1[1] + (B1[1] - A1[1]) * 0.45];   // seat block
+            if (!aisle) { face(g, 'lm_seat', v3(s0, y + 0.42), v3(s1, y + 0.42), v3(B1, y + 0.42), v3(B0, y + 0.42), [0, 1, 0], col); face(g, 'lm_seat', v3(s0, y), v3(s1, y), v3(s1, y + 0.42), v3(s0, y + 0.42), inw(s0), col.map((v) => v * 0.8)); } }
+          if (k > k0) { const yp = PAK.yF + (PAK.yB - PAK.yF) * (k - 1) / (KK - 1); face(g, 'concrete', v3(A0, yp), v3(A1, yp), v3(A1, y), v3(A0, y), inw(A0), [0.78, 0.77, 0.74]); }
+        }
+        const A0 = S.ring(s.a, 0), A1 = S.ring(s.b, 0);
+        if (s.k === 'std') { face(g, 'concrete', v3(A0, 0), v3(A1, 0), v3(A1, PAK.yF + PAK.par), v3(A0, PAK.yF + PAK.par), inw(A0), [0.85, 0.84, 0.8], true);
+          if (lod < 2) g.quad('concrete', v3(A0, PAK.yF + PAK.par), v3(A1, PAK.yF + PAK.par), v3(A1, PAK.yF + PAK.par + 0.01), v3(A0, PAK.yF + PAK.par + 0.01), { color: [0.9, 0.9, 0.88], double: true }); }
+        else {                                                                                       // the tunnel: a portal under the stand
+          const yt = PAK.yF + (PAK.yB - PAK.yF) * Math.ceil(PAK.tC * KK) / (KK - 1), T0 = S.ring(s.a, PAK.tC), T1 = S.ring(s.b, PAK.tC);
+          face(g, 'concrete', v3(A0, 4.65), v3(A1, 4.65), v3(A1, yt), v3(A0, yt), inw(A0), [0.85, 0.84, 0.8], true);
+          face(g, 'concrete', v3(A0, 4.65), v3(A1, 4.65), v3(T1, 4.65), v3(T0, 4.65), [0, -1, 0], [0.6, 0.6, 0.58]);
+          for (const [p, q] of [[A0, T0], [A1, T1]]) face(g, 'concrete', v3(p, 0), v3(q, 0), v3(q, yt), v3(p, yt), [1, 0, 0], [0.8, 0.8, 0.78], true);
+        }
+      }
+      // the gate's cheeks: walls from the track to the facade on both sides of the passage, a bridge for the top walkway
+      for (const th of S.GAP) { const a = S.ring(th, 0), b = S.at(th, S.rOut(th) - PAK.face); face(g, 'concrete_precast', v3(a, 0), v3(b, 0), v3(b, PAK.yB + PAK.par), v3(a, PAK.yB + PAK.par), [0, 0, 1], st.map((v) => v * 0.9), true); }
+      { const a0 = S.ring(S.GAP[0], 1), a1 = S.ring(S.GAP[1], 1), b0 = S.at(S.GAP[0], S.rOut(S.GAP[0]) - PAK.face), b1 = S.at(S.GAP[1], S.rOut(S.GAP[1]) - PAK.face);
+        g.quad('concrete_precast', v3(a0, PAK.yB - 1.2), v3(a1, PAK.yB - 1.2), v3(b1, PAK.yB - 1.2), v3(b0, PAK.yB - 1.2), { color: st.map((v) => v * 0.8), double: true });
+        face(g, 'concrete_precast', v3(a0, PAK.yB - 1.2), v3(a1, PAK.yB - 1.2), v3(a1, PAK.yB + PAK.par), v3(a0, PAK.yB + PAK.par), [-1, 0, 0], st, true); }
+      // aisle steps
+      if (lod < 2) for (const th of S.aisles) { const f = S.ring(th, 0), n = [c[0] - f[0], c[1] - f[1]], nl = Math.hypot(...n), u = [n[0] / nl, n[1] / nl], v = [-u[1], u[0]];
+        for (let k = 1; k <= 5; k++) { const d0 = (5 - k) * 0.45, d1 = d0 + 0.45, y = k * PAK.yF / 5, Pt = (d, w) => [f[0] + u[0] * d + v[0] * w, f[1] + u[1] * d + v[1] * w];
+          face(g, 'concrete', v3(Pt(d0, -0.8), y), v3(Pt(d0, 0.8), y), v3(Pt(d1, 0.8), y), v3(Pt(d1, -0.8), y), [0, 1, 0], [0.82, 0.81, 0.78]);
+          face(g, 'concrete', v3(Pt(d1, -0.8), y - PAK.yF / 5), v3(Pt(d1, 0.8), y - PAK.yF / 5), v3(Pt(d1, 0.8), y), v3(Pt(d1, -0.8), y), [u[0], 0, u[1]], [0.74, 0.73, 0.7]); } }
+      // ---- the back: the top walkway to the facade, the facade's parapet, the facade (piers, glazed slots, cornice), soffit over the ground storey
+      const SF = S.sectors(lod >= 2 ? 32 : 64, lod < 2);
+      for (const s of SF) {
+        const fa = S.at(s.a, S.rOut(s.a) - PAK.face), fb = S.at(s.b, S.rOut(s.b) - PAK.face), Ba = S.ring(s.a, 1), Bb = S.ring(s.b, 1), gap = s.k === 'gap';
+        if (!gap) face(g, 'concrete', v3(Ba, PAK.yB), v3(Bb, PAK.yB), v3(fb, PAK.yB), v3(fa, PAK.yB), [0, 1, 0], [0.7, 0.7, 0.68]);
+        const y0 = gap ? 6.5 : lod >= 2 ? 0 : 4.65;
+        face(g, 'concrete_precast', v3(fa, y0), v3(fb, y0), v3(fb, PAK.top), v3(fa, PAK.top), outw(fa), st);
+        if (lod < 2) { face(g, 'concrete_precast', v3(fa, PAK.yB), v3(fb, PAK.yB), v3(fb, PAK.top), v3(fa, PAK.top), inw(fa), st.map((v) => v * 0.85));
+          g.quad('concrete_precast', v3(fa, PAK.top), v3(fb, PAK.top), v3(fb, PAK.top + 0.01), v3(fa, PAK.top + 0.01), { color: st, double: true });
+          const ia = S.at(s.a, S.rOut(s.a) - 2.6), ib = S.at(s.b, S.rOut(s.b) - 2.6);
+          face(g, 'concrete', v3(fa, y0), v3(fb, y0), v3(ib, y0), v3(ia, y0), [0, -1, 0], [0.75, 0.74, 0.7]);
+          if (gap) face(g, 'concrete', v3(Ba, 6.5), v3(Bb, 6.5), v3(fb, 6.5), v3(fa, 6.5), [0, -1, 0], [0.7, 0.7, 0.68]); }
+        if (lod >= 2) continue;
+        // glazed slots between the piers in the upper band, a cornice, a darker plinth band
+        const L = Math.hypot(fb[0] - fa[0], fb[1] - fa[1]); if (L < 2) continue; const u = [(fb[0] - fa[0]) / L, (fb[1] - fa[1]) / L];
+        const om = [Math.cos((s.a + s.b) / 2), Math.sin((s.a + s.b) / 2)], ff = { a: fa, u, n: u[1] * om[0] - u[0] * om[1] > 0 ? [u[1], -u[0]] : [-u[1], u[0]], L };
+        g.push(facetM(ff));
+        const nb = Math.max(1, Math.round(L / 3.2));
+        for (let b = 0; b < nb; b++) { const u0 = (b + 0.2) * L / nb, u1 = (b + 0.8) * L / nb; g.box('lm_glass', u0, gap ? 8.5 : 6.2, 0.01, u1, PAK.top - 2.4, 0.02, { only: 'Z' }); }
+        g.box('concrete_precast', -0.05, PAK.top - 1.0, 0, L + 0.05, PAK.top, 0.45, { skip: 'z', color: st.map((v) => v * 1.05) });
+        if (!lod) g.box('concrete_precast', -0.05, PAK.top - 1.6, 0, L + 0.05, PAK.top - 1.45, 0.25, { skip: 'z', color: st.map((v) => v * 0.9) });
+        g.pop();
+      }
+      // piers: from the ground to the cornice, standing proud of the facade (the arcade of the ground storey between them)
+      for (const s of S.sectors(64, false)) { if (s.k !== 'std') continue; const th = s.a, p = S.at(th, S.rOut(th) - PAK.face), q = S.at(th + 0.01, S.rOut(th + 0.01) - PAK.face), L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        const u = [(q[0] - p[0]) / L, (q[1] - p[1]) / L], o = [Math.cos(th), Math.sin(th)], n = (u[1] * o[0] - u[0] * o[1]) > 0 ? [u[1], -u[0]] : [-u[1], u[0]];
+        g.push(facetM({ a: p, u, n })); g.box('concrete_precast', -0.55, 0, -0.6, 0.55, PAK.top - 1.0, 0.35, { skip: lod ? 'yz' : 'y', color: st.map((v) => v * 1.04) }); g.pop(); }
+      // ---- the pitch: the apron, the running track (lanes), the grass with stripes and markings, goals
+      const QR = SS.map((s) => S.ring(s.a, 0)); cap(g, 'lm_pitch', QR, 0.08, true, { color: [0.75, 0.85, 0.75] });
+      const R0 = 36.5, Ls = 42.2, lane = 1.22, NL = 8, oval = (r, n) => { const P = []; for (let k = 0; k <= n; k++) { const a = -Math.PI / 2 + k / n * Math.PI; P.push([c[0] + Ls + Math.cos(a) * r, c[1] + Math.sin(a) * r]); } for (let k = 0; k <= n; k++) { const a = Math.PI / 2 + k / n * Math.PI; P.push([c[0] - Ls + Math.cos(a) * r, c[1] + Math.sin(a) * r]); } return P; };
+      const segN = lod >= 2 ? 6 : lod ? 12 : 24, Oi = oval(R0, segN), Oo = oval(R0 + lane * NL, segN);
+      for (let i = 0; i < Oi.length; i++) { const j = (i + 1) % Oi.length; face(g, 'lm_track', v3(Oi[i], 0.12), v3(Oi[j], 0.12), v3(Oo[j], 0.12), v3(Oo[i], 0.12), [0, 1, 0], [1, 1, 1]); }
+      if (!lod) for (let l = 1; l < NL; l++) { const O = oval(R0 + l * lane, segN); for (let i = 0; i < O.length; i++) { const a = O[i], b = O[(i + 1) % O.length]; g.bar('plaster_white', [a[0], 0.125, a[1]], [b[0], 0.125, b[1]], 0.03, 0.03, { seg: 3, color: [1.2, 1.2, 1.2] }); } }
+      cap(g, 'lm_pitch', Oi, 0.14, true, { color: [0.95, 1.0, 0.95] });
+      const pl = 52.5, pw = 34;
+      if (lod < 2) { for (let k = 0; k < 14; k++) if (k % 2) g.box('lm_pitch', c[0] - pl + k * 2 * pl / 14, 0.145, c[1] - pw, c[0] - pl + (k + 1) * 2 * pl / 14, 0.15, c[1] + pw, { only: 'Y', color: [1.25, 1.3, 1.2] });
+        const line = (x0, z0, x1, z1) => g.box('plaster_white', Math.min(x0, x1) - 0.06, 0.155, Math.min(z0, z1) - 0.06, Math.max(x0, x1) + 0.06, 0.16, Math.max(z0, z1) + 0.06, { only: 'Y', color: [1.3, 1.3, 1.3] });
+        line(c[0] - pl, c[1] - pw, c[0] + pl, c[1] - pw); line(c[0] - pl, c[1] + pw, c[0] + pl, c[1] + pw); line(c[0] - pl, c[1] - pw, c[0] - pl, c[1] + pw); line(c[0] + pl, c[1] - pw, c[0] + pl, c[1] + pw); line(c[0], c[1] - pw, c[0], c[1] + pw);
+        for (const sg of [-1, 1]) { const x = c[0] + sg * pl, x1 = x - sg * 16.5, x2 = x - sg * 5.5; line(x1, c[1] - 20.15, x1, c[1] + 20.15); line(x, c[1] - 20.15, x1, c[1] - 20.15); line(x, c[1] + 20.15, x1, c[1] + 20.15);
+          if (!lod) { line(x2, c[1] - 9.16, x2, c[1] + 9.16); line(x, c[1] - 9.16, x2, c[1] - 9.16); line(x, c[1] + 9.16, x2, c[1] + 9.16); }
+          for (const z of [-3.66, 3.66]) g.bar('plaster_white', [x, 0.15, c[1] + z], [x, 2.59, c[1] + z], 0.06, 0.06, { seg: 6, color: [1.4, 1.4, 1.4] });
+          g.bar('plaster_white', [x, 2.59, c[1] - 3.66], [x, 2.59, c[1] + 3.66], 0.06, 0.06, { seg: 6, color: [1.4, 1.4, 1.4] }); }
+        if (!lod) for (let k = 0; k < 24; k++) { const a0 = k / 24 * Math.PI * 2, a1 = (k + 1) / 24 * Math.PI * 2; g.bar('plaster_white', [c[0] + Math.cos(a0) * 9.15, 0.16, c[1] + Math.sin(a0) * 9.15], [c[0] + Math.cos(a1) * 9.15, 0.16, c[1] + Math.sin(a1) * 9.15], 0.06, 0.06, { seg: 3, color: [1.3, 1.3, 1.3] }); } }
+      // ---- the roof over the main (west) stand: a cantilevered sheet from the back to a quarter of the rake, columns and stays
+      const SC = SS.filter((s) => s.k !== 'gap' && canopyOn((s.a + s.b) / 2)), [yc0, yc1, tc] = PAK.canopy;
+      for (const s of SC) { const a0 = S.ring(s.a, 1.0), a1 = S.ring(s.b, 1.0), b0 = S.ring(s.a, tc), b1 = S.ring(s.b, tc);
+        face(g, 'lm_alu', v3(a0, yc0), v3(a1, yc0), v3(b1, yc1), v3(b0, yc1), [0, 1, 0], [1.15, 1.15, 1.15]); face(g, 'lm_alu', v3(a0, yc0), v3(a1, yc0), v3(b1, yc1), v3(b0, yc1), [0, -1, 0], [0.72, 0.73, 0.75]);
+        if (lod < 2) face(g, 'lm_alu', v3(b0, yc1 - 1.3), v3(b1, yc1 - 1.3), v3(b1, yc1), v3(b0, yc1), inw(b0), [1.05, 1.05, 1.05], true); }
+      if (lod < 2) for (const th of cols) { const p = S.ring(th, 1), f = S.ring(th, tc);
+        g.cyl('steel', p[0], p[1], PAK.yB, yc0 + 5, 0.35, 0.25, { seg: lod ? 6 : 10, color: [0.85, 0.86, 0.88] });
+        if (!lod) { g.bar('steel', [p[0], yc0 + 5, p[1]], [f[0], yc1 + 0.1, f[1]], 0.07, 0.07, { seg: 4, color: [0.85, 0.86, 0.88] }); const m = S.ring(th, (1 + tc) / 2); g.bar('steel', [p[0], yc0 + 5, p[1]], [m[0], (yc0 + yc1) / 2 + 0.1, m[1]], 0.07, 0.07, { seg: 4, color: [0.85, 0.86, 0.88] }); } }
+      // ---- floodlight masts: a tapered shaft from the back of the stands, a head of lamps tilted toward the pitch
+      for (const th of mastAt) { const p = S.at(th, S.rB(th) - 4.5), u = [c[0] - p[0], c[1] - p[1]], ul = Math.hypot(...u), n = [u[0] / ul, u[1] / ul], v = [-n[1], n[0]];
+        g.cyl('steel', p[0], p[1], PAK.yB - 1, PAK.mast - 2, 0.9, 0.45, { seg: lod >= 2 ? 6 : lod ? 8 : 12, color: [0.8, 0.81, 0.83] });
+        g.push([v[0], 0, n[0], p[0], 0, 1, 0, PAK.mast, v[1], 0, n[1], p[1]]); g.push(M.rotX(-0.35));
+        g.box('steel', -5.5, -3, -0.6, 5.5, 3, 0, { color: [0.6, 0.62, 0.64] });
+        if (lod < 2) for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) g.box('lm_white', -5 + i * 1.8, -2.6 + j * 1.45, 0, -3.6 + i * 1.8, -1.6 + j * 1.45, lod ? 0.15 : 0.3, { skip: 'z', color: [1.4, 1.38, 1.3] });
+        g.pop(); g.pop(); }
+      // ---- the video screen at the north end
+      { const p = S.at(scr, S.rB(scr) - 2.2), y0 = PAK.yB + 4;
+        g.box('steel', p[0] - 0.4, y0 - 0.4, p[1] - 12.4, p[0] + 0.4, y0 + 8.4, p[1] + 12.4, { color: [0.3, 0.31, 0.33] });
+        g.box('lm_glass', p[0] + 0.4, y0, p[1] - 12, p[0] + 0.42, y0 + 8, p[1] + 12, { only: 'X' });
+        for (const d of [-9, 9]) g.box('steel', p[0] - 0.3, PAK.yB - 0.5, p[1] + d - 0.3, p[0] + 0.3, y0 - 0.4, p[1] + d + 0.3, { skip: 'y', color: [0.6, 0.62, 0.64] }); }
+    }
+    return { draw, phys };
+  },
+  grid(spec, F) {
+    const S = pakGeo(F), { nx, nz } = spec, out = cellsIn(spec, inset(F.P, 2.6)), fm = new Uint8Array(nx * nz);
+    const info = (i, j) => { const x = (i + 0.5) * CELL, z = (j + 0.5) * CELL, th = Math.atan2(z - S.c[1], x - S.c[0]); return { th, t: S.tOf(x, z), k: S.kind(th), r: Math.hypot(x - S.c[0], z - S.c[1]) }; };
+    const tun = (i, j) => { const q = info(i, j); return q.k === 'tun' && q.t > 0.01 && q.t < PAK.tC + 0.06; };
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const q = info(i, j); if ((out[i + j * nx] && q.k !== 'gap' && q.t >= PAK.tC) || (spec.mask[i + j * nx] && tun(i, j))) fm[i + j * nx] = 1; }
+    // outside walls: glazed toward the street, blank toward the stands and the gate
+    const piece = (i, j, axis, face, side) => { const oi = axis === 1 ? (face > 0 ? i : i - 1) : i, oj = axis === 0 ? (face > 0 ? j : j - 1) : j, q = info(oi, oj);
+      return q.k !== 'gap' && q.r > S.rOut(q.th) - 4.2 ? 'win_tall' : 'wall'; };
+    const doors = [];
+    for (let k = 0; k < 18; k++) { const th = wrapA(k / 18 * Math.PI * 2 + 0.17); if (S.kind(th) !== 'std' || Math.abs(wrapA(th - S.GAP[0])) < 0.12 || Math.abs(wrapA(th - S.GAP[1])) < 0.12) continue; doors.push(S.at(th, S.rOut(th) - 2.4)); }
+    for (const d of [-0.06, 0, 0.06]) doors.push(S.at(Math.PI / 2 + d, S.rOut(Math.PI / 2 + d) - 2.4));          // the main entrance (west)
+    doors.push(S.ring(S.thT, 0));                                                                              // the tunnel's mouth on the track
+    for (const th of S.GAP) doors.push(S.ring(th + Math.sign(th) * 0.01, 0.62));                                // from the concourse into the gate
+    const cuts = []; for (let i = 12; i < nx - 6; i += 14) cuts.push([1, i, 4]); for (let j = 12; j < nz - 6; j += 14) cuts.push([0, j, 4]);
+    const typeAt = (i, j, n) => (tun(i, j) ? 'corridor' : n <= 3 ? 'bath' : n <= 24 ? 'office' : n <= 80 ? 'shop' : 'lm_foyer');
+    const bp = hall(spec, keepLargest(fm, nx, nz), { style: 'lm_pakhtakor', h: 4.5, piece, doors, door: 'door_glass', cuts, typeAt });
+    const L = bp.levels[0]; L.walls = L.walls.filter((w) => w[3] !== 0 || !(w[2] === 1 ? tun(w[0] - 1, w[1]) && tun(w[0], w[1]) : tun(w[0], w[1] - 1) && tun(w[0], w[1])));
+    return bp;
+  },
+});
+
+// ==============================================================================================================================
+// Magic City (2021): the fairy-tale castle at the head of the park, in the manner of the Romantic castles of the 19th century:
+// light stone walls, steep slate-blue roofs, a tall keep over the middle block with an octagonal belfry and a needle spire,
+// round towers with candle-snuffer roofs at the ends and either side of the gate (east, toward the park and the fountain); gilt
+// finials. The ground storey is a hall of shops and cafes (grid pieces); the towers stand on the ground with their own walls.
+// ==============================================================================================================================
+defMaterial('lm_slate_blue', { color: [0.07, 0.11, 0.2], rough: 0.75, metal: 0 });
+const MC = { wing: 12.5, mid: 15, ridgeW: 7, ridgeM: 9.5, keep: [31, 9, 41, 19], keepTop: 34, belfry: 42, spire: 58, wall: [1.24, 1.19, 1.08], trim: [1.05, 0.98, 0.86] };
+defStyle('lm_castle', { ext: 'house_lime', extTint: [1.24, 1.19, 1.08], int: 'plaster_white', plinth: 'concrete', plinthTint: [0.7, 0.66, 0.6], plinthH: 0.8, floor: 'marble', floorTint: [0.86, 0.8, 0.72],
+  frames: [hex(0x3a3430)], glassLit: 0.35, window: { w: 1.1, h: 2.6, sill: 0.8 } });
+// towers [x, z, r wanted, wall top, cone height]; the radius is shrunk until the tower stands inside the outline
+const MC_TOW = [[8.2, 12.2, 4.3, 26, 13], [63.8, 12.2, 4.3, 26, 13], [27.3, 2.9, 2.1, 22, 8.5], [44.6, 2.9, 2.1, 22, 8.5], [27.8, 25.6, 2.1, 20, 7.5], [45.2, 25.6, 2.1, 20, 7.5]];
+function castleTowers(F) {
+  const P = inset(F.P, 0.3);
+  return MC_TOW.map(([x, z, r, top, cone]) => { while (r > 1.2 && !Array.from({ length: 16 }, (_, k) => [x + Math.cos(k / 16 * Math.PI * 2) * (r + 0.45), z + Math.sin(k / 16 * Math.PI * 2) * (r + 0.45)]).every((p) => inPoly(p[0], p[1], P))) r -= 0.1; return { x, z, r, top, cone }; });
+}
+// a candle-snuffer roof: flared eaves, concave sides, a gilt finial
+function snuffer(g, lod, x, z, r, y0, h) {
+  const prof = lod >= 2 ? [[r + 0.5, y0], [0.05, y0 + h]] : [[r + 0.55, y0], [r * 0.92, y0 + h * 0.1], [r * 0.62, y0 + h * 0.35], [r * 0.3, y0 + h * 0.68], [0.05, y0 + h]];
+  g.lathe('lm_slate_blue', x, z, prof, { seg: lod >= 2 ? 8 : lod ? 12 : 20, color: [1, 1, 1] });
+  if (lod < 2) { g.cyl('lm_gilt', x, z, y0 + h - 0.2, y0 + h + 1.6, 0.1, 0.02, { seg: 6 }); if (!lod) g.lathe('lm_gilt', x, z, [[0.01, y0 + h + 0.3], [0.22, y0 + h + 0.5], [0.01, y0 + h + 0.7]], { seg: 8 }); }
+}
+// a gable roof over the box x0..x1, z0..z1 from the eave y0 to the ridge y1 (ridge along x when alongX), with stone gable ends
+function gableRoof(g, lod, x0, z0, x1, z1, y0, y1, alongX) {
+  const e = 0.4, R = 'lm_slate_blue', W = MC.wall;
+  if (alongX) { const zm = (z0 + z1) / 2;
+    face(g, R, [x0 - e, y0, z0 - e], [x1 + e, y0, z0 - e], [x1 + e, y1, zm], [x0 - e, y1, zm], [0, 1, -1], [1, 1, 1]); face(g, R, [x0 - e, y0, z1 + e], [x1 + e, y0, z1 + e], [x1 + e, y1, zm], [x0 - e, y1, zm], [0, 1, 1], [1, 1, 1]);
+    for (const x of [x0, x1]) g.tri('house_lime', [x, y0, z0], [x, y0, z1], [x, y1, zm], { color: W, double: true });
+  } else { const xm = (x0 + x1) / 2;
+    face(g, R, [x0 - e, y0, z0 - e], [x0 - e, y0, z1 + e], [xm, y1, z1 + e], [xm, y1, z0 - e], [-1, 1, 0], [1, 1, 1]); face(g, R, [x1 + e, y0, z0 - e], [x1 + e, y0, z1 + e], [xm, y1, z1 + e], [xm, y1, z0 - e], [1, 1, 0], [1, 1, 1]);
+    for (const z of [z0, z1]) g.tri('house_lime', [x0, y0, z], [x1, y0, z], [xm, y1, z], { color: W, double: true });
+  }
+}
+defLandmark('magic_city', {
+  height: 62,
+  model(F) {
+    const P = inset(F.P, 0.5), T = castleTowers(F), phys = new Phys();
+    for (const t of T) phys.ring(Array.from({ length: 12 }, (_, k) => [t.x + Math.cos(k / 12 * Math.PI * 2) * t.r, t.z + Math.sin(k / 12 * Math.PI * 2) * t.r]), 0, t.top);
+    const [kx0, kz0, kx1, kz1] = MC.keep, kc = [(kx0 + kx1) / 2, (kz0 + kz1) / 2];
+    const midBlock = (f) => { const m = [(f.a[0] + f.b[0]) / 2, (f.a[1] + f.b[1]) / 2]; return m[0] > 24.6 && m[0] < 47.9; };
+    function draw(g, lod) {
+      const W = MC.wall, Tr = MC.trim;
+      // the body: walls from the top of the ground storey (from the ground at lod 2), arched windows on two storeys, a corbel band
+      for (const f of facets(P)) {
+        const top = midBlock(f) ? MC.mid : MC.wing;
+        wallQuad(g, 'house_lime', f.a, f.b, lod >= 2 ? 0 : 4.65, top, f.n, { color: W });
+        if (lod >= 2 || f.L < 2.5) continue;
+        g.push(facetM(f));
+        g.box('house_lime', -0.05, 4.65, 0, f.L + 0.05, 5.0, 0.4, { skip: 'z', color: Tr });                                  // string course over the ground storey
+        g.box('house_lime', -0.05, top - 0.7, 0, f.L + 0.05, top - 0.35, 0.35, { skip: 'z', color: Tr });                       // corbel band under the eaves
+        const n = Math.floor(f.L / 3.3);
+        for (let k = 0; k < n; k++) { const u = (k + 0.5) * f.L / n;
+          for (const [y0, y1] of top > 13 ? [[5.8, 8.6], [9.6, 12.6]] : [[5.8, 8.2], [9.0, 11.0]]) {
+            g.box('lm_glass', u - 0.55, y0, 0.01, u + 0.55, y1, 0.02, { only: 'Z' });
+            if (!lod) { for (let s = 0; s < 4; s++) { const t = (s + 0.5) / 4, w = 0.55 * Math.sqrt(1 - t * t); g.box('lm_glass', u - w, y1 + s * 0.14, 0.01, u + w, y1 + 0.14 + s * 0.14, 0.02, { only: 'Z' }); }
+              g.box('house_lime', u - 0.75, y0 - 0.15, 0, u + 0.75, y0, 0.15, { skip: 'y', color: Tr }); } } }
+        g.pop();
+      }
+      cap(g, 'concrete_cracked', P, MC.wing, true, { color: [0.6, 0.58, 0.56] });
+      // roofs: the wings (ridge along the castle), the middle block (ridge across, gables to the park and to the back)
+      gableRoof(g, lod, 10.5, 4.4, 25.2, 23.8, MC.wing, MC.wing + MC.ridgeW, true);
+      gableRoof(g, lod, 47.3, 4.8, 61.5, 24.0, MC.wing, MC.wing + MC.ridgeW, true);
+      extrude(g, 'house_lime', [[25.6, 1.4], [46.4, 1.4], [46.4, 27.4], [25.6, 27.4]], MC.wing, MC.mid, { color: W });
+      gableRoof(g, lod, 25.6, 1.4, 46.4, 27.4, MC.mid, MC.mid + MC.ridgeM, false);
+      if (lod < 2) for (const z of [1.38, 27.42]) { const s = z < 10 ? -1 : 1;                                                  // rose windows in the gables
+        g.push(M.mul(M.translate(36.0, MC.mid + 3.2, z), M.rotX(Math.PI / 2))); g.cyl('lm_glass', 0, 0, -0.02 * s, 0.02 * s, 1.6, 1.6, { seg: lod ? 10 : 20, caps: s < 0 ? 'b' : 't' }); g.pop(); }
+      // dormers on the wings (lod 0)
+      if (!lod) for (const [x0, x1] of [[10.5, 25.2], [47.3, 61.5]]) for (let k = 0; k < 3; k++) { const x = x0 + (k + 0.5) * (x1 - x0) / 3;
+        for (const [z, s] of [[6.6, -1], [21.8, 1]]) { const y = MC.wing + 1.4; g.box('house_lime', x - 0.8, y, z - 1.0, x + 0.8, y + 2.2, z + 1.0, { color: W });
+          g.box('lm_glass', x - 0.45, y + 0.3, s < 0 ? z - 1.02 : z + 1.0, x + 0.45, y + 1.8, s < 0 ? z - 1.0 : z + 1.02, { only: s < 0 ? 'z' : 'Z' });
+          g.tri('lm_slate_blue', [x - 1.0, y + 2.2, z - 1.1], [x + 1.0, y + 2.2, z - 1.1], [x, y + 3.3, z - 1.1], { double: true }); g.tri('lm_slate_blue', [x - 1.0, y + 2.2, z + 1.1], [x + 1.0, y + 2.2, z + 1.1], [x, y + 3.3, z + 1.1], { double: true });
+          g.quad('lm_slate_blue', [x - 1.0, y + 2.2, z - 1.1], [x, y + 3.3, z - 1.1], [x, y + 3.3, z + 1.1], [x - 1.0, y + 2.2, z + 1.1], { double: true }); g.quad('lm_slate_blue', [x + 1.0, y + 2.2, z - 1.1], [x, y + 3.3, z - 1.1], [x, y + 3.3, z + 1.1], [x + 1.0, y + 2.2, z + 1.1], { double: true }); } }
+      // the keep: a square tower out of the middle roof, an octagonal belfry, the needle spire
+      g.box('house_lime', kx0, MC.mid, kz0, kx1, MC.keepTop, kz1, { skip: 'y', color: W });
+      if (lod < 2) { g.box('house_lime', kx0 - 0.35, MC.keepTop - 1.0, kz0 - 0.35, kx1 + 0.35, MC.keepTop, kz1 + 0.35, { skip: 'y', color: Tr });
+        for (const [ax, sg] of [[0, -1], [0, 1], [1, -1], [1, 1]]) for (const yy of [MC.mid + 10.2, MC.keepTop - 5]) for (const d of [-2.4, 0, 2.4]) {                 // tall paired windows
+          const xs = ax ? (sg < 0 ? kx0 - 0.02 : kx1 + 0.02) : kc[0] + d, zs = ax ? kc[1] + d : sg < 0 ? kz0 - 0.02 : kz1 + 0.02;
+          g.box('lm_glass', ax ? xs - 0.01 : xs - 0.5, yy, ax ? zs - 0.5 : zs - 0.01, ax ? xs + 0.01 : xs + 0.5, yy + 3.0, ax ? zs + 0.5 : zs + 0.01, { only: ax ? (sg < 0 ? 'x' : 'X') : (sg < 0 ? 'z' : 'Z') }); }
+        if (!lod) for (let u = kx0; u < kx1 - 0.1; u += 1.25) for (const z of [kz0 - 0.35, kz1 + 0.05]) g.box('house_lime', u, MC.keepTop, z, u + 0.6, MC.keepTop + 0.9, z + 0.3, { color: Tr });
+        if (!lod) for (let u = kz0; u < kz1 - 0.1; u += 1.25) for (const x of [kx0 - 0.35, kx1 + 0.05]) g.box('house_lime', x, MC.keepTop, u, x + 0.3, MC.keepTop + 0.9, u + 0.6, { color: Tr }); }
+      g.box('concrete_cracked', kx0, MC.keepTop - 0.01, kz0, kx1, MC.keepTop, kz1, { only: 'Y', color: [0.6, 0.58, 0.56] });
+      g.cyl('house_lime', kc[0], kc[1], MC.keepTop, MC.belfry, 3.6, 3.6, { seg: 8, color: W });
+      if (lod < 2) { for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * Math.PI * 2, x = kc[0] + Math.cos(a) * 3.36, z = kc[1] + Math.sin(a) * 3.36;
+          g.at(x, 0, z, (gg) => gg.box('lm_glass', -0.06, MC.keepTop + 2.2, -0.6, 0.06, MC.belfry - 1.6, 0.6, { only: 'X' }), -a); }
+        g.cyl('house_lime', kc[0], kc[1], MC.belfry - 0.6, MC.belfry, 3.6, 4.0, { seg: 8, color: Tr }); }
+      snuffer(g, lod, kc[0], kc[1], 3.5, MC.belfry, MC.spire - MC.belfry);
+      // round towers: shaft, corbelled crown with merlons (lod 0), narrow windows, the snuffer roof
+      for (const t of T) {
+        g.cyl('house_lime', t.x, t.z, 0, t.top, t.r, t.r, { seg: lod >= 2 ? 8 : lod ? 12 : 20, color: W });
+        if (lod < 2) { g.cyl('house_lime', t.x, t.z, t.top - 1.0, t.top, t.r, t.r + 0.4, { seg: lod ? 12 : 20, color: Tr }); g.cyl('concrete', t.x, t.z, 0, 0.9, t.r + 0.06, t.r + 0.06, { seg: lod ? 12 : 20, color: [0.72, 0.68, 0.62] });
+          const nw = t.r > 3 ? 6 : 3; for (let k = 0; k < nw; k++) { const a = (k + 0.3) / nw * Math.PI * 2; for (let y = 6; y < t.top - 3; y += 4.2) g.at(t.x + Math.cos(a) * (t.r + 0.01), 0, t.z + Math.sin(a) * (t.r + 0.01), (gg) => gg.box('lm_glass', 0, y, -0.35, 0.02, y + 2.0, 0.35, { only: 'X' }), -a); } }
+        snuffer(g, lod, t.x, t.z, t.r + 0.4, t.top, t.cone);
+      }
+      // the gate: a pointed arch hood round the main door over the middle of the east front, a balcony over it
+      if (lod < 2) { const z = 0.6, x = 36.0;
+        g.box('house_lime', x - 3.2, 0, z - 0.5, x - 2.4, 8.5, z + 0.2, { skip: 'y', color: Tr }); g.box('house_lime', x + 2.4, 0, z - 0.5, x + 3.2, 8.5, z + 0.2, { skip: 'y', color: Tr });
+        const A = archPts(x - 2.4, x + 2.4, 4.9, 7.9, true, lod ? 4 : 8); for (let i = 0; i + 1 < A.length; i++) g.quad('house_lime', [A[i][0], A[i][1], z - 0.5], [A[i + 1][0], A[i + 1][1], z - 0.5], [A[i + 1][0], 8.5, z - 0.5], [A[i][0], 8.5, z - 0.5], { color: Tr, double: true });
+        g.box('house_lime', x - 3.6, 8.5, z - 0.5, x + 3.6, 9.0, z + 0.2, { color: Tr }); }
+    }
+    return { draw, phys };
+  },
+  grid(spec, F) {
+    const { nx, nz } = spec, T = castleTowers(F), fm = cellsIn(spec, inset(F.P, 0.9));
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) for (const t of T) { let hit = false; for (const [a, b] of [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]]) if (Math.hypot(a * CELL - t.x, b * CELL - t.z) < t.r + 0.15) hit = true; if (hit) fm[i + j * nx] = 0; }
+    const doors = [[36.3, 0], [36.3, 28.5], [17, 3], [55, 3.5], [17, 25], [55, 25]];
+    const mix = ['mkt_clothes', 'mkt_home', 'lm_foyer', 'mkt_phones'];
+    const typeAt = (i, j, n) => (n <= 3 ? 'bath' : n <= 10 ? 'office' : (i + 0.5) * CELL > 24.6 && (i + 0.5) * CELL < 48 ? 'lm_lobby' : mix[(i > nx / 2 ? 1 : 0) + ((j * 3) >> 4) % 2 * 2]);
+    return hall(spec, keepLargest(fm, nx, nz), { style: 'lm_castle', h: 4.5, piece: 'win', doors, door: 'door_glass', cuts: [[1, 16, 5], [1, 32, 5], [0, 9, 4]], typeAt });
+  },
 });
