@@ -3,6 +3,12 @@
 Everything needed to continue is in the repository. Worker plans that were not yet code are in `design/wip/<name>/PLAN.md`
 (written on pause); unmerged code and old versions are kept beside them.
 
+## 2026-12-18
+- Parks mapped tree by tree (4+ mapped trees within ~30 m) get no generated park/wood trees (s5green.go `byMapper`, 7,694 left
+  out citywide). Amir Temur Square (w802384567, replanted after the 2009 felling) draws its mapped trees young (s5YoungParks):
+  open lawn round the statue as on the street panoramas. Renders (local): design/progress/landmarks/timur_square_*.jpg.
+  Open: the square's lawn looks brownish (real: bright green).
+
 ## 2026-12-16 (end of day): open items for the next session
 - Amir Temur statue (fam_statue.js) is a first version; owner wants a faithful, highly detailed copy. Against the photos
   (design/progress/landmarks/timur_compare.jpg, local): the rider's right arm points too steeply up (real: forward, nearly

@@ -339,6 +339,15 @@ func s5SimplifyForBuffer(pts []Pt, tol float64) []Pt {
 	return out
 }
 
+// s5MappedNear: mapped single trees within about 30 m of a point that mark the area as mapped tree by tree.
+const s5MappedNear = 4
+
+// s5YoungParks: parks whose mapped trees are young (replanted); s5YoungCats: the categories they get (young tree, small tree).
+var s5YoungParks = map[string]bool{
+	"w802384567": true, // Amir Temur Square: the old plane trees were felled in November 2009 and the square replanted
+}
+var s5YoungCats = []int{6, 6, 2}
+
 // s5Key: gkey(g) of the Python stage: rounded centroid and area.
 func s5Key(m MPoly) []any {
 	c := m.Centroid()
@@ -366,6 +375,7 @@ func (w *World) Green(inp *GreenIn) *GreenOut {
 	// ---- mapped areas by kind
 	kinds := []string{"wood", "grass", "parking", "pitch", "field", "plaza", "sand"}
 	areas := map[string][]MPoly{}
+	var young []MPoly // parks replanted recently (s5YoungParks): their mapped trees are young
 	for _, a := range M.Areas {
 		if _, ok := a.Tags["building"]; ok {
 			continue
@@ -396,6 +406,9 @@ func (w *World) Green(inp *GreenIn) *GreenOut {
 				continue
 			}
 			areas[k] = append(areas[k], g)
+			if s5YoungParks[a.Key()] {
+				young = append(young, g)
+			}
 		}
 	}
 	{
@@ -499,6 +512,7 @@ func (w *World) Green(inp *GreenIn) *GreenOut {
 	}
 	// mapped trees and tree rows
 	mapped := []int{1, 1, 2, 0}
+	mappedCell := map[[2]int]int{} // mapped single trees per 10 m cell: parks mapped tree by tree get no generated trees
 	{
 		var xs, zs []float64
 		var cs []int
@@ -506,7 +520,15 @@ func (w *World) Green(inp *GreenIn) *GreenOut {
 			if n.Tags["natural"] == "tree" {
 				p := Proj(n.Lon, n.Lat)
 				xs, zs = append(xs, p.X), append(zs, p.Y)
-				cs = append(cs, mapped[int(H01("mt", n.ID())*4)%4])
+				c := mapped[int(H01("mt", n.ID())*4)%4]
+				for _, g := range young {
+					if g.Contains(p) {
+						c = s5YoungCats[int(H01("my", n.ID())*3)%3]
+						break
+					}
+				}
+				cs = append(cs, c)
+				mappedCell[[2]int{int(math.Floor(p.X / 10)), int(math.Floor(p.Y / 10))}]++
 			}
 		}
 		for _, l := range M.Lines {
@@ -595,8 +617,31 @@ func (w *World) Green(inp *GreenIn) *GreenOut {
 	}
 	nStreet := len(trees) - nMapped
 
-	// parks, woods, cemeteries: jittered grids
-	scatter := func(bb Box, inside func(p Pt) bool, step, keep float64, rng *s5Rng) ([]float64, []float64) {
+	// parks, woods, cemeteries: jittered grids, except where the map has the trees one by one (s5MappedNear or more mapped
+	// trees within about 30 m: Amir Temur Square has its 578 young trees mapped and an open lawn round the statue)
+	byMapper := func(p Pt) bool {
+		cx, cz, n := int(math.Floor(p.X/10)), int(math.Floor(p.Y/10)), 0
+		for dx := -3; dx <= 3; dx++ {
+			for dz := -3; dz <= 3; dz++ {
+				if dx*dx+dz*dz <= 10 {
+					n += mappedCell[[2]int{cx + dx, cz + dz}]
+				}
+			}
+		}
+		return n >= s5MappedNear
+	}
+	nByMapper := 0
+	scatter := func(bb Box, inside0 func(p Pt) bool, step, keep float64, rng *s5Rng) ([]float64, []float64) {
+		inside := func(p Pt) bool {
+			if !inside0(p) {
+				return false
+			}
+			if byMapper(p) {
+				nByMapper++
+				return false
+			}
+			return true
+		}
 		gxs := s58Arange(bb.X0, bb.X1, step)
 		gzs := s58Arange(bb.Y0, bb.Y1, step)
 		n := len(gxs) * len(gzs)
@@ -648,6 +693,8 @@ func (w *World) Green(inp *GreenIn) *GreenOut {
 		add(x, z, choices(rng, []int{1, 2, 4, 4, 5, 0, 3}, len(x)), true)
 	}
 	nPark := len(trees) - nMapped - nStreet
+	log("park trees left out where the map has the trees one by one ", nByMapper)
+	cnt["park_by_mapper"] = nByMapper
 
 	// courtyards of apartment blocks: near-continuous canopy (the ring 4.5 to 24 m round the block)
 	for _, b := range C.B {
