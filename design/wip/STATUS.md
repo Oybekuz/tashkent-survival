@@ -3,7 +3,9 @@
 Everything needed to continue is in the repository. Worker plans that were not yet code are in `design/wip/<name>/PLAN.md`
 (written on pause); unmerged code and old versions are kept beside them.
 
-## 2026-12-18: hip roofs, sliding market doors, panel block door leaves (branch roofs-doors)
+## 2026-12-18:- Owner decisions (2026-12-18): no building inside train cars (every car stays no-build, no doorway piece); roller shutters
+  become lockable doors that roll up (helper on branch `shutters` in ../game3).
+ hip roofs, sliding market doors, panel block door leaves (branch roofs-doors)
 - Build mode: hip roof cells `hip` (outer corner), `valley` (inner corner of an L), `ridge` (ridge along the cell's middle, for
   roofs an odd number of cells wide) and `hipend` (end of such a ridge); same cost, support, collapse and rules as `slope`. Each
   cell is the lowest (valley: highest) of up to three planes; the surfaces are cut to their part of the cell (`Surf.Cut`, server
