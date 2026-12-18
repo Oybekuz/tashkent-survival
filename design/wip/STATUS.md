@@ -14,7 +14,7 @@ Everything needed to continue is in the repository. Worker plans that were not y
   (design/progress/landmarks/timur_compare.jpg, local): the rider's right arm points too steeply up (real: forward, nearly
   level), the plinth is too low and wide (real: tall polished red granite block, thin cornice, low base step), the horse is
   blobby (bigger head, arched neck, muscular legs and barrel), the cloak is a thin flag (real: heavy drape over the horse's back).
-- Models for Pakhtakor stadium and the Magic City castle (their map buildings now carry the keys).
+- ~~Models for Pakhtakor stadium and the Magic City castle~~ done 2026-12-18 (HANDOFF §10).
 
 ## 2026-12-16: built doors and windows, pitched roofs, more door leaves, locks (owner's list)
 - Built doors / windows take planks (side kept), bolts (from one side; the other side pries with a crowbar), windows open /
@@ -111,8 +111,8 @@ To resume a family, give a worker: `public/src/kit/README.md` (section "Construc
 - Lamp glow at night: confirmed with a night render (2026-11-17, design/progress/25_night.jpg).
 - Terrain cut for metro / underpass stairs (`meta.pit` of street parts); see-through glass for shelters and kiosks.
 - Placement of street furniture uses name patterns in `public/src/w/instmap.js`; fences, gas pipes and courtyard kit are not placed yet.
-- Landmark buildings: 22 done in `fam_landmark.js` + the Amir Temur statue (`fam_statue.js`) (HANDOFF §10). Needs a world build for the
-  Pakhtakor / Magic City / airport / Hilton keys; open: models for Pakhtakor and the Magic City castle.
+- Landmark buildings: 24 done in `fam_landmark.js` + the Amir Temur statue (`fam_statue.js`) (HANDOFF §10). Needs a world build for the
+  Pakhtakor / Magic City / airport / Hilton keys; Pakhtakor and the Magic City castle modelled 2026-12-18 (24 landmarks).
 - Player build mode (placing pieces in the game) is not started.
 - Triangle load near apartment districts is high (5 M at street level); needs per-piece budgets enforced and merging of interiors.
 

@@ -436,7 +436,17 @@ silver roof, storks; an open landmark: `bp.openLandmark`, floor only, no walls o
 Tashkent-2 departures (airport). Key fixes in the world build (`server/worldgen/classify.go` `LandmarkBuilding`, s8 overlap drop):
 Pakhtakor -> the stadium bowl r9094093, Magic City -> the castle w1156064841, airport -> the departure terminal r12489357, and a
 building dropped inside a larger one hands its key to it (Hilton -> its podium w791039194). These take effect with the next world
-build; until then `LM_DATA[key].id` lets the test find the record. Pakhtakor and Magic City have no model yet (generic families).
+build; until then `LM_DATA[key].id` lets the test find the record.
+**Pakhtakor** (`pakGeo`): the bowl is polar about the centre of the OSM inner ring (`LM_DATA.pakhtakor.inner`, the two passages
+left out); for a direction the stands run from the inner ring (t = 0) to the outer outline less 1.2 m (t = 1). Running track and
+pitch at ground level, 36 rows from 1.8 m to 14 m, blue seats with yellow blocks and a yellow band, roof over the west (main) stand,
+four floodlight masts, the screen at the north end, a stone facade of piers over a glazed ground storey. Playable: the concourse
+under the stands (t >= 0.3) is the grid storey; the stands are one walkable ramp per sector with a back parapet, aisle steps
+(floors 0.36 m apart) from the track through openings in the front wall; the south marathon gate is an open passage to the track,
+the players' tunnel runs from the concourse under the west stand to the track.
+**Magic City castle**: light stone walls over a grid ground storey of shops, slate-blue gable roofs with dormers, the middle block's
+gables to the park (east) and the back, a square keep with an octagonal belfry and a spire to 58 m, six round towers with
+candle-snuffer roofs (radius fitted to the outline; their own collision, cut out of the grid floor), the gate's arch hood.
 Courage monument: a memorial area with no building, nothing to key.
 **Amir Temur statue** (`public/src/kit/fam_statue.js`, set piece, not a building): bronze horse and rider as a smooth signed
 distance field (ellipsoids, round cones, rounded boxes, smooth union) meshed by surface nets per lod (~146k / 14k / 1.7k
