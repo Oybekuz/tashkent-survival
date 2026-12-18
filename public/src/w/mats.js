@@ -284,7 +284,7 @@ export class Mats {
     m.userData.holes = { uHoleN: { value: n }, uHoleA: { value: A }, uHoleB: { value: B }, uClipN: { value: nc }, uClipA: { value: CA }, uClipB: { value: CB } }; return this.occ(m);
   }
   terrain() {
-    const L = [['gravel_floor', 2.6, [0.78, 0.75, 0.70], 0.95], ['sparse_grass', 2.4, [0.92, 0.95, 0.74], 0.92], ['forest_leaves_02', 2.2, [0.95, 0.9, 0.8], 0.9], ['dry_ground_01', 3.0, [0.85, 0.82, 0.76], 0.95]];
+    const L = [['gravel_floor', 2.6, [0.78, 0.75, 0.70], 0.95], ['sparse_grass', 2.4, [0.84, 1.3, 0.92], 0.92], ['forest_leaves_02', 2.2, [0.95, 0.9, 0.8], 0.9], ['dry_ground_01', 3.0, [0.85, 0.82, 0.76], 0.95]];
     const uni = { uWet: U.uWet };
     L.forEach((l, i) => { uni['tA' + i] = { value: this.tex(`/assets/tex/${l[0]}_d.jpg`, true) }; uni['tN' + i] = { value: this.tex(`/assets/tex/${l[0]}_n.jpg`, false) }; });
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
