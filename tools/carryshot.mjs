@@ -1,6 +1,6 @@
 // Carrying a body, as another player sees it: two players on a test server (GAME_TEST_GIVE=1 lays the body); A picks it up,
 // B stands a few metres off and looks at A. Screenshots from B (and A's own view).
-//   node tools/carryshot.mjs <base, e.g. http://localhost:8089> <outPrefix>      (never against the live server)
+//   [PLAYER=1] node tools/carryshot.mjs <base, e.g. http://localhost:8089> <outPrefix>      (never against the live server)
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
 const [base, out] = process.argv.slice(2);
@@ -21,9 +21,11 @@ const A = await player('ca', sp.x, sp.z);
 const B = await player('cb', sp.x - 4, sp.z + 0.5);
 await wait(6000);
 // A: a body 1 m east, picked up
-await A.evaluate(() => { const g = window.__game; g.mp.op({ t: 'carry', what: 'testbody' }); });
+const PB = process.env.PLAYER === '1';   // PLAYER=1: a dead player's body (server/gamebody.go) instead of a zombie's
+await A.evaluate((pb) => { const g = window.__game; g.mp.op(pb ? { t: 'carry', what: 'testbody', player: '1' } : { t: 'carry', what: 'testbody' }); }, PB);
 await wait(2500);
-const picked = await A.evaluate(() => { const g = window.__game, P = g.player.pos; let best = null, bd = 3; for (const z of g.zombies.list) { if (!z.dead) continue; const d = Math.hypot(z.x - P.x, z.z - P.z); if (d < bd) { bd = d; best = z; } } if (!best) return null; g.pickUpBody(best); return best.sid; });
+if (PB) await A.evaluate(() => { const g = window.__game, P = g.player.pos; let best = null, bd = 3; for (const b of g.mp.bodies.values()) { const d = Math.hypot(b.x - P.x, b.z - P.z); if (d < bd) { bd = d; best = b; } } if (best) g.pickUpBody(best, true); });
+const picked = PB ? 'player body' : await A.evaluate(() => { const g = window.__game, P = g.player.pos; let best = null, bd = 3; for (const z of g.zombies.list) { if (!z.dead) continue; const d = Math.hypot(z.x - P.x, z.z - P.z); if (d < bd) { bd = d; best = z; } } if (!best) return null; g.pickUpBody(best); return best.sid; });
 console.log('picked', picked);
 await wait(2000);
 // A turns to face B (the body lies across A's shoulders, side-on to B), B looks at A

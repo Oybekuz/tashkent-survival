@@ -22,8 +22,8 @@ Everything needed to continue is in the repository. Worker plans that were not y
 ## 2026-12-18
 - Dead players' bodies are carried and thrown like zombies' (gamebody.go pickUpPBody / dropPBody, shared Sim.SlideFall;
   pbody events carry d:[things, carrier] 10 times a second while carried or flying); they stay for ever unless
-  players.bodyDays is set (was 3 game days fixed). carrytest covers both. Visual check of the carried player body: to do
-  (browser busy).
+  players.bodyDays is set (was 3 game days fixed). carrytest covers both; PLAYER=1 tools/carryshot.mjs shows it
+  across the carrier's shoulders (checked).
 - Release groundwork (plan step 9): HTTPS (-tls-cert / -tls-key / -http-redirect), database backups every 6 h into
   data/backups (VACUUM INTO, newest 10 kept), admin interface on 127.0.0.1:<game port + 1000> with a token file
   (server/admin.go; tools/admin.mjs: players, accounts, kick, ban / unban, password, say, backup), bans refuse login and old
