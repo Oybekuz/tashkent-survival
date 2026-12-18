@@ -22,7 +22,7 @@ import { specialCars } from './specialcars.js';
 import { eventScene } from './events.js';
 
 export const K_INDEX = ['HOUSE', 'APT', 'GROCERY', 'FOOD', 'MED', 'POLICE', 'HARDWARE', 'INDUSTRIAL', 'SCHOOL', 'OFFICE', 'RETAIL', 'FUEL', 'RELIGIOUS', 'HOTEL', 'FIRE', 'CULTURE', 'SHED', 'TRANSPORT', 'CANOPY', 'CONSTRUCTION', 'MALL', 'GUNSHOP'];
-export const DOOR_KIND = { wood: 0, house: 0, glass: 1, pvc: 1, metal: 2, gsheet: 4, gplank: 5, gwood: 6, gped: 6, gmetal: 7, gwicket: 7, gwdoor: 7, gforged: 8, gfence: 9 };
+export const DOOR_KIND = { wood: 0, house: 0, glass: 1, pvc: 1, slide: 1, metal: 2, gsheet: 4, gplank: 5, gwood: 6, gped: 6, gmetal: 7, gwicket: 7, gwdoor: 7, gforged: 8, gfence: 9 };
 // hp per kind; 4.. are yard gate leaves (owner, 2026-12-03): sheet metal and planks are weak, timber medium, steel and forged strong
 // (server/game/demolish.go doorMaxHP and server/game/doors.go repeat these). A broken leaf is gone and the opening passable.
 export const DOOR_HP = [90, 45, 240, 0, 70, 60, 160, 320, 450, 50];

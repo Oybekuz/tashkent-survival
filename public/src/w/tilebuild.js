@@ -678,8 +678,11 @@ export function addLeaves(inst, leaves, state = {}) {
   for (const k in lists) inst[k] = new Float32Array(lists[k]);
 }
 // Where a leaf's instance stands at its open angle (l.open): [x, z, yaw], tile-local. A wicket (l.parent) turns with its gate leaf
-// (par) about the leaf's hinge, then swings by its own angle; l.p is its hinge with both shut.
+// (par) about the leaf's hinge, then swings by its own angle; l.p is its hinge with both shut. A sliding leaf (l.slide) does not
+// turn: fully open (the angle LEAF_OPEN) it has run l.slide metres along its own x.
+export const LEAF_OPEN = 1.62;                                     // gworld.js OPEN
 export function leafPose(l, par) {
+  if (l.slide) { const t = Math.min(1, Math.abs(l.open || 0) / LEAF_OPEN) * l.slide; return [l.p[0] + Math.cos(l.yaw) * t, l.p[2] - Math.sin(l.yaw) * t, l.yaw]; }
   let x = l.p[0], z = l.p[2], yaw = l.yaw + l.sign * (l.open || 0);
   if (par) {
     const a = par.sign * (par.open || 0), c = Math.cos(a), s = Math.sin(a), dx = x - par.p[0], dz = z - par.p[2];   // a turn by a: (1, 0) -> (cos a, -sin a)

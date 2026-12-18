@@ -617,7 +617,14 @@ Light and atmosphere only; material colours (`public/src/kit/palette.js`, concep
   bays; the shutter and glass strip go when the leaves are drawn), `relig_gate` (double `gmetal`), `relig_wicket` (`gped`),
   `relig_arch_door` (`wood` under the arch). With `c.noLeaf` these pieces cut the hole at every LOD and skip the baked slab. They
   become ordinary door records (ids `bid:key`), so the 30 % "outside door locked" rule now reaches them and buildings with a locked
-  outer door get most windows shut fast. Market doors (sliding / shutters) and `aptpanel` stay baked. Check: kit viewer
+  outer door get most windows shut fast. Since 2026-12-18 also panel blocks (`aptpanel_entr` steel, `aptpanel_shopdoor` double
+  glass, `aptpanel_bdoor` / `aptpanel_sdoor` PVC; at LOD 1 the flat facade is cut round the leaf with a dark recess behind) and
+  the markets' automatic doors (`mkt_glass_door`): two **sliding** leaves, look `slide` (frameless glass, no handle, kind 1 glass).
+  `leafLook.slide` (metres along the leaf's own x when open, negative = back past its start) goes onto the leaf record;
+  `tilebuild.js leafPose` runs a sliding leaf aside instead of turning it (open angle / `LEAF_OPEN`), `gworld.pick` follows it;
+  `leafLook.zB` puts the second leaf in its own track so the leaves of two doors side by side pass. The door record and its
+  collision are those of any door (the closed leaf's line), so the server needs nothing new. Roller shutters (`mkt_shutter`,
+  `mkt_loading`, `aptpanel_shut`) stay baked. Kit viewer: `&leaves=1&open=1` shows the leaves open. Check: kit viewer
   `kit.html?gen=school&...&leaves=1` (also `pub_fire`, `pub_clinic`, `relig_mahalla`).
 - **Locking city doors (2026-12-16)**: a closed, whole, unplanked door can be locked from inside (`{t:"build", op:"lock", tile,
   i, on}`, `game.LockDoor`; refused from outside, on wickets). From outside a locked door is not unlocked any more (the old
@@ -1112,11 +1119,23 @@ checks), `server/gamebuild.go` (protocol), `public/src/build.js` (drawing, colli
   (`slopeHeld`, used by support.go: it falls when its walls go). A second row starts on the high edge of the first (the preview
   puts it there). Piece `gable` (2 planks, 4 nails, hammer + saw, carpentry 2): the triangle that closes a slope's side, built on
   a wall top edge: `h` = how many rows it climbs (0..3), the high end follows A & 2; the preview picks both from the slope next to
-  it. Collision: 3 steps. Hips are not made (the surface model is planar per piece); gable ends close the sides instead.
+  it. Collision: 3 steps.
+- **Hip roofs (2026-12-18)** (slope.go `roofPlanes`, build.js `ROOF_PLANES`): pieces `hip` (outer corner), `valley` (inner corner
+  of an L), `ridge` (a ridge along the middle of the cell, rising half a rise from both sides) and `hipend` (the end of such a
+  ridge), costs and rules as `slope`. A roof cell is the lowest of a few planes (a valley the highest), each rising `SlopeRise`
+  across the cell from one edge (d 0 = A, 1 = A + 90 degrees, 2, 3): slope {0}, hip min {0, 1}, valley max {0, 1}, ridge min
+  {1, 3}, hipend min {0, 1, 3}. Same pitch everywhere, so cells join edge to edge. Each plane is a `Surf` cut to its part of the
+  cell (`Surf.Cut` half-planes, checked by `Map.top` / the browser's `Surfaces.top`). Support: a wall top under any edge at the
+  roof's height there, an eave (an edge all at the foot) on a deck, or joined edge to edge (3 points) to a held cell. A roof an even
+  number of cells wide: slopes along the eaves, hips at the corners, rows climbing inwards (a 2 x 2 top is four hips); odd: the
+  last row is ridge cells with a hip end at each end; an L gets a valley at the inner corner. The preview takes the height that
+  joins the cells next to it. Drawing: boards per face, dark underside, fascia along eaves, caps on hips / ridges, flashing in a
+  valley. Test: Go `TestHipRoof` (pyramid, ridge row, L: the walkable height against the straight roof over the plan, collapse),
+  `node tools/hiprooftest.mjs <base> [shotdir]` (browser, screenshots in `design/progress/buildmode/`).
 - Test: `node tools/openingstest.mjs http://localhost:8090` (bolt from the other side refused, pried, planks on / off, window open
   -> climb accepted, shut -> sent back, smashed, cleared, planked -> sent back, blows take planks off, slope and gable, tile state
   for a late subscriber); Go `go test ./game -run 'TestBuiltOpenings|TestSlopedRoof'`.
-- Not done: hip ends; pitched roofs per cell for the city (a city roof comes off whole); the ground floor slab; rubble piles from collapses (pieces vanish with dust; container contents on a fallen floor are lost); per-building zombie
+- Not done: a ridge crossing piece (L with odd arm widths); pitched roofs per cell for the city (a city roof comes off whole); the ground floor slab; rubble piles from collapses (pieces vanish with dust; container contents on a fallen floor are lost); per-building zombie
   paths ignore built walls outside the building's own footprint; hanging salvaged doors in player-built doorways.
 
 **Building in the metro** (owner, 2026-12-16: "Implement buildings in metro. It must work like in the game Rust: players can build

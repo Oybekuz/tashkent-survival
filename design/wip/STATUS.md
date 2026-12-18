@@ -3,6 +3,22 @@
 Everything needed to continue is in the repository. Worker plans that were not yet code are in `design/wip/<name>/PLAN.md`
 (written on pause); unmerged code and old versions are kept beside them.
 
+## 2026-12-18: hip roofs, sliding market doors, panel block door leaves (branch roofs-doors)
+- Build mode: hip roof cells `hip` (outer corner), `valley` (inner corner of an L), `ridge` (ridge along the cell's middle, for
+  roofs an odd number of cells wide) and `hipend` (end of such a ridge); same cost, support, collapse and rules as `slope`. Each
+  cell is the lowest (valley: highest) of up to three planes; the surfaces are cut to their part of the cell (`Surf.Cut`, server
+  and browser alike), so walking follows the hip lines (server/game/slope.go roofPlanes, public/src/build.js ROOF_PLANES).
+  The preview picks the height that joins the cells beside it edge to edge. HANDOFF 13i.
+- Market automatic doors (`mkt_glass_door`) are two sliding leaves (doors.js look `slide`, grid.js `leafLook.slide`,
+  tilebuild.js `leafPose`); panel blocks (`aptpanel_entr` steel, `aptpanel_shopdoor` double glass, `aptpanel_bdoor` /
+  `aptpanel_sdoor` PVC balcony doors) have real swinging leaves. All are ordinary city doors (open, lock from inside, pry, break,
+  planks). New door records: the gamedata cache regenerates by itself (code hash). HANDOFF 13c.
+- Tests: Go TestHipRoof; tools/openingstest.mjs (a hip corner, a ridge in the air refused); tools/hiprooftest.mjs (browser: a
+  3 x 4 room with a full hip roof, the client's surface checked against the plan, screenshots); market_test / aptpanel_test check
+  the leaves. Renders (local): design/progress/buildmode/.
+- Open: roller shutters (`mkt_shutter`, `mkt_loading`, `aptpanel_shut`) and the industrial sliding gate (`ind_gate_slide`) are
+  still baked; an L whose arms are an odd number of cells wide needs a ridge crossing piece (not made).
+
 ## 2026-12-18
 - Parks mapped tree by tree (4+ mapped trees within ~30 m) get no generated park/wood trees (s5green.go `byMapper`, 7,694 left
   out citywide). Amir Temur Square (w802384567, replanted after the 2009 felling) draws its mapped trees young (s5YoungParks):
